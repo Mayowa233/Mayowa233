@@ -65,7 +65,7 @@ final class Wire {
         $cut = 'malete' . bin2hex(random_bytes(8));
         $part = fn (string $type, string $body) => "--$cut\r\nContent-Type: text/$type; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($body));
         $this->say("MAIL FROM:<$from>", 250); $this->say("RCPT TO:<$to>", 250); $this->say('DATA', 354);
-        $this->say(implode("\r\n", ['Date: ' . date('r'), "From: Malete Marketplace <$from>", "To: <$to>", 'Subject: ' . mb_encode_mimeheader($subject, 'UTF-8', 'B', "\r\n", 9),
+        $this->say(implode("\r\n", ['Date: ' . date('r'), "From: Malete Marketplace <$from>", "To: <$to>", 'Reply-To: <' . ($this->c['reply'] ?? $from) . '>', 'Subject: ' . mb_encode_mimeheader($subject, 'UTF-8', 'B', "\r\n", 9),
             'Message-ID: <' . bin2hex(random_bytes(12)) . '@' . substr(strrchr($from, '@'), 1) . '>', 'MIME-Version: 1.0', 'Auto-Submitted: auto-generated', "Content-Type: multipart/alternative; boundary=\"$cut\"", '', ''])
             . $part('plain', email_text($words)) . $part('html', email_html($subject, $words)) . "--$cut--\r\n.", 250);
     }

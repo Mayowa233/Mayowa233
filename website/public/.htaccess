@@ -1,5 +1,6 @@
 Options -Indexes
 DirectoryIndex index.html
+AddType application/manifest+json .webmanifest
 RewriteEngine On
 
 # The server program answers /api, and gives out photos and private files.

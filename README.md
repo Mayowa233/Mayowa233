@@ -53,19 +53,57 @@ flutter test
 | `lib/nav.dart`, `lib/shell.dart` | Moving between screens |
 | `test` | Tests that use the app the way a buyer does |
 
-## The seller website
+## The website
 
-`website/` is where sellers open a shop and look after it: orders, items, messages, sales and the
-verified badge. It is the front end only. Everything is kept in the visitor's own browser
-(`website/src/store.ts`), and "Try things out" does what a buyer or the Malete team would.
+`website/` is https://maletemarketplace.tech. Sellers open a shop there, drivers apply and deliver at
+`/drive`, and the Malete team checks items, shops and drivers at `/team`. The pages are Preact and
+TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
+
+| File | What's in it |
+| --- | --- |
+| `src/seller.tsx`, `src/pages` | The seller's shop |
+| `src/drive.tsx`, `src/team.tsx` | The drivers' and the team's pages |
+| `src/film.tsx` | Filming an item with the code on paper |
+| `public/api/index.php` | Every address the server answers |
+| `public/api/orders.php` | Orders, from the shop to the buyer. The app will use it too |
+| `public/api/schema.php` | The database tables. They make themselves; only add to the end of the list |
+| `public/sw.js`, `public/api/push.php` | Alerts on phones |
+
+### Running it on a computer
+
+You need Node, PHP 8.2 or newer, and MySQL or MariaDB with a user `malete` (password `malete`) that has
+all rights on databases starting with `malete`. Set `MALETE_DB_PORT` if it isn't on port 3307.
 
 ```sh
 cd website
 npm install
-npm run dev
-npm run build   # makes website/dist, which goes in public_html
+npm run build   # makes website/dist
 npm test        # needs Playwright, and a build
 ```
+
+`npm run dev` shows changes as you make them, and expects the PHP server on port 8099.
+
+### Putting it online
+
+Everything in `dist`, including `.htaccess`, goes in `public_html`. The settings and uploads stay one
+folder above it, so a new version never touches them and visitors can't open them. The settings file is
+`malete-config.php`:
+
+```php
+return [
+    'db_host' => '127.0.0.1', 'db_port' => 3306, 'db_name' => '', 'db_user' => '', 'db_pass' => '',
+    'files' => '/full/path/to/malete-files',      // photos, papers and videos
+    'secret' => '',                               // long and random
+    'site' => 'https://maletemarketplace.tech',
+    'first_key_hash' => '',                       // sha256 of the key in the first team member's link
+    // Leave this out until the mailbox exists. Without it nobody is asked for an emailed code.
+    'mail' => ['host' => 'smtp.hostinger.com', 'port' => 465, 'secure' => true, 'user' => '', 'pass' => '',
+        'reply' => 'info@maletemarketplace.tech'],     // where answers to the website's emails go
+];
+```
+
+A scheduled job opens `/api/me` every five minutes, which resends emails that failed and reminds
+drivers about bags that are waiting. Never put the real settings file in this repository.
 
 ## Credits
 
