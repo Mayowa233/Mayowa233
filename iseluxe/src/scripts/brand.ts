@@ -1,7 +1,7 @@
 // The visitor's business name, printed on every billboard, van, bag and sign on the site.
 export interface Brand { name: string; sub: string; bg: string; fg: string; font: string; logo?: string }
 const KEY = 'iseluxe-brand';
-const base: Brand = { name: '', sub: '', bg: '#0a2bdc', fg: '#ffffff', font: 'archivo' };
+const base: Brand = { name: '', sub: '', bg: '#ff5a26', fg: '#ffffff', font: 'archivo' };
 let brand: Brand = { ...base, ...read() };
 function read(): Partial<Brand> { try { return JSON.parse(sessionStorage.getItem(KEY) || '{}'); } catch { return {}; } }
 
@@ -75,10 +75,6 @@ export const get = () => brand;
 export function set(patch: Partial<Brand>, animate = true) {
   brand = { ...brand, ...patch };
   try { sessionStorage.setItem(KEY, JSON.stringify(brand)); } catch { /* a large logo may not fit; it still shows on this page */ }
-  document.querySelectorAll<SVGTextElement>('[data-brand-name]').forEach((n) => {
-    n.textContent = brand.name || 'ISELUXE'; n.style.fontSize = '';
-    n.style.fontSize = Math.min(26, 26 * (156 / Math.max(1, n.getComputedTextLength()))) + 'px';
-  });
   quads.forEach((q) => {
     if (!Object.keys(patch).length && !brand.name && !brand.logo && q.querySelector('.art-logo')) return;
     if (animate) hang(q, art(q, brand)); else { const a = art(q, brand); q.replaceChildren(a); fit(a); }
@@ -105,10 +101,11 @@ refit(); document.fonts?.ready.then(refit);
 // Any small "type your name" form on the site.
 document.querySelectorAll<HTMLFormElement>('form[data-brand]').forEach((f) => {
   const input = f.querySelector<HTMLInputElement>('input[name=brand]')!;
-  input.value = brand.name;
+  input.value = brand.name; document.addEventListener('brand', () => { if (document.activeElement !== input) input.value = brand.name; });
   let t = 0;
   input.addEventListener('input', () => { clearTimeout(t); t = window.setTimeout(() => set({ name: input.value.trim(), logo: undefined }), 420); });
   f.addEventListener('submit', (e) => { e.preventDefault(); clearTimeout(t); if (!input.value.trim()) { input.focus(); return; } set({ name: input.value.trim(), logo: undefined }); });
+  f.querySelectorAll<HTMLButtonElement>('button[data-bg]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.bg === brand.bg)));
   f.querySelectorAll<HTMLButtonElement>('button[data-bg]').forEach((b) => b.addEventListener('click', () => {
     set({ bg: b.dataset.bg!, fg: b.dataset.fg!, name: input.value.trim() || brand.name });
     f.querySelectorAll('button[data-bg]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));

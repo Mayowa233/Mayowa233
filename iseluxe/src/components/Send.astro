@@ -4,11 +4,11 @@ interface Props { label?: string }
 const { label = 'Send on WhatsApp' } = Astro.props;
 ---
 <div class="send wide">
-  <button class="sign green" type="submit"><WaIcon />{label}</button>
+  <button class="btn green" type="submit"><WaIcon />{label}</button>
   <p>WhatsApp opens with your message already typed. Nothing goes out until you press send there.</p>
 </div>
 <div class="sent wide" hidden tabindex="-1" role="status">
   <strong>Your message is ready in WhatsApp.</strong>
   <p>Press send there to reach us. If WhatsApp did not open:</p>
-  <div class="row"><a class="sign green" data-again href="#" target="_blank" rel="noopener">Open WhatsApp again</a><button class="sign plain" type="button" data-copy>Copy the message</button></div>
+  <div class="row"><a class="btn green" data-again href="#" target="_blank" rel="noopener">Open WhatsApp again</a><button class="btn line" type="button" data-copy>Copy the message</button></div>
 </div>

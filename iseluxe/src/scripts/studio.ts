@@ -1,5 +1,5 @@
 // "Try your name" page.
-import { get, set } from './brand';
+import { fit, get, set } from './brand';
 const root = document.querySelector<HTMLElement>('.studio')!;
 const name = root.querySelector<HTMLInputElement>('#st-name')!, sub = root.querySelector<HTMLInputElement>('#st-sub')!;
 const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role=tab]')];
@@ -15,9 +15,13 @@ function open(i: number, focus = false) {
     b.setAttribute('aria-selected', String(i === j)); b.tabIndex = i === j ? 0 : -1;
     document.getElementById(b.getAttribute('aria-controls')!)!.hidden = i !== j;
   });
+  document.querySelectorAll<HTMLElement>(`#${tabs[i].getAttribute('aria-controls')} .art`).forEach(fit);
+  const bar = tabs[i].parentElement!; bar.scrollLeft = tabs[i].offsetLeft - (bar.clientWidth - tabs[i].offsetWidth) / 2;
   if (focus) tabs[i].focus();
   document.dispatchEvent(new CustomEvent('brand', { detail: get() }));
 }
+// Keep focus in the name box while tabs are tapped, or the preview resizes and the tab moves away mid-tap.
+tabs[0].parentElement!.addEventListener('mousedown', (e) => e.preventDefault());
 tabs.forEach((b, i) => {
   b.addEventListener('click', () => open(i));
   b.addEventListener('keydown', (e) => {

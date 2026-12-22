@@ -1,8 +1,9 @@
 ---
 import Base from '../../layouts/Base.astro'; import Img from '../../components/Img.astro'; import { byGroup } from '../../data/services';
 const groups = [['print', 'Print and branding', ''], ['supply', 'Supply, installation and events', 'yellow']] as const;
+const order = (g: 'print' | 'supply') => (g === 'supply' ? [...byGroup(g)].reverse() : byGroup(g)); // events first, in the wide tile
 ---
 <Base title="Services | ISELUXE Emporium, Lagos" description="All ISELUXE services: printing, branding, signage, vehicle branding, billboards, monogramming, garment printing, souvenirs, gadgets, appliances, furniture, maintenance and events.">
-  <section class="open blue"><h1 class="big stretch">Two sides of one business</h1><p class="lede">One side prints and brands. The other supplies, installs and plans. Use either, or hand us the whole job.</p><div class="row"><a class="sign yellow" href="#print">Print and branding</a><a class="sign plain" href="#supply">Supply and events</a></div></section>
-  {groups.map(([g, t, c]) => <section class:list={['band', c]} id={g}><h2 class="big" style="margin-bottom:clamp(32px,5vw,64px)">{t}</h2><ul class="list2">{byGroup(g).map((s) => <li><a href={`/services/${s.slug}/`}><div class="paste"><Img name={s.photo} alt={s.alt} sizes="(max-width:640px) 100vw, 45vw" /></div><h3>{s.name}</h3><p>{s.line}</p></a></li>)}</ul></section>)}
+  <section class="open side"><h1 class="xl" data-split>Two sides of one business</h1><div class="stack"><p class="lede">One side prints and brands. The other supplies, installs and plans. Use either, or hand us the whole job.</p><div class="row"><a class="btn go" href="#print">Print and branding</a><a class="btn line" href="#supply">Supply and events</a></div></div></section>
+  {groups.map(([g, t]) => <section class="sec near" id={g}><h2 class="big" data-split style="margin-bottom:clamp(30px,4vw,60px)">{t}</h2><ul class={g === 'supply' ? 'tiles' : 'cards four'}>{order(g).map((s) => <li><a href={`/services/${s.slug}/`}><div class="pic" data-in><Img name={s.photo} alt={s.alt} sizes={g === 'supply' ? '(max-width:760px) 100vw, 60vw' : '(max-width:560px) 100vw, (max-width:1100px) 50vw, 25vw'} /></div><h3 class="mid">{s.short}</h3><p>{s.line}</p></a></li>)}</ul></section>)}
 </Base>

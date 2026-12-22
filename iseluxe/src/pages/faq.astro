@@ -17,7 +17,7 @@ const ld = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: f
 ---
 <Base title="Questions about orders, prices and delivery | ISELUXE Emporium" description="Answers about prices, turnaround, minimum orders, proofs, installation, delivery and payment at ISELUXE Emporium, Lagos.">
   <script type="application/ld+json" set:html={JSON.stringify(ld)} />
-  <section class="open yellow"><h1 class="big stretch">Good questions to ask first</h1></section>
-  <section class="band two lean"><div class="faq">{faq.map(([q, a], i) => <details open={i === 0}><summary>{q}</summary><p>{a}</p></details>)}</div>
-    <form class="form navy" id="ask" data-wa="Question from the website" novalidate style="position:sticky;top:calc(var(--top) + 20px);background:#eceff8"><h2 class="mid wide" style="font-size:1.6rem">Ask yours</h2><div class="field wide"><label for="fq-q">Your question</label><textarea id="fq-q" rows="4" required data-label="Question"></textarea></div><div class="field wide"><label for="fq-n">Your name</label><input id="fq-n" required data-label="Name" autocomplete="name" /></div><div class="wide"><button class="sign green" type="submit"><WaIcon />Send on WhatsApp</button></div></form></section>
+  <section class="open"><h1 class="xl" data-split>Good questions to ask first</h1></section>
+  <section class="sec near two lean"><div class="faq">{faq.map(([q, a], i) => <details open={i === 0}><summary>{q}</summary><p>{a}</p></details>)}</div>
+    <form class="form" id="ask" data-wa="Question from the website" novalidate style="position:sticky;top:var(--top);background:var(--mist);color:var(--ink)"><h2 class="mid wide" >Ask yours</h2><div class="field wide"><label for="fq-q">Your question</label><textarea id="fq-q" rows="4" required data-label="Question"></textarea></div><div class="field wide"><label for="fq-n">Your name</label><input id="fq-n" required data-label="Name" autocomplete="name" /></div><div class="wide"><button class="btn green" type="submit"><WaIcon />Send on WhatsApp</button></div></form></section>
 </Base>

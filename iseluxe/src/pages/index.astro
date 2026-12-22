@@ -1,72 +1,74 @@
 ---
-import Base from '../layouts/Base.astro'; import Scene from '../components/Scene.astro'; import Img from '../components/Img.astro';
+import Base from '../layouts/Base.astro'; import Scene from '../components/Scene.astro'; import Img from '../components/Img.astro'; import Phone from '../components/Phone.astro';
 import Field from '../components/Field.astro'; import Who from '../components/Who.astro'; import Send from '../components/Send.astro';
-import { services, byGroup, find } from '../data/services'; import { site } from '../data/site'; import { matrix } from '../data/scenes';
-const left = matrix(445, 176, [[0, 254], [445, 196], [441, 377], [0, 408]]);
-const sw = [['#0a2bdc', '#ffffff', 'White on blue'], ['#ffcf1a', '#06124a', 'Navy on yellow'], ['#c4161c', '#ffffff', 'White on red'], ['#0b6b3c', '#ffffff', 'White on green']];
-const steps = [
-  { t: 'Tell us', d: 'Send the job on WhatsApp or fill in the quote form. A photo and a rough size is enough to start.', p: 'caller', a: 'A woman at a desk talking on the phone and taking notes' },
-  { t: 'See it first', d: 'You get a price and a proof to look over. Read the names, numbers and colours, and ask for changes.', p: 'swatches', a: 'Colour swatches fanned out for choosing' },
-  { t: 'We make it', d: 'Once you approve, your job goes to print, stitch, cut or order. Nothing runs before your yes.', p: 'ink', a: 'Orange ink being loaded onto a press by hand' },
-  { t: 'It goes up', d: 'Collect it in Ojodu Berger, have it delivered, or have us come and install it.', p: 'delivery', a: 'A delivery driver sitting in the side door of a loaded van' },
+import { services, byGroup, find } from '../data/services'; import { site } from '../data/site';
+const sw = [['#ff5a26', '#ffffff', 'White on orange'], ['#ffffff', '#0a2bdc', 'Blue on white'], ['#0d1030', '#ffffff', 'White on black'], ['#d9f24b', '#12210a', 'Dark green on lime'], ['#ffb8e0', '#5a0f3c', 'Plum on pink']];
+const deck = [
+  { k: 'billboard', f: '76% 42%', t: 'On the road', d: 'Billboards and large banners, sized so drivers can read them.', h: 'large-format' },
+  { k: 'van', f: '52% 62%', t: 'In the go-slow', d: 'Cars, vans and buses that advertise while they sit in traffic.', h: 'vehicle-branding' },
+  { k: 'poster', f: '62% 46%', t: 'On the street', d: 'Posters, stands and signs where people are already walking.', h: 'signage' },
+  { k: 'tote', f: '45% 66%', t: 'In their hands', d: 'Bags, shirts, caps and gifts that people keep using.', h: 'corporate-souvenirs' },
 ];
-const supply = ['technology', 'furniture', 'appliances', 'installations'].map(find);
+const supply = ['events', 'technology', 'furniture', 'appliances', 'installations'].map(find);
+const steps = [
+  { t: 'Tell us', d: 'Send the job on WhatsApp or use a form here. A photo and a rough size is enough.', p: 'caller', a: 'A woman at a desk talking on the phone and taking notes' },
+  { t: 'See it first', d: 'You get a price and a proof. Check names, numbers and colours, and ask for changes.', p: 'swatches', a: 'Colour swatches fanned out for choosing' },
+  { t: 'We make it', d: 'Printing, stitching, cutting or ordering starts once you say yes.', p: 'press', a: 'A digital press printing colourful sheets' },
+  { t: 'It goes up', d: 'Collect in Ojodu Berger, have it delivered, or let us install it.', p: 'delivery', a: 'A delivery driver sitting in the side door of a loaded van' },
+];
+const say = 'We print, brand and supply businesses from Ojodu Berger, Lagos. One team makes the card in your hand and the sign on your shop, furnishes the office behind it, and plans the party when you open.';
 ---
 <Base title="ISELUXE Emporium | Printing, branding and signage in Ojodu Berger, Lagos" description="Digital printing, signage, vehicle branding, billboards, monogramming and souvenirs, plus gadgets, furniture, installation and events. Get a quote on WhatsApp." class="home">
-  <section class="hero">
-    <h1>Your name belongs up here.</h1>
-    <Scene kind="billboard" fit="cover" focus="50% 34%" eager start="logo">
-      <div class="board-left" aria-hidden="true" style={`width:445px;height:176px;transform:${left}`}><b>Your name<br />belongs up here.</b></div>
-    </Scene>
-    <div class="herobar">
-      <p class="lede">ISELUXE Emporium prints, brands and signs businesses from Ojodu Berger, Lagos. We also supply the gadgets, furniture and events around them.</p>
-      <form class="tryform" data-brand novalidate>
-        <label for="h-name">Type your business name and watch the billboard</label>
-        <div class="tryrow"><input id="h-name" name="brand" maxlength="32" autocomplete="organization" placeholder="Your business name" /><button class="sign yellow" type="submit">Put it up</button>
-          <div class="sws" role="group" aria-label="Billboard colours">{sw.map(([a, b, l]) => <button type="button" data-bg={a} data-fg={b} aria-label={l} aria-pressed="false"><i style={`--a:${a};--b:${b}`}></i></button>)}</div>
-        </div>
+  <section class="hero"><div class="hbox">
+    <div class="kit" data-kit aria-hidden="true"></div>
+    <h1 class="xl">Put your name on everything.</h1>
+    <div class="hfoot">
+      <p>ISELUXE Emporium. Printing, branding, supply and events in Lagos.</p>
+      <form class="namebar tryform" data-brand novalidate>
+        <label for="h-name">Type your business name</label>
+        <div class="tryrow"><input id="h-name" name="brand" maxlength="32" autocomplete="organization" placeholder="Your business name" /><button class="btn" type="submit">Print it</button></div>
+        <div class="sws" role="group" aria-label="Print colours">{sw.map(([a, b, l]) => <button type="button" data-bg={a} data-fg={b} aria-label={l} aria-pressed="false"><i style={`--a:${a};--b:${b}`}></i></button>)}</div>
       </form>
+      <div class="row"><a class="btn white on-dark go" href="/quote/">Get a quote</a></div>
     </div>
-  </section>
-
-  <section class="band work">
-    <header><h2 class="big">If it can carry a name, we can brand it.</h2><p class="lede">One shop for paper, cloth, vinyl, metal and glass, so your colours match from the business card to the billboard.</p></header>
-    <ul class="lines">
-      {byGroup('print').map((s, i) => <li><a href={`/services/${s.slug}/`} class:list={[i === 0 && 'on']}><span>{s.short}</span><small>{s.line}</small><img src={`/img/${s.photo}-480.webp`} alt="" width="84" height="84" loading="lazy" /></a></li>)}
-    </ul>
-    <div class="board" aria-hidden="true">{byGroup('print').map((s) => <figure><Img name={s.photo} alt="" sizes="40vw" /><figcaption>{s.line}</figcaption></figure>)}</div>
-  </section>
-
-  <section class="vanstrip">
-    <Scene kind="van" sizes="(max-width:900px) 100vw, 66vw" />
-    <div><h2 class="mid">Every go-slow is an audience.</h2><p>Put your business on the side of the car, van or bus you already drive. Add a phone number and let the traffic do the rest.</p><div class="row"><a class="sign yellow" href="/try-your-name/?on=van">Try your own colours</a><a class="more" href="/services/vehicle-branding/">Vehicle branding</a></div></div>
-  </section>
-
-  <section class="unroll" aria-label="How an order works"><div class="pin">
-    <div class="head"><h2 class="mid">From WhatsApp message to finished job</h2></div>
-    <div class="stagewrap"><div class="track">{steps.map((s) => <div class="panel"><div><h3>{s.t}</h3><p>{s.d}</p></div><Img name={s.p} alt={s.a} sizes="(max-width:900px) 40vw, 38vw" /></div>)}</div><div class="roller" aria-hidden="true"><div class="rollskin"></div></div></div>
   </div></section>
 
-  <section class="band yellow supply">
-    <header><h2 class="big">We also stock the room behind the sign.</h2><p class="lede">General trading, supply and distribution. Send one list and get one price for phones, furniture, appliances and the people to fit them.</p></header>
-    {supply.map((s, i) => <article class={`s${i + 1}`}><a href={`/services/${s.slug}/`}><div class="paste"><Img name={i === 0 ? s.photo2 : s.photo} alt={i === 0 ? s.alt2 : s.alt} sizes="(max-width:700px) 100vw, 55vw" /></div><h3>{s.short}</h3><p>{s.line}</p></a></article>)}
+  <section class="sec saygrid"><h2 class="sr">What we do</h2><p class="say" data-fill>{say}</p><div class="row"><a class="btn go" href="/services/">See all services</a><a class="more" href="/about/">About ISELUXE</a></div></section>
+
+  <section class="sec near">
+    <header class="head"><h2 class="big" data-split>Print and branding</h2><p class="lede">Paper, cloth, vinyl, metal and glass in one place, so your colours match from the business card to the billboard.</p></header>
+    <ul class="strips">{byGroup('print').map((s, i) => <li class:list={[i === 0 && 'on']}><a href={`/services/${s.slug}/`}><Img name={s.photo} alt="" sizes="(max-width:900px) 76vw, 45vw" /><span class="v" aria-hidden="true">{s.short}</span><span class="o"><b>{s.short}</b>{s.line}</span></a></li>)}</ul>
   </section>
 
-  <section class="full"><Img name="candles" alt="A long reception table in Lagos lit by candles and dressed with flowers" />
-    <div class="card"><h2 class="mid">One team for the hall, the backdrop and the souvenirs.</h2><p>Conferences, launches, weddings and birthdays. Because we print as well as plan, everything your guests see matches.</p><a class="sign yellow" href="/services/events/">Plan an event</a></div>
+  <section class="sec near">
+    <header class="head"><h2 class="big" data-split>See it before you order it</h2>
+      <form class="minitry" data-brand novalidate><label for="m-name">Every picture below carries this name</label><div class="tryrow"><input id="m-name" name="brand" maxlength="32" autocomplete="organization" placeholder="Your business name" /><button class="btn" type="submit">Print it</button></div></form></header>
+    <div class="deck">{deck.map((c, i) => <article class="scard" style={`--n:${i}`}><Scene kind={c.k} fit="cover" focus={c.f} sizes="(max-width:700px) 160vw, 100vw" /><div class="txt"><h3 class="mid">{c.t}</h3><p>{c.d}</p><a class="btn go" href={`/services/${c.h}/`}>{find(c.h).short}</a></div></article>)}</div>
+    <p style="margin-top:28px"><a class="btn ink go" href="/try-your-name/">Try your own logo and colours</a></p>
   </section>
 
-  <section class="band two lean">
-    <div class="stack"><p class="vision">“{site.vision}”</p><p><strong>{site.founder}</strong><br />Founder and MD</p><a class="sign blue" href="/about/">About ISELUXE</a></div>
-    <div class="paste" style="aspect-ratio:4/5"><Img name="market" alt="Yellow danfo buses and umbrellas in a packed Lagos market street" sizes="(max-width:860px) 100vw, 40vw" /></div>
+  <section class="sec near">
+    <header class="head"><h2 class="big" data-split>We supply what’s behind the sign too</h2><p class="lede">General trading, supply and distribution. Send one list and get one price for the goods and the people to fit them.</p></header>
+    <ul class="tiles">{supply.map((s, i) => <li><a href={`/services/${s.slug}/`}><div class="pic" data-in><Img name={s.slug === 'technology' ? s.photo2 : s.photo} alt={s.slug === 'technology' ? s.alt2 : s.alt} sizes={i ? '(max-width:760px) 100vw, 33vw' : '(max-width:760px) 100vw, 66vw'} /></div><h3 class="mid">{s.short}</h3><p>{s.line}</p></a></li>)}</ul>
   </section>
 
-  <section class="band blue two">
-    <div class="stack"><h2 class="big">What are we making for you?</h2><p class="lede">Fill this in and it becomes a WhatsApp message to our team. No account, no email back and forth.</p><p>Need to list many items or book a visit? <a href="/quote/">Use the full quote form</a>.</p></div>
-    <form class="form" id="home" data-wa="Quote request from the website" novalidate>
-      <Field id="hm-service" label="Service" as="select" options={services.map((s) => s.short)} required wide />
-      <Field id="hm-what" label="Tell us about the job" as="textarea" required wide placeholder="What it is, how many, what size and when you need it" />
-      <Who p="hm" /><Send />
-    </form>
+  <section class="panel night">
+    <header class="head"><h2 class="big" data-split>From WhatsApp message to finished job</h2><p class="lede">Nothing is printed or bought before you approve it.</p></header>
+    <ol class="steps" data-line>{steps.map((s, i) => <li class="rise" style={`--i:${i}`}><h3 class="mid">{s.t}</h3><p>{s.d}</p><div class="pic"><Img name={s.p} alt={s.a} sizes="(max-width:900px) 90vw, 24vw" /></div></li>)}</ol>
+  </section>
+
+  <section class="over" style="margin-top:var(--in)"><div class="px"><Img name="market" alt="Yellow danfo buses and umbrellas in a packed Lagos market street" /></div>
+    <div class="txt"><h2 class="mid">{site.vision}</h2><p><strong>{site.founder}</strong><br />Founder and MD</p><a class="btn go" href="/about/">Our story</a></div></section>
+
+  <section class="sec">
+    <header class="head"><h2 class="big" data-split>Tell us what to make</h2><p class="lede">Fill this in and watch the message write itself. It opens in your WhatsApp, ready to send. For long lists or visits, <a href="/quote/">use the full quote form</a>.</p></header>
+    <div class="two lean" style="align-items:center">
+      <form class="form mist" id="home" data-wa="Quote request from the website" novalidate>
+        <Field id="hm-service" label="Service" as="select" options={services.map((s) => s.short)} required wide />
+        <Field id="hm-what" label="Tell us about the job" as="textarea" required wide placeholder="What it is, how many, what size and when you need it" />
+        <Who p="hm" /><Send />
+      </form>
+      <Phone form="home" />
+    </div>
   </section>
 </Base>

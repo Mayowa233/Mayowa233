@@ -3,7 +3,7 @@ type Pt = [number, number];
 export interface Scene { photo?: string; w: number; h: number; art: [number, number]; quad: Pt[]; label: string; pad: number }
 
 export const scenes: Record<string, Scene> = {
-  billboard: { photo: 'billboard', w: 1000, h: 563, art: [480, 222], quad: [[523, 183], [1000, 114], [1000, 340], [523, 376]], label: 'Billboard', pad: 26 },
+  billboard: { photo: 'gantry', w: 1000, h: 563, art: [480, 222], quad: [[523, 183], [1000, 114], [1000, 340], [523, 376]], label: 'Billboard', pad: 26 },
   van: { photo: 'van', w: 1000, h: 563, art: [352, 132], quad: [[284, 238], [636, 238], [636, 370], [284, 370]], label: 'Van', pad: 14 },
   poster: { photo: 'poster', w: 1000, h: 667, art: [235, 360], quad: [[516, 121], [751, 121], [751, 480], [516, 480]], label: 'Street poster', pad: 20 },
   tote: { photo: 'toteman', w: 1000, h: 1778, art: [440, 400], quad: [[130, 960], [612, 962], [580, 1370], [142, 1396]], label: 'Tote bag', pad: 10 },

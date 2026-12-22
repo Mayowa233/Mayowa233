@@ -1,11 +1,11 @@
 ---
-import Base from '../layouts/Base.astro'; import Field from '../components/Field.astro'; import Choice from '../components/Choice.astro'; import Send from '../components/Send.astro'; import { byGroup } from '../data/services';
+import Base from '../layouts/Base.astro'; import Field from '../components/Field.astro'; import Choice from '../components/Choice.astro'; import Send from '../components/Send.astro'; import Phone from '../components/Phone.astro'; import { byGroup } from '../data/services';
 const kinds = [['print', 'Print or branding', 'Print and branding quote'], ['supply', 'Supply a list of items', 'Supply request'], ['visit', 'Installation or repair', 'Installation and maintenance visit'], ['event', 'Plan an event', 'Event brief']];
 ---
 <Base title="Get a quote on WhatsApp | ISELUXE Emporium, Lagos" description="Request a price for printing, branding, supply, installation or events. Your answers become a WhatsApp message to ISELUXE Emporium.">
-  <section class="open blue"><h1 class="big">Get a quote</h1><p class="lede">Answer what you can. The green message shows exactly what we will receive.</p></section>
-  <section class="band qgrid" style="padding-top:clamp(28px,4vw,56px)">
-    <form class="form" id="quote" data-wa="Print and branding quote" novalidate style="padding:0">
+  <section class="open side"><h1 class="xl" data-split>Get a quote</h1><p class="lede">Answer what you can. The phone shows exactly what we will receive.</p></section>
+  <section class="sec near qgrid">
+    <form class="form mist" id="quote" data-wa="Print and branding quote" novalidate>
       <fieldset class="choice wide"><legend>What do you need?</legend><div class="opts">{kinds.map(([v, l, t], i) => <label><input type="radio" name="kind" value={v} data-title={t} checked={i === 0} /><span>{l}</span></label>)}</div></fieldset>
       <div class="group" data-kind="print">
         <Field id="q-service" label="Service" as="select" options={byGroup('print').map((s) => s.short)} required /><Field id="q-qty" label="Quantity" type="number" min="1" mode="numeric" required />
@@ -40,7 +40,7 @@ const kinds = [['print', 'Print or branding', 'Print and branding quote'], ['sup
       <div class="group"><Field id="q-name" label="Your name" required auto="name" /><Field id="q-phone" label="Phone number" type="tel" required auto="tel" mode="tel" placeholder="0803 123 4567" /><Field id="q-biz" label="Business name" auto="organization" /><Field id="q-mail" label="Email" type="email" auto="email" mode="email" /></div>
       <Send />
     </form>
-    <aside class="phone"><h2>Your message to ISELUXE</h2><div class="bubble" data-preview="quote"></div></aside>
+    <aside><Phone form="quote" /></aside>
   </section>
-  <style>.qgrid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:clamp(28px,5vw,80px);align-items:start}@media(max-width:900px){.qgrid{grid-template-columns:1fr}}</style>
+  <style>.qgrid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:clamp(36px,5vw,80px);align-items:start}aside{position:sticky;top:var(--top)}aside :global(.phone){max-height:calc(100svh - var(--top) - 20px)}@media(max-width:900px){.qgrid{grid-template-columns:minmax(0,1fr)}aside{position:static}}</style>
 </Base>

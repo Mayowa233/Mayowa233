@@ -9,10 +9,9 @@ const s = [
 ] as const;
 ---
 <Base title="How we work | From first message to finished job | ISELUXE Emporium" description="How an ISELUXE order runs: tell us the job, get a price, check the proof, we make it, then collect, deliver or install.">
-  <section class="open yellow"><h1 class="big stretch">No surprises between hello and handover</h1><p class="lede">Peace of mind is in our slogan. This is what it looks like on an ordinary order.</p></section>
+  <section class="open side"><h1 class="xl" data-split>No surprises from hello to handover</h1><p class="lede">Peace of mind is in our slogan. This is what it looks like on an ordinary order.</p></section>
   <ol style="list-style:none">
-    {s.map(([t, d, p, a, l], i) => <li class:list={['svc', i % 2 && 'flip']}><div class="txt"><h2 class="big">{t}</h2><p class="lede">{d}</p><ul class="tell">{l.map((x) => <li>{x}</li>)}</ul></div><div class="paste"><Img name={p} alt={a} sizes="(max-width:860px) 100vw, 47vw" /></div></li>)}
+    {s.map(([t, d, p, a, l]) => <li class="way"><div class="stack"><h2 class="big" data-split>{t}</h2><p class="lede">{d}</p><ul class="tell">{l.map((x) => <li>{x}</li>)}</ul></div><div class="pic r" data-in><Img name={p} alt={a} sizes="(max-width:860px) 100vw, 47vw" /></div></li>)}
   </ol>
-  <section class="band blue stack"><h2 class="big">Ready when you are</h2><div class="row"><a class="sign yellow" href="/quote/">Get a quote</a><a class="sign plain" href="/artwork-guide/">Prepare your artwork</a></div></section>
-  <style>@media(min-width:861px){.flip .paste{order:-1}.flip .txt{padding-left:clamp(24px,4vw,64px);padding-right:var(--gut)}}</style>
+  <section class="panel night stack"><h2 class="big" data-split>Ready when you are</h2><div class="row"><a class="btn white go" href="/quote/">Get a quote</a><a class="btn line" href="/artwork-guide/">Prepare your artwork</a></div></section>
 </Base>
