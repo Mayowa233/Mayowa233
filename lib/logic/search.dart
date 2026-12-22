@@ -123,10 +123,17 @@ List<Product> _hits(String q) {
   }).toList();
 }
 
-final _vocabulary = <String>{
+final _words = <String>{
   ...searchWords,
   for (final p in products.values)
     ...'${p.name} ${p.keywords}'.toLowerCase().split(RegExp(r'[\s,]+')).where((w) => w.length > 3),
+};
+
+/// One "sneaker" as well as "sneakers", so either can be misspelt.
+final _vocabulary = <String>{
+  ..._words,
+  for (final w in _words)
+    if (w.length > 4 && w.endsWith('s')) w.substring(0, w.length - 1),
 };
 
 class Found {

@@ -55,6 +55,15 @@ android {
     }
 }
 
+// Plugins bring x86 libraries even when Flutter itself is only built for ARM. With those alone,
+// the app would install on an x86 device and then fail to open.
+val platforms = project.findProperty("target-platform")?.toString()
+if (platforms != null && "android-x64" !in platforms) {
+    androidComponents {
+        onVariants { it.packaging.jniLibs.excludes.add("lib/x86*/**") }
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

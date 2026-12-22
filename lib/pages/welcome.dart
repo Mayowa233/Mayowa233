@@ -264,11 +264,11 @@ class WelcomeScene extends StatelessWidget {
         Positioned(
           left: (i.x + i.w * .08) * scale,
           top: (i.base - 8) * scale,
-          child: Opacity(
-            opacity: p.shade.clamp(0, 1),
-            child: Transform.scale(
-              scaleX: _mix(.5, 1, p.shade),
-              child: CustomPaint(size: Size(i.w * .84, 9) * scale, painter: const _Shade()),
+          child: Transform.scale(
+            scaleX: _mix(.5, 1, p.shade),
+            child: CustomPaint(
+              size: Size(i.w * .84, 9) * scale,
+              painter: _Shade(p.shade.clamp(0, 1)),
             ),
           ),
         ),
@@ -298,16 +298,20 @@ class WelcomeScene extends StatelessWidget {
 }
 
 class _Shade extends CustomPainter {
-  const _Shade();
+  const _Shade(this.strength);
+
+  /// Fades the paint itself. Android can't fade a blurred shape from outside.
+  final double strength;
+
   @override
   void paint(Canvas canvas, Size size) => canvas.drawOval(
         Offset.zero & size,
         Paint()
-          ..color = const Color(0x6B181428)
+          ..color = const Color(0xFF181428).withValues(alpha: .42 * strength)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
       );
   @override
-  bool shouldRepaint(_Shade o) => false;
+  bool shouldRepaint(_Shade o) => o.strength != strength;
 }
 
 /// The two arches: x, width, thickness, top, bottom and the gap between them.

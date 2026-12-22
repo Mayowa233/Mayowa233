@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:malete_marketplace/data/catalog.dart';
 import 'package:malete_marketplace/data/models.dart';
+import 'package:malete_marketplace/logic/search.dart';
 import 'package:malete_marketplace/logic/store.dart';
 import 'package:malete_marketplace/pages/welcome.dart';
 import 'package:malete_marketplace/widgets/doors.dart';
@@ -176,6 +177,13 @@ void main() {
       s.dispose();
     });
   }
+
+  test('small spelling mistakes still find things', () {
+    for (final typed in ['sneker', 'snekers', 'runing', 'bakpack', 'hedphones']) {
+      expect(search(typed).items, isNotEmpty, reason: typed);
+    }
+    expect(search('drone').items, isEmpty);
+  });
 
   test('every picture named in the catalogue is in the app', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
