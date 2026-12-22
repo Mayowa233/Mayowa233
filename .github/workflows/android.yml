@@ -1,0 +1,108 @@
+name: Android app
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.50.4
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+
+      - name: Use the private signing key, if there is one
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "::notice::No SIGNING_KEY secret, so this build has a throwaway signature."
+            exit 0
+          fi
+          # The secret is "password:key", with the key in base64.
+          printf '%s' "${SIGNING_KEY#*:}" | tr -d '[:space:]' | base64 -d > android/release.jks
+          password="${SIGNING_KEY%%:*}"
+          echo "::add-mask::$password"
+          printf 'storeFile=release.jks\nalias=malete\npassword=%s\n' "$password" > android/key.properties
+
+      # Real phones only. Leaving out emulators makes the download smaller.
+      - name: Build the APK
+        run: >
+          flutter build apk --release
+          --target-platform android-arm,android-arm64
+          --build-number ${{ github.run_number }}
+
+      - name: Check the APK
+        run: |
+          mv build/app/outputs/flutter-apk/app-release.apk malete-marketplace.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --verbose malete-marketplace.apk
+          "$tools/aapt2" dump badging malete-marketplace.apk | grep -E "^(package|application-label:|minSdk|targetSdk|uses-permission|native-code)"
+          ls -lh malete-marketplace.apk
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: malete-marketplace
+          path: malete-marketplace.apk
+          if-no-files-found: error
+
+  release:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - id: branch
+        run: |
+          main=$(gh api "repos/$GH_REPO" --jq .default_branch)
+          if [ "$GITHUB_REF" = "refs/heads/$main" ]; then echo "publish=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/download-artifact@v8
+        if: steps.branch.outputs.publish
+        with:
+          name: malete-marketplace
+      - name: Put the APK on the Releases page
+        if: steps.branch.outputs.publish
+        run: |
+          gh release create "build-$GITHUB_RUN_NUMBER" malete-marketplace.apk \
+            --target "$GITHUB_SHA" --latest \
+            --title "Malete Marketplace 1.0 (build $GITHUB_RUN_NUMBER)" \
+            --notes "Download **malete-marketplace.apk** below on your Android phone and open it to install."

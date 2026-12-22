@@ -1,0 +1,217 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:malete_marketplace/logic/account.dart';
+import 'package:malete_marketplace/logic/store.dart';
+import 'package:malete_marketplace/logic/text.dart';
+import 'package:malete_marketplace/main.dart';
+import 'package:malete_marketplace/nav.dart';
+import 'package:malete_marketplace/widgets/common.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+export 'package:flutter_test/flutter_test.dart';
+export 'package:malete_marketplace/logic/account.dart';
+export 'package:malete_marketplace/logic/cart.dart';
+export 'package:malete_marketplace/logic/chats.dart';
+export 'package:malete_marketplace/logic/orders.dart';
+
+final morning = DateTime(2026, 12, 20, 9, 41);
+const phone = '08030000000', password = 'rice beans';
+
+/// Uses the app the way a buyer does: reads what is on screen, taps and types.
+class Robot {
+  Robot._(this.t, this.store);
+  final WidgetTester t;
+  final Store store;
+  late Nav nav;
+
+  static Future<Robot> start(
+    WidgetTester t, {
+    Size size = const Size(390, 844),
+    DateTime? at,
+    bool motion = false,
+    double textScale = 1,
+    bool welcomed = true,
+    bool member = false,
+    SharedPreferences? prefs,
+  }) async {
+    t.view
+      ..devicePixelRatio = 1
+      ..physicalSize = size
+      ..padding = const FakeViewPadding(top: 24, bottom: 16)
+      ..viewPadding = const FakeViewPadding(top: 24, bottom: 16);
+    t.platformDispatcher
+      ..textScaleFactorTestValue = textScale
+      ..accessibilityFeaturesTestValue = FakeAccessibilityFeatures(disableAnimations: !motion);
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearAllTestValues);
+    final store = Store(startAt: at ?? morning, prefs: prefs);
+    if (welcomed) store.welcomed = true;
+    final r = Robot._(t, store);
+    if (member) r.logIn();
+    await t.pumpWidget(MaleteApp(store: store));
+    r.nav = t.state<MaleteAppState>(find.byType(MaleteApp)).nav;
+    addTearDown(() async {
+      await t.pumpWidget(const SizedBox());
+      store.dispose();
+    });
+    await r.settle();
+    return r;
+  }
+
+  /// The sample account from the design.
+  void logIn() => store.enter(sampleUser(phone, passwordHash: hashPassword(password)));
+
+  Future<void> settle([int ms = 60]) async {
+    await t.pump(Duration(milliseconds: ms));
+    await t.pump();
+    await t.pump();
+  }
+
+  String get page => nav.top.name;
+  List<String> get pages => [for (final e in nav.stack) e.name];
+  bool get sheetOpen => nav.root.currentState!.canPop();
+
+  /// The sheet if one is open, otherwise the page on top.
+  Finder get _top => sheetOpen
+      ? find.byWidgetPredicate((w) => w is BottomSheet || w.runtimeType.toString() == '_Viewer')
+      : find.byKey(nav.top.key);
+
+  Finder within(Finder f) => find.descendant(of: _top, matching: f);
+
+  /// Everything written on screen, with ordinary spaces.
+  String get text {
+    final b = StringBuffer();
+    for (final w in within(find.byType(RichText)).evaluate()) {
+      b.writeln((w.widget as RichText).text.toPlainText(includePlaceholders: false));
+    }
+    return b.toString().replaceAll(nb, ' ');
+  }
+
+  String? get toast => nav.toastNow.value?.text;
+
+  static String _textIn(Element e) {
+    final b = StringBuffer();
+    void visit(Element x) {
+      final w = x.widget;
+      if (w is RichText) b.write('${w.text.toPlainText(includePlaceholders: false)} ');
+      x.visitChildren(visit);
+    }
+
+    visit(e);
+    return b.toString().replaceAll(nb, ' ').trim();
+  }
+
+  /// What a button says, or is read out as.
+  static String wordsOn(Element e) => (e.widget as Tap).label ?? _textIn(e);
+
+  /// Buttons whose label or text is [label], or contains it.
+  Finder button(String label, {bool any = false}) {
+    bool named(Element e, bool Function(String) ok) {
+      final w = e.widget;
+      return w is Tap && (w.label != null && ok(w.label!) || ok(_textIn(e)));
+    }
+
+    Finder where(bool Function(String) ok) => find.descendant(
+          of: any ? find.byType(MaterialApp) : _top,
+          matching: find.byElementPredicate((e) => named(e, ok)),
+        );
+    final exact = where((s) => s == label);
+    return exact.evaluate().isNotEmpty ? exact : where((s) => s.contains(label));
+  }
+
+  bool shows(String label) => button(label).evaluate().isNotEmpty;
+  bool enabled(String label) => (button(label).evaluate().first.widget as Tap).onTap != null;
+
+  Future<void> tap(String label, {int at = 0, bool last = false}) async {
+    final f = button(label);
+    expect(f, findsWidgets, reason: 'No “$label” on $page:\n$text');
+    await press(last ? f.last : f.at(at));
+  }
+
+  Future<void> press(Finder f) async {
+    await t.ensureVisible(f);
+    await t.pump();
+    await t.tap(f);
+    await settle();
+  }
+
+  /// One of the five tabs at the bottom.
+  Future<void> tab(String label) => press(find.byWidgetPredicate(
+        (w) => w is Tap && w.tab && (w.label ?? '').startsWith(label),
+      ));
+
+  Future<void> tapToast() async {
+    await t.tap(button(nav.toastNow.value!.action!, any: true).last);
+    await settle();
+  }
+
+  Finder field(String k) => within(find.byKey(ValueKey('field-$k')));
+  String value(String k) => t.widget<TextField>(field(k)).controller!.text;
+
+  Future<void> fill(String k, String v) async {
+    await t.ensureVisible(field(k));
+    await t.enterText(field(k), v);
+    await t.pump();
+  }
+
+  Future<void> enter([TextInputAction action = TextInputAction.done]) async {
+    await t.testTextInput.receiveAction(action);
+    await settle();
+  }
+
+  /// The phone's own Back button.
+  Future<void> back() async {
+    await t.binding.handlePopRoute();
+    await settle();
+  }
+
+  Future<void> go(String name, [List<String> args = const []]) async {
+    nav.go(name, args);
+    await settle();
+  }
+
+  Future<void> open(String tab, [String? name, List<String> args = const []]) async {
+    nav.tab(tab);
+    await settle();
+    if (name != null) await go(name, args);
+  }
+
+  /// Types the code and waits for it to be checked.
+  Future<void> code(String v) async {
+    // A digit after a wrong code starts a new one, as on a phone.
+    if (value('code') == v) await fill('code', '$v${v[0]}');
+    await fill('code', v);
+    await settle(950);
+    await settle(700);
+  }
+
+  /// Lets a form finish sending.
+  Future<void> sent() => settle(950);
+
+  void has(Iterable<String> all) {
+    final now = text;
+    for (final s in all) {
+      expect(now, contains(s));
+    }
+  }
+
+  void hasNot(Iterable<String> all) {
+    final now = text;
+    for (final s in all) {
+      expect(now, isNot(contains(s)));
+    }
+  }
+}
+
+/// A test that starts with the app open.
+void buyer(
+  String what,
+  Future<void> Function(Robot r) body, {
+  Size size = const Size(390, 844),
+  DateTime? at,
+  bool member = false,
+  bool motion = false,
+}) =>
+    testWidgets(what, (t) async {
+      await body(await Robot.start(t, size: size, at: at, member: member, motion: motion));
+    });

@@ -1,0 +1,39 @@
+name: malete_marketplace
+description: "Malete Marketplace, a shopping app for buyers and shops around Malete."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  clock: ^1.1.3
+  crypto: ^3.0.8
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  path_parsing: ^1.1.0
+  shared_preferences: ^2.5.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/img/
+    - assets/shadow/
+    - assets/font/OFL.txt
+  fonts:
+    - family: Figtree
+      fonts:
+        - asset: assets/font/figtree.ttf
+    # One glyph each: the naira sign, regular and bold.
+    - family: Naira
+      fonts:
+        - asset: assets/font/naira.ttf
+          weight: 400
+        - asset: assets/font/naira-b.ttf
+          weight: 700
