@@ -189,6 +189,19 @@ test('an order can be cancelled, and an unknown one is explained', async () => {
   await page.goto(`${URL}/nothing-here`); await see('nothing behind this door');
 });
 
+test('the longest shop name fits its sign everywhere, badge included', async () => {
+  await sample('/shop');
+  await page.getByLabel('Shop name').fill('Mama Blessing Fashion MW'); await click('Save changes'); await see('Shop saved');
+  const spill = () => page.evaluate(async () => {
+    await document.fonts.ready; await new Promise((r) => setTimeout(r, 150));
+    return Math.max(...[...document.querySelectorAll('.sign')].filter((b) => b.checkVisibility()).map((b) => { const s = b.getBoundingClientRect(); return Math.max(...[...b.children].flatMap((c) => { const r = c.getBoundingClientRect(); return [s.left - r.left, r.right - s.right]; })); }));
+  });
+  for (const width of [390, 1360]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of ['/today', ...(width > 1100 ? ['/shop', '/verify'] : [])]) { await page.goto(URL + path); await page.locator('.sign').first().waitFor(); const by = await spill(); assert.ok(by < 0, `${path} at ${width} spills by ${by}`); }
+  }
+});
+
 test('opening a conversation straight away marks it read', async () => {
   await sample('/messages/c1');
   await page.waitForFunction(() => document.querySelector('.menu a[href="/messages"] .i b')?.textContent === '1');

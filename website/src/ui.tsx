@@ -29,8 +29,9 @@ export function ShopFront({ name, kind, open, badge }: { name: string; kind: str
       if (!board) return;
       const text = board.firstElementChild as HTMLElement;
       board.style.fontSize = '';
-      const room = board.clientWidth - 24 - (badge ? 30 : 0);
-      if (text.offsetWidth > room) board.style.fontSize = `calc(33 * var(--u) * ${room / text.offsetWidth})`;
+      const size = parseFloat(getComputedStyle(board).fontSize);
+      const room = board.clientWidth - parseFloat(getComputedStyle(board).paddingLeft) * 2 - (badge ? size * 1.1 : 0);
+      if (text.scrollWidth > room) board.style.fontSize = `calc(33 * var(--u) * ${(room / text.scrollWidth) * .97})`;
     };
     fit();
     document.fonts?.ready.then(() => fit());

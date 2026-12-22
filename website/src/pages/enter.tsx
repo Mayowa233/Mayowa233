@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { kinds } from '../art';
 import { go } from '../router';
-import { emptyShop, logIn, openSample, openShop, phoneOk, phoneText, toast } from '../store';
+import { emptyShop, logIn, openSample, openShop, phoneOk, phoneText } from '../store';
 import { Field, Ic, Password, Pick, ShopFront, toFirstError } from '../ui';
 
 const CODE = '482915';
@@ -80,7 +80,6 @@ export function SignUp() {
             if (!check({ shop: f.shop.trim().length < 2 && 'Enter your shop’s name', area: f.area.trim().length < 3 && 'Tell buyers where to find you' })) return;
             openShop({ name: f.name.trim(), phone: phoneText(f.phone) }, { ...emptyShop(), name: f.shop.trim(), kind: f.kind, area: f.area.trim() });
             go('/today', { replace: true });
-            toast(`${f.shop.trim()} is open`);
           }}>
             <h1>Set up your shop</h1>
             <Field label="Shop name" maxLength={24} value={f.shop} onInput={(e) => set('shop')(e.currentTarget.value)} error={bad.shop} hint="This is what buyers see." />
