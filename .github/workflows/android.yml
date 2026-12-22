@@ -2,9 +2,9 @@ name: Android app
 
 on:
   push:
-    paths-ignore: [website/**, README.md]
+    paths-ignore: [website/**, iseluxe/**, README.md]
   pull_request:
-    paths-ignore: [website/**, README.md]
+    paths-ignore: [website/**, iseluxe/**, README.md]
   workflow_dispatch:
 
 permissions:
