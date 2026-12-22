@@ -2,23 +2,17 @@
 import { site, tel, wa } from '../data/site';
 import { byGroup } from '../data/services';
 import WaIcon from './WaIcon.astro';
+const links = [['/', 'Home'], ['/about/', 'About Us'], ['/services/', 'Services'], ['/gallery/', 'Gallery'], ['/faq/', 'FAQ'], ['/quote/', 'Get A Quote'], ['/contact/', 'Contact Us']];
 ---
-<footer>
+<footer><div class="wrap">
   <div class="foot">
-    <div class="foot-lead">
-      <form class="mini" data-wa="Quick question from the website" novalidate>
-        <label for="ft-q">What do you need made?</label>
-        <div><input id="ft-q" name="q" data-label="I need" required placeholder="50 polo shirts with our logo" /><button class="btn green" type="submit"><WaIcon /><span>Ask</span></button></div>
-      </form>
-    </div>
-    <div><h2>Print and branding</h2><ul>{byGroup('print').map((s) => <li><a href={`/services/${s.slug}/`}>{s.short}</a></li>)}</ul></div>
-    <div><h2>Supply and events</h2><ul>{byGroup('supply').map((s) => <li><a href={`/services/${s.slug}/`}>{s.short}</a></li>)}</ul>
-      <h2>Help</h2><ul><li><a href="/artwork-guide/">Artwork guide</a></li><li><a href="/faq/">Questions</a></li><li><a href="/quote/">Get a quote</a></li></ul></div>
-    <address><h2>Reach us</h2><ul>{site.phones.map((p) => <li><a href={tel(p)}>{p}</a></li>)}
-      <li><a class="mail" href={`mailto:${site.email}`}>{site.email.split('@')[0]}<wbr />@{site.email.split('@')[1]}</a></li><li><a href={site.map} target="_blank" rel="noopener">{site.area}</a></li>
-      <li><a href={site.instagram} target="_blank" rel="noopener">{site.handle} on Instagram</a></li></ul></address>
+    <div><img class="flogo" src="/brand/logo-full.webp" width="1089" height="299" alt="ISELUXE, Beyond Branding with Peace Of Mind" loading="lazy" /><p>Printing, branding, general supply, installation and events from {site.area}.</p></div>
+    <div><h2>Quick Links</h2><ul>{links.map(([h, t]) => <li><a href={h}>{t}</a></li>)}</ul></div>
+    <div><h2>Print And Branding</h2><ul>{byGroup('print').map((s) => <li><a href={`/services/${s.slug}/`}>{s.short}</a></li>)}</ul></div>
+    <div><h2>Supply And Events</h2><ul>{byGroup('supply').map((s) => <li><a href={`/services/${s.slug}/`}>{s.short}</a></li>)}</ul></div>
+    <address><h2>Contact</h2><ul>{site.phones.map((p) => <li><a href={tel(p)}>{p}</a></li>)}
+      <li><a href={`mailto:${site.email}`}>{site.email.split('@')[0]}<wbr />@{site.email.split('@')[1]}</a></li><li><a href={site.instagram} target="_blank" rel="noopener">{site.handle}</a></li></ul></address>
   </div>
-  <svg class="giant" viewBox="0 0 1000 184" aria-hidden="true"><text x="-17" y="180" textLength="1034" lengthAdjust="spacingAndGlyphs">ISELUXE</text></svg>
-  <p class="legal"><span>© {new Date().getFullYear()} {site.legal}. RC {site.rc}. {site.slogan}.</span><span><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></span></p>
-</footer>
+  <p class="legal"><span>© {new Date().getFullYear()} {site.legal}. RC {site.rc}</span><span><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></span></p>
+</div></footer>
 <a class="fab" href={wa('Hello ISELUXE, I would like to ask about ')} target="_blank" rel="noopener" aria-label="Chat with ISELUXE on WhatsApp"><WaIcon /></a>

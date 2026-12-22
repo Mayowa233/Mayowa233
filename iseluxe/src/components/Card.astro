@@ -1,0 +1,10 @@
+---
+import Img from './Img.astro';
+import type { Service } from '../data/services';
+interface Props { s: Service; level?: 'h2' | 'h3' }
+const { s, level: H = 'h3' } = Astro.props;
+---
+<a class="card" href={`/services/${s.slug}/`}>
+  <span class="ph"><Img name={s.photo} alt="" sizes="(max-width:640px) 100vw, (max-width:1000px) 50vw, 380px" /></span>
+  <span class="tx"><H>{s.short}</H><span>{s.line}</span></span>
+</a>

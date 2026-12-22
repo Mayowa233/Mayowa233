@@ -1,15 +1,13 @@
 ---
-import Base from '../layouts/Base.astro'; import Img from '../components/Img.astro'; import { site } from '../data/site'; import { markPath } from '../data/mark';
-const facts = [['Registered name', site.legal], ['Company type', 'Private limited company'], ['RC number', site.rc], ['Founder and MD', site.founder], ['Based in', site.area], ['We serve', 'Nigeria and beyond']];
-const val = [['Innovation', 'New materials and methods, used when they make the job better.'], ['Quality assurance', 'We check the work before you have to.'], ['Strategic partnerships', 'The right people for each trade, managed by one team.'], ['Precision', 'Straight lines, true colours, correct spelling.'], ['Lasting value', 'Work that still looks right long after it goes up.']];
+import Base from '../layouts/Base.astro'; import Img from '../components/Img.astro'; import { site } from '../data/site';
+const facts = [['Registered Name', site.legal], ['RC Number', site.rc], ['Company Type', 'Private limited company'], ['Founder And MD', site.founder], ['Location', site.area]];
 ---
 <Base title="About ISELUXE Emporium Limited | Vision, mission and founder" description="ISELUXE Emporium Limited is a Lagos print, branding, supply and events company founded by Gideon Onoseta Iyasele. Read our vision and mission.">
-  <section class="open side"><h1 class="big" data-split>A Lagos company that prints your name and supplies what stands behind it</h1><p class="lede">{site.slogan}. {site.legal}, Ojodu Berger.</p></section>
-  <div class="wideimg px"><Img name="sunset" alt="A crowded Lagos roadside with buses, umbrellas and stalls under a yellow sky" eager /></div>
-  <section class="sec saygrid"><h2 class="sm soft">Our vision</h2><p class="say" data-fill>{site.vision}</p></section>
-  <section class="sec near two" style="align-items:center"><div class="spin3d" data-kit="mark" aria-hidden="true"><svg viewBox="0 0 216 216"><path d={markPath} /></svg></div><div class="stack"><h2 class="big" data-split>Our mission</h2><p class="lede">{site.mission}</p></div></section>
-  <section class="panel blue two"><div class="stack"><h2 class="big" data-split>Led by {site.founder}</h2><p class="lede">ISELUXE works in two industries under one roof. The first is print and branding. The second is general trading: supply and distribution, installation, maintenance and events.</p><p>For you, that means one contact from the first business card to the opening-day party.</p><a class="btn white go" href="/services/">See both sides</a></div>
+  <section class="hero wrap split">
+    <div><h1>About ISELUXE Emporium</h1><p class="lead">We are a private limited company in {site.area}, working in print and branding and in general trading.</p><p>On the print side, we handle printing, signage, vehicle branding, garments and souvenirs. On the trading side, we supply technology, appliances and furniture, carry out installation and maintenance, and plan events.</p></div>
+    <div class="ph"><Img name="film" alt="Two people carrying a sheet of vehicle film in a workshop" eager sizes="(max-width:1000px) 100vw, 600px" /></div>
+  </section>
+  <section class="sec grey"><div class="wrap pair"><div><h2>Our Vision</h2><p>{site.vision}</p></div><div><h2>Our Mission</h2><p>{site.mission}</p></div></div></section>
+  <section class="sec wrap split start"><div><h2>Company Details</h2><p>{site.legal} was founded by {site.founder}, who leads the company as Managing Director.</p><a class="btn" href="/contact/">Contact Us</a></div>
     <dl class="facts">{facts.map(([a, b]) => <div><dt>{a}</dt><dd>{b}</dd></div>)}</dl></section>
-  <section class="sec"><h2 class="big" data-split style="margin-bottom:clamp(30px,4vw,64px)">What we hold ourselves to</h2><dl class="vals">{val.map(([a, b]) => <div><dt>{a}</dt><dd>{b}</dd></div>)}</dl></section>
-  <section class="sec near"><div class="box mist"><h2 class="big">Come and see us, or send a message</h2><div class="row"><a class="btn go" href="/contact/">Contact us</a><a class="btn line" href="/quote/">Get a quote</a></div></div></section>
 </Base>

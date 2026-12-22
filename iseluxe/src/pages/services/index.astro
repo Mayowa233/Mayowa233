@@ -1,9 +1,9 @@
 ---
-import Base from '../../layouts/Base.astro'; import Img from '../../components/Img.astro'; import { byGroup } from '../../data/services';
-const groups = [['print', 'Print and branding', ''], ['supply', 'Supply, installation and events', 'yellow']] as const;
-const order = (g: 'print' | 'supply') => (g === 'supply' ? [...byGroup(g)].reverse() : byGroup(g)); // events first, in the wide tile
+import Base from '../../layouts/Base.astro'; import Card from '../../components/Card.astro'; import { byGroup } from '../../data/services';
 ---
-<Base title="Services | ISELUXE Emporium, Lagos" description="All ISELUXE services: printing, branding, signage, vehicle branding, billboards, monogramming, garment printing, souvenirs, gadgets, appliances, furniture, maintenance and events.">
-  <section class="open side"><h1 class="xl" data-split>Two sides of one business</h1><div class="stack"><p class="lede">One side prints and brands. The other supplies, installs and plans. Use either, or hand us the whole job.</p><div class="row"><a class="btn go" href="#print">Print and branding</a><a class="btn line" href="#supply">Supply and events</a></div></div></section>
-  {groups.map(([g, t]) => <section class="sec near" id={g}><h2 class="big" data-split style="margin-bottom:clamp(30px,4vw,60px)">{t}</h2><ul class={g === 'supply' ? 'tiles' : 'cards four'}>{order(g).map((s) => <li><a href={`/services/${s.slug}/`}><div class="pic" data-in><Img name={s.photo} alt={s.alt} sizes={g === 'supply' ? '(max-width:760px) 100vw, 60vw' : '(max-width:560px) 100vw, (max-width:1100px) 50vw, 25vw'} /></div><h3 class="mid">{s.short}</h3><p>{s.line}</p></a></li>)}</ul></section>)}
+<Base title="Services | Printing, branding, supply and events | ISELUXE Emporium" description="All ISELUXE services: digital printing, branding, signage, vehicle branding, banners, monogramming, garments, souvenirs, technology, appliances, furniture, installation and events.">
+  <section class="page wrap"><h1>Our Services</h1><p class="lead">Choose a service to see what it covers and ask for a price.</p></section>
+  <section class="wrap under"><h2>Print And Branding</h2><div class="cards four">{byGroup('print').map((s) => <Card s={s} />)}</div></section>
+  <section class="sec grey"><div class="wrap"><h2>Supply And Events</h2><div class="cards">{byGroup('supply').map((s) => <Card s={s} />)}
+    <div class="else"><h3>Need Something Else?</h3><p>Send us the name, a picture or a link, and we will check if we can supply it.</p><a class="btn line" href="/quote/?type=supply">Send A Request</a></div></div></div></section>
 </Base>

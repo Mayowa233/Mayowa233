@@ -1,14 +1,13 @@
 ---
-import WaIcon from './WaIcon.astro';
 interface Props { label?: string }
-const { label = 'Send on WhatsApp' } = Astro.props;
+const { label = 'Send On WhatsApp' } = Astro.props;
 ---
 <div class="send wide">
-  <button class="btn green" type="submit"><WaIcon />{label}</button>
-  <p>WhatsApp opens with your message already typed. Nothing goes out until you press send there.</p>
+  <button class="btn" type="submit">{label}</button>
+  <p>WhatsApp opens with your message typed out. Press send there to reach us.</p>
 </div>
 <div class="sent wide" hidden tabindex="-1" role="status">
-  <strong>Your message is ready in WhatsApp.</strong>
-  <p>Press send there to reach us. If WhatsApp did not open:</p>
-  <div class="row"><a class="btn green" data-again href="#" target="_blank" rel="noopener">Open WhatsApp again</a><button class="btn line" type="button" data-copy>Copy the message</button></div>
+  <strong>Your message is ready in WhatsApp</strong>
+  <p>If WhatsApp did not open, use one of these.</p>
+  <div class="row"><a class="btn" data-again href="#" target="_blank" rel="noopener">Open WhatsApp Again</a><button class="btn line" type="button" data-copy>Copy the message</button></div>
 </div>

@@ -1,5 +1,4 @@
 // Every form on the site becomes a typed-out WhatsApp message.
-import { get } from './brand';
 const NUMBER = document.body.dataset.waNumber!;
 type Ctl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
@@ -10,7 +9,7 @@ function day(v: string) {
 }
 function today() { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-'); }
 
-export function compose(form: HTMLFormElement) {
+function compose(form: HTMLFormElement) {
   const lines: string[] = [`*${form.dataset.wa}*`, ''];
   const seen = new Set<Element>();
   form.querySelectorAll<HTMLElement>('[data-label],[data-group],[data-items]').forEach((el) => {
@@ -30,13 +29,6 @@ export function compose(form: HTMLFormElement) {
     const c = el as Ctl; const v = c.value.trim(); if (!v) return;
     lines.push(`*${{ 'Your name': 'Name', 'Phone number': 'Phone' }[el.dataset.label!] || el.dataset.label}:* ${c.type === 'date' ? day(v) : v}`);
   });
-  if (form.dataset.withBrand !== undefined) {
-    const b = get(); const picked = document.querySelector<HTMLElement>('[data-on][aria-selected=true]');
-    if (picked) lines.push(`*Shown on:* ${picked.textContent!.trim()}`);
-    lines.push(b.logo ? '*Artwork:* my own logo (I will attach it here)' : `*Name on it:* ${b.name || 'Not typed yet'}`);
-    if (b.sub) lines.push(`*Second line:* ${b.sub}`);
-    if (!b.logo) lines.push(`*Colours:* ${b.fg} lettering on ${b.bg}`);
-  }
   return lines.join('\n').trim();
 }
 const link = (text: string) => `https://wa.me/${NUMBER}?text=${encodeURIComponent(text)}`;
@@ -78,19 +70,13 @@ function check(form: HTMLFormElement) {
 
 document.querySelectorAll<HTMLFormElement>('form[data-wa]').forEach((form) => {
   form.querySelectorAll<HTMLInputElement>('[data-date]').forEach((d) => (d.min = today()));
-  const bubble = document.querySelector<HTMLElement>(`[data-preview="${form.id}"]`);
-  const draw = () => {
-    if (!bubble) return; // WhatsApp shows *text* in bold, so the preview does too.
-    bubble.replaceChildren(...compose(form).split(/(\*[^*\n]+\*)/).map((t) => { if (!/^\*[^*]+\*$/.test(t)) return t; const b = document.createElement('b'); b.textContent = t.slice(1, -1); return b; }));
-  };
   form.addEventListener('input', (e) => {
-    draw(); const t = e.target as Ctl;
+    const t = e.target as Ctl;
     if (t.getAttribute('aria-invalid')) {
       const g = t.closest<HTMLElement>('[data-required]');
       g ? mark(g, g.querySelector('input')!, '', t.name) : mark(t.closest('.field') || form, t, problem(t), t.id);
     }
   });
-  form.addEventListener('change', draw); document.addEventListener('brand', draw); form.addEventListener('redraw', draw); draw();
 
   form.addEventListener('submit', (e) => {
     e.preventDefault(); if (!check(form)) return;
@@ -115,7 +101,6 @@ if (q) {
     const k = kinds.find((r) => r.checked)!;
     q.dataset.wa = k.dataset.title!;
     q.querySelectorAll<HTMLElement>('[data-kind]').forEach((s) => (s.hidden = s.dataset.kind !== k.value));
-    q.dispatchEvent(new Event('redraw'));
   };
   const p = new URLSearchParams(location.search);
   const want = kinds.find((r) => r.value === p.get('type')); if (want) want.checked = true;
@@ -126,7 +111,7 @@ if (q) {
 
 // Supply lists: add and remove rows.
 document.querySelectorAll<HTMLElement>('[data-items]').forEach((list) => {
-  const form = list.closest('form')!, add = list.querySelector<HTMLButtonElement>('[data-add]')!, rows = list.querySelector<HTMLElement>('.rows')!;
+  const add = list.querySelector<HTMLButtonElement>('[data-add]')!, rows = list.querySelector<HTMLElement>('.rows')!;
   let n = 1;
   const tidy = () => rows.querySelectorAll<HTMLButtonElement>('[data-del]').forEach((b) => (b.hidden = rows.children.length === 1));
   add.addEventListener('click', () => {
@@ -137,7 +122,7 @@ document.querySelectorAll<HTMLElement>('[data-items]').forEach((list) => {
   });
   rows.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('[data-del]'); if (!b) return;
-    b.closest('.item')!.remove(); rows.querySelector('input')!.required = true; tidy(); add.focus(); form.dispatchEvent(new Event('redraw'));
+    b.closest('.item')!.remove(); rows.querySelector('input')!.required = true; tidy(); add.focus();
   });
   tidy();
 });

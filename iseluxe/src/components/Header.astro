@@ -1,25 +1,24 @@
 ---
 import { byGroup } from '../data/services';
-import { wa } from '../data/site';
-import WaIcon from './WaIcon.astro';
 const path = Astro.url.pathname;
-const on = (p: string) => (path.startsWith(p) ? 'page' : undefined);
-const links = [['/try-your-name/', 'Try your name'], ['/gallery/', 'Gallery'], ['/how-we-work/', 'How we work'], ['/about/', 'About'], ['/contact/', 'Contact']];
+const on = (p: string) => ((p === '/' ? path === '/' : path.startsWith(p)) ? 'page' : undefined);
+const after = [['/gallery/', 'Gallery'], ['/faq/', 'FAQ'], ['/contact/', 'Contact Us']];
 ---
-<header class="top"><div class="bar">
+<header class="top"><div class="wrap bar">
   <a class="logo" href="/" aria-label="ISELUXE Emporium, home"><img src="/brand/logo-word.webp" width="1065" height="232" alt="ISELUXE" /></a>
   <button class="burger" type="button" aria-expanded="false" aria-controls="nav"><span class="b1"></span><span class="b2"></span><span class="sr">Menu</span></button>
   <nav id="nav" aria-label="Main">
+    <a href="/" aria-current={on('/')}>Home</a>
+    <a href="/about/" aria-current={on('/about/')}>About Us</a>
     <div class="has-sub">
       <a href="/services/" aria-current={on('/services/')}>Services</a>
       <button class="subbtn" type="button" aria-expanded="false" aria-controls="sub"><span class="sr">Show all services</span><svg viewBox="0 0 12 8" width="11" height="7" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
       <div class="sub" id="sub">
-        <div><p>Print and branding</p>{byGroup('print').map((s) => <a href={`/services/${s.slug}/`} aria-current={on(`/services/${s.slug}/`)}>{s.short}</a>)}</div>
-        <div><p>Supply and events</p>{byGroup('supply').map((s) => <a href={`/services/${s.slug}/`} aria-current={on(`/services/${s.slug}/`)}>{s.short}</a>)}</div>
+        <div><p>Print And Branding</p>{byGroup('print').map((s) => <a href={`/services/${s.slug}/`} aria-current={on(`/services/${s.slug}/`)}>{s.short}</a>)}</div>
+        <div><p>Supply And Events</p>{byGroup('supply').map((s) => <a href={`/services/${s.slug}/`} aria-current={on(`/services/${s.slug}/`)}>{s.short}</a>)}</div>
       </div>
     </div>
-    {links.map(([h, t]) => <a href={h} aria-current={on(h)}>{t}</a>)}
-    <a class="btn quote" href="/quote/">Get a quote</a>
-    <a class="menuwa" href={wa('Hello ISELUXE, I would like to ask about ')} target="_blank" rel="noopener"><WaIcon /> Chat on WhatsApp</a>
+    {after.map(([h, t]) => <a href={h} aria-current={on(h)}>{t}</a>)}
+    <a class="btn quote" href="/quote/">Get A Quote</a>
   </nav>
 </div></header>
