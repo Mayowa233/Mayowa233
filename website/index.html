@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sell on Malete Marketplace</title>
+<meta name="description" content="Open a shop on Malete Marketplace. Add your items, pack orders and talk to buyers around Malete from your phone.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#22202b">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/src/base.css">
+<link rel="stylesheet" href="/src/home.css">
+</head>
+<body>
+<p class="preview"><span>This is a preview. Nothing you type is sent to us.</span></p>
+
+<header class="top">
+  <a class="brand" href="/"><img src="/logo.svg" alt="" width="40" height="40">Malete Marketplace</a>
+  <nav aria-label="Main">
+    <a class="hide" href="#checks">How it works</a>
+    <a class="hide" href="#badge">Verified shops</a>
+    <a href="/login">Log in</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <form class="pitch" action="/signup">
+      <h1>Open your shop in Malete</h1>
+      <p class="lead">Put your items in the Malete Marketplace app. Buyers around you order, and you pack.</p>
+      <label for="shop-name">What is your shop called?</label>
+      <input class="input" id="shop-name" name="shop" maxlength="24" autocomplete="organization" placeholder="Your shop name">
+      <fieldset>
+        <legend>What do you sell?</legend>
+        <div class="kinds" id="kinds">
+          <label class="pill"><input type="radio" name="kind" value="Shoes" checked>Shoes</label>
+          <label class="pill"><input type="radio" name="kind" value="Clothes">Clothes</label>
+          <label class="pill"><input type="radio" name="kind" value="Bags">Bags</label>
+          <label class="pill"><input type="radio" name="kind" value="Gadgets">Gadgets</label>
+          <label class="pill"><input type="radio" name="kind" value="Drinks">Drinks</label>
+          <label class="pill"><input type="radio" name="kind" value="Home">Home</label>
+          <label class="pill"><input type="radio" name="kind" value="Accessories">Accessories</label>
+        </div>
+      </fieldset>
+      <button class="btn">Open my shop</button>
+    </form>
+    <div class="street" aria-hidden="true">
+      <i class="far" style="left:3%;--h:190px"></i><i class="far" style="left:14%;--h:250px"></i><i class="far" style="left:27%;--h:205px"></i><i class="far" style="left:41%;--h:260px"></i>
+      <div class="shop" id="shop">
+        <div class="arch window"><img class="good w1" alt="" src="/img/runner.webp"><img class="good w2" alt="" src="/img/navy.webp"><i class="shelf"></i></div>
+        <div class="arch front"><img class="good d" alt="" src="/img/slip-y3.webp"><div class="leaf"></div></div>
+        <div class="sign"><span id="sign">Your shop</span></div>
+      </div>
+      <div class="ride" id="ride"></div>
+    </div>
+    <div class="road" aria-hidden="true"></div>
+  </section>
+
+  <section class="checks" id="checks">
+    <div class="wide">
+      <h2>We check every item before it goes on sale</h2>
+      <ol class="doors">
+        <li>
+          <div class="case"><div class="arch-in add"><img src="/img/slip-y3.webp" alt="" loading="lazy"></div></div>
+          <h3>You add it</h3>
+          <p>Take a few photos, set your price and say how many you have.</p>
+        </li>
+        <li>
+          <div class="case"><div class="arch-in shut"><span>Being checked</span></div></div>
+          <h3>We check it</h3>
+          <p>We look at the photos, price and description. If something needs fixing, we say what, and you send it again.</p>
+        </li>
+        <li>
+          <div class="case"><div class="arch-in live"><img src="/img/slip-y3.webp" alt="" loading="lazy"><span>₦9,500</span></div></div>
+          <h3>It goes live</h3>
+          <p>Buyers can find it in the app and order straight away.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="run">
+    <div class="wide">
+      <figure><img src="/shots/today.webp" alt="The seller’s Today page on a phone, with orders waiting to be packed" width="390" height="800" loading="lazy"></figure>
+      <div>
+        <h2>Run it from the phone in your pocket</h2>
+        <dl>
+          <dt>See what needs doing</dt>
+          <dd>Orders to pack, buyers waiting for an answer and items to fix, in one list each morning.</dd>
+          <dt>Hand over without mix-ups</dt>
+          <dd>A rider collects from you, or the buyer comes with a 4-digit code. Type it in and the order is done.</dd>
+          <dt>Sell only what you have</dt>
+          <dd>Change your stock in a tap. When a size runs out, buyers can’t order it.</dd>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="badge" id="badge">
+    <div class="wide">
+      <div>
+        <h2>Get verified, and buyers know you’re real</h2>
+        <p>You can sell without the badge. When you want it, ask for it from your shop page, and we’ll come and see you.</p>
+        <div class="name"><span>Your shop</span><svg viewBox="0 0 24 24" aria-label="Verified"><path id="badge-shape" fill="#8073bc"/><path d="M8 12.200l2.700 2.700L16 9.500" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      </div>
+      <ol class="steps">
+        <li><b>Send your details</b>Photos of your shop, an ID, and your business papers if you have them.</li>
+        <li><b>We read them</b>If a photo isn’t clear, we ask for another.</li>
+        <li><b>Someone visits</b>You choose the day. They come to your shop and check it matches.</li>
+        <li><b>Your badge appears</b>It shows beside your shop’s name everywhere in the app.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="asks">
+    <div class="wide">
+      <h2>Before you open</h2>
+      <div>
+        <details><summary>What do I need to start?</summary><p>Your name, a phone number, and where buyers can find your shop. You can add items as soon as your account is made.</p></details>
+        <details><summary>Who brings the order to the buyer?</summary><p>The buyer chooses when they pay. Either a rider collects it from you, or they come to your shop with a code.</p></details>
+        <details><summary>Can buyers pay into my own account?</summary><p>No. Buyers pay in the app, or when they get the item. Account numbers sent in messages are hidden, which protects you both.</p></details>
+        <details><summary>Can I change an item after it’s live?</summary><p>Yes. New prices and stock show straight away. New photos, names and descriptions are checked first.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="close">
+    <div class="wide"><h2>There’s a door here with your name on it</h2><a class="btn" href="/signup">Open my shop</a></div>
+    <div class="road" aria-hidden="true"></div>
+  </section>
+</main>
+
+<footer class="wide foot">
+  <span class="brand"><img src="/logo.svg" alt="" width="32" height="32">Malete Marketplace</span>
+  <nav aria-label="Footer"><a href="/signup">Open a shop</a><a href="/login">Log in</a></nav>
+</footer>
+<script type="module" src="/src/home.ts"></script>
+</body>
+</html>

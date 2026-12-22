@@ -53,6 +53,20 @@ flutter test
 | `lib/nav.dart`, `lib/shell.dart` | Moving between screens |
 | `test` | Tests that use the app the way a buyer does |
 
+## The seller website
+
+`website/` is where sellers open a shop and look after it: orders, items, messages, sales and the
+verified badge. It is the front end only. Everything is kept in the visitor's own browser
+(`website/src/store.ts`), and "Try things out" does what a buyer or the Malete team would.
+
+```sh
+cd website
+npm install
+npm run dev
+npm run build   # makes website/dist, which goes in public_html
+npm test        # needs Playwright, and a build
+```
+
 ## Credits
 
 Product photos come from the Material Components web codelabs (MIT), Saleor (BSD-3-Clause) and
