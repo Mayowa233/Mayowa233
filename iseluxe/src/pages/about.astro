@@ -1,0 +1,15 @@
+---
+import Base from '../layouts/Base.astro'; import Img from '../components/Img.astro'; import { site } from '../data/site';
+const facts = [['Registered name', site.legal], ['Company type', 'Private limited company'], ['RC number', site.rc], ['Founder and MD', site.founder], ['Based in', site.area], ['We serve', 'Nigeria and beyond']];
+const val = [['Innovation', 'New materials and methods, used when they make the job better.'], ['Quality assurance', 'We check the work before you have to.'], ['Strategic partnerships', 'The right people for each trade, managed by one team.'], ['Precision', 'Straight lines, true colours, correct spelling.'], ['Lasting value', 'Work that still looks right long after it goes up.']];
+---
+<Base title="About ISELUXE Emporium Limited | Vision, mission and founder" description="ISELUXE Emporium Limited is a Lagos print, branding, supply and events company founded by Gideon Onoseta Iyasele. Read our vision and mission.">
+  <section class="open"><img src="/brand/logo-full.webp" width="1089" height="299" alt="ISELUXE, Beyond Branding with Peace of Mind" style="width:min(640px,100%);margin-left:-8px" /><h1 class="mid" style="max-width:24em">A Lagos company that prints your name, and supplies what stands behind it.</h1></section>
+  <div class="paste" style="height:min(70vh,640px)"><Img name="computervillage" alt="A busy Lagos market street lined with shop signs and umbrellas" eager /></div>
+  <section class="band two lean"><div class="stack"><h2 class="mid">Our vision</h2><p class="vision">{site.vision}</p></div><div class="stack"><h2 class="mid">Our mission</h2><p class="lede">{site.mission}</p></div></section>
+  <section class="band blue two"><div class="stack"><h2 class="big">Led by {site.founder}</h2><p class="lede">ISELUXE works in two industries under one roof. The first is print and branding. The second is general trading: supply and distribution, installation, maintenance and events.</p><p>For you, that means one contact from the first business card to the opening-day party.</p><a class="sign yellow" href="/services/">See both sides</a></div>
+    <dl class="facts">{facts.map(([a, b]) => <div><dt>{a}</dt><dd>{b}</dd></div>)}</dl></section>
+  <section class="band"><h2 class="mid" style="margin-bottom:clamp(26px,3.5vw,48px)">What we hold ourselves to</h2><dl class="vals">{val.map(([a, b]) => <div><dt>{a}</dt><dd>{b}</dd></div>)}</dl></section>
+  <section class="band yellow stack"><h2 class="big">Come and see us, or send a message</h2><div class="row"><a class="sign navy" href="/contact/">Contact us</a><a class="sign plain" href="/quote/">Get a quote</a></div></section>
+  <style>.vals div{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px 40px;align-items:baseline;padding:16px 0;border-top:1px solid var(--line)}.vals dt{font-weight:820;font-stretch:70%;font-size:clamp(2rem,4.6vw,4rem);line-height:1.02;transition:font-stretch .4s var(--ease)}.vals div:hover dt{font-stretch:94%}@media(max-width:640px){.vals div{grid-template-columns:1fr}}</style>
+</Base>

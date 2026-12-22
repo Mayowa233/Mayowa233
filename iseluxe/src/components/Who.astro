@@ -1,0 +1,7 @@
+---
+import Field from './Field.astro';
+interface Props { p: string }
+const { p } = Astro.props;
+---
+<Field id={`${p}-name`} name="name" label="Your name" required auto="name" />
+<Field id={`${p}-phone`} name="phone" label="Phone number" type="tel" required auto="tel" mode="tel" placeholder="0803 123 4567" />

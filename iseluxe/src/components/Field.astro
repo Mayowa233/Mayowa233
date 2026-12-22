@@ -1,0 +1,16 @@
+---
+interface Props {
+  id: string; label: string; name?: string; type?: string; as?: 'input' | 'textarea' | 'select';
+  options?: string[]; required?: boolean; hint?: string; placeholder?: string; auto?: string; mode?: string; wide?: boolean; value?: string; min?: string; skip?: boolean;
+}
+const { id, label, type = 'text', as = 'input', options = [], required, hint, placeholder, auto, mode, wide, value, min, skip } = Astro.props;
+const name = Astro.props.name ?? id;
+const common = { id, name, required, placeholder, 'data-label': skip ? undefined : label, 'aria-describedby': hint ? `${id}-h` : undefined };
+---
+<div class:list={['field', wide && 'wide']}>
+  <label for={id}>{label}{!required && <span class="opt"> optional</span>}</label>
+  {as === 'textarea' ? <textarea {...common} rows="4">{value}</textarea>
+    : as === 'select' ? <select {...common}>{!value && <option value="">Choose one</option>}{options.map((o) => <option selected={o === value}>{o}</option>)}</select>
+    : <input {...common} type={type} autocomplete={auto} inputmode={mode as any} value={value} min={min} data-date={type === 'date' ? '' : undefined} />}
+  {hint && <small id={`${id}-h`}>{hint}</small>}
+</div>

@@ -1,0 +1,25 @@
+---
+import { byGroup } from '../data/services';
+import { wa } from '../data/site';
+import WaIcon from './WaIcon.astro';
+const path = Astro.url.pathname;
+const on = (p: string) => (path.startsWith(p) ? 'page' : undefined);
+const links = [['/try-your-name/', 'Try your name'], ['/gallery/', 'Gallery'], ['/how-we-work/', 'How we work'], ['/about/', 'About'], ['/contact/', 'Contact']];
+---
+<header class="top">
+  <a class="logo" href="/" aria-label="ISELUXE Emporium, home"><img src="/brand/logo-word.webp" width="1065" height="232" alt="ISELUXE" /></a>
+  <button class="burger" type="button" aria-expanded="false" aria-controls="nav"><span class="b1"></span><span class="b2"></span><span class="sr">Menu</span></button>
+  <nav id="nav" aria-label="Main">
+    <div class="has-sub">
+      <a href="/services/" aria-current={on('/services/')}>Services</a>
+      <button class="subbtn" type="button" aria-expanded="false" aria-controls="sub"><span class="sr">Show all services</span><svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+      <div class="sub" id="sub">
+        <div><p>Print and branding</p>{byGroup('print').map((s) => <a href={`/services/${s.slug}/`} aria-current={on(`/services/${s.slug}/`)}>{s.short}</a>)}</div>
+        <div><p>Supply and events</p>{byGroup('supply').map((s) => <a href={`/services/${s.slug}/`} aria-current={on(`/services/${s.slug}/`)}>{s.short}</a>)}</div>
+      </div>
+    </div>
+    {links.map(([h, t]) => <a href={h} aria-current={on(h)}>{t}</a>)}
+    <a class="sign blue quote" href="/quote/">Get a quote</a>
+    <a class="menuwa" href={wa('Hello ISELUXE, I would like to ask about ')} target="_blank" rel="noopener"><WaIcon /> Chat on WhatsApp</a>
+  </nav>
+</header>

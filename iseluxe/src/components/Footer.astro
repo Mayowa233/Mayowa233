@@ -1,0 +1,26 @@
+---
+import { site, tel, wa } from '../data/site';
+import { byGroup } from '../data/services';
+import Danfo from './Danfo.astro';
+import WaIcon from './WaIcon.astro';
+---
+<div class="road" aria-hidden="true"><Danfo /></div>
+<footer>
+  <div class="foot">
+    <div class="foot-lead">
+      <img class="plate" src="/brand/logo-full.webp" width="1089" height="299" alt="ISELUXE, Beyond Branding with Peace of Mind" loading="lazy" />
+      <form class="mini" data-wa="Quick question from the website" novalidate>
+        <label for="ft-q">What do you need?</label>
+        <div><input id="ft-q" name="q" data-label="I need" required placeholder="50 polo shirts with our logo" /><button type="submit"><WaIcon /><span>Ask us</span></button></div>
+      </form>
+    </div>
+    <div><h2>Print and branding</h2><ul>{byGroup('print').map((s) => <li><a href={`/services/${s.slug}/`}>{s.short}</a></li>)}</ul></div>
+    <div><h2>Supply and events</h2><ul>{byGroup('supply').map((s) => <li><a href={`/services/${s.slug}/`}>{s.short}</a></li>)}</ul>
+      <h2>Help</h2><ul><li><a href="/artwork-guide/">Artwork guide</a></li><li><a href="/faq/">Questions</a></li><li><a href="/quote/">Get a quote</a></li></ul></div>
+    <address><h2>Reach us</h2><ul>{site.phones.map((p) => <li><a href={tel(p)}>{p}</a></li>)}
+      <li><a class="mail" href={`mailto:${site.email}`}>{site.email.split('@')[0]}<wbr />@{site.email.split('@')[1]}</a></li><li><a href={site.map} target="_blank" rel="noopener">{site.area}</a></li>
+      <li><a href={site.instagram} target="_blank" rel="noopener">{site.handle} on Instagram</a></li></ul></address>
+  </div>
+  <p class="legal"><span>© {new Date().getFullYear()} {site.legal}. RC {site.rc}.</span><span><a href="/privacy/">Privacy</a> <a href="/terms/">Terms</a></span></p>
+</footer>
+<a class="fab" href={wa('Hello ISELUXE, I would like to ask about ')} target="_blank" rel="noopener" aria-label="Chat with ISELUXE on WhatsApp"><WaIcon /></a>

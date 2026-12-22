@@ -1,0 +1,22 @@
+---
+import Base from '../layouts/Base.astro'; import Img from '../components/Img.astro'; import WaIcon from '../components/WaIcon.astro'; import { gallery } from '../data/gallery'; import { find } from '../data/services'; import { wa } from '../data/site';
+const cats = ['All', ...new Set(gallery.map((g) => g.cat))];
+---
+<Base title="Gallery | Print, signs, vehicles, garments and events | ISELUXE Emporium" description="Pictures of the kinds of work ISELUXE takes on: print, signage, vehicle branding, garments, supply and events.">
+  <section class="open"><h1 class="big stretch">The kind of work we take on</h1><p class="lede">These are reference photos of each type of job, not our finished projects. To see recent ISELUXE work, <a href={wa('Hello ISELUXE, please send me photos of your recent work. I am interested in ')} target="_blank" rel="noopener">ask us on WhatsApp</a>.</p>
+    <div class="filters" role="group" aria-label="Filter pictures">{cats.map((c) => <button type="button" data-cat={c} aria-pressed={c === 'All' ? 'true' : 'false'}>{c}</button>)}</div></section>
+  <section style="padding:0 var(--gut) clamp(60px,8vw,120px)"><h2 class="sr">Pictures</h2><div class="wallg">{gallery.map((g) => <button type="button" data-cat={g.cat} data-full={`/img/${g.photo}-1600.webp`} data-cap={g.cap} data-href={`/services/${g.href}/`} data-svc={find(g.href).short}><Img name={g.photo} alt={g.cap} sizes="(max-width:420px) 100vw, (max-width:900px) 50vw, 33vw" /><span>{g.cap}</span></button>)}</div></section>
+  <dialog class="light" aria-label="Picture"><img alt="" /><div class="bar"><p></p><div class="row"><button class="sign plain" data-go="-1" type="button">Previous</button><button class="sign plain" data-go="1" type="button">Next</button><a class="sign yellow" href="/services/">Service</a><button class="sign plain" data-x type="button">Close</button></div></div></dialog>
+  <script>
+    const items = [...document.querySelectorAll<HTMLButtonElement>('.wallg button')], filters = [...document.querySelectorAll<HTMLButtonElement>('.filters button')];
+    const box = document.querySelector<HTMLDialogElement>('dialog.light')!, img = box.querySelector('img')!, cap = box.querySelector('p')!, a = box.querySelector('a')!;
+    let at = 0;
+    const seen = () => items.filter((i) => !i.hidden);
+    const show = (i: number) => { const l = seen(); at = (i + l.length) % l.length; const d = l[at].dataset; img.src = d.full!; img.alt = cap.textContent = d.cap!; a.href = d.href!; a.textContent = d.svc!; };
+    filters.forEach((f) => f.addEventListener('click', () => { filters.forEach((x) => x.setAttribute('aria-pressed', String(x === f))); items.forEach((i) => (i.hidden = f.dataset.cat !== 'All' && i.dataset.cat !== f.dataset.cat)); }));
+    items.forEach((i) => i.addEventListener('click', () => { show(seen().indexOf(i)); box.showModal(); }));
+    box.addEventListener('click', (e) => { const t = e.target as HTMLElement; if (t.dataset.go) show(at + +t.dataset.go); else if (t.dataset.x !== undefined || t === img) box.close(); });
+    box.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') show(at + 1); if (e.key === 'ArrowLeft') show(at - 1); });
+    box.addEventListener('close', () => seen()[at]?.focus());
+  </script>
+</Base>

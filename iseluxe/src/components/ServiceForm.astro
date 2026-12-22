@@ -1,0 +1,31 @@
+---
+// Short form on each service page, shaped to the kind of work.
+import Field from './Field.astro'; import Choice from './Choice.astro'; import Who from './Who.astro'; import Send from './Send.astro';
+import type { Service } from '../data/services';
+interface Props { s: Service }
+const { s } = Astro.props;
+---
+<form class="form" id="svc" data-wa={`${s.short}: request from the website`} novalidate>
+  {s.kind === 'print' && <>
+    <Field id="v-what" label="What do you need?" as="textarea" required wide placeholder={`For example: ${s.covers[0].toLowerCase()}, and what should be on it`} />
+    <Field id="v-qty" label="Quantity" type="number" min="1" mode="numeric" required /><Field id="v-size" label="Size" placeholder="Width × height, or S/M/L counts" />
+    <Choice id="v-art" label="Artwork" options={['Ready to print', 'I have a logo only', 'I need a design']} />
+  </>}
+  {s.kind === 'supply' && <>
+    <Field id="v-what" label="What should we supply?" as="textarea" required wide placeholder="Brand, model or a description, one item per line" />
+    <Field id="v-qty" label="Quantity" type="number" min="1" mode="numeric" /><Field id="v-area" label="Delivery area" placeholder="Ikeja, Lagos" />
+  </>}
+  {s.kind === 'visit' && <>
+    <Choice id="v-job" label="Job" options={['New installation', 'Repair', 'Routine maintenance']} required />
+    <Field id="v-what" label="What is it, and what is happening?" as="textarea" required wide />
+    <Field id="v-area" label="Address or area" required auto="street-address" /><Field id="v-date" label="Day that suits you" type="date" />
+  </>}
+  {s.kind === 'event' && <>
+    <Choice id="v-type" label="Type of event" options={['Corporate', 'Social']} required />
+    <Field id="v-occ" label="Occasion" required placeholder="Product launch, wedding, seminar" /><Field id="v-date" label="Date" type="date" />
+    <Field id="v-guests" label="Number of guests" type="number" min="1" mode="numeric" /><Field id="v-area" label="Venue or area" />
+    <Field id="v-what" label="What should we handle?" as="textarea" wide />
+  </>}
+  <Who p="v" />
+  <Send />
+</form>

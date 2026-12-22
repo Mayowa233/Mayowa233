@@ -1,0 +1,22 @@
+{
+  "name": "iseluxe-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "images": "node scripts/images.mjs",
+    "test": "node tests/site.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource/abril-fatface": "^5.3.1",
+    "@fontsource/kaushan-script": "^5.3.1",
+    "astro": "^7.5.3"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "sharp": "^0.35.6"
+  }
+}

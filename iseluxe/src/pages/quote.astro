@@ -1,0 +1,46 @@
+---
+import Base from '../layouts/Base.astro'; import Field from '../components/Field.astro'; import Choice from '../components/Choice.astro'; import Send from '../components/Send.astro'; import { byGroup } from '../data/services';
+const kinds = [['print', 'Print or branding', 'Print and branding quote'], ['supply', 'Supply a list of items', 'Supply request'], ['visit', 'Installation or repair', 'Installation and maintenance visit'], ['event', 'Plan an event', 'Event brief']];
+---
+<Base title="Get a quote on WhatsApp | ISELUXE Emporium, Lagos" description="Request a price for printing, branding, supply, installation or events. Your answers become a WhatsApp message to ISELUXE Emporium.">
+  <section class="open blue"><h1 class="big">Get a quote</h1><p class="lede">Answer what you can. The green message shows exactly what we will receive.</p></section>
+  <section class="band qgrid" style="padding-top:clamp(28px,4vw,56px)">
+    <form class="form" id="quote" data-wa="Print and branding quote" novalidate style="padding:0">
+      <fieldset class="choice wide"><legend>What do you need?</legend><div class="opts">{kinds.map(([v, l, t], i) => <label><input type="radio" name="kind" value={v} data-title={t} checked={i === 0} /><span>{l}</span></label>)}</div></fieldset>
+      <div class="group" data-kind="print">
+        <Field id="q-service" label="Service" as="select" options={byGroup('print').map((s) => s.short)} required /><Field id="q-qty" label="Quantity" type="number" min="1" mode="numeric" required />
+        <Field id="q-what" label="Describe the job" as="textarea" required wide placeholder="What it is, what should be on it, colours, material" />
+        <Field id="q-size" label="Size" placeholder="3 ft × 6 ft, A5, or M 20 / L 35" /><Field id="q-when" label="Needed by" type="date" />
+        <Choice id="q-art" label="Artwork" options={['Ready to print', 'I have a logo only', 'I need a design']} required />
+        <Choice id="q-get" label="How you will get it" options={['Collect in Ojodu Berger', 'Deliver to me', 'Install it for me']} />
+        <Field id="q-area" label="Delivery or installation area" wide placeholder="Magodo, Lagos" />
+      </div>
+      <div class="group" data-kind="supply" hidden>
+        <fieldset class="wide" data-items><legend>Your list</legend><div class="rows"><div class="item">
+          <div class="field"><label for="it-a1">Item</label><input id="it-a1" required placeholder="Office chair" /></div><div class="field"><label for="it-b1">Qty</label><input id="it-b1" type="number" min="1" inputmode="numeric" placeholder="1" /></div><div class="field"><label for="it-c1">Brand or details</label><input id="it-c1" placeholder="Black, mesh back" /></div><button type="button" data-del aria-label="Remove this item">×</button>
+        </div></div><button class="link" type="button" data-add>Add another item</button></fieldset>
+        <Choice id="q-for" label="Buying for" options={['Home', 'Office', 'School', 'To resell', 'An event']} />
+        <Field id="q-deliver" label="Delivery area" required placeholder="Ikeja, Lagos" /><Field id="q-swhen" label="Needed by" type="date" />
+        <Choice id="q-fit" label="Extras" multi options={['Install it for me', 'Assemble it', 'Suggest alternatives']} />
+      </div>
+      <div class="group" data-kind="visit" hidden>
+        <Choice id="q-job" label="Job" options={['New installation', 'Repair', 'Routine maintenance', 'Removal']} required />
+        <Field id="q-item" label="What is it?" required placeholder="Shop sign, split AC, generator" /><Field id="q-vqty" label="How many?" type="number" min="1" mode="numeric" />
+        <Field id="q-issue" label="What is happening?" as="textarea" wide placeholder="The fault, or where it should be fitted" />
+        <Field id="q-addr" label="Address" required auto="street-address" wide /><Field id="q-day" label="Day that suits you" type="date" /><Field id="q-time" label="Best time" as="select" options={['Morning', 'Afternoon', 'Evening', 'Any time']} value="Any time" />
+      </div>
+      <div class="group" data-kind="event" hidden>
+        <Choice id="q-etype" label="Type of event" options={['Corporate', 'Social']} required />
+        <Field id="q-occ" label="Occasion" required placeholder="Annual dinner, wedding, launch" /><Field id="q-edate" label="Date" type="date" required />
+        <Field id="q-guests" label="Number of guests" type="number" min="1" mode="numeric" required /><Field id="q-venue" label="Venue or area" />
+        <Choice id="q-help" label="What should we handle?" multi options={['Full planning', 'Backdrop and branding', 'Printed programmes', 'Souvenirs', 'Furniture and set-up', 'Sound and screens']} />
+        <Field id="q-ebudget" label="Budget range" placeholder="Helps us suggest what fits" /><Field id="q-ecol" label="Colours or theme" />
+        <Field id="q-enote" label="Anything else?" as="textarea" wide />
+      </div>
+      <div class="group"><Field id="q-name" label="Your name" required auto="name" /><Field id="q-phone" label="Phone number" type="tel" required auto="tel" mode="tel" placeholder="0803 123 4567" /><Field id="q-biz" label="Business name" auto="organization" /><Field id="q-mail" label="Email" type="email" auto="email" mode="email" /></div>
+      <Send />
+    </form>
+    <aside class="phone"><h2>Your message to ISELUXE</h2><div class="bubble" data-preview="quote"></div></aside>
+  </section>
+  <style>.qgrid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:clamp(28px,5vw,80px);align-items:start}@media(max-width:900px){.qgrid{grid-template-columns:1fr}}</style>
+</Base>

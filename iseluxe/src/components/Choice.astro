@@ -1,0 +1,10 @@
+---
+interface Props { id: string; label: string; options: string[]; multi?: boolean; required?: boolean; value?: string }
+const { id, label, options, multi, required, value } = Astro.props;
+---
+<fieldset class="choice wide" data-group={label} data-required={required ? '' : undefined}>
+  <legend>{label}{!required && <span class="opt"> optional</span>}</legend>
+  <div class="opts">
+    {options.map((o, i) => <label><input type={multi ? 'checkbox' : 'radio'} name={id} id={`${id}-${i}`} value={o} checked={o === value} /><span>{o}</span></label>)}
+  </div>
+</fieldset>

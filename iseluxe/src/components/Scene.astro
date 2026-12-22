@@ -1,0 +1,20 @@
+---
+// A photo (or drawn wall) whose blank surface shows the visitor's business name.
+import Img from './Img.astro';
+import { scenes, matrix } from '../data/scenes';
+interface Props { kind: string; fit?: 'width' | 'cover'; focus?: string; eager?: boolean; sizes?: string; start?: 'logo' | 'name'; class?: string }
+const { kind, fit = 'width', focus = '50% 50%', eager, sizes, start = 'name', class: cls } = Astro.props;
+const s = scenes[kind];
+---
+<div class:list={['scene', `scene-${kind}`, cls]} data-scene={kind} data-fit={fit} data-focus={focus} data-w={s.w} data-h={s.h}
+  style={fit === 'width' ? `aspect-ratio:${s.w}/${s.h}` : undefined}>
+  <div class="stage" style={`width:${s.w}px;height:${s.h}px`}>
+    {s.photo ? <Img name={s.photo} alt="" sizes={sizes} eager={eager} /> : <div class="wall"><i class="shutter"></i><i class="fascia"></i></div>}
+    <slot />
+    <div class="quad" data-quad style={`width:${s.art[0]}px;height:${s.art[1]}px;transform:${matrix(s.art[0], s.art[1], s.quad)}`}>
+      {start === 'logo'
+        ? <div class="art art-logo"><img src="/brand/logo-full.webp" alt="" width="1089" height="299" /></div>
+        : <div class="art" style={`padding:${s.pad}px`}><div class="fitbox"><b class="nm">Your name</b></div></div>}
+    </div>
+  </div>
+</div>

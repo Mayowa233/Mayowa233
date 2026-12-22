@@ -67,6 +67,10 @@ npm run build   # makes website/dist, which goes in public_html
 npm test        # needs Playwright, and a build
 ```
 
+## The ISELUXE website
+
+`iseluxe/` is a separate client website for ISELUXE Emporium Limited. See its own README.
+
 ## Credits
 
 Product photos come from the Material Components web codelabs (MIT), Saleor (BSD-3-Clause) and

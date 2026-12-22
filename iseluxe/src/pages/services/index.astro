@@ -1,0 +1,8 @@
+---
+import Base from '../../layouts/Base.astro'; import Img from '../../components/Img.astro'; import { byGroup } from '../../data/services';
+const groups = [['print', 'Print and branding', ''], ['supply', 'Supply, installation and events', 'yellow']] as const;
+---
+<Base title="Services | ISELUXE Emporium, Lagos" description="All ISELUXE services: printing, branding, signage, vehicle branding, billboards, monogramming, garment printing, souvenirs, gadgets, appliances, furniture, maintenance and events.">
+  <section class="open blue"><h1 class="big stretch">Two sides of one business</h1><p class="lede">One side prints and brands. The other supplies, installs and plans. Use either, or hand us the whole job.</p><div class="row"><a class="sign yellow" href="#print">Print and branding</a><a class="sign plain" href="#supply">Supply and events</a></div></section>
+  {groups.map(([g, t, c]) => <section class:list={['band', c]} id={g}><h2 class="big" style="margin-bottom:clamp(32px,5vw,64px)">{t}</h2><ul class="list2">{byGroup(g).map((s) => <li><a href={`/services/${s.slug}/`}><div class="paste"><Img name={s.photo} alt={s.alt} sizes="(max-width:640px) 100vw, 45vw" /></div><h3>{s.name}</h3><p>{s.line}</p></a></li>)}</ul></section>)}
+</Base>

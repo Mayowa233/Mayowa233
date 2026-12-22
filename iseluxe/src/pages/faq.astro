@@ -1,0 +1,23 @@
+---
+import Base from '../layouts/Base.astro'; import WaIcon from '../components/WaIcon.astro'; import { site, wa } from '../data/site';
+const faq: [string, string][] = [
+  ['How much does it cost?', 'It depends on size, material, quantity and finishing, so we price each job. Send us those details on WhatsApp and we will come back with a figure. Larger quantities usually cost less per piece.'],
+  ['How long will my order take?', 'That depends on the job and how soon you approve the proof. Give us your deadline in the first message and we will tell you if it is realistic before you commit.'],
+  ['Is there a minimum order?', 'It varies by method. Screen printing makes sense for larger runs, while DTF, heat transfer and digital printing can work for small ones. Ask us about your quantity.'],
+  ['I do not have a logo or a design. Can you help?', 'Yes. Choose “I need a design” on the quote form and tell us what your business does, the colours you like and any wording you want.'],
+  ['Will I see it before you print?', 'Yes. For printed and branded work we show you a proof to approve. Please check names, numbers and spelling carefully, because we print what you approve.'],
+  ['Can I bring my own shirts or items for branding?', 'Often, yes. Tell us the fabric and quantity first, since not every method works on every material. Bring one or two spares in case of damage.'],
+  ['Do you install signs and banners?', 'Yes. Send the address, a photo of the spot and rough measurements so we can plan for height and access.'],
+  ['Can you supply products I do not see on the site?', 'Probably. General trading and supply is half of what we do. Send the name, a picture or a link, and we will check.'],
+  ['Do you deliver outside Lagos?', 'Tell us the city and the size of the order and we will quote delivery with the job.'],
+  ['How do I pay?', 'Payment details come with your quote. Before you transfer, call one of the numbers on this site to confirm the account name and number.'],
+  ['What happens when I press “Send on WhatsApp”?', 'WhatsApp opens with your message already typed out. Read it, attach any photos, and press send. This website does not store what you typed.'],
+];
+const ld = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) };
+---
+<Base title="Questions about orders, prices and delivery | ISELUXE Emporium" description="Answers about prices, turnaround, minimum orders, proofs, installation, delivery and payment at ISELUXE Emporium, Lagos.">
+  <script type="application/ld+json" set:html={JSON.stringify(ld)} />
+  <section class="open yellow"><h1 class="big stretch">Good questions to ask first</h1></section>
+  <section class="band two lean"><div class="faq">{faq.map(([q, a], i) => <details open={i === 0}><summary>{q}</summary><p>{a}</p></details>)}</div>
+    <form class="form navy" id="ask" data-wa="Question from the website" novalidate style="position:sticky;top:calc(var(--top) + 20px);background:#eceff8"><h2 class="mid wide" style="font-size:1.6rem">Ask yours</h2><div class="field wide"><label for="fq-q">Your question</label><textarea id="fq-q" rows="4" required data-label="Question"></textarea></div><div class="field wide"><label for="fq-n">Your name</label><input id="fq-n" required data-label="Name" autocomplete="name" /></div><div class="wide"><button class="sign green" type="submit"><WaIcon />Send on WhatsApp</button></div></form></section>
+</Base>
