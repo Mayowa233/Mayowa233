@@ -106,3 +106,5 @@ details p { max-width: 60ch; padding-bottom: 20px; color: var(--mute); }
   .run figure { margin-top: 0; height: 480px; }
 }
 @media (max-width: 480px) { .brand { font-size: 16.500px; } .top nav { gap: 14px; } .pitch .btn { width: 100%; } }
+.plain { padding: clamp(30px, 6vw, 80px) 0; } .plain > * { max-width: 68ch; } .plain h1 { font-size: clamp(34px, 4.500vw, 58px); font-weight: 800; letter-spacing: -.04em; } .plain .lead { margin-top: 14px; font-size: 19px; color: var(--soft); } .plain h2 { margin: 44px 0 12px; font-size: 27px; } .plain li { margin-bottom: 12px; } .plain p + p { margin-top: 14px; }
+@media (max-width: 480px) { .foot nav { flex-wrap: wrap; gap: 4px 24px; } }

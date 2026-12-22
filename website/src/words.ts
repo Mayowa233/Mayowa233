@@ -1,0 +1,47 @@
+/** Words, numbers and short messages that every page uses. */
+import { useEffect, useState } from 'preact/hooks';
+
+export const digits = (t: string) => { const d = t.replace(/\D/g, ''); return d.startsWith('234') && d.length === 13 ? `0${d.slice(3)}` : d; };
+export const phoneText = (t: string) => { const d = digits(t).slice(0, 11); return [d.slice(0, 4), d.slice(4, 7), d.slice(7)].filter(Boolean).join(' '); };
+export const phoneOk = (t: string) => /^0[789]\d{9}$/.test(digits(t));
+export const emailOk = (t: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(t.trim());
+export const naira = (n: number) => `₦${n.toLocaleString('en-NG')}`;
+export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const first = (name: string) => name.trim().split(/\s+/)[0] ?? '';
+export const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+/** The small copy of a photo, for lists. */
+export const small = (url: string) => url.replace(/^(\/media\/[a-f0-9]+)\.jpg$/, '$1-s.jpg');
+const DAY = 864e5;
+export function when(at: number): string {
+  const d = new Date(at), now = new Date(), mins = Math.round((now.getTime() - at) / 6e4);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins} min ago`;
+  const time = d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(/^0/, '12');
+  if (d.toDateString() === now.toDateString()) return `Today, ${time}`;
+  if (d.toDateString() === new Date(now.getTime() - DAY).toDateString()) return `Yesterday, ${time}`;
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+}
+
+export interface Toast { text: string; undo?: () => void }
+export let toastNow: Toast | null = null;
+const listeners = new Set<() => void>();
+export const redraw = () => listeners.forEach((l) => l());
+let timer = 0;
+export function toast(text: string, undo?: () => void) {
+  toastNow = { text, undo };
+  clearTimeout(timer);
+  timer = setTimeout(hideToast, undo ? 6000 : Math.max(3500, text.length * 70)) as unknown as number;
+  redraw();
+}
+export function hideToast() { toastNow = null; redraw(); }
+
+/** Draws again whenever something shared changes. */
+export function useShared() {
+  const [, again] = useState({});
+  useEffect(() => {
+    const l = () => again({});
+    listeners.add(l);
+    l(); // A page inside may have changed something before this started listening.
+    return () => void listeners.delete(l);
+  }, []);
+}

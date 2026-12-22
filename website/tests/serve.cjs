@@ -1,0 +1,53 @@
+/** Starts the website with an empty database. Needs PHP 8.2+ and a MySQL or MariaDB with a "malete" user (see README). */
+const { spawn, execFileSync } = require('node:child_process');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const zlib = require('node:zlib');
+
+exports.serve = async (root, port) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'malete-')), name = `malete_test_${port}`, site = `http://localhost:${port}`;
+  const env = { ...process.env, MALETE_CONFIG: path.join(__dirname, 'php/config.php'), MALETE_DIR: dir, MALETE_DB: name, MALETE_SITE: site, PHP_CLI_SERVER_WORKERS: '6' };
+  execFileSync('php', ['-r', `$d=new PDO('mysql:host=127.0.0.1;port='.(getenv('MALETE_DB_PORT')?:3307),'malete','malete');$d->exec('DROP DATABASE IF EXISTS ${name}');$d->exec('CREATE DATABASE ${name}');`]);
+  const php = spawn('php', ['-S', `localhost:${port}`, '-t', root, '-d', 'upload_max_filesize=64M', '-d', 'post_max_size=64M', path.join(__dirname, 'php/router.php')], { env, stdio: 'ignore', detached: true });
+  for (let i = 0; i < 50; i += 1) { try { await fetch(`${site}/api/me`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+  const mail = () => { try { return fs.readFileSync(path.join(dir, 'mail.txt'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)); } catch { return []; } };
+  const sql = (q) => execFileSync('php', ['-r', `$d=new PDO('mysql:host=127.0.0.1;dbname=${name};port='.(getenv('MALETE_DB_PORT')?:3307),'malete','malete');echo json_encode($d->query($argv[1])->fetchAll(PDO::FETCH_ASSOC));`, q]).toString();
+  /** Emails are sent just after the answer, so wait for one. */
+  const mailTo = async (to, has = '', after = 0) => { for (let i = 0; i < 60; i += 1) { const m = mail().slice(after).filter((x) => x.to === to && (x.subject + x.words).includes(has)).at(-1); if (m) return m; await new Promise((r) => setTimeout(r, 50)); } throw new Error(`No email to ${to} with "${has}"`); };
+  return { site, dir, mail, mailTo, sql: (q) => { const t = sql(q); return t ? JSON.parse(t) : []; }, stop: () => { try { process.kill(-php.pid); } catch { /* Gone already. */ } fs.rmSync(dir, { recursive: true, force: true }); } };
+};
+
+/** Someone using the website without a browser. */
+exports.person = (site) => {
+  let cookie = '';
+  const call = async (method, at, body, headers = {}) => {
+    const r = await fetch(`${site}/${at}`, { method, body, headers: { ...(cookie && { cookie }), ...(method === 'POST' && { 'X-Malete': '1' }), ...headers } });
+    for (const c of r.headers.getSetCookie()) { const v = c.split(';')[0]; if (v.startsWith('malete=')) cookie = v; }
+    return r;
+  };
+  const json = async (r) => ({ status: r.status, ...(await r.json()) });
+  const me = {
+    call, get cookie() { return cookie; },
+    get: async (at) => json(await call('GET', `api/${at}`)),
+    post: async (at, body = {}) => json(await call('POST', `api/${at}`, JSON.stringify(body), { 'Content-Type': 'application/json' })),
+    photo: async (kind = 'photo', bytes = exports.png()) => { const f = new FormData(); f.set('kind', kind); f.set('file', new Blob([bytes]), 'a.png'); return json(await call('POST', 'api/upload/photo', f)); },
+    video: async (bytes = exports.mp4()) => {
+      const u = await me.post('upload/video', { size: bytes.length });
+      if (u.error) return u;
+      let at = 0, r;
+      while (at < bytes.length) { r = await json(await call('POST', `api/upload/piece?id=${u.id}&at=${at}`, bytes.subarray(at, at + 40000))); if (r.error) return r; at = r.has; }
+      return r;
+    },
+  };
+  return me;
+};
+
+const crc = (b) => { const o = Buffer.alloc(4); o.writeUInt32BE(zlib.crc32(b)); return o; };
+const chunk = (t, d) => { const n = Buffer.alloc(4), b = Buffer.concat([Buffer.from(t), d]); n.writeUInt32BE(d.length); return Buffer.concat([n, b, crc(b)]); };
+/** A small picture in one colour. */
+exports.png = (w = 60, h = 40, rgb = [89, 76, 153]) => {
+  const head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 2;
+  const row = Buffer.concat([Buffer.from([0]), ...Array(w).fill(Buffer.from(rgb))]);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(Buffer.concat(Array(h).fill(row)))), chunk('IEND', Buffer.alloc(0))]);
+};
+/** Starts like a real MP4, which is what the server looks at. */
+exports.mp4 = (size = 100000) => Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypmp42'), Buffer.from([0, 0, 0, 0]), Buffer.from('mp42isom'), Buffer.alloc(size - 24, 7)]);

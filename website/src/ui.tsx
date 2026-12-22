@@ -1,7 +1,9 @@
 import type { ComponentChildren, TargetedEvent } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { goods, packedBag, rider } from './art';
+import { sendPhoto, useBusy } from './api';
 import { badgePath, icons, type IconName } from './icons';
+import { hideToast, small, toastNow } from './words';
 
 export const Ic = ({ name, size = 24 }: { name: IconName; size?: number }) => (
   <svg class="ic" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icons[name]} /></svg>
@@ -14,7 +16,7 @@ export const Draw = ({ what }: { what: 'rider' | 'bag' }) => <div class={`draw $
 /** An item's photo, standing in a small doorway. */
 export const Thumb = ({ src, size = 64, tone = 'lilac', shut = false }: { src?: string; size?: number; tone?: string; shut?: boolean }) => (
   <span class={`thumb${shut ? ' shut' : ''}`} style={{ '--s': `${size}px`, background: `var(--${tone})` }}>
-    {src ? <img src={src} alt="" class={src.startsWith('data:') ? 'full' : ''} /> : <Ic name="photo" />}
+    {src ? <img src={small(src)} class="full" alt="" loading="lazy" /> : <Ic name="photo" />}
   </span>
 );
 const tones: Record<string, string> = { Shoes: 'lilac', Clothes: 'sage', Bags: 'sky', Gadgets: 'sand', Drinks: 'blush', Home: 'sand', Accessories: 'sky' };
@@ -59,7 +61,7 @@ export const Head = ({ title, back, children, as: H = 'h1' }: { title: string; b
 
 interface FieldProps {
   label: string; hint?: ComponentChildren; error?: string; optional?: boolean;
-  type?: 'text' | 'tel'; inputMode?: 'numeric'; autocomplete?: string; maxLength?: number; value?: string;
+  type?: 'text' | 'tel' | 'email'; inputMode?: 'numeric'; placeholder?: string; autocomplete?: string; maxLength?: number; value?: string;
   onInput?: (e: TargetedEvent<HTMLInputElement>) => void; onBlur?: () => void;
   /** Draws something other than a plain text box, with the ids that tie it to its label. */
   children?: (p: { id: string; 'aria-invalid'?: 'true'; 'aria-describedby'?: string }) => ComponentChildren;
@@ -95,7 +97,7 @@ export const Switch = ({ on, onChange, label, children }: { on: boolean; onChang
 
 /** After a failed save, goes to the first box that needs fixing. */
 export const toFirstError = () => requestAnimationFrame(() => requestAnimationFrame(() => {
-  const el = document.querySelector<HTMLElement>('.field.wrong :is(input, textarea, select)');
+  const el = document.querySelector<HTMLElement>('.field.wrong :is(input, textarea, select, button)');
   el?.focus({ preventScroll: true });
   el?.closest('.field')?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }));
@@ -110,22 +112,21 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
-/** Makes a photo small enough to keep in the browser. */
-export async function shrink(file: File, max = 900): Promise<string> {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(img.naturalWidth * k));
-    c.height = Math.max(1, Math.round(img.naturalHeight * k));
-    const g = c.getContext('2d')!;
-    g.fillStyle = '#fff';
-    g.fillRect(0, 0, c.width, c.height);
-    g.drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', .78);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+/** A photo to send, like an ID or the front of a shop. It's sent as soon as it is chosen. */
+export function Paper({ label, hint, icon = 'cam', kind, value, onValue, error, camera }: { label: string; hint: string; icon?: IconName; kind: 'photo' | 'private'; value: string; onValue: (url: string) => void; error?: string; camera?: 'user' | 'environment' }) {
+  const [busy, run] = useBusy();
+  return (
+    <div class={`field paper${error ? ' wrong' : ''}`}><label>
+      <input type="file" accept="image/*" capture={camera} disabled={busy} onChange={(e) => { const box = e.currentTarget, f = box.files?.[0]; if (f) run(async () => onValue(await sendPhoto(f, kind))).then(() => { box.value = ''; }); }} />
+      <span class="hole">{value ? <img src={small(value)} alt="" /> : <Ic name={icon} size={28} />}</span>
+      <span><b>{label}</b><small>{hint}</small></span><u>{busy ? 'Adding…' : value ? 'Change' : 'Add'}</u></label>
+      {error && <p class="error" role="alert">{error}</p>}</div>
+  );
+}
+export const Toasts = () => (toastNow ? <div class="toast" role="status"><span>{toastNow.text}</span>{toastNow.undo && <button onClick={() => { toastNow?.undo?.(); hideToast(); }}>Undo</button>}</div> : null);
+
+/** What shows before the first answer from the server, or when there isn't one. */
+export function Waiting({ phase, why, retry }: { phase: string; why: string; retry: () => void }) {
+  if (phase === 'starting') return <div class="wait" role="status"><img src="/logo.svg" alt="" width="64" height="64" /><span class="sr">Opening</span></div>;
+  return <main class="wait">{phase === 'stopped' ? <Empty title="This page is closed for now">{why}</Empty> : <Empty title="We can’t reach Malete Marketplace" action={<button class="btn" onClick={retry}>Try again</button>}>Check your connection. Nothing you’ve saved is lost.</Empty>}</main>;
 }

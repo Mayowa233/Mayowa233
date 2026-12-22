@@ -43,10 +43,14 @@ export function usePath() {
   return location.pathname.replace(/\/+$/, '') || '/';
 }
 
+/** Which addresses belong to the app that is open. Links to anywhere else load as usual. */
+let inside: (path: string) => boolean = () => true;
+export const setInside = (f: typeof inside) => { inside = f; };
+
 /** Keeps ordinary links inside the app without a reload. */
 export function onLink(e: MouseEvent) {
   const a = (e.target as Element).closest?.('a');
-  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.origin !== location.origin || a.pathname === '/') return;
+  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.origin !== location.origin || a.hash || !inside(a.pathname)) return;
   e.preventDefault();
   go(a.pathname + a.search);
 }

@@ -1,0 +1,161 @@
+<?php
+/** Only for the Malete team: approving items, badges and drivers. */
+declare(strict_types=1);
+defined('MALETE') or exit;
+
+function did(string $what): void { insert('team_log', ['user_id' => me()['id'], 'did' => mb_substr($what, 0, 300), 'created' => now()]); }
+function person(array $r): array { return ['name' => $r['name'], 'email' => $r['email'], 'phone' => phone_text($r['phone']), 'since' => (int) $r['created']]; }
+
+function team_state(): array {
+    $me = team();
+    $shops = [];
+    foreach (rows("SELECT s.*, u.name owner, u.email, u.phone, (SELECT COUNT(*) FROM items i WHERE i.shop_id=s.id AND i.deleted=0 AND i.status='live') live, (SELECT COUNT(*) FROM items i WHERE i.shop_id=s.id AND i.status='refused') refused FROM shops s JOIN users u ON u.id=s.user_id ORDER BY s.id DESC LIMIT 1000") as $s) {
+        $b = json($s['badge_info']);
+        $shops[] = ['id' => (int) $s['id'], 'shop' => $s['name'], 'kind' => $s['kind'], 'area' => $s['area'], 'badge' => (int) $s['badge'], 'blocked' => (bool) $s['blocked'], 'live' => (int) $s['live'], 'refused' => (int) $s['refused'], 'owner' => $s['owner'], 'email' => $s['email'], 'phone' => phone_text($s['phone']), 'since' => (int) $s['created'],
+            'ask' => in_array((int) $s['badge'], [1, 2], true) ? ['id' => $b['id'], 'address' => $b['address'], 'landmark' => $b['landmark'], 'day' => $b['day'], 'time' => $b['time'], 'files' => array_map('private_url', $b['files'])] : null];
+    }
+    $drivers = array_map(function ($d) {
+        $p = json($d['papers']);
+        return ['id' => (int) $d['id'], 'status' => $d['status'], 'note' => $d['note'], 'duty' => (bool) $d['on_duty'], 'vehicle' => $d['vehicle'], 'plate' => $d['plate'], 'area' => $d['area'], 'idKind' => $d['id_kind'], 'backer' => $d['backer'], 'backerPhone' => phone_text($d['backer_phone']), 'sent' => (int) $d['sent'], 'done' => (int) $d['done'],
+            'face' => photo_url($p['face']), 'files' => array_filter(['ID' => private_url($p['paper']), 'Licence' => private_url($p['licence']), $d['vehicle'] => private_url($p['ride'])])] + person($d);
+    }, rows('SELECT d.*, u.name, u.email, u.phone, (SELECT COUNT(*) FROM orders o WHERE o.driver_id=d.id AND o.stage=3 AND o.test=0) done FROM drivers d JOIN users u ON u.id=d.user_id ORDER BY d.sent LIMIT 1000'));
+    return ['state' => [
+        'me' => ['id' => (int) $me['id'], 'name' => $me['name']],
+        'items' => array_map(fn ($i) => item_out($i) + ['shop' => $i['shop'], 'shopId' => (int) $i['shop_id'], 'badge' => (int) $i['badge'] === 3, 'owner' => $i['owner'], 'phone' => phone_text($i['phone']), 'again' => $i['sent'] - $i['created'] > 5000],
+            rows("SELECT i.*, s.name shop, s.badge, u.name owner, u.phone FROM items i JOIN shops s ON s.id=i.shop_id JOIN users u ON u.id=s.user_id WHERE i.status='checking' AND i.deleted=0 AND s.blocked=0 ORDER BY i.sent LIMIT 200")),
+        'live' => array_map(fn ($i) => ['id' => (int) $i['id'], 'name' => $i['name'], 'price' => (int) $i['price'], 'photo' => photo_url(json($i['photos'])[0] ?? ''), 'kind' => $i['kind'], 'shop' => $i['shop'], 'shopId' => (int) $i['shop_id'], 'video' => private_url($i['video']), 'videoCode' => $i['video_code']],
+            rows("SELECT i.*, s.name shop FROM items i JOIN shops s ON s.id=i.shop_id WHERE i.status='live' AND i.deleted=0 ORDER BY i.id DESC LIMIT 500")),
+        'shops' => $shops, 'drivers' => $drivers,
+        'orders' => array_map(fn ($o) => order_out($o) + ['shop' => $o['shop'], 'phone' => phone_text($o['buyer_phone']), 'code' => $o['test'] ? $o['code'] : null, 'fullPlace' => $o['place'], 'packedAt' => (int) $o['packed'], 'takenAt' => (int) $o['taken'], 'collectedAt' => (int) $o['collected'], 'doneAt' => (int) $o['done']],
+            rows('SELECT o.*, s.name shop FROM orders o JOIN shops s ON s.id=o.shop_id ORDER BY o.id DESC LIMIT 200')),
+        'team' => array_map(fn ($u) => ['id' => (int) $u['id']] + person($u), rows('SELECT * FROM users WHERE team=1 ORDER BY id')),
+        'log' => array_map(fn ($l) => ['who' => $l['name'], 'did' => $l['did'], 'at' => (int) $l['created']], rows('SELECT l.*, u.name FROM team_log l JOIN users u ON u.id=l.user_id ORDER BY l.id DESC LIMIT 60')),
+        'pay' => (int) setting('driver_pay', '0'), 'mail' => mail_on(),
+    ]];
+}
+/** A reason is needed whenever the answer isn't yes, because the person has to act on it. */
+function reason(): string { $n = text('note', 400, true); check(['note' => mb_strlen($n) < 5 ? 'Say why, so they know what to do' : false]); return $n; }
+
+function team_routes(): array {
+    return [
+        'GET team/state' => fn () => team_state(),
+        'POST team/item' => function () {
+            team();
+            $i = one("SELECT i.*, s.name shop, u.id uid, u.email FROM items i JOIN shops s ON s.id=i.shop_id JOIN users u ON u.id=s.user_id WHERE i.id=? AND i.deleted=0", [number('id')]) ?? fail('That item has been deleted.', 404);
+            $do = pick('do', ['approve', 'fix', 'refuse', 'takedown']);
+            if ($do === 'takedown' ? $i['status'] !== 'live' : ($i['status'] !== 'checking' || (int) $i['sent'] !== number_big('sent'))) fail('This item has changed since you opened it. Look at it again.', 409);
+            if ($do === 'approve') {
+                update('items', (int) $i['id'], ['status' => 'live', 'passed' => 1, 'note' => '']);
+                email($i['email'], "$i[name] is live", "We checked $i[name], and buyers can now see it in $i[shop].\n\nWhen someone orders it, we’ll tell you straight away.\n\nSee your items | /items");
+                alert((int) $i['uid'], "$i[name] is live", 'Buyers can see it now.', '/items');
+            } else {
+                $note = reason(); $fix = $do !== 'refuse';
+                update('items', (int) $i['id'], ['status' => $fix ? 'fix' : 'refused', 'passed' => 0, 'note' => $note]);
+                email($i['email'], $fix ? "$i[name] needs a fix" : "We can’t list $i[name]", $fix ? "Buyers can’t see $i[name] yet. This needs fixing first:\n\n$note\n\nChange it and send it again.\n\nFix it | /items/$i[id]" : "We looked at $i[name], and we can’t list it.\n\n$note");
+                alert((int) $i['uid'], $fix ? "$i[name] needs a fix" : "We can’t list $i[name]", $note, $fix ? "/items/$i[id]" : '/items');
+            }
+            did(['approve' => 'Approved', 'fix' => 'Asked for a fix to', 'refuse' => 'Refused', 'takedown' => 'Took down'][$do] . " $i[name] from $i[shop]");
+            return team_state();
+        },
+        'POST team/badge' => function () {
+            team();
+            $s = one('SELECT s.*, u.id uid, u.email FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [number('id')]) ?? fail('We can’t find that shop.', 404);
+            $do = pick('do', ['book', 'verify', 'back', 'remove']);
+            if ((int) $s['badge'] !== ['book' => 1, 'verify' => 2, 'back' => (int) $s['badge'] ?: -1, 'remove' => 3][$do]) fail('This request has changed since you opened it.', 409);
+            $b = json($s['badge_info']);
+            if ($do === 'book') {
+                update('shops', (int) $s['id'], ['badge' => 2]);
+                $say = ['Your visit is booked', "Your details look fine. Someone from Malete Marketplace will come to $b[address] on $b[day], " . mb_strtolower($b['time']) . ". They’ll call before they arrive."];
+            } elseif ($do === 'verify') {
+                update('shops', (int) $s['id'], ['badge' => 3]);
+                $say = ["$s[name] is verified", 'We’ve seen your shop, and it matches what you sent. Buyers now see the verified badge beside your name.'];
+            } else {
+                $note = reason();
+                update('shops', (int) $s['id'], ['badge' => 0, 'badge_note' => $note]);
+                $say = [$do === 'remove' ? 'Your verified badge was removed' : 'We couldn’t verify your shop yet', "$note\n\nYou can keep selling, and you can ask again."];
+            }
+            email($s['email'], $say[0], "$say[1]\n\nSee your badge | /verify");
+            alert((int) $s['uid'], $say[0], $say[1], '/verify');
+            did(['book' => 'Booked a visit to', 'verify' => 'Verified', 'back' => 'Sent back the badge request from', 'remove' => 'Removed the badge from'][$do] . " $s[name]");
+            return team_state();
+        },
+        'POST team/shop' => function () {
+            team();
+            $s = one('SELECT s.*, u.email FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [number('id')]) ?? fail('We can’t find that shop.', 404);
+            $block = yes('blocked'); $note = $block ? reason() : '';
+            update('shops', (int) $s['id'], ['blocked' => (int) $block]);
+            email($s['email'], $block ? "$s[name] is paused" : "$s[name] is open again", $block ? "Buyers can’t see your shop for now.\n\n$note\n\nReply to this email to sort it out." : "Buyers can see your shop again.\n\nOpen your shop | /today");
+            did(($block ? 'Paused ' : 'Reopened ') . $s['name']);
+            return team_state();
+        },
+        'POST team/driver' => function () {
+            team();
+            $d = one('SELECT d.*, u.id uid, u.name, u.email FROM drivers d JOIN users u ON u.id=d.user_id WHERE d.id=?', [number('id')]) ?? fail('We can’t find that driver.', 404);
+            $do = pick('do', ['approve', 'fix', 'decline', 'pause', 'resume']);
+            $from = ['approve' => 'waiting', 'fix' => 'waiting', 'decline' => 'waiting', 'pause' => 'approved', 'resume' => 'paused'];
+            if (($from[$do] ?? '') !== $d['status']) fail('This driver has changed since you opened the page.', 409);
+            $note = in_array($do, ['approve', 'resume'], true) ? '' : reason();
+            update('drivers', (int) $d['id'], ['status' => ['approve' => 'approved', 'fix' => 'fix', 'decline' => 'declined', 'pause' => 'paused', 'resume' => 'approved'][$do], 'note' => $note, 'on_duty' => 0]);
+            $name = first_name($d['name']);
+            [$title, $body] = [
+                'approve' => ['You can start delivering', "Welcome, $name. We’ve checked your details.\n\nTurn on “Ready for deliveries” when you want to work, and turn on alerts so your phone tells you the moment a delivery is ready."],
+                'fix' => ['Your application needs a fix', "This needs fixing first:\n\n$note\n\nChange it and send it again."],
+                'decline' => ['About your application', "Thank you for applying, $name. We can’t take you on as a driver.\n\n$note"],
+                'pause' => ['Your driver account is paused', "$note\n\nReply to this email to sort it out."],
+                'resume' => ['You can deliver again', 'Your driver account is open again. Turn on “Ready for deliveries” when you want to work.'],
+            ][$do];
+            email($d['email'], $title, "$body\n\nOpen your driver page | /drive");
+            alert((int) $d['uid'], $title, $note ?: 'Open your driver page to see more.', '/drive');
+            did(['approve' => 'Approved', 'fix' => 'Asked for a fix from', 'decline' => 'Declined', 'pause' => 'Paused', 'resume' => 'Reopened'][$do] . " driver $d[name]");
+            return team_state();
+        },
+        'POST team/order' => function () {
+            team();
+            $o = one('SELECT * FROM orders WHERE id=?', [(int) preg_replace('/\D/', '', text('id'))]) ?? fail('We can’t find that order.', 404);
+            if ($o['cancelled'] || $o['stage'] == 3) fail('This order is already finished.');
+            if (pick('do', ['cancel', 'solved']) === 'solved') { update('orders', (int) $o['id'], ['problem' => '']); did('Marked the problem with ' . order_ref($o) . ' as solved'); }
+            else { cancel_order($o, 'The Malete team cancelled this order: ' . reason()); did('Cancelled ' . order_ref($o)); }
+            return team_state();
+        },
+        // Goes through every step with nobody buying anything, so the team can see it work.
+        'POST team/test-order' => function () {
+            team();
+            $i = one("SELECT * FROM items WHERE id=? AND deleted=0 AND status='live'", [number('item')]) ?? fail('Choose an item that is live.');
+            $s = array_values(array_filter(json($i['stock']), fn ($s) => $s['left'] > 0))[0] ?? fail('That item is sold out.');
+            $way = pick('way', ['delivery', 'pickup']) ?: 'delivery';
+            $id = create_order((int) $i['shop_id'], [['item' => (int) $i['id'], 'label' => $s['label'], 'qty' => 1]], ['buyer' => 'Test buyer', 'buyer_phone' => me()['phone'], 'way' => $way, 'place' => $way === 'pickup' ? '' : 'Test address', 'paid' => 1, 'note' => 'This is a test. Nobody is waiting for it.'], true);
+            did("Made test order MM-$id");
+            return team_state();
+        },
+        'POST team/pay' => function () { team(); set_setting('driver_pay', (string) number('pay')); did('Set driver pay to ' . naira(number('pay'))); return team_state(); },
+        'POST team/invite' => function () {
+            team(); $e = email_of();
+            check(['email' => !$e ? 'Enter their email address' : (val('SELECT team FROM users WHERE email=?', [$e]) ? 'They’re already on the team' : false)]);
+            $t = bin2hex(random_bytes(24));
+            q('INSERT INTO invites (token,email,until) VALUES (?,?,?)', [hash('sha256', $t), $e, now() + 7 * DAY_MS]);
+            email($e, 'Join the Malete Marketplace team', me()['name'] . " invited you to help run Malete Marketplace. The link works once, for 7 days.\n\nJoin the team | /team/join?key=$t");
+            did("Invited $e to the team");
+            return ['link' => site() . "/team/join?key=$t"] + team_state();
+        },
+        'POST team/remove' => function () {
+            $m = team(); $id = number('id');
+            if ($id === (int) $m['id']) fail('You can’t remove yourself.');
+            $u = one('SELECT name FROM users WHERE id=? AND team=1', [$id]) ?? fail('They’re not on the team.');
+            update('users', $id, ['team' => 0]);
+            did("Removed $u[name] from the team");
+            return team_state();
+        },
+        // Someone with an invitation makes an account, or adds the team page to the one they have.
+        'POST team/join' => function () {
+            limit('join|' . ip(), 30, 60);
+            $key = hash('sha256', text('key', 100));
+            $v = one('SELECT * FROM invites WHERE token=? AND until>?', [$key, now()]) ?? fail('This invitation has been used or has run out. Ask for a new one.');
+            $m = me(false);
+            $u = $m ? null : joining();
+            if (!q('DELETE FROM invites WHERE token=?', [$key])->rowCount()) fail('This invitation has been used.');
+            // Only an invitation that was emailed proves the address.
+            if ($m) { $id = (int) $m['id']; update('users', $id, ['team' => 1]); } else { $id = new_user($u, $v['email'] !== '' && $v['email'] === $u['email'], true); start_session($id); }
+            return ['who' => who($id)];
+        },
+    ];
+}

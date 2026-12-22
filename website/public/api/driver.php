@@ -1,0 +1,89 @@
+<?php
+declare(strict_types=1);
+defined('MALETE') or exit;
+
+const VEHICLES = ['Motorbike', 'Tricycle', 'Car', 'Van', 'Bicycle'];
+
+function driver_state(): array {
+    $m = me(); $d = one('SELECT * FROM drivers WHERE user_id=?', [$m['id']]);
+    $out = ['user' => who((int) $m['id'])['user'], 'driver' => null, 'free' => [], 'mine' => [], 'past' => [], 'pay' => (int) setting('driver_pay', '0')];
+    if (!$d) return ['state' => $out];
+    $p = json($d['papers']);
+    $out['driver'] = ['status' => $d['status'], 'note' => $d['note'], 'duty' => (bool) $d['on_duty'], 'byEmail' => (bool) $d['by_email'], 'vehicle' => $d['vehicle'], 'plate' => $d['plate'], 'area' => $d['area'], 'idKind' => $d['id_kind'], 'backer' => $d['backer'], 'backerPhone' => phone_text($d['backer_phone']),
+        'face' => photo_url($p['face'] ?? ''), 'paper' => private_url($p['paper'] ?? ''), 'licence' => private_url($p['licence'] ?? ''), 'ride' => private_url($p['ride'] ?? ''), 'bank' => $d['bank'] ? json($d['bank']) : null];
+    if ($d['status'] !== 'approved') return ['state' => $out];
+    $sql = 'SELECT o.*, s.name shop, s.area, u.phone shop_phone FROM orders o JOIN shops s ON s.id=o.shop_id JOIN users u ON u.id=s.user_id WHERE ';
+    if ($d['on_duty']) $out['free'] = array_map(fn ($o) => job_out($o, false), rows("$sql o.way='delivery' AND o.stage=1 AND o.driver_id IS NULL AND o.cancelled='' ORDER BY o.packed LIMIT 50"));
+    $out['mine'] = array_map(fn ($o) => job_out($o, true), rows("$sql o.driver_id=? AND o.stage IN (1,2) AND o.cancelled='' ORDER BY o.taken", [$d['id']]));
+    $out['past'] = array_map(fn ($o) => ['id' => order_ref($o), 'shop' => $o['shop'], 'place' => $o['place'], 'at' => (int) $o['done'], 'pay' => (int) $o['pay'], 'test' => (bool) $o['test']], rows("$sql o.driver_id=? AND o.stage=3 ORDER BY o.done DESC LIMIT 200", [$d['id']]));
+    return ['state' => $out];
+}
+/** The buyer's name, number and code stay hidden until a driver accepts. */
+function job_out(array $o, bool $mine): array {
+    $lines = json($o['bits']);
+    $j = ['id' => order_ref($o), 'shop' => $o['shop'], 'area' => $o['area'], 'place' => $o['place'], 'pay' => (int) $o['pay'], 'count' => array_sum(array_column($lines, 'qty')), 'packed' => (int) $o['packed'], 'test' => (bool) $o['test'], 'stage' => (int) $o['stage']];
+    return !$mine ? $j : $j + ['handCode' => $o['hand_code'], 'shopPhone' => phone_text($o['shop_phone']), 'buyer' => $o['buyer'], 'buyerPhone' => phone_text($o['buyer_phone']), 'note' => $o['note'], 'photo' => photo_url($o['photo']),
+        'take' => $o['paid'] ? 0 : order_total($o) + (int) $o['fee'], 'problem' => $o['problem'], 'lines' => array_map(fn ($l) => ['name' => $l['name'], 'option' => $l['option'], 'qty' => $l['qty']], $lines)];
+}
+function my_job(int $stage): array {
+    $d = my_driver();
+    return one("SELECT * FROM orders WHERE id=? AND driver_id=? AND stage=? AND cancelled=''", [(int) preg_replace('/\D/', '', text('id')), $d['id'], $stage]) ?? fail('This delivery has moved on. Pull down to refresh.', 409);
+}
+
+function driver_routes(): array {
+    return [
+        'GET driver/state' => fn () => driver_state(),
+        'POST driver/apply' => function () {
+            $m = me(); $old = one('SELECT * FROM drivers WHERE user_id=?', [$m['id']]);
+            if ($old && $old['status'] !== 'fix') fail('We already have your application.');
+            $v = pick('vehicle', VEHICLES); $motor = $v !== '' && $v !== 'Bicycle';
+            $d = ['vehicle' => $v, 'plate' => $motor ? mb_strtoupper(text('plate', 12)) : '', 'area' => text('area', 120), 'id_kind' => pick('idKind', IDS), 'backer' => text('backer', 80), 'backer_phone' => phone(text('backerPhone', 30))];
+            $p = ['face' => own_files([text('face')], 'photo', 1)[0] ?? ''];
+            foreach (['paper', 'licence', 'ride'] as $k) $p[$k] = own_files([text($k)], 'private', 1)[0] ?? '';
+            check(['vehicle' => !$v ? 'Choose what you’ll deliver with' : false, 'plate' => $motor && strlen($d['plate']) < 5 ? 'Enter the plate number' : false, 'area' => mb_strlen($d['area']) < 3 ? 'Tell us where you’ll be working' : false,
+                'face' => !$p['face'] ? 'Add a clear photo of your face' : false, 'idKind' => !$d['id_kind'] ? 'Choose the ID you’re sending' : false, 'paper' => !$p['paper'] ? 'Add a photo of your ID' : false,
+                'licence' => $motor && !$p['licence'] ? 'Add a photo of your licence' : false, 'ride' => !$p['ride'] ? 'Add a photo of what you’ll ride or drive' : false,
+                'backer' => mb_strlen($d['backer']) < 2 ? 'Enter their full name' : false, 'backerPhone' => !$d['backer_phone'] ? 'Enter an 11-digit number' : ($d['backer_phone'] === $m['phone'] ? 'This has to be someone else’s number' : false)]);
+            $row = $d + ['papers' => json_encode($p), 'status' => 'waiting', 'note' => '', 'sent' => now()];
+            if ($old) update('drivers', (int) $old['id'], $row); else insert('drivers', $row + ['user_id' => $m['id'], 'created' => now()]);
+            tell_team("$m[name] applied to deliver.");
+            email($m['email'], 'We have your application', "Thank you, " . first_name($m['name']) . ". We’re checking your details, and we’ll email you when you can start.\n\nSee your application | /drive");
+            return driver_state();
+        },
+        'POST driver/duty' => function () { update('drivers', (int) my_driver()['id'], ['on_duty' => (int) yes('on')]); return driver_state(); },
+        'POST driver/by-email' => function () { update('drivers', (int) my_driver()['id'], ['by_email' => (int) yes('on')]); return driver_state(); },
+        'POST driver/take' => function () {
+            $d = my_driver();
+            if ((int) val("SELECT COUNT(*) FROM orders WHERE driver_id=? AND stage IN (1,2) AND cancelled=''", [$d['id']]) >= 3) fail('You have 3 deliveries already. Finish one first.');
+            $id = (int) preg_replace('/\D/', '', text('id'));
+            // Whoever's request arrives first changes the row. Everyone after finds nothing to change.
+            if (!q("UPDATE orders SET driver_id=?, taken=?, hand_code=? WHERE id=? AND way='delivery' AND stage=1 AND driver_id IS NULL AND cancelled=''", [$d['id'], now(), code4(), $id])->rowCount()) throw new Halt(['error' => 'Another driver got this one first.'] + driver_state(), 409);
+            $s = one('SELECT u.id,u.email FROM orders o JOIN shops s ON s.id=o.shop_id JOIN users u ON u.id=s.user_id WHERE o.id=?', [$id]);
+            alert((int) $s['id'], first_name(me()['name']) . ' is coming for MM-' . $id, "$d[vehicle] $d[plate]. Ask for their code before you hand over the bag.", "/orders/MM-$id");
+            return driver_state();
+        },
+        'POST driver/drop' => function () {
+            $o = my_job(1);
+            q('UPDATE orders SET driver_id=NULL, taken=0 WHERE id=? AND stage=1', [$o['id']]);
+            call_drivers($o);
+            return driver_state();
+        },
+        'POST driver/done' => function () {
+            $o = my_job(2);
+            limit("done$o[id]", 8, 60, 'Too many wrong codes. Use “I can’t deliver this” to tell us what’s happening.');
+            $code = preg_replace('/\D/', '', text('code'));
+            check(['code' => $code === '' ? 'Ask the buyer for their 4-digit code' : (!hash_equals($o['code'], $code) ? 'That’s not the code for this order. Ask the buyer to open it in the app.' : false)]);
+            finish_order((int) $o['id']);
+            $s = one('SELECT u.id FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [$o['shop_id']]);
+            alert((int) $s['id'], order_ref($o) . ' was delivered', "$o[buyer] has it.", '/orders/' . order_ref($o));
+            return driver_state();
+        },
+        'POST driver/problem' => function () {
+            $o = my_job(2); $t = text('what', 300, true);
+            check(['what' => mb_strlen($t) < 5 ? 'Tell us what happened' : false]);
+            update('orders', (int) $o['id'], ['problem' => $t]);
+            tell_team(me()['name'] . ' has a problem with ' . order_ref($o) . ": $t");
+            return driver_state();
+        },
+    ];
+}

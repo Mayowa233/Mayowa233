@@ -1,4 +1,6 @@
-import { change, count, itemBy, left, naira, state, toPack, total, unread } from '../store';
+import { Alerts } from '../alerts';
+import { useBusy } from '../api';
+import { count, itemBy, left, naira, now, setOpen, toPack, total, unread, when } from '../store';
 import { Badge, Draw, Ic, ShopFront, Switch, Thumb } from '../ui';
 
 const day = (back: number, how: 'short' | 'long') => new Date(Date.now() - back * 864e5).toLocaleDateString('en-GB', { weekday: how });
@@ -20,7 +22,7 @@ export function Week({ days }: { days: number[] }) {
 }
 
 export function Today() {
-  const { shop, check, orders, items, chats } = state;
+  const { shop, check, orders, items, chats, days } = now(), [, run] = useBusy();
   const pack = toPack(), waiting = chats.filter((c) => c.unread), fix = items.filter((i) => i.status === 'fix');
   const out = items.filter((i) => i.status === 'live' && left(i) === 0);
   const ready = orders.filter((o) => !o.cancelled && o.stage === 2 && o.way === 'pickup');
@@ -36,7 +38,7 @@ export function Today() {
         {riders.length > 0 && <Draw what="rider" />}
         <div class="says">
           <h1>{title}</h1>
-          <Switch on={shop.open} label={shop.open ? 'Open for orders' : 'Closed'} onChange={(v) => change((s) => { s.shop.open = v; })}>{shop.open ? 'Buyers can order now' : 'Buyers can look, but not order'}</Switch>
+          <Switch on={shop.open} label={shop.open ? 'Open for orders' : 'Closed'} onChange={(v) => run(() => setOpen(v))}>{shop.open ? 'Buyers can order now' : 'Buyers can look, but not order'}</Switch>
         </div>
         <div class="road" aria-hidden="true" />
       </section>
@@ -46,7 +48,7 @@ export function Today() {
           {!items.length ? <Start /> : todo > 0 && (
             <section><h2 class="sr">To do</h2>
               <ul class="rows">
-                {pack.map((o) => <li key={o.id}><a class="row" href={`/orders/${o.id}`}><Thumb src={o.lines[0].photo} tone="lilac" /><span class="timed"><b>Pack {o.buyer}’s order</b><small>{o.lines.map((l) => l.name).join(', ')}</small><em>{o.due}</em></span><Ic name="right" size={20} /></a></li>)}
+                {pack.map((o) => <li key={o.id}><a class="row" href={`/orders/${o.id}`}><Thumb src={o.lines[0].photo} tone="lilac" /><span class="timed"><b>Pack {o.buyer}’s order</b><small>{o.lines.map((l) => l.name).join(', ')}</small><em>{when(o.at)}</em></span><Ic name="right" size={20} /></a></li>)}
                 {ready.map((o) => <li key={o.id}><a class="row" href={`/orders/${o.id}`}><Thumb src={o.lines[0].photo} tone="sky" /><span><b>{o.buyer} is coming to collect</b><small>{o.paid ? 'Already paid' : `Take ${naira(total(o))} when they come`}</small></span><Ic name="right" size={20} /></a></li>)}
                 {waiting.map((c) => <li key={c.id}><a class="row" href={`/messages/${c.id}`}><Thumb src={itemBy(c.item)?.photos[0] ?? orders.find((o) => o.id === c.order)?.lines[0].photo} tone="sage" /><span><b>Answer {c.buyer}</b><small>{c.messages.at(-1)?.text}</small></span><Ic name="right" size={20} /></a></li>)}
                 {fix.map((i) => <li key={i.id}><a class="row" href={`/items/${i.id}`}><Thumb src={i.photos[0]} tone="sand" shut /><span><b>Fix {i.name}</b><small>{i.note}</small></span><Ic name="right" size={20} /></a></li>)}
@@ -58,7 +60,8 @@ export function Today() {
           {todo > 0 && checking > 0 && <p class="aside"><Ic name="clock" size={20} />We’re checking {count(checking, 'item')} you added. You don’t need to do anything.</p>}
         </div>
         <aside>
-          {items.length > 0 && <section class="sold"><div><h2>{naira(state.days.reduce((a, b) => a + b, 0))}</h2><p>sold in the last 7 days</p></div><Week days={state.days} /><a href="/sales">See your sales</a></section>}
+          {items.length > 0 && <Alerts title="Hear about orders straight away" url="/today" quiet>Your phone tells you when someone orders, even when this page is closed.</Alerts>}
+          {items.length > 0 && <section class="sold"><div><h2>{naira(days.reduce((a, b) => a + b, 0))}</h2><p>sold in the last 7 days</p></div><Week days={days} /><a href="/sales">See your sales</a></section>}
           {check.stage < 3 && items.length > 0 && <section class="ask"><Badge size={40} /><div><h2>{check.stage ? 'Your badge is on its way' : 'Show buyers you’re real'}</h2><p>{check.stage ? (check.stage === 1 ? 'We’re reading the details you sent.' : `We’re visiting on ${check.day}, ${check.time.toLowerCase()}.`) : 'Ask for a verified badge. We’ll visit your shop to check it.'}</p><a href="/verify">{check.stage ? 'See where it is' : 'Get verified'}</a></div></section>}
         </aside>
       </div>
@@ -71,7 +74,7 @@ export function Today() {
 const Start = () => (
   <section class="start">
     <h2>Now put something on the shelf</h2>
-    <p>Add your first item. We’ll check it, and then buyers can order it in the app.</p>
+    <p>Add your first item with photos and a short video. We’ll check it, and then buyers can order it in the app.</p>
     <a class="btn" href="/items/new">Add your first item</a>
     <ul class="rows">
       <li><a class="row" href="/shop"><span class="blob"><Ic name="shop" /></span><span><b>Tell buyers about your shop</b><small>Opening hours, and what you’re good at</small></span><Ic name="right" size={20} /></a></li>

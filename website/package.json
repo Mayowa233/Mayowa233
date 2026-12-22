@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "node --test --test-reporter=dot tests/"
+    "test": "node --test --test-reporter=dot \"tests/*.test.cjs\""
   },
   "dependencies": {
     "preact": "^11.3.0"

@@ -1,0 +1,39 @@
+/** The menu, the messages at the bottom and "Leave without saving?", the same in every app. */
+import type { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { Live } from './api';
+import type { IconName } from './icons';
+import { onLink, setAsk } from './router';
+import { Ic, Sheet, Toasts } from './ui';
+
+export interface Tab { href: string; label: string; icon: IconName; dot: number; on: boolean; wide?: boolean }
+interface Props { children: ComponentChildren; tabs?: Tab[]; name?: string; home?: string; brand?: ComponentChildren; title?: string; path?: string; deep?: boolean }
+
+export function AppFrame({ children, tabs, name, home, brand, title, path, deep }: Props) {
+  const [leave, setLeave] = useState<(() => void) | null>(null);
+  useEffect(() => { setAsk((then) => setLeave(() => then)); }, []);
+  // Tells screen readers the page changed, and names the browser tab.
+  const main = useRef<HTMLElement>(null), last = useRef(path);
+  useEffect(() => {
+    const t = document.querySelector('main h1')?.textContent;
+    document.title = t ? `${t} · ${title || 'Malete Marketplace'}` : 'Malete Marketplace';
+    if (last.current !== path) main.current?.focus({ preventScroll: true });
+    last.current = path;
+  });
+  return (
+    <div onClick={onLink} class={tabs ? `frame${deep ? ' deep' : ''}` : ''}>
+      {tabs ? (
+        <>
+          <nav class="menu" aria-label={name}>
+            <a class="brand" href={home}><img src="/logo.svg" alt="Malete Marketplace" width="38" height="38" /><span>{brand}</span></a>
+            {tabs.map((t) => <a key={t.href} href={t.href} class={`tab${t.wide ? ' wideonly' : ''}`} aria-current={t.on ? 'page' : undefined}><span class="i"><Ic name={t.icon} />{t.dot > 0 && <b>{t.dot}</b>}</span>{t.label}{t.dot > 0 && <span class="sr">, {t.dot} waiting</span>}</a>)}
+          </nav>
+          <main ref={main} tabIndex={-1}>{children}</main>
+        </>
+      ) : children}
+      <Toasts />
+      {leave && <Sheet title="Leave without saving?" onClose={() => setLeave(null)}><p>What you changed on this page will be lost.</p><div class="both"><button class="btn soft" onClick={() => setLeave(null)}>Stay here</button><button class="btn" onClick={() => { const then = leave; setLeave(null); then(); }}>Leave</button></div></Sheet>}
+    </div>
+  );
+}
+export const startApp = (live: Live<any>) => { live.start(); };

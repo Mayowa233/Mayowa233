@@ -1,0 +1,148 @@
+<?php
+declare(strict_types=1);
+defined('MALETE') or exit;
+
+const KINDS = ['Shoes', 'Clothes', 'Bags', 'Gadgets', 'Drinks', 'Home', 'Accessories'];
+const DAY_MS = 86400000;
+
+/** Settings and passwords live outside the public folder. */
+function config(string $key, mixed $or = null): mixed {
+    static $c = null;
+    if ($c === null) {
+        $file = getenv('MALETE_CONFIG') ?: dirname(__DIR__, 2) . '/malete-config.php';
+        if (!is_file($file)) throw new RuntimeException('No config file');
+        $c = require $file;
+    }
+    return $c[$key] ?? $or;
+}
+
+// ——— Stopping early with something the person can act on
+
+final class Halt extends Exception {
+    public function __construct(public array $say, int $status) { parent::__construct('', $status); }
+}
+function fail(string $error, int $status = 400): never { throw new Halt(['error' => $error], $status); }
+/** @param array<string, string|false|null> $rules a message for each box that is wrong */
+function check(array $rules): void {
+    $bad = array_filter($rules);
+    if ($bad) throw new Halt(['error' => reset($bad), 'fields' => $bad], 422);
+}
+
+/** Sends the answer, then does the slow things (emails, alerts) once the person has it. */
+function answer(array $say, int $status = 200): never {
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    header('X-Content-Type-Options: nosniff');
+    echo json_encode($say, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    if (function_exists('litespeed_finish_request')) litespeed_finish_request();
+    elseif (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+    try { sweep(); send_pushes(); send_outbox(); } catch (Throwable $e) { error_log('malete after: ' . $e->getMessage()); }
+    exit;
+}
+
+// ——— Database
+
+function db(): PDO {
+    static $db = null;
+    return $db ??= new PDO('mysql:host=' . config('db_host', '127.0.0.1') . ';port=' . config('db_port', 3306) . ';dbname=' . config('db_name') . ';charset=utf8mb4',
+        config('db_user'), config('db_pass'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]);
+}
+function q(string $sql, array $args = []): PDOStatement { $s = db()->prepare($sql); $s->execute($args); return $s; }
+function one(string $sql, array $args = []): ?array { return q($sql, $args)->fetch() ?: null; }
+function rows(string $sql, array $args = []): array { return q($sql, $args)->fetchAll(); }
+function val(string $sql, array $args = []): mixed { return q($sql, $args)->fetchColumn(); }
+function insert(string $table, array $row): int {
+    $names = array_keys($row);
+    q("INSERT INTO $table (`" . implode('`,`', $names) . '`) VALUES (' . implode(',', array_fill(0, count($row), '?')) . ')', array_values($row));
+    return (int) db()->lastInsertId();
+}
+function update(string $table, int $id, array $row): void {
+    q("UPDATE $table SET " . implode(',', array_map(fn ($n) => "`$n`=?", array_keys($row))) . ' WHERE id=?', [...array_values($row), $id]);
+}
+/** Runs all of it or none of it. */
+function together(callable $do): mixed {
+    db()->beginTransaction();
+    try { $r = $do(); db()->commit(); return $r; } catch (Throwable $e) { db()->rollBack(); throw $e; }
+}
+function setting(string $k, string $or = ''): string { $v = val('SELECT v FROM settings WHERE k=?', [$k]); return $v === false ? $or : (string) $v; }
+function set_setting(string $k, string $v): void { q('INSERT INTO settings (k,v) VALUES (?,?) ON DUPLICATE KEY UPDATE v=VALUES(v)', [$k, $v]); }
+
+// ——— What was sent to us
+
+function input(): array {
+    static $in = null;
+    if ($in === null) $in = json_decode(file_get_contents('php://input') ?: '[]', true);
+    return is_array($in) ? $in : [];
+}
+/** One line of text, cut to a length. */
+function text(string $k, int $max = 100, bool $lines = false): string {
+    $v = input()[$k] ?? '';
+    if (!is_scalar($v)) return '';
+    $v = preg_replace($lines ? '/[^\P{C}\n]/u' : '/\p{C}+/u', $lines ? '' : ' ', (string) $v) ?? '';
+    return mb_substr(trim($v), 0, $max);
+}
+function number(string $k): int { $v = input()[$k] ?? 0; return is_numeric($v) ? max(0, min(99999999, (int) $v)) : 0; }
+/** For times and file sizes, which are too big for number(). */
+function number_big(string $k): int { $v = input()[$k] ?? 0; return is_numeric($v) ? (int) $v : 0; }
+function yes(string $k): bool { return (input()[$k] ?? false) === true; }
+function pick(string $k, array $from): string { $v = text($k); return in_array($v, $from, true) ? $v : ''; }
+function phone(string $t): string {
+    $d = preg_replace('/\D/', '', $t);
+    if (strlen($d) === 13 && str_starts_with($d, '234')) $d = '0' . substr($d, 3);
+    return preg_match('/^0[789]\d{9}$/', $d) ? $d : '';
+}
+function phone_text(string $d): string { return substr($d, 0, 4) . ' ' . substr($d, 4, 3) . ' ' . substr($d, 7); }
+function now(): int { return (int) (microtime(true) * 1000); }
+function json(?string $t, array $or = []): array { $v = json_decode($t ?? '', true); return is_array($v) ? $v : $or; }
+function naira(int $n): string { return '₦' . number_format($n); }
+function code4(): string { return str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT); }
+function first_name(string $n): string { return explode(' ', trim($n))[0]; }
+
+/** Stops guessing: at most $max tries for each name in $minutes. */
+function limit(string $name, int $max, int $minutes, string $say = 'That’s a lot of tries. Wait a few minutes, then try again.'): void {
+    $k = hash('sha256', $name);
+    q('INSERT INTO limits (k,n,until) VALUES (?,1,?) ON DUPLICATE KEY UPDATE n=IF(until<?,1,n+1), until=IF(until<?,VALUES(until),until)', [$k, now() + $minutes * 60000, now(), now()]);
+    if ((int) val('SELECT n FROM limits WHERE k=?', [$k]) > $max) fail($say, 429);
+}
+function clear_limit(string $name): void { q('DELETE FROM limits WHERE k=?', [hash('sha256', $name)]); }
+function ip(): string { return $_SERVER['REMOTE_ADDR'] ?? ''; }
+
+// ——— Who is asking
+
+const COOKIE = 'malete';
+const STAY_DAYS = 60;
+
+function start_session(int $user, bool $byCode = false): void {
+    $token = bin2hex(random_bytes(32));
+    insert('sessions', ['token' => hash('sha256', $token), 'user_id' => $user, 'seen' => now(), 'by_code' => $byCode ? now() : 0]);
+    q('DELETE FROM sessions WHERE seen<?', [now() - STAY_DAYS * DAY_MS]);
+    session_cookie($token, time() + STAY_DAYS * 86400);
+}
+function session_cookie(string $v, int $until): void {
+    setcookie(COOKIE, $v, ['expires' => $until, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !config('debug')]);
+}
+function me(bool $must = true): ?array {
+    static $me = false;
+    if ($me === false) {
+        $token = $_COOKIE[COOKIE] ?? '';
+        $me = is_string($token) && $token !== '' ? one('SELECT u.*, s.token, s.seen, s.by_code FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.seen>?', [hash('sha256', $token), now() - STAY_DAYS * DAY_MS]) : null;
+        if ($me && $me['blocked']) $me = null;
+        if ($me && now() - $me['seen'] > 36e5) {
+            q('UPDATE sessions SET seen=? WHERE token=?', [now(), $me['token']]);
+            session_cookie($token, time() + STAY_DAYS * 86400);
+        }
+    }
+    if (!$me && $must) fail('Log in again to carry on.', 401);
+    return $me;
+}
+function my_shop(): array {
+    $s = one('SELECT * FROM shops WHERE user_id=?', [me()['id']]) ?? fail('Set up your shop first.', 409);
+    if ($s['blocked']) fail('This shop is paused. Reply to our last email so we can sort it out.', 403);
+    return $s;
+}
+function my_driver(bool $approved = true): array {
+    $d = one('SELECT * FROM drivers WHERE user_id=?', [me()['id']]) ?? fail('Send your application first.', 409);
+    if ($approved && $d['status'] !== 'approved') fail('You can take deliveries once we approve you.', 403);
+    return $d;
+}
+function team(): array { $m = me(); return $m['team'] ? $m : fail('This page is for the Malete team.', 403); }
