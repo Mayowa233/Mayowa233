@@ -50,7 +50,7 @@ void main() {
     r.has(['2 hr 19 min', 'Today, 20 December, by 6 pm']);
     await r.tap('Go to payment');
     expect(r.page, 'details');
-    r.has(['Enter your full name', 'Enter an 11-digit number', 'Tell the rider where to bring it']);
+    r.has(['Enter your full name', 'Enter an 11-digit number', 'Tell the driver where to bring it']);
     await r.fill('name', 'Aisha Bello');
     await r.fill('phone', '080300');
     await r.tap('Go to payment');
@@ -66,22 +66,21 @@ void main() {
     await r.tap('Delivery', at: 1);
     await r.fill('phone', '+234 803 000 0000');
     await r.fill('address', 'Room 12, Unity Hostel');
-    await r.tap('Add a note for the rider');
+    await r.tap('Add a note for the driver');
     await r.fill('note', 'Call first <b>');
     await r.enter();
     expect(r.page, 'payment');
     r.has(['Call first <b>']);
-    // Paying later, one part at the door and one at the shop.
-    await r.tap('Pay when you get it');
-    r.has(['₦9,500', '₦12,000', 'At the door or at the shop']);
+    r.has(['Pay by bank transfer', '2 days after']);
+    r.hasNot(['card', 'on delivery']);
     expect(total(r), '₦21,500');
     await r.back();
     expect(r.page, 'details');
     expect(r.field('name'), findsNothing);
     await r.tap('Go to payment');
-    await r.tap('Place order');
+    await payByTransfer(r);
     expect(r.page, 'placed');
-    r.has(['in 2 parts', 'Pay ₦9,500', 'Pay ₦12,000', '4821', 'Both shops have']);
+    r.has(['by transfer', '4821', 'Both shops have']);
     await r.tap('Keep shopping');
     expect(r.page, 'home');
     expect(r.store.cartCount, 0);
@@ -95,7 +94,6 @@ void main() {
     await r.tap('Checkout');
     await typeDetails(r);
     await r.tap('Go to payment');
-    await r.tap('Bank transfer');
     await r.tap('Get account number');
     expect(r.page, 'transfer');
     r.has(['Send exactly', '₦12,000', '0123 456 789', 'Waiting for your transfer']);
@@ -135,15 +133,16 @@ void main() {
     expect(r.store.mine, isEmpty);
   });
 
-  buyer('tapping Place order twice makes one order', (r) async {
+  buyer('tapping twice makes one order', (r) async {
     await r.open('cart', 'details');
     await typeDetails(r);
     await r.tap('Go to payment');
-    await r.tap('Pay on delivery');
-    final b = r.button('Place order');
+    await r.tap('Get account number');
+    final b = r.button('I’ve sent the money');
     await r.t.tap(b);
     await r.t.tap(b, warnIfMissed: false);
-    await r.settle();
+    await r.settle(2000);
+    await r.settle(2000);
     expect(r.store.madeCount, 1);
   });
 

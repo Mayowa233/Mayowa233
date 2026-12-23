@@ -44,68 +44,40 @@ test('a seller joins with an emailed code and opens a shop', async () => {
   await tidy(p);
   await shot(p, 'open-shop');
   await button(p, 'Open my shop').click();
-  await p.getByRole('heading', { name: 'Your shop is open' }).waitFor();
+  await p.getByRole('heading', { name: 'Add your first item' }).waitFor();
   await tidy(p);
   await shot(p, 'today-new');
   await p.reload();
-  await p.getByRole('heading', { name: 'Your shop is open' }).waitFor();
+  await p.getByRole('heading', { name: 'Add your first item' }).waitFor();
 });
 
-test('a sealed item is filmed here, with our code', async () => {
+test('an item is a photo, a name, a price and a few words', async () => {
   const p = seller;
-  await p.getByRole('link', { name: 'Add your first item' }).click();
-  await button(p, 'Send for checking').click();
-  await p.locator('.film .error').waitFor();
-  await pill(p, 'Yes, it’s sealed');
-  await p.locator('.brief', { hasText: 'Don’t open it.' }).waitFor();
-  await p.locator('.photos input').setInputFiles([img('headphones'), img('yellow-earbuds')]);
-  await p.locator('.photos li img').nth(1).waitFor();
-  const code = await p.locator('.note b').textContent();
-  assert.match(code, /^\d{4}$/);
+  await p.getByRole('link', { name: 'Add an item' }).click();
+  await button(p, 'Send for review').click();
+  assert.equal(await p.locator('.error').count(), 4);
   await tidy(p);
   await shot(p, 'item-new');
   await wide(p, 'item-new');
-  await button(p, 'Record now').click();
-  await p.locator('.camera .say', { hasText: `Show the paper with ${code}` }).waitFor();
-  await button(p, 'Start recording').click();
-  assert.ok(await p.getByRole('button', { name: 'Finish recording' }).isDisabled(), 'ten seconds at least');
-  await p.locator('.camera .say', { hasText: 'Turn the box' }).waitFor({ timeout: 9000 });
-  await shot(p, 'camera', false);
-  await p.waitForFunction(() => !document.querySelector('.shoot')?.disabled, null, { timeout: 9000 });
-  await p.waitForTimeout(1200);
-  await button(p, 'Finish recording').click();
-  await p.locator('.shot video').waitFor();
-  await p.locator('.sending').waitFor({ state: 'detached' });
+  await p.locator('.photos input').setInputFiles([img('headphones'), img('yellow-earbuds')]);
+  await p.locator('.photos li img').nth(1).waitFor();
   await p.getByLabel('Name', { exact: true }).fill('Wireless headphones');
-  await p.getByLabel('Description').fill('Sealed over-ear headphones with a charging cable and a bag in the box.');
   await p.getByLabel('Price', { exact: true }).fill('24000');
+  await p.getByLabel('Description').fill('Over-ear headphones with a charging cable and a bag in the box.');
   await button(p, 'One more, this item').click();
+  await p.getByText('More choices').click();
+  await pill(p, 'Yes, it’s sealed');
   await shot(p, 'item-filled');
-  await button(p, 'Send for checking').click();
+  await button(p, 'Send for review').click();
   await p.locator('.toast', { hasText: 'We’ll email you' }).waitFor();
-  await p.locator('.shutdoor', { hasText: 'Being checked' }).waitFor();
+  await p.locator('.shutdoor', { hasText: 'In review' }).waitFor();
   await shot(p, 'items');
-});
-
-test('a video that is too short is refused before it is sent', async () => {
-  const p = await open();
-  const state = await seller.context().storageState();
-  await p.context().addCookies(state.cookies);
-  await p.goto(`${s.site}/items/new`);
-  await p.locator('.note b', { hasText: /\d{4}/ }).waitFor();
-  // Two seconds made in the page.
-  const bytes = await p.evaluate(async () => {
-    const c = document.createElement('canvas'), g = c.getContext('2d'), r = new MediaRecorder(c.captureStream(10)), parts = [];
-    c.width = 160; c.height = 120;
-    const t = setInterval(() => { g.fillStyle = `hsl(${performance.now() % 360} 50% 50%)`; g.fillRect(0, 0, 160, 120); }, 80);
-    r.ondataavailable = (e) => parts.push(e.data); r.start();
-    await new Promise((y) => setTimeout(y, 1500)); r.stop(); await new Promise((y) => { r.onstop = y; }); clearInterval(t);
-    return [...new Uint8Array(await new Blob(parts).arrayBuffer())];
-  });
-  await p.locator('.film input[type=file]').setInputFiles({ name: 'bad.mp4', mimeType: 'video/mp4', buffer: Buffer.from('not a video') });
-  await p.locator('.film .error', { hasText: 'couldn’t be opened' }).waitFor();
-  assert.ok(bytes.length > 100);
-  await p.context().close();
+  await p.goto(`${s.site}/today`);
+  await p.getByRole('heading', { name: 'Nothing to do right now' }).waitFor();
+  await p.getByText('1 item in review.').waitFor();
+  await tidy(p);
+  await shot(p, 'today-review');
+  await p.goto(`${s.site}/items`);
 });
 
 test('the team joins with the setup link and sends the item back, then approves it', async () => {
@@ -121,7 +93,6 @@ test('the team joins with the setup link and sends the item back, then approves 
   await tidy(p);
   await shot(p, 'team-items');
   await p.getByRole('link', { name: /Wireless headphones/ }).click();
-  assert.ok(await p.locator('.review video').evaluate((v) => new Promise((y) => { if (v.videoWidth) y(true); v.onloadedmetadata = () => y(v.videoWidth > 0); setTimeout(() => y(false), 4000); })), 'the video plays');
   await tidy(p);
   await shot(p, 'team-review');
   await wide(p, 'team-review');
@@ -140,8 +111,8 @@ test('the team joins with the setup link and sends the item back, then approves 
   await q.locator('.fix').waitFor();
   await shot(q, 'item-fix');
   await q.getByLabel('Description').fill('Sealed over-ear headphones, black and white, with a cable and a bag in the box.');
-  await button(q, 'Send for checking').click();
-  await q.locator('.shutdoor', { hasText: 'Being checked' }).waitFor();
+  await button(q, 'Send for review').click();
+  await q.locator('.shutdoor', { hasText: 'In review' }).waitFor();
   await p.reload();
   await p.getByRole('link', { name: /Wireless headphones/ }).click();
   await button(p, 'Approve it').click();
@@ -220,7 +191,7 @@ test('settings are saved, leaving unsaved changes asks first, and logging out wo
   await p.getByLabel('Email or phone number').fill('fola@example.com');
   await button(p, 'Email me a code instead').click();
   await p.locator('#code').fill((await s.mailTo('fola@example.com', 'is your Malete', n)).subject.replace(/\D/g, ''));
-  await p.getByRole('heading', { name: 'You’re all caught up' }).waitFor();
+  await p.getByRole('heading', { name: 'Nothing to do right now' }).waitFor();
 });
 
 test('losing the connection says so, and nothing broke on the way', async () => {

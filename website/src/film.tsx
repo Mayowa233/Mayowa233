@@ -1,86 +1,55 @@
-/** The video of an item. A seller films it beside a paper with our code, so we know it's theirs and it's new. */
+/** The short video a seller films once an order is paid for. It only comes from the camera, so it's always new. */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { get, sendVideo, type Problem } from './api';
+import { sendVideo, useBusy, type Problem } from './api';
 import { Ic, Sheet } from './ui';
 
-export const SHORTEST = 10, LONGEST = 30;
-export interface Filmed { video: string; videoCode: string; videoProof: string }
-interface How { sealed: boolean; used: boolean }
+/** Seconds for each thing in the order. The camera stops by itself. */
+const EACH = 10, MOST = 30;
+export interface Thing { name: string; sealed: boolean }
+const phone = () => matchMedia('(pointer: coarse)').matches;
 
-const steps = ({ sealed, used }: How, code: string): [number, string][] => (sealed
-  ? [[0, `Show the paper with ${code} beside the box`], [6, 'Turn the box to show every side'], [15, 'Get close to the seal or tape'], [21, 'Get close to the label with the model or serial number']]
-  : [[0, `Show the paper with ${code} beside it`], [6, 'Turn it slowly to show every side'], [14, used ? 'Get close to every mark or damage' : 'Get close to the label, size or model'], [21, 'If it switches on, switch it on. If it opens, open it.']]);
+/** What to show, and from which second. */
+const steps = (things: Thing[], long: number): [number, string][] => things.flatMap((t, i): [number, string][] => {
+  const each = long / things.length, at = i * each, one = things.length > 1 ? `${t.name}: s` : 'S';
+  return [[at, `${one}how the front`], [at + each * .3, t.sealed ? 'Turn it. Don’t open it.' : 'Turn it slowly to show every side'], [at + each * .7, t.sealed ? 'Get close to the seal and the label' : 'Get close to the size or label']];
+});
 
-export function Film({ how, old, needsNew, error, onDone }: { how: How; old: string; needsNew: boolean; error?: string; onDone: (f: Filmed | null) => void }) {
-  const [code, setCode] = useState({ code: '', proof: '' }), [show, setShow] = useState(old), [again, setAgain] = useState(!old);
-  const [part, setPart] = useState(-1), [camera, setCamera] = useState(false), [bad, setBad] = useState(''), [held, setHeld] = useState<Blob | null>(null);
-  const file = useRef<HTMLInputElement>(null), stop = useRef<AbortController | null>(null);
-  const asking = again || needsNew;
-  const newCode = () => get('seller/video-code').then(setCode, (e: Problem) => setBad(e.message));
-  useEffect(() => { if (asking && !code.code) newCode(); }, [asking]);
+/** One button to film, then one to send. It starts sending while the seller is still looking at it. */
+export function Film({ things, label, onSend }: { things: Thing[]; label: string; onSend: (video: string) => Promise<unknown> }) {
+  const long = Math.min(MOST, EACH * things.length);
+  const [open, setOpen] = useState(false), [show, setShow] = useState(''), [held, setHeld] = useState<Blob | null>(null), [part, setPart] = useState(0), [url, setUrl] = useState(''), [want, setWant] = useState(false), [bad, setBad] = useState('');
+  const stop = useRef<AbortController | null>(null), [busy, run] = useBusy((b) => { setBad(b.video ?? 'Film it again.'); });
   useEffect(() => () => stop.current?.abort(), []);
-
+  useEffect(() => { if (want && url) run(() => onSend(url)).then((ok) => { if (!ok) setWant(false); }); }, [want, url]);
   const send = async (video: Blob) => {
-    setBad('');
-    setHeld(video);
-    setShow(URL.createObjectURL(video));
-    setPart(0);
-    onDone(null);
+    setBad(''); setUrl(''); setPart(0); setWant(false); setHeld(video); setShow(URL.createObjectURL(video));
+    await upload(video);
+  };
+  const upload = async (video: Blob) => {
+    stop.current?.abort();
     const a = (stop.current = new AbortController());
-    try {
-      const url = await sendVideo(video, setPart, a.signal);
-      setHeld(null);
-      onDone({ video: url, videoCode: code.code, videoProof: code.proof });
-    } catch (e) { if (!a.signal.aborted) setBad((e as Problem).message); }
-    setPart(-1);
+    setBad('');
+    try { const u = await sendVideo(video, setPart, a.signal); if (!a.signal.aborted) setUrl(u); } catch (e) { if (!a.signal.aborted) { setBad((e as Problem).message); setWant(false); } }
   };
-  const choose = async (f?: File) => {
-    file.current!.value = '';
-    if (!f) return;
-    const secs = await length(f);
-    if (secs === 0) return setBad('That video couldn’t be opened. Record it here instead.');
-    if (secs < SHORTEST - .5) return setBad(`That video is ${Math.round(secs)} seconds long. It needs at least ${SHORTEST}, so we can see every side.`);
-    if (secs > LONGEST + 1.5 && Number.isFinite(secs)) return setBad(`That video is ${Math.round(secs)} seconds long. Keep it to ${LONGEST} or less.`);
-    await send(f);
-  };
-  const startOver = () => { stop.current?.abort(); setShow(''); setHeld(null); setPart(-1); setBad(''); setAgain(true); onDone(null); if (!code.code) newCode(); };
-  const wrong = bad || error;
-
+  const again = () => { stop.current?.abort(); setShow(''); setHeld(null); setBad(''); setWant(false); setOpen(true); };
+  const go = () => { if (bad && !url && held) upload(held); setWant(true); };
   return (
-    <fieldset class={`field film${wrong ? ' wrong' : ''}`}><legend>Video</legend>
-      {show && !(needsNew && show === old) ? (
-        <div class="shot">
-          <video src={show} controls playsInline preload="metadata" aria-label="Your video of the item" />
-          {part >= 0 && <div class="sending"><progress max={1} value={part} aria-label="Sending the video" /><span>Sending {Math.round(part * 100)}%. You can fill in the rest while it sends.</span></div>}
-          <div>{held && part < 0 && <button type="button" class="btn small" onClick={() => send(held)}>Try sending again</button>}<button type="button" class="link" onClick={startOver}>{part >= 0 ? 'Stop and start again' : 'Make a new video'}</button></div>
-        </div>
-      ) : (
-        <div class="brief">
-          <div class="note" aria-label={`Code ${code.code.split('').join(' ')}`}><small>Write this on paper</small><b>{code.code || '····'}</b></div>
-          <div>
-            <p>{how.sealed ? <><b>Don’t open it.</b> Put the paper beside the box and film every side, the seal, and the label with the model or serial number.</> : <>Put the paper beside the item. Film every side, then the label or size{how.used ? ', and every mark or damage' : ''}.</>}</p>
-            <p><b>About 20 seconds is best.</b> {SHORTEST} is the shortest and {LONGEST} the longest.</p>
-          </div>
-          <div class="ways"><button type="button" class="btn" disabled={!code.code} onClick={() => setCamera(true)}><Ic name="film" />Record now</button><label class="btn soft"><input ref={file} type="file" accept="video/*" disabled={!code.code} onChange={(e) => choose(e.currentTarget.files?.[0])} />Choose a video</label></div>
-        </div>
-      )}
-      {wrong ? <p class="error" role="alert">{wrong}</p> : <p class="hint">Only the Malete team sees it. We compare it with your photos, and with what buyers say they received.</p>}
-      {camera && <Camera how={how} code={code.code} onClose={() => setCamera(false)} onVideo={(b) => { setCamera(false); send(b); }} />}
-    </fieldset>
+    <div class="film">
+      {show ? (
+        <>
+          <video src={show} controls autoplay muted playsInline aria-label="The video you just filmed" />
+          <button type="button" class="btn go" disabled={busy || want} onClick={go}>{want ? (url ? 'Sending…' : `Sending ${Math.round(part * 100)}%`) : bad && !url ? 'Try sending again' : 'Send it'}</button>
+          <button type="button" class="link" disabled={busy} onClick={again}>Film it again</button>
+        </>
+      ) : <button type="button" class="btn go" onClick={() => setOpen(true)}><Ic name="film" />{label}</button>}
+      {bad && <p class="error" role="alert">{bad}</p>}
+      {open && <Camera things={things} long={long} onClose={() => setOpen(false)} onVideo={(b) => { setOpen(false); send(b); }} />}
+    </div>
   );
 }
 
-/** How long a video is, or 0 if it can't be opened. */
-const length = (f: File) => new Promise<number>((yes) => {
-  const v = document.createElement('video'), url = URL.createObjectURL(f), end = (n: number) => { URL.revokeObjectURL(url); yes(n); };
-  v.preload = 'metadata';
-  v.onloadedmetadata = () => end(v.duration || 0);
-  v.onerror = () => end(0);
-  v.src = url;
-});
-
 /** Records with the phone's camera, small enough for a weak network, and says what to show next. */
-function Camera({ how, code, onVideo, onClose }: { how: How; code: string; onVideo: (b: Blob) => void; onClose: () => void }) {
+function Camera({ things, long, onVideo, onClose }: { things: Thing[]; long: number; onVideo: (b: Blob) => void; onClose: () => void }) {
   const view = useRef<HTMLVideoElement>(null), box = useRef<HTMLDialogElement>(null), rec = useRef<MediaRecorder | null>(null), keep = useRef(false);
   const [no, setNo] = useState(''), [ready, setReady] = useState(false), [secs, setSecs] = useState(-1);
   useEffect(() => {
@@ -94,13 +63,13 @@ function Camera({ how, code, onVideo, onClose }: { how: How; code: string; onVid
         view.current!.srcObject = stream;
         await view.current!.play();
         setReady(true);
-      } catch (e) { if (!gone) setNo((e as Error).name === 'NotAllowedError' ? 'Allow the camera for this website, or choose a video you already have.' : 'The camera didn’t open. Film it with your phone’s camera, then choose the video.'); }
+      } catch (e) { if (!gone) setNo((e as Error).name === 'NotAllowedError' ? 'This website isn’t allowed to use your camera.' : 'The camera didn’t open here.'); }
     })();
     return () => { gone = true; if (rec.current?.state === 'recording') rec.current.stop(); stream?.getTracks().forEach((t) => t.stop()); };
   }, []);
   useEffect(() => {
     if (secs < 0) return;
-    if (secs >= LONGEST) { finish(); return; }
+    if (secs >= long) { keep.current = true; if (rec.current?.state === 'recording') rec.current.stop(); return; }
     const t = setTimeout(() => setSecs((s) => s + 1), 1000);
     return () => clearTimeout(t);
   }, [secs]);
@@ -112,19 +81,35 @@ function Camera({ how, code, onVideo, onClose }: { how: How; code: string; onVid
     r.start(1000);
     setSecs(0);
   };
-  const finish = () => { keep.current = true; if (rec.current?.state === 'recording') rec.current.stop(); };
-  if (no) return <Sheet title="We can’t open the camera" onClose={onClose}><p>{no}</p><button class="btn" type="button" onClick={onClose}>Go back</button></Sheet>;
-  const say = steps(how, code).filter(([at]) => at <= Math.max(0, secs)).at(-1)![1];
+  if (no) return <NoCamera why={no} onVideo={onVideo} onClose={onClose} />;
+  const say = steps(things, long).filter(([at]) => at <= Math.max(0, secs)).at(-1)![1];
   return (
-    <dialog ref={box} class="camera" aria-label="Record the video" onClose={onClose}>
+    <dialog ref={box} class="camera" aria-label="Film the item" onClose={onClose}>
       <video ref={view} muted playsInline />
       <button type="button" class="icon" aria-label="Close the camera" onClick={() => box.current!.close()}><Ic name="x" /></button>
-      <p class="say" role="status">{say}</p>
+      <p class="say" role="status">{secs < 0 ? 'Point your camera at the item' : say}</p>
       <div class="foot">
-        <div class="bar" style={{ '--part': Math.max(0, secs) / LONGEST }}><i /></div>
-        <p>{secs < 0 ? `Write ${code} on paper first. Then press record.` : secs < SHORTEST ? `${secs} seconds. Keep going for ${SHORTEST - secs} more.` : `${secs} seconds. Finish when you’ve shown everything.`}</p>
-        {secs < 0 ? <button type="button" class="shoot" aria-label="Start recording" disabled={!ready} onClick={start} /> : <button type="button" class="shoot on" aria-label="Finish recording" disabled={secs < SHORTEST} onClick={finish} />}
+        {secs < 0 ? <><p>Press the red button. It stops by itself after {long} seconds.</p><button type="button" class="shoot" aria-label="Start filming" disabled={!ready} onClick={start} /></>
+          : <><div class="bar" style={{ '--part': Math.min(1, (secs + 1) / long) }}><i /></div><p class="left">{Math.max(0, long - secs)}</p></>}
       </div>
     </dialog>
+  );
+}
+
+/** Some browsers inside other apps have no camera, so the phone's own camera app films it instead. */
+function NoCamera({ why, onVideo, onClose }: { why: string; onVideo: (b: Blob) => void; onClose: () => void }) {
+  const [bad, setBad] = useState('');
+  const choose = (f?: File) => {
+    if (!f) return;
+    if (f.lastModified && Date.now() - f.lastModified > 15 * 6e4) return setBad('That video isn’t new. Film the item now.');
+    onVideo(f);
+  };
+  return (
+    <Sheet title="We can’t open the camera" onClose={onClose}>
+      {phone() ? <><p>{why} Use your phone’s own camera instead, and keep it to about 10 seconds.</p>
+        <label class="btn filmwith"><input type="file" accept="video/*" capture="environment" onChange={(e) => { choose(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} /><Ic name="film" />Open my camera</label></>
+        : <p>{why} Open this order on your phone to film it.</p>}
+      {bad && <p class="error" role="alert">{bad}</p>}
+    </Sheet>
   );
 }

@@ -102,7 +102,6 @@ void main() {
   });
 
   buyer('every animation runs from start to end', motion: true, member: true, (r) async {
-    r.store.pay = PayBy.later;
     Future<void> watch() async {
       for (var i = 0; i < 60; i++) {
         await r.t.pump(const Duration(milliseconds: 33));

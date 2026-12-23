@@ -24,6 +24,11 @@ function changes(): array {
         "CREATE TABLE IF NOT EXISTS outbox ($id, email VARCHAR(190) NOT NULL, subject VARCHAR(190) NOT NULL, words TEXT NOT NULL, tries INT NOT NULL DEFAULT 0, next BIGINT NOT NULL, KEY (next))$end",
         "CREATE TABLE IF NOT EXISTS invites (token CHAR(64) PRIMARY KEY, email VARCHAR(190) NOT NULL DEFAULT '', until BIGINT NOT NULL)$end",
         "CREATE TABLE IF NOT EXISTS team_log ($id, user_id INT UNSIGNED NOT NULL, did VARCHAR(300) NOT NULL, created BIGINT NOT NULL)$end",
+        // Sellers film an item once it's paid for, not when they list it.
+        "ALTER TABLE items MODIFY video CHAR(32) NOT NULL DEFAULT '', MODIFY video_code CHAR(4) NOT NULL DEFAULT ''",
+        "ALTER TABLE orders MODIFY hand_code CHAR(4) NOT NULL DEFAULT '', ADD video CHAR(32) NOT NULL DEFAULT '', ADD film_by BIGINT NOT NULL DEFAULT 0, ADD back VARCHAR(30) NOT NULL DEFAULT '', ADD report VARCHAR(300) NOT NULL DEFAULT '', ADD settled BIGINT NOT NULL DEFAULT 0, ADD refunded BIGINT NOT NULL DEFAULT 0, ADD KEY (video), ADD KEY (stage, done)",
+        "UPDATE orders SET film_by=UNIX_TIMESTAMP()*1000+86400000 WHERE stage=0",
+        "UPDATE orders SET driver_id=NULL, taken=0, stage=0, film_by=UNIX_TIMESTAMP()*1000+86400000 WHERE stage=1 AND cancelled=''",
     ];
 }
 

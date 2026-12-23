@@ -1,5 +1,5 @@
 <?php
-/** Photos and videos. Pictures of items are public. IDs, papers and item videos are only for their owner and the team. */
+/** Photos and videos. Pictures of items are public. IDs and papers are only for their owner and the team. The driver collecting an order can watch its video too. */
 declare(strict_types=1);
 defined('MALETE') or exit;
 
@@ -60,7 +60,7 @@ function file_routes(): array {
             limit('videos' . $me['id'], 40, 60);
             $size = number_big('size');
             if ($size < 1000) fail('That video is empty. Record it again.');
-            if ($size > VIDEO_MAX) fail('That video is too big. Keep it under 30 seconds, or record it here.');
+            if ($size > VIDEO_MAX) fail('That video is too big. Film it again and keep it short.');
             $id = bin2hex(random_bytes(16));
             make_room(file_path($id, 'video'));
             touch(file_path($id, 'video'));
@@ -82,7 +82,7 @@ function file_routes(): array {
             if ($has + $got < $f['size']) return ['has' => $has + $got];
             $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);
             if ($mime === 'application/octet-stream' && substr((string) file_get_contents($path, false, null, 4, 4), 0, 4) === 'ftyp') $mime = 'video/mp4';
-            if (!isset(VIDEO_TYPES[$mime])) { unlink($path); q('DELETE FROM files WHERE id=?', [$f['id']]); fail('That file isn’t a video we can open. Record it here instead.'); }
+            if (!isset(VIDEO_TYPES[$mime])) { unlink($path); q('DELETE FROM files WHERE id=?', [$f['id']]); fail('That file isn’t a video we can open. Film it again.'); }
             q('UPDATE files SET whole=1, mime=? WHERE id=?', [$mime === 'video/x-matroska' ? 'video/webm' : $mime, $f['id']]);
             return ['has' => $f['size'], 'url' => private_url($f['id'])];
         },
@@ -98,7 +98,8 @@ function show_photo(string $id, bool $small): never {
 function show_private(string $id): never {
     $f = one('SELECT * FROM files WHERE id=? AND whole=1', [$id]);
     $m = me(false);
-    $may = $f && $m && ((int) $f['user_id'] === (int) $m['id'] || $m['team']);
+    $may = $f && $m && ((int) $f['user_id'] === (int) $m['id'] || $m['team']
+        || ($f['kind'] === 'video' && val("SELECT o.id FROM orders o JOIN drivers d ON d.id=o.driver_id WHERE o.video=? AND d.user_id=? AND d.status='approved' AND o.stage IN (1,2) AND o.cancelled=''", [$id, $m['id']])));
     if (!$may) { http_response_code(404); exit; }
     header('Cache-Control: private, no-store');
     send_file(file_path($id, $f['kind']), $f['mime']);

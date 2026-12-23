@@ -175,7 +175,7 @@ class MessagesPage extends StatelessWidget {
                 title: member ? 'No messages yet' : 'Log in to see your messages',
                 text: member
                     ? 'Ask a shop about size, colour or price before you buy. Their replies show up here.'
-                    : 'Your chats with shops and riders stay on your account.',
+                    : 'Your chats with shops and drivers stay on your account.',
                 buttons: member
                     ? [Btn('See shops in Malete', onTap: () => nav.go('shops'))]
                     : [
@@ -860,7 +860,7 @@ class _AskPush extends StatelessWidget {
               heading('Know when your order is close', 19, ls: -.4, lh: 1.2),
               const SizedBox(height: 4),
               tx(
-                'We’ll tell you when the rider sets off and when a shop replies.',
+                'We’ll tell you when the driver sets off and when a shop replies.',
                 15.5,
                 400,
                 C.soft,

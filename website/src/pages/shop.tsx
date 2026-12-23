@@ -5,7 +5,7 @@ import { useBusy, type Bad } from '../api';
 import { kinds } from '../art';
 import { useDraft } from '../draft';
 import { go } from '../router';
-import { askBadge, count, live, lower, naira, now, phoneOk, saveAccount, saveShop, toast, withdrawBadge } from '../store';
+import { askBadge, count, live, lower, naira, now, owed, phoneOk, saveAccount, saveShop, toast, withdrawBadge } from '../store';
 import { Badge, Empty, Field, Head, Ic, Paper, Pick, ShopFront, Switch, Thumb, toFirstError } from '../ui';
 import { Week } from './today';
 
@@ -107,7 +107,7 @@ export function Verify() {
 }
 
 export function Sales() {
-  const { days, orders, bank } = now(), sum = days.reduce((a, b) => a + b, 0);
+  const { days, orders, bank } = now(), sum = days.reduce((a, b) => a + b, 0), money = owed();
   const paid = orders.filter((o) => o.stage === 3 && !o.cancelled && !o.test).flatMap((o) => o.lines);
   const top = Object.values(paid.reduce<Record<string, { name: string; photo: string; n: number; money: number }>>((m, l) => { const x = (m[l.item] ??= { name: l.name, photo: l.photo, n: 0, money: 0 }); x.n += l.qty; x.money += l.qty * l.price; return m; }, {})).sort((a, b) => b.money - a.money);
   return (
@@ -119,7 +119,9 @@ export function Sales() {
             <section class="earned"><div><h2>{naira(sum)}</h2><p>sold in the last 7 days</p></div><Week days={days} /></section>
             <div class="two">
               <section><h2>What’s selling</h2><ol class="best">{top.map((t) => <li key={t.name}><Thumb src={t.photo} size={56} /><span><b>{t.name}</b><i style={{ width: `${(t.money / top[0].money) * 100}%` }} /></span><span class="qty"><b>{naira(t.money)}</b>{count(t.n, 'sold', 'sold')}</span></li>)}</ol></section>
-              <section><h2>Your money</h2>{bank ? <p class="lead">We send it to {bank.bank}, account ending {bank.number.slice(-4)}.</p> : <p class="lead">Tell us which bank account to send it to.</p>}<a class="btn soft" href="/settings">{bank ? 'Change account' : 'Add your bank account'}</a></section>
+              <section><h2>Your money</h2>
+                <dl class="facts">{([['On its way to you', money.ready], ['Waiting 2 days after delivery', money.waiting], ['Held while we sort out a problem', money.held], ['Taken off for returns', money.trips]] as [string, number][]).filter(([, n], i) => n > 0 || i === 1).map(([k, n]) => <div key={k}><dt>{k}</dt><dd>{naira(n)}</dd></div>)}</dl>
+                {bank ? <p class="lead">We send it to {bank.bank}, account ending {bank.number.slice(-4)}.</p> : <p class="lead">Tell us which bank account to send it to.</p>}<a class="btn soft" href="/settings">{bank ? 'Change account' : 'Add your bank account'}</a></section>
             </div>
           </>
         )}

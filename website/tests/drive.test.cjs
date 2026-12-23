@@ -1,7 +1,7 @@
 /** Drivers joining and delivering, in a real browser. Run "npm run build" first. */
 const { after, before, test } = require('node:test');
 const assert = require('node:assert/strict');
-const { mp4, png } = require('./serve.cjs');
+const { png } = require('./serve.cjs');
 const { as, button, errors, img, join, open, paper, pill, shot, sign, start, stop, tidy, wide } = require('./browser.cjs');
 const { person } = require('./serve.cjs');
 
@@ -12,8 +12,7 @@ before(async () => {
   const u = await sign('Fola Adeyemi', 'fola@example.com', '08030000010'), t = person(s.site);
   await t.post('team/join', { key: 'first-key', name: 'Team Lead', email: 'team@example.com', phone: '08030000020', password: 'plenty good words' });
   await u.post('seller/shop', { name: 'Fola Gadgets', kind: 'Gadgets', area: 'Beside the school gate' });
-  const c = await u.get('seller/video-code');
-  await u.post('seller/item', { name: 'Wireless headphones', kind: 'Gadgets', about: 'Sealed over-ear headphones with a cable.', used: false, sealed: true, price: 24000, was: 0, photos: [(await u.photo('photo', png(300, 300))).url], video: (await u.video(mp4())).url, videoCode: c.code, videoProof: c.proof, stock: [{ label: '', left: 5 }] });
+  await u.post('seller/item', { name: 'Wireless headphones', kind: 'Gadgets', about: 'Sealed over-ear headphones with a cable.', used: false, sealed: true, price: 24000, was: 0, photos: [(await u.photo('photo', png(300, 300))).url], stock: [{ label: '', left: 5 }] });
   const q = (await t.get('team/state')).state.items[0];
   await t.post('team/item', { id: q.id, sent: q.sent, do: 'approve' });
   [seller, team] = [await as(u), await as(t)];
@@ -72,6 +71,17 @@ test('drivers apply, and the team approves them', async () => {
   await shot(p, 'drive-ready');
 });
 
+/** Films with the pretend camera, which stops by itself, then sends it. */
+const film = async (p, pictures) => {
+  await button(p, 'Film it').click();
+  if (pictures) await shot(p, 'camera-ready', false);
+  await button(p, 'Start filming').click();
+  if (pictures) { await p.locator('.camera .say', { hasText: 'Turn it' }).waitFor(); await shot(p, 'camera', false); }
+  await button(p, 'Send it').waitFor({ timeout: 16000 });
+  if (pictures) { await tidy(p); await shot(p, 'filmed'); }
+  await button(p, 'Send it').click();
+};
+
 test('a test order goes from the shop, through a driver, to the buyer', async () => {
   const t = team, p = seller, d = driver;
   await t.getByRole('link', { name: 'Team', exact: true }).click();
@@ -86,18 +96,18 @@ test('a test order goes from the shop, through a driver, to the buyer', async ()
   await button(t, 'Make the order').click();
   await t.getByRole('link', { name: /Test buyer/ }).waitFor();
   await p.goto(`${s.site}/today`);
-  await p.getByRole('heading', { name: '1 order to pack' }).waitFor();
+  await p.getByRole('heading', { name: 'Film Test buyer’s order' }).waitFor();
   await tidy(p);
   await shot(p, 'today');
-  await p.getByRole('link', { name: /Pack Test buyer/ }).click();
-  assert.ok(await button(p, 'It’s packed').isDisabled(), 'needs a photo first');
-  await shot(p, 'order-pack');
-  await p.locator('.packshot input').setInputFiles(img('headphones'));
-  await p.locator('.packshot img').waitFor();
+  await wide(p, 'today');
+  await p.getByRole('link', { name: 'Film it now' }).click();
+  await p.getByRole('heading', { name: 'Test buyer has paid. Film it now.' }).waitFor();
   await tidy(p);
-  await button(p, 'It’s packed').click();
-  await p.getByRole('heading', { name: 'Packed. We’re finding a driver.' }).waitFor();
-  await s.mailTo('ada@example.com', 'A bag is ready to collect');
+  await shot(p, 'order-film');
+  await wide(p, 'order-film');
+  await film(p, true);
+  await p.getByRole('heading', { name: 'We’re finding a driver' }).waitFor();
+  await s.mailTo('ada@example.com', 'An item is ready to collect');
   await d.reload(); await second.reload();
   await shot(d, 'drive-free');
   const accept = (x) => button(x, 'Accept and earn ₦400').click();
@@ -110,23 +120,30 @@ test('a test order goes from the shop, through a driver, to the buyer', async ()
   await tidy(d);
   await shot(d, 'drive-collect');
   await wide(d, 'drive-collect');
-  const hand = await d.locator('.show b').textContent();
+  assert.ok(await d.locator('.match video').evaluate((v) => new Promise((y) => { if (v.videoWidth) y(true); v.onloadedmetadata = () => y(v.videoWidth > 0); setTimeout(() => y(false), 5000); })), 'the seller’s video plays for the driver');
   await p.reload();
   await p.getByRole('heading', { name: 'Ada is coming to collect it' }).waitFor();
-  await p.getByLabel('Ada’s 4-digit code').fill(hand === '0000' ? '1111' : '0000');
-  await button(p, 'Hand over the bag').click();
-  await p.locator('.error', { hasText: 'Don’t hand over' }).waitFor();
   await tidy(p);
-  await shot(p, 'order-hand');
-  await wide(p, 'order-hand');
-  await p.getByLabel('Ada’s 4-digit code').fill(hand);
-  await button(p, 'Hand over the bag').click();
-  await p.getByRole('heading', { name: 'Ada has it' }).waitFor();
+  await shot(p, 'order-driver');
+  // The first one doesn't match, so the seller films it again and Ada takes it.
+  await button(d, 'It doesn’t match').click();
+  await shot(d, 'drive-mismatch', false);
+  await button(d, 'It’s different').click();
+  await d.locator('.toast', { hasText: 'leave it with the seller' }).waitFor();
+  await p.reload();
+  await p.getByText('The driver couldn’t take it').waitFor();
+  await shot(p, 'order-again');
+  await film(p);
+  await p.getByRole('heading', { name: 'We’re finding a driver' }).waitFor();
   await d.reload();
+  await accept(d);
+  await button(d, 'It matches, I’ve collected it').click();
+  await p.reload();
+  await p.getByRole('heading', { name: 'Ada is taking it to Test buyer' }).waitFor();
   await d.getByRole('heading', { name: 'Take it to Test buyer' }).waitFor();
   await tidy(d);
   await shot(d, 'drive-deliver');
-  await button(d, 'I can’t deliver this').click();
+  await button(d, 'I can’t deliver it').click();
   await d.locator('.sheet .pill', { hasText: 'find the place' }).click();
   await button(d, 'Tell the Malete team').click();
   await t.reload();
@@ -147,6 +164,81 @@ test('a test order goes from the shop, through a driver, to the buyer', async ()
   await shot(d, 'drive-me');
   await p.reload();
   await p.getByRole('heading', { name: 'Test buyer has it' }).waitFor();
+  await tidy(p);
+  await shot(p, 'order-done');
 });
+
+test('a buyer refuses one at the door, another reports a problem, and the team sends the money', async () => {
+  const t = team, p = seller, d = driver, real = () => s.sql('UPDATE orders SET test=0, fee=500');
+  const make = async () => {
+    await t.goto(`${s.site}/team/orders`);
+    await button(t, 'Make a test order').first().click();
+    await button(t, 'Make the order').click();
+    await t.locator('.toast').waitFor();
+    real();
+    await p.goto(`${s.site}/today`);
+    await p.getByRole('link', { name: 'Film it now' }).click();
+    await film(p);
+    await p.getByRole('heading', { name: 'We’re finding a driver' }).waitFor();
+    await d.goto(`${s.site}/drive`);
+    await button(d, 'Accept and earn ₦400').click();
+    await button(d, 'It matches, I’ve collected it').click();
+    await d.getByRole('heading', { name: 'Take it to Test buyer' }).waitFor();
+  };
+  await make();
+  await button(d, 'They don’t want it').click();
+  await d.getByLabel('It’s the wrong item').check();
+  await shot(d, 'drive-why', false);
+  await button(d, 'Take it back to the shop').click();
+  await d.getByRole('heading', { name: 'Take it back to Fola Gadgets' }).waitFor();
+  await shot(d, 'drive-back');
+  await p.goto(`${s.site}/today`);
+  await p.getByRole('link', { name: 'See the order' }).click();
+  await p.getByRole('heading', { name: 'It’s coming back to you' }).waitFor();
+  await tidy(p);
+  await shot(p, 'order-back');
+  await button(p, 'I have it back').click();
+  await p.getByRole('heading', { name: 'This order was cancelled' }).waitFor();
+  await make();
+  s.sql("UPDATE orders SET code='4321' WHERE stage=2 AND cancelled=''");
+  await d.getByLabel('Test buyer’s 4-digit code').fill('4321');
+  await button(d, 'It’s delivered').click();
+  await d.locator('.toast', { hasText: 'Delivered' }).waitFor();
+  await p.reload();
+  await p.getByText('in case the buyer reports a problem').waitFor();
+  await shot(p, 'order-money');
+  await t.goto(`${s.site}/team/orders`);
+  await t.locator('.group .row').first().click();
+  await button(t, 'The buyer says something is wrong').click();
+  await t.locator('.sheet .pill', { hasText: 'stopped working' }).click();
+  await button(t, 'Hold the money').click();
+  await button(t, 'Pay the seller').waitFor();
+  await tidy(t);
+  await shot(t, 'team-report');
+  await p.reload();
+  await p.getByText('The buyer reported a problem').waitFor();
+  await button(t, 'Pay the seller').click();
+  s.sql(`UPDATE orders SET done=${Date.now() - 3 * 864e5} WHERE stage=3`);
+  await p.goto(`${s.site}/settings`);
+  await p.getByLabel('Bank', { exact: true }).fill('Some Bank'); await p.getByLabel('Account number').fill('0123456789'); await p.getByLabel('Name on the account').fill('Fola Adeyemi');
+  await button(p, 'Save changes').click();
+  await p.locator('.toast', { hasText: 'Settings saved' }).waitFor();
+  await p.goto(`${s.site}/sales`);
+  await p.getByText('On its way to you').waitFor();
+  await tidy(p);
+  await shot(p, 'sales');
+  await t.goto(`${s.site}/team/orders`);
+  await t.getByRole('link', { name: /Money to send/ }).click();
+  await t.getByText('to Fola Gadgets').waitFor();
+  await tidy(t);
+  await shot(t, 'team-money');
+  for (let i = 0; i < 2; i += 1) { await button(t, 'I’ve sent it').first().click(); await button(t, 'Yes, I’ve sent it').click(); await t.locator('.sheet').waitFor({ state: 'detached' }); }
+  await t.getByText('Nothing to send').waitFor();
+  await p.goto(`${s.site}/orders`);
+  await p.getByRole('tab', { name: 'Finished' }).click();
+  await p.locator('.orders a', { hasText: 'Delivered' }).first().click();
+  await p.getByText('We sent you').waitFor();
+});
+
 
 test('nothing broke on the way', () => assert.deepEqual(errors, []));

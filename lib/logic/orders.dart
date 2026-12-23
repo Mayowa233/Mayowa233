@@ -48,8 +48,8 @@ extension OrderLogic on Store {
   );
 
   List<String> stagesOf(Order o) => o.delivery
-      ? const ['Ordered', 'Packed', 'On the way', 'Delivered']
-      : const ['Ordered', 'Packed', 'Ready', 'Collected'];
+      ? const ['Paid', 'Filmed', 'On the way', 'Delivered']
+      : const ['Paid', 'Filmed', 'Ready', 'Collected'];
 
   /// today, by 6 pm
   String etaText(Order o) => o.due == null
@@ -60,9 +60,6 @@ extension OrderLogic on Store {
   (String, String) aboutOrder(Order o) {
     final s = shops[o.shop]!, total = naira(totalOf(o));
     if (o.cancelled) {
-      if (o.pay == PayBy.later) {
-        return ('Order cancelled', 'You hadn’t paid, so there’s nothing to refund.');
-      }
       final back = o.refundedAt;
       if (back != null) {
         final d = dayOf(back), on = d.contains('day') || d == 'tomorrow' ? d : 'on $d';
@@ -76,10 +73,10 @@ extension OrderLogic on Store {
     }
     if (!o.delivery) {
       return switch (o.stage) {
-        0 => ('Collect ${etaText(o)}', '${s.name} is packing it. We’ll text you when it’s ready.'),
+        0 => ('Collect ${etaText(o)}', '${s.name} is getting it ready. We’ll text you when it is.'),
         1 => (
           'Collect ${etaText(o)}',
-          'It’s packed. We’ll text you as soon as you can collect it.',
+          '${s.name} has filmed it. We’ll text you as soon as you can collect it.',
         ),
         2 => ('Ready to collect', '${s.area}. ${s.hours}.'),
         _ => ('Collected ${whenShort(o.times[3])}', 'From ${s.name}, ${uncap(s.area)}.'),
@@ -88,22 +85,20 @@ extension OrderLogic on Store {
     if (o.stage == 3) {
       return (
         'Delivered ${whenShort(o.times[3])}',
-        o.confirmed
-            ? 'To ${contactOf(o).address}.'
-            : 'Check it’s what you ordered, then tell us you got it.',
+        'To ${contactOf(o).address}.',
       );
     }
     if (o.late) {
       return (
         'Now arriving ${etaText(o)}',
         'Sorry, this one is late. It was due ${dayOf(o.wasDue!)}, by$nb${clock12(o.wasDue!)}, '
-            'but ${s.name} is still waiting for a rider.',
+            'but ${s.name} is still waiting for a driver.',
       );
     }
     return switch (o.stage) {
-      2 => ('Arriving ${etaText(o)}', '${o.rider} has it and is on the way to you.'),
-      1 => ('Arrives ${etaText(o)}', 'It’s packed and waiting for the rider.'),
-      _ => ('Arrives ${etaText(o)}', '${s.name} has your order and is packing it.'),
+      2 => ('Arriving ${etaText(o)}', '${o.rider} checked it against the shop’s video and is on the way to you.'),
+      1 => ('Arrives ${etaText(o)}', '${s.name} has filmed it. The driver checks it’s the same one before taking it.'),
+      _ => ('Arrives ${etaText(o)}', '${s.name} has been told, and is getting it ready.'),
     };
   }
 
@@ -112,22 +107,23 @@ extension OrderLogic on Store {
     final s = shops[o.shop]!, t = o.times;
     return [
       (t[0], 'You placed the order'),
-      if (o.pay != PayBy.later)
-        (t[0], o.pay == PayBy.bank ? 'Your transfer arrived' : 'Your card payment went through'),
-      if (t.length > 1) (t[1], '${s.name} packed it'),
+      (t[0], 'Your transfer arrived. We’re keeping it safe.'),
+      if (t.length > 1) (t[1], '${s.name} filmed it'),
       if (t.length > 2)
         (
           t[2],
-          o.delivery ? '${o.rider ?? 'The rider'} picked it up from the shop' : 'Ready to collect',
+          o.delivery ? '${o.rider ?? 'The driver'} checked it at the shop and took it' : 'Ready to collect',
         ),
       if (t.length > 3)
         (
           t[3],
           o.delivery
-              ? 'Delivered to ${contactOf(o).address}'
-              : 'You showed the code and collected it',
+              ? 'You checked it and gave ${o.rider ?? 'the driver'} your code'
+              : 'You checked it and gave the shop your code',
         ),
-      if (o.gotAt != null) (o.gotAt!, 'You told us you got it'),
+      if (o.reportedAt != null) (o.reportedAt!, 'You reported a problem: ${o.report}'),
+      if (o.done && o.reportedAt == null && now().isAfter(o.reportBy!))
+        (o.reportBy!, 'We paid ${s.name}'),
       if (o.cancelledAt != null) (o.cancelledAt!, 'You cancelled the order'),
       if (o.refundedAt != null) (o.refundedAt!, '${naira(totalOf(o))} refunded'),
     ].reversed.toList();
@@ -138,11 +134,14 @@ extension OrderLogic on Store {
     changed();
   }
 
-  void confirmGot(Order o) {
-    o.confirmed = true;
-    o.gotAt = now();
+  /// Something is wrong with it, so the shop isn't paid yet.
+  void reportProblem(Order o, String what) {
+    o.report = what;
+    o.reportedAt = now();
     changed();
   }
+
+  bool canReport(Order o) => o.done && o.reportedAt == null && now().isBefore(o.reportBy!);
 
   /// Moves a sample order along, because no shop is really packing it.
   void nextStage(Order o) {
@@ -154,7 +153,6 @@ extension OrderLogic on Store {
       o.rider = 'Musa';
       o.due = soon(35);
     }
-    if (o.stage == 3) o.confirmed = !o.delivery;
     changed();
   }
 
@@ -178,15 +176,13 @@ extension OrderLogic on Store {
       number: n,
       shop: a.shop,
       way: a.way,
-      pay: a.pay,
       items: [for (final i in a.items) i.copy()],
       times: [...a.times],
       stage: a.stage,
       due: a.due,
       rider: a.rider,
-      confirmed: a.confirmed,
       cancelledAt: a.cancelledAt,
-      gotAt: a.gotAt,
+      code: a.code,
       contact: Contact(
         name: 'Aisha Bello',
         phone: phoneText(phone),

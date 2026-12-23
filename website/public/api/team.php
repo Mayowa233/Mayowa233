@@ -23,15 +23,28 @@ function team_state(): array {
         'me' => ['id' => (int) $me['id'], 'name' => $me['name']],
         'items' => array_map(fn ($i) => item_out($i) + ['shop' => $i['shop'], 'shopId' => (int) $i['shop_id'], 'badge' => (int) $i['badge'] === 3, 'owner' => $i['owner'], 'phone' => phone_text($i['phone']), 'again' => $i['sent'] - $i['created'] > 5000],
             rows("SELECT i.*, s.name shop, s.badge, u.name owner, u.phone FROM items i JOIN shops s ON s.id=i.shop_id JOIN users u ON u.id=s.user_id WHERE i.status='checking' AND i.deleted=0 AND s.blocked=0 ORDER BY i.sent LIMIT 200")),
-        'live' => array_map(fn ($i) => ['id' => (int) $i['id'], 'name' => $i['name'], 'price' => (int) $i['price'], 'photo' => photo_url(json($i['photos'])[0] ?? ''), 'kind' => $i['kind'], 'shop' => $i['shop'], 'shopId' => (int) $i['shop_id'], 'video' => private_url($i['video']), 'videoCode' => $i['video_code']],
+        'live' => array_map(fn ($i) => ['id' => (int) $i['id'], 'name' => $i['name'], 'price' => (int) $i['price'], 'photo' => photo_url(json($i['photos'])[0] ?? ''), 'kind' => $i['kind'], 'shop' => $i['shop'], 'shopId' => (int) $i['shop_id']],
             rows("SELECT i.*, s.name shop FROM items i JOIN shops s ON s.id=i.shop_id WHERE i.status='live' AND i.deleted=0 ORDER BY i.id DESC LIMIT 500")),
         'shops' => $shops, 'drivers' => $drivers,
         'orders' => array_map(fn ($o) => order_out($o) + ['shop' => $o['shop'], 'phone' => phone_text($o['buyer_phone']), 'code' => $o['test'] ? $o['code'] : null, 'fullPlace' => $o['place'], 'packedAt' => (int) $o['packed'], 'takenAt' => (int) $o['taken'], 'collectedAt' => (int) $o['collected'], 'doneAt' => (int) $o['done']],
-            rows('SELECT o.*, s.name shop FROM orders o JOIN shops s ON s.id=o.shop_id ORDER BY o.id DESC LIMIT 200')),
+            rows('SELECT o.*, s.name shop FROM orders o JOIN shops s ON s.id=o.shop_id WHERE o.paid=1 ORDER BY o.id DESC LIMIT 200')),
         'team' => array_map(fn ($u) => ['id' => (int) $u['id']] + person($u), rows('SELECT * FROM users WHERE team=1 ORDER BY id')),
         'log' => array_map(fn ($l) => ['who' => $l['name'], 'did' => $l['did'], 'at' => (int) $l['created']], rows('SELECT l.*, u.name FROM team_log l JOIN users u ON u.id=l.user_id ORDER BY l.id DESC LIMIT 60')),
-        'pay' => (int) setting('driver_pay', '0'), 'mail' => mail_on(),
+        'pay' => (int) setting('driver_pay', '0'), 'mail' => mail_on(), 'money' => money(),
     ]];
+}
+/** Money that has to be sent: to sellers after the 2 days, and back to buyers. */
+function money(): array {
+    $pay = [];
+    foreach (shop_dues() as $id => $d) {
+        if (!$d['sum']) continue;
+        $s = one('SELECT s.name, s.bank, u.phone FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [$id]);
+        $pay[] = ['id' => $id, 'shop' => $s['name'], 'phone' => phone_text($s['phone']), 'bank' => $s['bank'] ? json($s['bank']) : null, 'sum' => $d['sum'] - $d['less'], 'less' => $d['less'], 'count' => $d['sold']];
+    }
+    $held = rows("SELECT bits FROM orders WHERE test=0 AND stage=3 AND cancelled='' AND settled=0 AND (report<>'' OR done>=?)", [now() - HOLD]);
+    return ['pay' => array_values(array_filter($pay, fn ($p) => $p['sum'] > 0)),
+        'refund' => array_map(fn ($o) => ['id' => order_ref($o), 'buyer' => $o['buyer'], 'phone' => phone_text($o['buyer_phone']), 'why' => $o['cancelled'], 'sum' => refund_of($o)], rows("SELECT * FROM orders WHERE test=0 AND paid=1 AND cancelled<>'' AND refunded=0 ORDER BY id")),
+        'held' => array_sum(array_map('order_total', $held)), 'heldCount' => count($held)];
 }
 /** A reason is needed whenever the answer isn't yes, because the person has to act on it. */
 function reason(): string { $n = text('note', 400, true); check(['note' => mb_strlen($n) < 5 ? 'Say why, so they know what to do' : false]); return $n; }
@@ -112,9 +125,41 @@ function team_routes(): array {
         'POST team/order' => function () {
             team();
             $o = one('SELECT * FROM orders WHERE id=?', [(int) preg_replace('/\D/', '', text('id'))]) ?? fail('We can’t find that order.', 404);
-            if ($o['cancelled'] || $o['stage'] == 3) fail('This order is already finished.');
-            if (pick('do', ['cancel', 'solved']) === 'solved') { update('orders', (int) $o['id'], ['problem' => '']); did('Marked the problem with ' . order_ref($o) . ' as solved'); }
-            else { cancel_order($o, 'The Malete team cancelled this order: ' . reason()); did('Cancelled ' . order_ref($o)); }
+            $do = pick('do', ['cancel', 'solved', 'report', 'keep', 'refund', 'returned']); $done = (int) $o['stage'] === 3;
+            if ($o['cancelled'] || $o['settled'] || $done !== in_array($do, ['report', 'keep', 'refund'], true)) fail('This order has moved on. Open it again to see where it is.', 409);
+            if ($do === 'solved') { update('orders', (int) $o['id'], ['problem' => '']); did('Marked the problem with ' . order_ref($o) . ' as solved'); }
+            elseif ($do === 'returned') { if ($o['back'] === '') fail('This one isn’t coming back.'); order_returned($o); did('Marked ' . order_ref($o) . ' as back at the shop'); }
+            elseif ($do === 'report') { report_order($o, reason()); did('Held the money for ' . order_ref($o)); }
+            elseif ($do === 'keep') {
+                if ($o['report'] === '') fail('Nobody has reported this order.');
+                update('orders', (int) $o['id'], ['report' => '']);
+                tell_seller($o, 'The problem is sorted out', 'You’ll be paid for ' . order_ref($o)); did('Settled ' . order_ref($o) . ' for the seller');
+            } else {
+                $why = reason();
+                if ($do === 'refund') q("UPDATE orders SET cancelled=?, report='' WHERE id=? AND cancelled=''", [mb_substr("The Malete team returned the buyer’s money: $why", 0, 200), $o['id']]);
+                else cancel_order($o, mb_substr("The Malete team cancelled this order: $why", 0, 200));
+                tell_seller($o, 'An order was cancelled', order_ref($o) . ' was cancelled by the Malete team: ' . rtrim($why, '. '));
+                did(($do === 'refund' ? 'Refunded ' : 'Cancelled ') . order_ref($o));
+            }
+            return team_state();
+        },
+        // Someone on the team has sent the money. The sum has to be the one they saw.
+        'POST team/paid' => function () {
+            team(); $id = number('shop');
+            $d = shop_dues($id)[$id] ?? fail('This shop has already been paid.', 409);
+            $sum = $d['sum'] - $d['less'];
+            if ($sum !== number_big('sum')) fail('The amount has changed. Look at it again.', 409);
+            q('UPDATE orders SET settled=? WHERE settled=0 AND id IN (' . implode(',', $d['orders']) . ')', [now()]);
+            $s = one('SELECT s.name, u.id uid, u.email FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [$id]);
+            email($s['email'], 'We sent you ' . naira($sum), 'We sent ' . naira($sum) . " to your bank account for your sales at $s[name].\n\nSee your sales | /sales");
+            alert((int) $s['uid'], 'We sent you ' . naira($sum), 'It’s for your sales.', '/sales');
+            did('Paid ' . naira($sum) . " to $s[name]");
+            return team_state();
+        },
+        'POST team/refunded' => function () {
+            team(); $o = one("SELECT * FROM orders WHERE id=? AND cancelled<>'' AND paid=1 AND refunded=0", [(int) preg_replace('/\D/', '', text('id'))]) ?? fail('This has already been sent.', 409);
+            update('orders', (int) $o['id'], ['refunded' => now()]);
+            did('Sent ' . naira(refund_of($o)) . " back to $o[buyer] for " . order_ref($o));
             return team_state();
         },
         // Goes through every step with nobody buying anything, so the team can see it work.
@@ -123,7 +168,7 @@ function team_routes(): array {
             $i = one("SELECT * FROM items WHERE id=? AND deleted=0 AND status='live'", [number('item')]) ?? fail('Choose an item that is live.');
             $s = array_values(array_filter(json($i['stock']), fn ($s) => $s['left'] > 0))[0] ?? fail('That item is sold out.');
             $way = pick('way', ['delivery', 'pickup']) ?: 'delivery';
-            $id = create_order((int) $i['shop_id'], [['item' => (int) $i['id'], 'label' => $s['label'], 'qty' => 1]], ['buyer' => 'Test buyer', 'buyer_phone' => me()['phone'], 'way' => $way, 'place' => $way === 'pickup' ? '' : 'Test address', 'paid' => 1, 'note' => 'This is a test. Nobody is waiting for it.'], true);
+            $id = create_order((int) $i['shop_id'], [['item' => (int) $i['id'], 'label' => $s['label'], 'qty' => 1]], ['buyer' => 'Test buyer', 'buyer_phone' => me()['phone'], 'way' => $way, 'place' => $way === 'pickup' ? '' : 'Test address', 'paid' => 1], true);
             did("Made test order MM-$id");
             return team_state();
         },

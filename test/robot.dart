@@ -17,6 +17,13 @@ export 'package:malete_marketplace/logic/orders.dart';
 final morning = DateTime(2026, 12, 20, 9, 41);
 const phone = '08030000000', password = 'rice beans';
 
+/// From the payment page to the end, with a bank that answers.
+Future<void> payByTransfer(Robot r) async {
+  await r.tap('Get account number');
+  await r.tap('I’ve sent the money');
+  await r.settle(2000);
+}
+
 /// Uses the app the way a buyer does: reads what is on screen, taps and types.
 class Robot {
   Robot._(this.t, this.store);

@@ -672,7 +672,7 @@ class _ProductPageState extends PageState<ProductPage> {
             '${naira(p.price + deliveryFee)} in total. Arrives today or tomorrow.',
           ),
           ('bag', 'Free pickup', '${s.area}, ready in 2 hours'),
-          ('ret', '3 days to return it', 'If it isn’t what the shop described'),
+          ('shield', 'We keep your money safe', 'The shop is paid 2 days after you get it'),
         ]),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),

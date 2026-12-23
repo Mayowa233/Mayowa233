@@ -164,8 +164,7 @@ void main() {
     await r.tap('Go to payment');
     expect(r.page, 'payment');
     r.has(['Lecture Theatre 2']);
-    await r.tap('Pay on delivery');
-    await r.tap('Place order');
+    await payByTransfer(r);
     expect(r.store.addresses, hasLength(3));
   });
 
@@ -174,8 +173,7 @@ void main() {
     await r.open('cart', 'details');
     await r.fill('address', 'Block C, room 4');
     await r.tap('Go to payment');
-    await r.tap('Pay on delivery');
-    await r.tap('Place order');
+    await payByTransfer(r);
     await r.open('account', 'addresses');
     r.has(['Block C, room 4', 'Used first']);
   });

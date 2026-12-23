@@ -12,9 +12,9 @@ import { Draw, Empty, Field, Head, Ic, Paper, Pick, Sheet, Switch, toFirstError,
 import { count, first, lower, naira, phoneOk, phoneText, small, toast, useShared, when } from './words';
 
 interface Job { id: string; shop: string; area: string; place: string; pay: number; count: number; packed: number; test: boolean; stage: 1 | 2 }
-interface Mine extends Job { handCode: string; shopPhone: string; buyer: string; buyerPhone: string; note: string; photo: string; take: number; problem: string; lines: { name: string; option: string; qty: number }[] }
+interface Mine extends Job { shopPhone: string; buyer: string; buyerPhone: string; note: string; video: string; back: string; problem: string; lines: { name: string; option: string; qty: number }[] }
 interface Me { status: 'waiting' | 'fix' | 'approved' | 'declined' | 'paused'; note: string; duty: boolean; byEmail: boolean; vehicle: string; plate: string; area: string; idKind: string; backer: string; backerPhone: string; face: string; paper: string; licence: string; ride: string; bank: { bank: string; number: string; name: string } | null }
-interface State { user: User; driver: Me | null; free: Job[]; mine: Mine[]; past: { id: string; shop: string; place: string; at: number; pay: number; test: boolean }[]; pay: number }
+interface State { user: User; driver: Me | null; free: Job[]; mine: Mine[]; past: { id: string; shop: string; place: string; at: number; pay: number; test: boolean; back: boolean }[]; pay: number }
 
 const live = new Live<State>('driver/state', () => true, 12000, (s) => { noticeNew(s); return s; });
 const act = (at: string, body?: object) => live.post(`driver/${at}`, body);
@@ -37,12 +37,12 @@ const Landing = () => (
   <>
     <header class="top"><a class="brand" href="/"><img src="/logo.svg" alt="" width="40" height="40" />Malete Marketplace</a><nav aria-label="Main"><a href="/drive/login">Log in</a></nav></header>
     <main class="landing">
-      <section class="opening"><div><h1>Deliver for shops in Malete</h1><p class="lead">Buyers order in the app. You collect the bag from the shop and take it to them. You choose when you work.</p><a class="btn" href="/drive/join">Apply to deliver</a></div><div class="stretch"><Draw what="rider" /></div><div class="road" /></section>
+      <section class="opening"><div><h1>Deliver for shops in Malete</h1><p class="lead">Buyers order in the app. You collect it from the shop and take it to them. You choose when you work.</p><a class="btn" href="/drive/join">Apply to deliver</a></div><div class="stretch"><Draw what="rider" /></div><div class="road" /></section>
       <section class="walk"><h2>What happens on a delivery</h2>
         <ol>
-          <li><b>Your phone tells you</b>We send an alert and an email when a bag is ready. The first driver to accept gets it.</li>
-          <li><b>You collect it</b>Check the bag against the seller’s photo, then show the seller your 4-digit code.</li>
-          <li><b>You take it to the buyer</b>They give you their 4-digit code. Type it in, and the delivery is done.</li>
+          <li><b>Your phone tells you</b>We send an alert and an email when something is ready. The first driver to accept gets it.</li>
+          <li><b>You collect it</b>Watch the seller’s short video and check it’s the same item before you take it.</li>
+          <li><b>You take it to the buyer</b>They check it and give you a 4-digit code. Type it in, and the delivery is done.</li>
         </ol></section>
       <section class="need"><h2>What you’ll need</h2>
         <ul>{([['phone', 'A phone with internet'], ['truck', 'A motorbike, tricycle, car, van or bicycle'], ['cardi', 'Your ID, and a rider’s or driver’s licence unless you ride a bicycle'], ['me', 'Someone who can speak for you, and their phone number']] as [IconName, string][]).map(([i, t]) => <li key={t}><span class="blob"><Ic name={i} /></span>{t}</li>)}</ul>
@@ -114,7 +114,7 @@ function Work() {
     <>
       <section class={`facade drive${me.duty ? '' : ' closed'}`}>
         <div class="says"><h1>{title}</h1>
-          <Switch on={me.duty} label={me.duty ? 'Ready for deliveries' : 'Not working'} onChange={(on) => run(() => act('duty', { on }))}>{me.duty ? 'We tell you when a bag is ready' : 'Turn this on when you want to work'}</Switch></div>
+          <Switch on={me.duty} label={me.duty ? 'Ready for deliveries' : 'Not working'} onChange={(on) => run(() => act('duty', { on }))}>{me.duty ? 'We tell you when something is ready' : 'Turn this on when you want to work'}</Switch></div>
         {me.duty && <Draw what="rider" />}<div class="road" aria-hidden="true" />
       </section>
       <div class="page two">
@@ -122,18 +122,18 @@ function Work() {
           {mine.map((j) => <Current key={j.id} j={j} />)}
           {me.duty ? (
             <section><h2>{mine.length ? 'More deliveries' : 'Ready to collect'}</h2>
-              {!free.length ? <p class="lead quiet">Nothing right now. {mine.length ? '' : 'Shops pack through the day, and we’ll tell you the moment a bag is ready.'}</p> : (
+              {!free.length ? <p class="lead quiet">Nothing right now. {mine.length ? '' : 'We’ll tell you the moment something is ready.'}</p> : (
                 <ul class="jobs">{free.map((j) => (
                   <li key={j.id}><div class="trip"><span><small>From</small><b>{j.shop}</b>{j.area}</span><span><small>To</small><b>{j.place}</b></span></div>
-                    <p>{count(j.count, 'item')}, packed {lower(when(j.packed))}{j.test && '. This is a test.'}</p>
+                    <p>{count(j.count, 'item')}, ready {lower(when(j.packed))}{j.test && '. This is a test.'}</p>
                     <button class="btn" disabled={busy} onClick={() => run(async () => { await act('take', { id: j.id }); toast('It’s yours. Go to the shop to collect it.'); scrollTo(0, 0); })}>Accept{j.pay > 0 && <> and earn {naira(j.pay)}</>}</button></li>
                 ))}</ul>
               )}
             </section>
-          ) : !mine.length && <p class="lead quiet">Turn on “Ready for deliveries” to see the bags waiting to be collected.</p>}
+          ) : !mine.length && <p class="lead quiet">Turn on “Ready for deliveries” to see what’s waiting to be collected.</p>}
         </div>
         <aside>
-          <Alerts title="Get deliveries on your phone" url="/drive" quiet>Your phone rings the moment a bag is ready, even when this page is closed. The first driver to accept gets it.</Alerts>
+          <Alerts title="Get deliveries on your phone" url="/drive" quiet>Your phone rings the moment something is ready, even when this page is closed. The first driver to accept gets it.</Alerts>
           <a class="row boxed" href="/drive/done"><span class="blob"><Ic name="chk" /></span><span><b>{count(now().past.filter((p) => !p.test).length, 'delivery', 'deliveries')} done</b><small>{pay > 0 ? `${naira(now().past.reduce((n, p) => n + (p.test ? 0 : p.pay), 0))} earned` : 'See where you’ve been'}</small></span><Ic name="right" size={20} /></a>
         </aside>
       </div>
@@ -141,38 +141,45 @@ function Work() {
   );
 }
 
+const sentBack: Record<string, [string, string]> = { 'It’s the wrong item': ['It’s the wrong item', 'It isn’t what they ordered'], 'It’s damaged': ['It’s damaged', 'Broken, torn or not working'], 'They changed their mind': ['They changed their mind', 'Nothing is wrong with it'] };
 function Current({ j }: { j: Mine }) {
   const [code, setCode] = useState(''), [wrong, setWrong] = useState(''), [busy, run] = useBusy((b) => setWrong(b.code ?? '')), [asking, setAsking] = useState(''), [what, setWhat] = useState('');
-  const got = j.stage === 2;
+  const got = j.stage === 2, shop = !got || !!j.back;
   return (
     <section class="current">
-      <header><h2>{got ? `Take it to ${j.buyer}` : `Collect from ${j.shop}`}</h2><small>{j.id}{j.test && ', a test'}</small></header>
-      <address><b>{got ? j.place : j.area}</b><span><a href={tel(got ? j.buyerPhone : j.shopPhone)}><Ic name="call" size={20} />Call {got ? j.buyer : 'the shop'}</a><a href={map(got ? j.place : `${j.shop} ${j.area}`)} target="_blank" rel="noopener"><Ic name="pin" size={20} />Map</a></span></address>
-      {j.note && got && <p class="aside"><Ic name="msg" size={20} />“{j.note}”</p>}
+      <header><h2>{j.back ? `Take it back to ${j.shop}` : got ? `Take it to ${j.buyer}` : `Collect from ${j.shop}`}</h2><small>{j.id}{j.test && ', a test'}</small></header>
+      <address><b>{shop ? j.area : j.place}</b><span><a href={tel(shop ? j.shopPhone : j.buyerPhone)}><Ic name="call" size={20} />Call {shop ? 'the shop' : j.buyer}</a><a href={map(shop ? `${j.shop} ${j.area}` : j.place)} target="_blank" rel="noopener"><Ic name="pin" size={20} />Map</a></span></address>
+      {j.note && got && !j.back && <p class="aside"><Ic name="msg" size={20} />“{j.note}”</p>}
       {!got && (
         <>
-          <div class="match"><a href={j.photo} target="_blank" rel="noopener"><img src={j.photo} alt="What the seller put in the bag" /></a><div><h3>Check the bag against this photo</h3><ul>{j.lines.map((l, i) => <li key={i}>{l.qty > 1 && `${l.qty} × `}{l.name}{l.option && `, ${lower(l.option)}`}</li>)}</ul><p>If it doesn’t match, don’t take it.</p></div></div>
-          <div class="show"><span>Show this code to the seller</span><b aria-label={j.handCode.split('').join(' ')}>{j.handCode}</b></div>
+          <div class="match"><video src={j.video} controls playsInline preload="metadata" aria-label="The seller’s video of the item" /><div><h3>At the shop, watch the video</h3><p>Is this the item in front of you?</p><ul>{j.lines.map((l, i) => <li key={i}>{l.qty > 1 && `${l.qty} × `}{l.name}{l.option && `, ${lower(l.option)}`}</li>)}</ul></div></div>
+          <button class="btn go" disabled={busy} onClick={() => run(async () => { await act('collect', { id: j.id }); toast(`Collected. Take it to ${j.buyer}.`); scrollTo(0, 0); })}>It matches, I’ve collected it</button>
+          <button class="btn soft go" onClick={() => setAsking('mismatch')}>It doesn’t match</button>
           <button class="link red" onClick={() => setAsking('drop')}>I can’t collect this</button>
         </>
       )}
-      {got && (
+      {got && j.back && <p>{j.buyer} didn’t take it. Give it to the seller, and ask them to tap “I have it back”.</p>}
+      {got && !j.back && (
         <>
-          {j.take > 0 && <p class="take">Take <b>{naira(j.take)}</b> from {j.buyer} before you hand it over.</p>}
-          {j.problem ? <p class="aside"><Ic name="clock" size={20} />You told us about a problem. We’ll call you soon. Keep the bag safe.</p> : null}
+          {j.problem ? <p class="aside"><Ic name="clock" size={20} />You told us about a problem. We’ll call you soon. Keep the item safe.</p> : null}
           <form noValidate onSubmit={(e) => { e.preventDefault(); run(async () => { await act('done', { id: j.id, code }); toast('Delivered. Well done.'); }); }}>
-            <Field label={`${j.buyer}’s 4-digit code`} error={wrong} hint="They’ll find it on the order in their app.">{(p) => <input class="input codebox" inputMode="numeric" maxLength={4} autocomplete="off" value={code} onInput={(e) => { setCode(e.currentTarget.value); setWrong(''); }} {...p} />}</Field>
+            <p class="first">Let {j.buyer} check it first. Then ask for their code.</p>
+            <Field label={`${j.buyer}’s 4-digit code`} error={wrong} hint="It’s on the order in their app.">{(p) => <input class="input codebox" inputMode="numeric" maxLength={4} autocomplete="off" value={code} onInput={(e) => { setCode(e.currentTarget.value); setWrong(''); }} {...p} />}</Field>
             <button class="btn" disabled={busy}>It’s delivered</button>
           </form>
-          {!j.problem && <button class="link red" onClick={() => setAsking('problem')}>I can’t deliver this</button>}
+          <div class="outs"><button class="link red" onClick={() => setAsking('back')}>They don’t want it</button>{!j.problem && <button class="link red" onClick={() => setAsking('problem')}>I can’t deliver it</button>}</div>
         </>
       )}
+      {asking === 'mismatch' && <Sheet title="Is it a different item?" onClose={() => setAsking('')}><p>Don’t take it. We’ll ask the seller to film the right one and send a driver again.</p><div class="both"><button class="btn soft" onClick={() => setAsking('')}>Look again</button><button class="btn red" disabled={busy} onClick={() => run(async () => { await act('mismatch', { id: j.id }); toast('Thank you. You can leave it with the seller.'); })}>It’s different</button></div></Sheet>}
+      {asking === 'back' && <Sheet title="Why don’t they want it?" onClose={() => setAsking('')}><p>Keep it with you and take it back to {j.shop}. We’ll tell the seller.</p>
+        <div class="choices">{Object.entries(sentBack).map(([v, [t, s]]) => <label key={v}><input type="radio" name="back" checked={what === v} onChange={() => setWhat(v)} />{t}<small>{s}</small></label>)}</div>
+        <button class="btn" disabled={busy || !sentBack[what]} onClick={() => run(async () => { await act('back', { id: j.id, why: what }); setAsking(''); toast(`Take it back to ${j.shop}.`); scrollTo(0, 0); })}>Take it back to the shop</button></Sheet>}
       {asking === 'drop' && <Sheet title="Give this delivery back?" onClose={() => setAsking('')}><p>Another driver will be asked to collect it.</p><div class="both"><button class="btn soft" onClick={() => setAsking('')}>Keep it</button><button class="btn red" disabled={busy} onClick={() => run(async () => { await act('drop', { id: j.id }); toast('Given back'); })}>Give it back</button></div></Sheet>}
       {asking === 'problem' && <Sheet title="What happened?" onClose={() => setAsking('')}>
-        <p>Keep the bag with you. We’ll call you about what to do next.</p>
-        <div class="pills">{['They’re not answering', 'I can’t find the place', 'They don’t want it', 'I had an accident'].map((t) => <button type="button" class="pill" key={t} aria-pressed={what === t} onClick={() => setWhat(t)}>{t}</button>)}</div>
+        <p>Keep the item with you. We’ll call you about what to do next.</p>
+        <div class="pills">{['They’re not answering', 'I can’t find the place', 'I had an accident'].map((t) => <button type="button" class="pill" key={t} aria-pressed={what === t} onClick={() => setWhat(t)}>{t}</button>)}</div>
         <Field label="In your own words">{(p) => <textarea class="input" rows={3} maxLength={300} value={what} onInput={(e) => setWhat(e.currentTarget.value)} {...p} />}</Field>
-        <button class="btn" disabled={busy || what.trim().length < 5} onClick={() => run(async () => { await act('problem', { id: j.id, what }); setAsking(''); toast('Sent. We’ll call you.'); })}>Tell the Malete team</button></Sheet>}
+        <button class="btn" disabled={busy || what.trim().length < 5 || !!sentBack[what]} onClick={() => run(async () => { await act('problem', { id: j.id, what }); setAsking(''); toast('Sent. We’ll call you.'); })}>Tell the Malete team</button></Sheet>}
     </section>
   );
 }
@@ -184,7 +191,7 @@ function Done() {
       {!past.length ? <Empty title="No deliveries yet" action={<a class="btn" href="/drive">See what’s ready</a>}>Each one you finish is kept here.</Empty> : (
         <>
           <p class="lead">{count(week.length, 'delivery', 'deliveries')} in the last 7 days, {real.length} altogether.{(pay > 0 || sum(real) > 0) && <> You earned <b>{naira(sum(week))}</b> this week and <b>{naira(sum(real))}</b> altogether.</>}</p>
-          <ul class="orders past">{past.map((p) => <li key={p.id}><div><span class="what"><b>{p.shop} to {p.place}</b><small>{p.id}, {lower(when(p.at))}{p.test && ', a test'}</small></span>{p.pay > 0 && !p.test && <span class="price">{naira(p.pay)}</span>}</div></li>)}</ul>
+          <ul class="orders past">{past.map((p) => <li key={p.id}><div><span class="what"><b>{p.shop} to {p.place}</b><small>{p.id}, {lower(when(p.at))}{p.back && ', taken back to the shop'}{p.test && ', a test'}</small></span>{p.pay > 0 && !p.test && <span class="price">{naira(p.pay)}</span>}</div></li>)}</ul>
         </>
       )}
     </div></>
@@ -200,8 +207,8 @@ function Details() {
     <><Head title="My details" /><div class="page narrow">
       <div class="who card-id"><img src={small(me.face)} alt="" /><div><b>{user.name}</b><span>{me.vehicle}{me.plate && `, ${me.plate}`}</span><span>{me.area}</span></div></div>
       <p class="hint mail">To change your photo, vehicle or papers, call or email the Malete team.</p>
-      <Alerts title="Alerts on this phone" url="/drive">Your phone rings the moment a bag is ready, even when this page is closed.</Alerts>
-      <Switch on={me.byEmail} label="Email me about deliveries" onChange={(on) => run(() => act('by-email', { on }))}>Sent to {user.email} when a bag is ready</Switch>
+      <Alerts title="Alerts on this phone" url="/drive">Your phone rings the moment something is ready, even when this page is closed.</Alerts>
+      <Switch on={me.byEmail} label="Email me about deliveries" onChange={(on) => run(() => act('by-email', { on }))}>Sent to {user.email} when something is ready</Switch>
       <form noValidate onSubmit={(e) => { e.preventDefault(); setBad({}); run(async () => { await post('account', { ...d, for: 'driver' }); await live.pull(); saved(); toast('Details saved'); }); }}>
         <h2>You</h2>
         <Field label="Full name" autocomplete="name" {...box('name')} /><Field label="Phone number" type="tel" autocomplete="tel" {...box('phone')} hint="Sellers and buyers call you on this." />

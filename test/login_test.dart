@@ -168,8 +168,7 @@ void main() {
     r.hasNot(['Have an account']);
     await r.tap('Go to payment');
     expect(r.page, 'payment');
-    await r.tap('Pay on delivery');
-    await r.tap('Place order');
+    await payByTransfer(r);
     expect(r.page, 'placed');
     r.hasNot(['Create an account']);
   });

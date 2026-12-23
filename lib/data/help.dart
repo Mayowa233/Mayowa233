@@ -9,21 +9,21 @@ const helpTopics = <HelpTopic>[
       'Where is my order?',
       [
         'Open My orders and tap the order. You’ll see what stage it’s at and when it should arrive.',
-        'When the rider sets off, you’ll also see their name and a button to call them.',
+        'When the driver sets off, you’ll also see their name and a button to call them.',
       ],
       link: 'See my orders',
       target: 'go:orders',
-      keywords: 'track rider late arrive',
+      keywords: 'track rider driver late arrive',
     ),
     HelpItem(
       'My order is late',
       [
         'We change the arrival time on the order as soon as we know, and we tell you.',
-        'You can cancel a late order from its page, even if it’s already packed. If you’ve paid, your money goes back within 24 hours.',
+        'You can cancel a late order from its page, even if the shop has it ready. Your money goes back within 24 hours.',
       ],
       link: 'See my orders',
       target: 'go:orders',
-      keywords: 'delay waiting rider',
+      keywords: 'delay waiting rider driver',
     ),
     HelpItem(
       'How much is delivery?',
@@ -36,17 +36,27 @@ const helpTopics = <HelpTopic>[
       'Can I collect it myself?',
       [
         'Yes. Choose Pick up at checkout, and we’ll tell you when it’s ready.',
-        'You’ll get a 4-digit code. Show it at the shop and they’ll hand over your order.',
+        'You’ll get a 4-digit code. Check your item at the shop, then give them the code.',
       ],
       link: '',
       target: '',
       keywords: 'pickup pick up code shop',
     ),
     HelpItem(
+      'When do I give my 4-digit code?',
+      [
+        'After you’ve checked your item, and never before. The code is on the order.',
+        'The driver can’t finish the delivery without it, so nobody can ask for it before you’ve looked.',
+      ],
+      link: 'See my orders',
+      target: 'go:orders',
+      keywords: 'code driver delivery check',
+    ),
+    HelpItem(
       'How do I cancel an order?',
       [
-        'Open the order and tap Cancel order. You can do this until the shop packs it.',
-        'After that you can still return it once it arrives.',
+        'Open the order and tap Cancel order. You can do this until the shop films it.',
+        'After that, check it when it arrives. If it’s wrong or damaged, don’t give your code and don’t take it.',
       ],
       link: 'See my orders',
       target: 'go:orders',
@@ -57,12 +67,12 @@ const helpTopics = <HelpTopic>[
     HelpItem(
       'How can I pay?',
       [
-        'Pay by bank transfer, with a debit card, or when you get your order.',
-        'For a transfer, we make an account number just for that order.',
+        'By bank transfer, from any bank app. You don’t need a card.',
+        'We make an account number just for that order, and keep the money until 2 days after you get it.',
       ],
       link: '',
       target: '',
-      keywords: 'card transfer cash delivery bank',
+      keywords: 'card transfer cash delivery bank safe',
     ),
     HelpItem(
       'I sent the money but nothing happened',
@@ -78,7 +88,7 @@ const helpTopics = <HelpTopic>[
       'Can I pay the shop directly?',
       [
         'Please don’t. If you send money straight to someone’s account, we can’t help you get it back.',
-        'Always pay on the checkout page, or when you get your order.',
+        'Always pay on the checkout page. We hold the money, and the shop is paid 2 days after you get your order.',
       ],
       link: '',
       target: '',
@@ -87,20 +97,20 @@ const helpTopics = <HelpTopic>[
   ]),
   HelpTopic('Returns and refunds', 'ret', [
     HelpItem(
-      'How do I return something?',
+      'Something is wrong with my order',
       [
-        'You have 3 days after it arrives if it isn’t what the shop described.',
-        'Open the order and tap Return it or report a problem.',
+        'Check it before you give your 4-digit code. If it’s wrong or damaged, don’t give the code and don’t take it.',
+        'If you find a problem later, you have 2 days. Open the order and tap Report a problem. We won’t pay the shop until it’s sorted out.',
       ],
       link: 'See my orders',
       target: 'go:orders',
-      keywords: 'wrong broken size exchange',
+      keywords: 'wrong broken size exchange return',
     ),
     HelpItem(
       'When do I get my money back?',
       [
         'Within 24 hours of cancelling, into the account you paid from.',
-        'If you hadn’t paid yet, there’s nothing to refund.',
+        'If you turned an item away only because you changed your mind, we keep the delivery fee.',
       ],
       link: '',
       target: '',
@@ -112,7 +122,7 @@ const helpTopics = <HelpTopic>[
       'How do you check shops?',
       [
         'A shop with a violet tick is verified. We checked the owner’s ID and visited the shop.',
-        'If a shop has no tick, pay only when you collect the item.',
+        'Whichever shop you buy from, we keep your money until 2 days after you get your order.',
       ],
       link: 'See shops in Malete',
       target: 'go:shops',

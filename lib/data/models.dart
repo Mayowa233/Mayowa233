@@ -175,8 +175,6 @@ class CartItem {
 
 enum Way { delivery, pickup }
 
-enum PayBy { bank, later, card }
-
 /// Who an order is for and where it goes.
 class Contact {
   const Contact({required this.name, required this.phone, this.address = '', this.landmark = ''});
@@ -187,14 +185,14 @@ class Contact {
       Contact(name: j['n'], phone: j['p'], address: j['a'], landmark: j['m']);
 }
 
-/// One shop's part of an order. Each shop packs, sends and cancels its own part.
+/// One shop's part of an order. It's paid for before the shop hears about it, and each shop
+/// films, sends and cancels its own part.
 class Order {
   Order({
     required this.key,
     required this.number,
     required this.shop,
     required this.way,
-    required this.pay,
     required this.items,
     required this.times,
     this.stage = 0,
@@ -204,27 +202,30 @@ class Order {
     this.rider,
     this.cancelledAt,
     this.refundedAt,
-    this.gotAt,
-    this.confirmed = false,
+    this.reportedAt,
+    this.report = '',
     this.contact,
     this.owner = '',
   });
 
   final String key, number, shop;
   final Way way;
-  final PayBy pay;
   final List<CartItem> items;
 
-  /// When each stage was reached: ordered, packed, on the way or ready, done.
+  /// When each stage was reached: paid, filmed, on the way or ready, done.
   final List<DateTime> times;
   int stage;
+
+  /// Shown to whoever hands it over, once the buyer has checked it.
   final String code;
   String? rider;
 
   /// When it should arrive or be ready. [wasDue] is the first promise, kept while it is late.
   DateTime? due, wasDue;
-  DateTime? cancelledAt, refundedAt, gotAt;
-  bool confirmed;
+  DateTime? cancelledAt, refundedAt, reportedAt;
+
+  /// What was wrong with it. The shop isn't paid until that's sorted out.
+  String report;
   Contact? contact;
 
   /// Phone number of the account this belongs to, or empty for a guest order.
@@ -234,6 +235,9 @@ class Order {
   bool get cancelled => cancelledAt != null;
   bool get open => !cancelled && stage < 3;
   bool get done => !cancelled && stage == 3;
+  /// The shop is paid this long after the buyer gets it.
+  static const hold = Duration(days: 2);
+  DateTime? get reportBy => done ? times[3].add(hold) : null;
   bool get late => wasDue != null;
   bool get canCancel => open && (stage == 0 || late);
 
@@ -242,7 +246,6 @@ class Order {
     'no': number,
     'k': shop,
     'w': way.name,
-    'pay': pay.name,
     'items': [for (final i in items) i.toJson()],
     't': [for (final t in times) t.millisecondsSinceEpoch],
     'st': stage,
@@ -252,8 +255,8 @@ class Order {
     'rider': rider,
     'off': cancelledAt?.millisecondsSinceEpoch,
     'back': refundedAt?.millisecondsSinceEpoch,
-    'got': gotAt?.millisecondsSinceEpoch,
-    'conf': confirmed,
+    'bad': reportedAt?.millisecondsSinceEpoch,
+    'why': report,
     'to': contact?.toJson(),
     'u': owner,
   };
@@ -265,7 +268,6 @@ class Order {
       number: j['no'],
       shop: j['k'],
       way: Way.values.byName(j['w']),
-      pay: PayBy.values.byName(j['pay']),
       items: [for (final i in j['items']) CartItem.fromJson(i)],
       times: [for (final t in j['t']) at(t)!],
       stage: j['st'],
@@ -275,8 +277,8 @@ class Order {
       rider: j['rider'],
       cancelledAt: at(j['off']),
       refundedAt: at(j['back']),
-      gotAt: at(j['got']),
-      confirmed: j['conf'],
+      reportedAt: at(j['bad']),
+      report: j['why'] ?? '',
       contact: j['to'] == null ? null : Contact.fromJson(j['to']),
       owner: j['u'],
     );

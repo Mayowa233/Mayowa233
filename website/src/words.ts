@@ -22,6 +22,13 @@ export function when(at: number): string {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 }
 
+/** A time that's still to come, like “4:15 pm tomorrow”. */
+export function until(at: number): string {
+  const d = new Date(at), day = (n: number) => d.toDateString() === new Date(Date.now() + n * DAY).toDateString();
+  const time = d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(/^0/, '12');
+  return `${time} ${day(0) ? 'today' : day(1) ? 'tomorrow' : `on ${d.toLocaleDateString('en-GB', { weekday: 'long' })}`}`;
+}
+
 export interface Toast { text: string; undo?: () => void }
 export let toastNow: Toast | null = null;
 const listeners = new Set<() => void>();

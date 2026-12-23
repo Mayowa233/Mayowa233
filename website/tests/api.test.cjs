@@ -16,10 +16,15 @@ const join = async (name, email, phone) => {
   assert.equal(r.who.user.email, email);
   return p;
 };
-const newItem = async (p, more = {}) => {
-  const c = await p.get('seller/video-code');
-  return { name: 'Canvas backpack', kind: 'Bags', about: 'Strong canvas with a padded back and two pockets.', used: false, sealed: false, price: 9500, was: 0, photos: [(await p.photo()).url], video: (await p.video()).url, videoCode: c.code, videoProof: c.proof, stock: [{ label: '', left: 5 }], ...more };
-};
+const newItem = async (p, more = {}) => ({ name: 'Canvas backpack', kind: 'Bags', about: 'Strong canvas with a padded back and two pockets.', used: false, sealed: false, price: 9500, was: 0, photos: [(await p.photo()).url], stock: [{ label: '', left: 5 }], ...more });
+/** The latest order, after someone on the team makes a test one. */
+const order = async (way = 'delivery') => { await boss.post('team/test-order', { item: item.id, way }); return (await boss.get('team/state')).state.orders[0]; };
+const film = async (id) => seller.post('seller/order/film', { id, video: (await seller.video()).url });
+const num = (id) => Number(id.replace(/\D/g, ''));
+const find = async (id, p = seller) => (await p.get(p === boss ? 'team/state' : 'seller/state')).state.orders.find((o) => o.id === id);
+/** Runs the once-a-minute check now. */
+const sweep = async () => { s.sql("DELETE FROM limits WHERE until<=" + (Date.now() + 61000)); await person(s.site).get('me'); };
+const files = (p, url) => p.call('GET', url.slice(1)).then((x) => x.status);
 const papers = async (p) => ({ vehicle: 'Motorbike', plate: 'abc 123 xy', area: 'Malete and the campus', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: (await p.photo()).url, paper: (await p.photo('private')).url, licence: (await p.photo('private')).url, ride: (await p.photo('private')).url });
 
 test('signing up needs real details and the emailed code', async () => {
@@ -110,11 +115,10 @@ test('a video that stops halfway carries on from where it was', async () => {
   assert.match((await piece(40000, b.subarray(40000))).url, /^\/private\//);
 });
 
-test('an item needs a fresh video with our code', async () => {
+test('an item needs a photo, a name, a price and a few words', async () => {
   const good = await newItem(seller);
   const empty = await seller.post('seller/item', { name: 'x' });
-  assert.deepEqual(Object.keys(empty.fields), ['photos', 'name', 'kind', 'about', 'price', 'video']);
-  assert.ok((await seller.post('seller/item', { ...good, videoCode: good.videoCode === '1234' ? '4321' : '1234' })).fields.video);
+  assert.deepEqual(Object.keys(empty.fields), ['photos', 'name', 'kind', 'about', 'price']);
   const other = await join('Other Seller', 'other@example.com', '08030000030');
   await other.post('seller/shop', { name: 'Other Shop', kind: 'Bags', area: 'Main road' });
   assert.ok((await other.post('seller/item', { ...good })).fields.photos, 'someone else’s photos are refused');
@@ -129,10 +133,9 @@ test('an item needs a fresh video with our code', async () => {
 
 test('the team sends an item back, then approves it', async () => {
   let q = (await boss.get('team/state')).state.items[0];
-  assert.equal(q.videoCode, item.videoCode);
   assert.equal((await boss.post('team/item', { id: q.id, sent: q.sent, do: 'fix' })).status, 422, 'a reason is needed');
-  await boss.post('team/item', { id: q.id, sent: q.sent, do: 'fix', note: 'We can’t see the code in the video.' });
-  await s.mailTo('fola@example.com', 'can’t see the code');
+  await boss.post('team/item', { id: q.id, sent: q.sent, do: 'fix', note: 'The photos are too dark.' });
+  await s.mailTo('fola@example.com', 'too dark');
   let i = (await seller.get('seller/state')).state.items[0];
   assert.equal(i.status, 'fix');
   const again = await newItem(seller, { id: i.id });
@@ -144,7 +147,8 @@ test('the team sends an item back, then approves it', async () => {
   i = (await seller.get('seller/state')).state.items[0];
   assert.equal(i.status, 'live');
   assert.equal((await seller.post('seller/item', { ...i, price: 9000 })).how, 'saved', 'a new price needs no check');
-  assert.ok((await seller.post('seller/item', { ...i, photos: [...i.photos, (await seller.photo()).url] })).fields.video, 'new photos need a new video');
+  assert.ok((await seller.post('seller/item', { ...i, photos: [...i.photos, (await seller.photo()).url] })).how === 'checking', 'new photos are checked');
+  await seller.post('seller/item', i);
   assert.equal((await seller.post('seller/item', { ...i, about: 'Something else entirely, longer than before.' })).how, 'checking');
   q = (await boss.get('team/state')).state.items[0];
   await boss.post('team/item', { id: q.id, sent: q.sent, do: 'approve' });
@@ -169,65 +173,151 @@ test('drivers send their papers, and only approved ones see deliveries', async (
   await bayo.post('driver/duty', { on: true });
 });
 
-test('an order goes from the shop to the buyer, and every code matters', async () => {
+test('a paid order is filmed, collected, checked by the buyer and delivered', async () => {
   await boss.post('team/pay', { pay: 400 });
-  await boss.post('team/test-order', { item: item.id });
-  let o = (await seller.get('seller/state')).state.orders[0];
+  const o = await order(), n = s.mail().length;
   assert.ok(o.test);
-  assert.equal(o.code, undefined, 'the seller never sees the buyer’s code');
-  assert.ok((await seller.post('seller/order/pack', { id: o.id })).fields.photo, 'a packing photo is needed');
+  await s.mailTo('fola@example.com', 'Film it now');
+  const mine = await find(o.id);
+  assert.equal(mine.code, undefined, 'the seller never sees the buyer’s code');
+  assert.ok(mine.filmBy > Date.now() + 23 * 36e5);
+  assert.ok((await seller.post('seller/order/film', { id: o.id })).fields.video, 'a video is needed');
+  const early = (await seller.video()).url;
+  s.sql(`UPDATE files SET created=1 WHERE id='${early.split('/').at(-1)}'`);
+  assert.ok((await seller.post('seller/order/film', { id: o.id, video: early })).fields.video, 'an old video can’t be used');
   assert.equal((await ada.get('driver/state')).state.free.length, 0);
-  o = (await seller.post('seller/order/pack', { id: o.id, photo: (await seller.photo()).url })).state.orders[0];
-  assert.equal(o.stage, 1);
-  await s.mailTo('ada@example.com', 'Fola Wears to Test address');
-  await s.mailTo('bayo@example.com', 'Fola Wears to Test address');
+  const sent = (await film(o.id)).state.orders[0];
+  assert.equal(sent.stage, 1);
+  assert.ok((await seller.post('seller/order/film', { id: o.id, video: sent.video })).status >= 400, 'only once');
+  await s.mailTo('ada@example.com', 'Fola Wears to Test address', n);
+  await s.mailTo('bayo@example.com', 'Fola Wears to Test address', n);
   const free = (await ada.get('driver/state')).state.free[0];
   assert.equal(free.pay, 400);
   assert.equal(free.buyerPhone, undefined, 'the buyer’s number waits until it is accepted');
+  assert.equal(free.video, undefined);
+  assert.equal(await files(ada, sent.video), 404, 'a driver can’t watch it before accepting');
   // Both press Accept at the same moment.
   const both = await Promise.all([ada.post('driver/take', { id: o.id }), bayo.post('driver/take', { id: o.id })]);
   assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
   const [won, lost] = both[0].status === 200 ? [ada, bayo] : [bayo, ada];
-  const job = (await won.get('driver/state')).state.mine[0];
-  assert.match(job.handCode, /^\d{4}$/);
-  assert.ok(job.photo);
-  assert.equal((await lost.post('driver/drop', { id: o.id })).status, 409);
-  const no = (c) => (c === '0000' ? '0001' : '0000');
-  assert.equal((await won.post('driver/done', { id: o.id, code: '1111' })).status, 409, 'not before it was collected');
-  assert.ok((await seller.post('seller/order/hand', { id: o.id, code: no(job.handCode) })).fields.code);
-  assert.equal((await seller.post('seller/order/hand', { id: o.id, code: job.handCode })).state.orders[0].stage, 2);
+  assert.equal((await won.get('driver/state')).state.mine[0].video, sent.video);
+  assert.deepEqual([await files(won, sent.video), await files(lost, sent.video)], [200, 404], 'only the driver collecting it can watch');
+  assert.equal((await lost.post('driver/collect', { id: o.id })).status, 409);
+  assert.equal((await won.post('driver/done', { id: o.id, code: o.code })).status, 409, 'not before it was collected');
+  assert.equal((await won.post('driver/collect', { id: o.id })).state.mine[0].stage, 2);
+  assert.equal((await seller.post('seller/order/hand', { id: o.id, code: o.code })).status, 400, 'only the driver can finish a delivery');
   assert.equal((await seller.post('seller/order/cancel', { id: o.id, why: 'It’s sold out' })).status, 400, 'too late to cancel');
-  const { code } = (await boss.get('team/state')).state.orders[0];
-  assert.ok((await won.post('driver/done', { id: o.id, code: no(code) })).fields.code);
-  const end = (await won.post('driver/done', { id: o.id, code })).state;
+  assert.ok((await won.post('driver/done', { id: o.id, code: o.code === '0000' ? '0001' : '0000' })).fields.code);
+  const end = (await won.post('driver/done', { id: o.id, code: o.code })).state;
   assert.equal(end.mine.length, 0);
   assert.equal(end.past[0].id, o.id);
+  assert.equal(await files(won, sent.video), 404, 'the video closes when the job is done');
   const st = (await seller.get('seller/state')).state;
   assert.equal(st.orders[0].stage, 3);
   assert.deepEqual([st.days[6], st.items[0].stock[0].left], [0, 5], 'a test order changes no sales or stock');
 });
 
-test('a driver can give a delivery back, and codes can’t be guessed', async () => {
-  await boss.post('team/test-order', { item: item.id });
-  const id = (await seller.get('seller/state')).state.orders[0].id;
-  await seller.post('seller/order/pack', { id, photo: (await seller.photo()).url });
+test('an item that doesn’t match its video is filmed again', async () => {
+  const { id } = await order();
+  await film(id);
   await ada.post('driver/take', { id });
-  const first = (await ada.get('driver/state')).state.mine[0].handCode;
+  assert.equal((await ada.post('driver/mismatch', { id })).state.mine.length, 0);
+  await s.mailTo('fola@example.com', 'doesn’t match your video');
+  const o = await find(id);
+  assert.deepEqual([o.stage, o.driver, o.video], [0, null, '']);
+  assert.match(o.problem, /doesn’t match/);
+  const again = (await film(id)).state.orders[0];
+  assert.deepEqual([again.stage, again.problem], [1, null]);
+  // Another driver can also give it back and someone else takes it.
+  await ada.post('driver/take', { id });
   assert.equal((await ada.post('driver/drop', { id })).state.mine.length, 0);
-  await bayo.post('driver/take', { id });
-  let r;
-  for (let i = 0; i < 9; i += 1) r = await seller.post('seller/order/hand', { id, code: String(i) });
-  assert.equal(r.status, 429);
-  assert.ok(first);
-  const o = (await boss.post('team/order', { id, do: 'cancel', note: 'Only a test' })).state.orders[0];
-  assert.match(o.cancelled, /Only a test/);
+  assert.equal((await bayo.post('driver/take', { id })).state.mine[0].id, id);
+  const off = (await boss.post('team/order', { id, do: 'cancel', note: 'Only a test' })).state.orders[0];
+  assert.match(off.cancelled, /Only a test/);
 });
 
-test('collecting from the shop uses the buyer’s code', async () => {
-  await boss.post('team/test-order', { item: item.id, way: 'pickup' });
-  const o = (await boss.get('team/state')).state.orders[0];
-  await seller.post('seller/order/pack', { id: o.id, photo: (await seller.photo()).url });
+test('an order nobody films in 24 hours is cancelled and refunded', async () => {
+  const { id } = await order();
+  // A real one from here on, so stock and money count.
+  s.sql(`UPDATE orders SET test=0, fee=500, film_by=${Date.now() + 36e5} WHERE id=${num(id)}`);
+  s.sql(`UPDATE items SET stock='[{"label":"","left":4}]' WHERE id=${item.id}`);
+  const n = s.mail().length;
+  await sweep(); await sweep();
+  await s.mailTo('fola@example.com', 'is still waiting', n);
+  assert.equal(s.mail().slice(n).filter((m) => /still waiting/.test(m.subject)).length, 1, 'reminded once');
+  assert.equal((await find(id)).stage, 0);
+  s.sql(`UPDATE orders SET film_by=1 WHERE id=${num(id)}`);
+  await sweep();
+  assert.match((await find(id)).cancelled, /24 hours/);
+  assert.equal((await seller.get('seller/state')).state.items[0].stock[0].left, 5, 'back in stock');
+  assert.equal((await film(id)).status, 400);
+  const { refund } = (await boss.get('team/state')).state.money;
+  assert.deepEqual(refund.map((r) => [r.id, r.sum]), [[id, 10000]], 'the item and the delivery');
+  assert.equal((await seller.post('team/refunded', { id })).status, 403);
+  assert.equal((await boss.post('team/refunded', { id })).state.money.refund.length, 0);
+  assert.equal((await boss.post('team/refunded', { id })).status, 409);
+});
+
+test('a buyer can refuse it at the door, and it goes back to the shop', async () => {
+  for (const [why, sum] of [['It’s the wrong item', 10000], ['They changed their mind', 9500]]) {
+    const o = await order();
+    s.sql(`UPDATE orders SET test=0, fee=500 WHERE id=${num(o.id)}`);
+    await film(o.id);
+    await ada.post('driver/take', { id: o.id });
+    assert.equal((await ada.post('driver/back', { id: o.id, why })).status, 409, 'not before it was collected');
+    await ada.post('driver/collect', { id: o.id });
+    assert.equal((await ada.post('driver/back', { id: o.id, why: 'Something' })).status, 400);
+    assert.equal((await seller.post('seller/order/returned', { id: o.id })).status, 400);
+    assert.equal((await ada.post('driver/back', { id: o.id, why })).state.mine[0].back, why);
+    assert.equal((await ada.post('driver/done', { id: o.id, code: o.code })).status, 400);
+    assert.ok((await seller.post('seller/order/returned', { id: o.id })).state.orders[0].cancelled);
+    const past = (await ada.get('driver/state')).state;
+    assert.deepEqual([past.mine.length, past.past[0].id, past.past[0].pay], [0, o.id, 400], 'the driver is still paid');
+    assert.equal((await boss.get('team/state')).state.money.refund.find((r) => r.id === o.id).sum, sum);
+  }
+});
+
+test('the money waits 2 days, and a report holds it', async () => {
+  const done = async () => {
+    const o = await order();
+    s.sql(`UPDATE orders SET test=0 WHERE id=${num(o.id)}`);
+    await film(o.id); await ada.post('driver/take', { id: o.id }); await ada.post('driver/collect', { id: o.id });
+    assert.equal((await ada.post('driver/done', { id: o.id, code: o.code })).status, 200);
+    return o.id;
+  };
+  const a = await done(), b = await done(), money = async () => (await boss.get('team/state')).state.money, old = Date.now() - 49 * 36e5;
+  let m = await money();
+  assert.deepEqual([m.pay.length, m.held, m.heldCount], [0, 19000, 2]);
+  assert.ok(Math.abs((await find(a)).dueAt - Date.now() - 48 * 36e5) < 6e4);
+  await boss.post('team/order', { id: b, do: 'report', note: 'It stopped working.' });
+  await s.mailTo('fola@example.com', 'A buyer reported a problem');
+  s.sql(`UPDATE orders SET done=${old} WHERE id IN (${num(a)},${num(b)})`);
+  m = await money();
+  assert.deepEqual(m.pay.map((p) => [p.sum, p.less, p.count]), [[9100, 400, 1]], 'less the trip for the wrong item');
+  assert.equal(m.held, 9500);
+  assert.equal((await boss.post('team/order', { id: a, do: 'report', note: 'Too late to say this.' })).status, 400, 'the 2 days are over');
+  assert.equal((await boss.post('team/paid', { shop: m.pay[0].id, sum: 1 })).status, 409);
+  assert.equal((await boss.post('team/paid', { shop: m.pay[0].id, sum: 9100 })).state.money.pay.length, 0);
+  await s.mailTo('fola@example.com', 'We sent you ₦9,100');
+  assert.ok((await find(a)).settledAt);
+  assert.equal((await boss.post('team/order', { id: a, do: 'refund', note: 'No' })).status, 409, 'already paid out');
+  // The team decides for the seller, then changes its mind before paying.
+  m = (await boss.post('team/order', { id: b, do: 'keep' })).state.money;
+  assert.equal(m.pay[0].sum, 9500, 'a trip is only taken off once');
+  m = (await boss.post('team/order', { id: b, do: 'refund', note: 'The item didn’t work.' })).state.money;
+  assert.deepEqual([m.pay.length, m.refund.some((r) => r.id === b)], [0, true]);
+});
+
+test('collecting from the shop uses the buyer’s code, which can’t be guessed', async () => {
+  const o = await order('pickup');
+  assert.equal((await seller.post('seller/order/hand', { id: o.id, code: o.code })).status, 400, 'filmed first');
+  assert.equal((await film(o.id)).state.orders[0].stage, 2);
   assert.equal((await seller.post('seller/order/hand', { id: o.id, code: o.code })).state.orders[0].stage, 3);
+  const p = await order('pickup');
+  await film(p.id);
+  let r;
+  for (let i = 0; i < 9; i += 1) r = await seller.post('seller/order/hand', { id: p.id, code: String(i) });
+  assert.equal(r.status, 429);
 });
 
 test('the badge goes from request to visit to verified, and a new name ends it', async () => {

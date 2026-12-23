@@ -426,7 +426,7 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
     const messages = {
       'name': 'Enter your full name',
       'phone': phoneMessage,
-      'address': 'Tell the rider where to bring it',
+      'address': 'Tell the driver where to bring it',
     };
     final bad = store.badFields();
     if (bad.isNotEmpty) {
@@ -522,7 +522,7 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
                   'Phone number',
                   FieldKind.phone,
                   hint: deliver
-                      ? 'The rider calls this number when they’re close.'
+                      ? 'The driver calls this number when they’re close.'
                       : 'The shop calls this number when it’s ready.',
                 ),
                 if (deliver) ...[
@@ -535,11 +535,11 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
                     placeholder: 'Such as a shop, gate or mosque',
                   ),
                   if (store.form.note != null)
-                    _box('note', 'Note for the rider', FieldKind.text, tag: 'optional')
+                    _box('note', 'Note for the driver', FieldKind.text, tag: 'optional')
                   else
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: Lk('Add a note for the rider', onTap: () {
+                      child: Lk('Add a note for the driver', onTap: () {
                         store.form.note = '';
                         store.changed();
                         after(50, () => focusField('note'));
@@ -570,35 +570,6 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
     );
   }
 }
-
-String _payName(Store s, PayBy p) => switch (p) {
-      PayBy.bank => 'Bank transfer',
-      PayBy.card => 'Debit card',
-      PayBy.later => s.mixedWays
-          ? 'Pay when you get it'
-          : s.anyDelivery
-              ? 'Pay on delivery'
-              : 'Pay when you collect',
-    };
-
-String _payNote(Store s, PayBy p) => switch (p) {
-      PayBy.bank => 'Send to a one-time account number',
-      PayBy.card => 'Pay with your bank card',
-      PayBy.later => s.mixedWays
-          ? 'At the door or at the shop'
-          : s.anyDelivery
-              ? 'Pay when it reaches you'
-              : 'Pay at the shop',
-    };
-
-const _payHelp = {
-  PayBy.bank:
-      'We’ll show you an account number made for this order. Your order goes through as soon as the money arrives.',
-  PayBy.later:
-      'Check the item first, then pay with cash or a transfer. Please have the amount ready.',
-  PayBy.card:
-      'You’ll enter your card details on a secure payment page, then come straight back here.',
-};
 
 /// One line in an order: picture, name, choice and price.
 class ItemLine extends StatelessWidget {
@@ -638,50 +609,32 @@ class PaymentPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final store = context.store, nav = context.nav, gs = store.groups(), pay = store.pay;
+    final store = context.store, nav = context.nav, gs = store.groups();
     if (gs.isEmpty) return const Pg(top: Bar('Checkout'), body: SizedBox());
     return Pg(
       top: Column(children: [const Bar('Checkout'), Steps(_steps(store), 1)]),
       body: Scroll([
-        const Hd('How do you want to pay?', top: 18),
-        for (final m in PayBy.values)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Option(
-              on: pay == m,
-              title: _payName(store, m),
-              lines: [_payNote(store, m)],
-              trail: Ic(
-                const {PayBy.bank: 'bank', PayBy.later: 'cash', PayBy.card: 'cardi'}[m]!,
-                size: 25,
-                color: pay == m ? C.violet : C.mute,
-              ),
-              onTap: () {
-                store.pay = m;
-                store.changed();
-              },
-              extra: pay != m
-                  ? null
-                  : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      const SizedBox(height: 8),
-                      tx(_payHelp[m]!, 14.5),
-                      if (m == PayBy.later && gs.length > 1) ...[
-                        const SizedBox(height: 10),
-                        for (final g in gs)
-                          Container(
-                            padding: const EdgeInsets.symmetric(vertical: 7),
-                            decoration: const BoxDecoration(
-                              border: Border(top: BorderSide(color: Color(0xFFDCD6EE))),
-                            ),
-                            child: Row(children: [
-                              Expanded(child: tx(g.shop.name, 14.5)),
-                              tx(naira(store.dueTo(g)), 15, 650),
-                            ]),
-                          ),
-                      ],
-                    ]),
-            ),
+        const Hd('Pay by bank transfer', top: 18),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 0, 22, 14),
+          child: tx(
+            'Next, we’ll show you an account number made for this order. Send the money from any bank app.',
+            16,
+            400,
+            C.soft,
+            0,
+            1.45,
           ),
+        ),
+        Tip(
+          icon: 'shield',
+          size: 22,
+          margin: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Text(
+            'We keep your money until 2 days after you get your order. If something is wrong with it, tell us before then.',
+            style: tipStyle,
+          ),
+        ),
         Hd('Check your order', link: 'Edit cart', onTap: () => nav.go('cart')),
         for (final g in gs)
           _ShopPart(
@@ -713,22 +666,18 @@ class PaymentPage extends StatelessWidget {
                 store.deliveries > 0 ? naira(store.fee) : 'Free pickup',
               ),
             ],
-            pay == PayBy.later ? 'To pay when you get it' : 'Total to pay',
+            'Total to pay',
             naira(store.total),
           ),
         ),
         const Facts(
           margin: EdgeInsets.fromLTRB(20, 0, 20, 26),
-          [('ret', '3 days to return it', 'If it isn’t what the shop described')],
+          [('ret', 'Check it before you give your code', 'If it’s wrong or damaged, don’t take it')],
         ),
       ]),
       bottom: PayBar(
-        switch (pay) {
-          PayBy.later => 'Place order',
-          PayBy.bank => 'Get account number',
-          PayBy.card => 'Pay ${naira(store.total)}',
-        },
-        onTap: () => pay == PayBy.bank ? nav.go('transfer') : finishOrder(context),
+        'Get account number',
+        onTap: () => nav.go('transfer'),
       ),
     );
   }
@@ -982,7 +931,7 @@ class PlacedPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = context.store, nav = context.nav, o = store.placed;
     if (o == null) return const SizedBox();
-    final parts = o.parts, later = o.pay == PayBy.later;
+    final parts = o.parts;
     final first = parts.first.items.first;
     final second =
         parts.length > 1 ? parts[1].items.first : parts.first.items.elementAtOrNull(1);
@@ -1003,7 +952,7 @@ class PlacedPage extends StatelessWidget {
             tx(
               'Thank you, ${firstName(o.name)}. '
               '${parts.length > 1 ? (parts.length == 2 ? 'Both shops have' : 'The shops have') : 'The shop has'}'
-              ' your order and will start packing it.',
+              ' your order and will get it ready.',
               16.5,
               400,
               C.mute,
@@ -1024,20 +973,9 @@ class PlacedPage extends StatelessWidget {
               right: CopyBtn(() => nav.copy(o.number, 'Order number'), what: 'order number'),
             ),
             LabelRow(
-              later ? 'To pay' : 'Paid',
+              'Paid',
               naira(o.total),
-              right: small(
-                later
-                    ? parts.length > 1
-                        ? 'in ${parts.length} parts'
-                        : o.delivery
-                            ? 'on delivery'
-                            : 'at the shop'
-                    : o.pay == PayBy.bank
-                        ? 'by transfer'
-                        : 'by card',
-                size: 15,
-              ),
+              right: small('by transfer', size: 15),
             ),
           ]),
         ),
@@ -1049,14 +987,6 @@ class PlacedPage extends StatelessWidget {
               p.way == Way.delivery ? p.when : '${p.when}. ${shops[p.shop]!.area}',
               title: p.way == Way.delivery ? 'Arrives' : 'Ready to collect',
             ),
-            if (later)
-              _IconLine(
-                'cash',
-                p.way == Way.delivery
-                    ? 'When it arrives, after you check it'
-                    : 'At the shop, after you check it',
-                title: 'Pay ${naira(p.due)}',
-              ),
             if (p.way == Way.pickup)
               Container(
                 margin: const EdgeInsets.only(top: 2, bottom: 12),
@@ -1064,7 +994,7 @@ class PlacedPage extends StatelessWidget {
                 decoration:
                     BoxDecoration(color: C.lilac, borderRadius: BorderRadius.circular(13)),
                 child: Row(children: [
-                  Expanded(child: tx('Show this code at the shop', 15, 400, C.soft)),
+                  Expanded(child: tx('Your code for the shop', 15, 400, C.soft)),
                   tx(p.code, 24, 700, C.violet, 3),
                 ]),
               ),
@@ -1082,6 +1012,14 @@ class PlacedPage extends StatelessWidget {
               ),
             ]),
           ]),
+        Tip(
+          icon: 'shield',
+          margin: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          child: Text(
+            'Check your order when you get it, then give your 4-digit code. The shop is paid 2 days later.',
+            style: tipStyle,
+          ),
+        ),
         Tip(
           icon: 'msg',
           margin: const EdgeInsets.fromLTRB(20, 16, 20, 12),

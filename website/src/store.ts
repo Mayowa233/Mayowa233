@@ -7,7 +7,7 @@ export type ItemStatus = 'checking' | 'live' | 'fix' | 'refused' | 'hidden';
 export interface Stock { label: string; left: number }
 export interface Item {
   id: string; name: string; kind: string; price: number; was: number | null; about: string;
-  used: boolean; sealed: boolean; photos: string[]; video: string; videoCode: string; stock: Stock[]; status: ItemStatus; note: string | null;
+  used: boolean; sealed: boolean; photos: string[]; stock: Stock[]; status: ItemStatus; note: string | null;
   /** Passed a check, so hiding and showing it needs no new one. */
   passed: boolean; sent: number;
 }
@@ -15,7 +15,11 @@ export interface Line { item: string; name: string; photo: string; option: strin
 export interface Driver { name: string; phone: string; vehicle: string; plate: string; face: string }
 export interface Order {
   id: string; buyer: string; way: 'delivery' | 'pickup'; place: string; lines: Line[]; paid: boolean; stage: 0 | 1 | 2 | 3;
-  cancelled: string | null; at: number; note: string | null; photo: string; test: boolean; problem: string | null; driver: Driver | null;
+  cancelled: string | null; at: number; note: string | null; video: string; test: boolean; problem: string | null; driver: Driver | null;
+  /** When it has to be filmed by, why it's coming back, and what the buyer said after getting it. */
+  filmBy: number; back: string | null; report: string | null; pay: number;
+  /** When the money can be sent, and when it was. */
+  dueAt: number; settledAt: number;
 }
 export interface Message { me: boolean; text: string; at: number }
 export interface Chat { id: string; buyer: string; item: string | null; order: string | null; unread: number; messages: Message[] }
@@ -65,16 +69,18 @@ export async function removeItem(i: Item) {
 // ——— Orders
 export const total = (o: { lines: Line[] }) => o.lines.reduce((n, l) => n + l.price * l.qty, 0);
 export const isOpen = (o: Order) => !o.cancelled && o.stage < 3;
-export const stages = (o: Order) => ['Ordered', 'Packed', ...(o.way === 'pickup' ? ['Ready', 'Collected'] : ['With driver', 'Delivered'])];
+export const stages = (o: Order) => ['Paid', 'Filmed', ...(o.way === 'pickup' ? ['Ready', 'Collected'] : ['With driver', 'Delivered'])];
 /** What an order is waiting for, in the seller's words. */
 export function orderSays(o: Order): string {
   if (o.cancelled) return 'Cancelled';
-  if (o.stage === 0) return 'To pack';
+  if (o.stage === 0) return 'Film it now';
   if (o.stage === 1) return o.driver ? `${first(o.driver.name)} is coming` : 'Finding a driver';
+  if (o.back) return 'Coming back to you';
   if (o.stage === 2) return o.way === 'pickup' ? 'Ready to collect' : 'With the driver';
   return o.way === 'pickup' ? 'Collected' : 'Delivered';
 }
-export const packOrder = (id: string, photo: string) => act('order/pack', { id, photo });
+export const filmOrder = (id: string, video: string) => act('order/film', { id, video });
+export const gotBack = (id: string) => act('order/returned', { id });
 export const handOver = (id: string, code: string) => act('order/hand', { id, code });
 export const cancelOrder = (id: string, why: string) => act('order/cancel', { id, why });
 
@@ -91,4 +97,10 @@ export const refresh = async () => { live.who = (await get('me')).who; await liv
 
 // ——— Counts and to-dos
 export const unread = () => now().chats.reduce((n, c) => n + c.unread, 0);
-export const toPack = () => now().orders.filter((o) => !o.cancelled && o.stage === 0).sort((a, b) => a.at - b.at);
+export const toFilm = () => now().orders.filter((o) => !o.cancelled && o.stage === 0).sort((a, b) => a.filmBy - b.filmBy);
+/** Money for delivered orders that hasn't been sent yet: still in its 2 days, ready, or held because of a report. */
+export function owed() {
+  const sold = now().orders.filter((o) => !o.test && !o.settledAt), done = sold.filter((o) => !o.cancelled && o.stage === 3), sum = (l: Order[]) => l.reduce((n, o) => n + total(o), 0);
+  const trips = sold.filter((o) => o.cancelled && (o.back === 'It’s the wrong item' || o.back === 'It’s damaged')).reduce((n, o) => n + o.pay, 0);
+  return { waiting: sum(done.filter((o) => !o.report && o.dueAt > Date.now())), ready: Math.max(0, sum(done.filter((o) => !o.report && o.dueAt <= Date.now())) - trips), held: sum(done.filter((o) => o.report)), trips };
+}

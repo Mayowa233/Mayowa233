@@ -22,7 +22,7 @@ There is no server behind it yet, so:
 - No text messages are sent. The code is always **482 915**.
 - No real money moves. Don't send anything to the account number shown at checkout.
 - Accounts exist only on the phone they were made on.
-- Writing a review, reporting a problem, sharing, the terms and the privacy policy haven't been
+- Writing a review, reporting a shop, sharing, the terms and the privacy policy haven't been
   designed. Their buttons say so.
 
 ## Updating the app
@@ -63,11 +63,23 @@ TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
 | --- | --- |
 | `src/seller.tsx`, `src/pages` | The seller's shop |
 | `src/drive.tsx`, `src/team.tsx` | The drivers' and the team's pages |
-| `src/film.tsx` | Filming an item with the code on paper |
+| `src/film.tsx` | Filming an item once it's paid for |
 | `public/api/index.php` | Every address the server answers |
-| `public/api/orders.php` | Orders, from the shop to the buyer. The app will use it too |
+| `public/api/orders.php` | Orders and their money, from the shop to the buyer. The app will use it too |
 | `public/api/schema.php` | The database tables. They make themselves; only add to the end of the list |
 | `public/sw.js`, `public/api/push.php` | Alerts on phones |
+
+### How an order works
+
+1. The buyer pays by bank transfer, and Malete keeps the money. The app isn't connected yet, so for now
+   the team makes test orders at `/team/orders`.
+2. The seller films the item within 24 hours, or the order is cancelled and refunded.
+3. A driver accepts it, compares the item with the video, and collects it.
+4. The buyer checks it, then gives the driver their 4-digit code.
+5. The seller is paid after 2 days. A problem reported before then holds the money until the team decides.
+
+`/team/money` lists what to send to sellers and back to buyers. Sending it is done by hand until a
+payment company is chosen.
 
 ### Running it on a computer
 

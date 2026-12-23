@@ -181,11 +181,9 @@ class OpenOrderCard extends StatelessWidget {
             pad: const EdgeInsets.fromLTRB(16, 2, 16, 13),
           ),
           if (o.code.isNotEmpty && o.stage == 2)
-            line('Code for the shop', CodeDoors(o.code, compact: true))
-          else if (o.pay == PayBy.later)
             line(
-              o.delivery ? 'To pay when it arrives' : 'To pay at the shop',
-              tx(naira(store.totalOf(o)), 17, 700),
+              o.delivery ? 'Check it, then give this code' : 'Code for the shop',
+              CodeDoors(o.code, compact: true),
             ),
         ]),
       ),
@@ -200,7 +198,7 @@ class _PastRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = context.store, nav = context.nav, total = naira(store.totalOf(o));
-    final refund = o.cancelled && o.pay != PayBy.later;
+    final refund = o.cancelled;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20),
       padding: const EdgeInsets.symmetric(vertical: 14),
@@ -256,6 +254,11 @@ class _OrderPageState extends PageState<OrderPage> {
   final _scroll = ScrollController();
   bool _justArrived = false;
 
+  void _report(Order o) => nav.sheet((_) => ReportSheet(o, onReport: (what) {
+        store.reportProblem(o, what);
+        _toTop();
+      }));
+
   @override
   void dispose() {
     _scroll.dispose();
@@ -271,9 +274,8 @@ class _OrderPageState extends PageState<OrderPage> {
     final s = shops[o.shop]!, to = store.contactOf(o), done = o.done;
     final (title, about) = store.aboutOrder(o);
     final parts = store.partsOf(o), updates = store.updatesFor(o);
-    final returnBy = done ? o.times[3].add(const Duration(days: 3)) : null;
-    final canReturn = returnBy != null && store.now().isBefore(returnBy);
-    final later = o.pay == PayBy.later, total = naira(store.totalOf(o));
+    final canReport = store.canReport(o), total = naira(store.totalOf(o));
+    final giver = !o.delivery ? 'the shop' : o.rider ?? 'the driver';
     final foot = _buttons(o, s);
     return Pg(
       topColor: tripColor(o),
@@ -297,11 +299,21 @@ class _OrderPageState extends PageState<OrderPage> {
             margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
             pad: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              tx(o.stage == 2 ? 'Show this code at the shop' : 'Your pickup code', 17, 650),
+              tx(
+                o.stage < 2
+                    ? 'Your code'
+                    : o.delivery
+                        ? 'Check your item first'
+                        : 'Check it at the shop first',
+                17,
+                650,
+              ),
               tx(
                 o.stage == 2
-                    ? 'They’ll hand it over when they see it.'
-                    : 'You’ll need it when it’s ready.',
+                    ? 'If it’s right, give $giver this code. If it’s wrong or damaged, don’t give the code and don’t take it.'
+                    : o.delivery
+                        ? 'Only give it to the driver after you’ve checked your item.'
+                        : 'Only give it to the shop after you’ve checked your item.',
                 15,
                 400,
                 C.soft,
@@ -310,26 +322,29 @@ class _OrderPageState extends PageState<OrderPage> {
               CodeDoors(o.code),
             ]),
           ),
-        if (o.open && later)
+        if (o.reportedAt != null)
           Tip(
-            icon: 'cash',
+            icon: 'clock',
             size: 22,
             margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              tx('Pay $total ${o.delivery ? 'when it arrives' : 'at the shop'}', 16.5, 650),
-              Text('Check it first. Cash or transfer is fine.', style: tipStyle),
+              tx('We’re looking into it', 16.5, 650),
+              Text(
+                'We haven’t paid ${s.name}. Keep the item, and we’ll call ${to.phone}.',
+                style: tipStyle,
+              ),
             ]),
-          ),
-        if (canReturn)
+          )
+        else if (canReport)
           Tip(
-            icon: 'ret',
+            icon: 'shield',
             size: 21,
             color: C.panel,
             margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
             child: rich([
-              'You can return it until ',
-              B(dayMonth(returnBy)),
-              ' if it isn’t what the shop described.',
+              'We’re keeping your money until ',
+              B(store.when(o.reportBy!)),
+              '. If something is wrong, report it before then.',
             ], style: tipStyle),
           ),
         if (o.canCancel)
@@ -344,7 +359,7 @@ class _OrderPageState extends PageState<OrderPage> {
                 child: Text(
                   o.late
                       ? 'It’s late, so you can still cancel.'
-                      : 'You can cancel until the shop packs it.',
+                      : 'You can cancel until the shop films it.',
                   style: tipStyle,
                 ),
               ),
@@ -403,16 +418,10 @@ class _OrderPageState extends PageState<OrderPage> {
               (o.delivery ? 'Delivery' : 'Pickup', o.delivery ? naira(deliveryFee) : 'Free'),
             ],
             o.cancelled
-                ? later
-                    ? 'Not charged'
-                    : o.refundedAt != null
-                        ? 'Refunded'
-                        : 'Being refunded'
-                : later
-                    ? done
-                        ? 'Paid ${o.delivery ? 'on delivery' : 'at the shop'}'
-                        : 'To pay'
-                    : 'Paid by ${o.pay == PayBy.bank ? 'transfer' : 'card'}',
+                ? o.refundedAt != null
+                    ? 'Refunded'
+                    : 'Being refunded'
+                : 'Paid by transfer',
             total,
           ),
         ),
@@ -431,20 +440,23 @@ class _OrderPageState extends PageState<OrderPage> {
           ]),
         ),
         const SizedBox(height: 16),
-        if (done)
-          RowLink(
-            canReturn ? 'Return it or report a problem' : 'Report a problem',
-            icon: 'ret',
-            sub: canReturn
-                ? null
-                : 'The 3 days to return it ended on ${store.dayOf(returnBy!)}',
-            onTap: () => nav.later('Report a problem'),
+        if (done && !canReport && o.reportedAt == null)
+          Padding(
+            padding: formPadding,
+            child: tx(
+              'The 2 days to report a problem ended on ${store.dayOf(o.reportBy!)}.',
+              15,
+              400,
+              C.mute,
+              0,
+              1.45,
+            ),
           )
         else if (o.open && !o.canCancel)
           Padding(
             padding: formPadding,
             child: tx(
-              'It’s packed, so it can’t be cancelled now. You can still return it within 3 days of getting it.',
+              'It can’t be cancelled now. If it’s wrong when it reaches you, don’t give your code and don’t take it.',
               15,
               400,
               C.mute,
@@ -452,7 +464,7 @@ class _OrderPageState extends PageState<OrderPage> {
               1.45,
             ),
           ),
-        if (o.open || done && !o.confirmed)
+        if (o.open)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
             child: CustomPaint(
@@ -461,14 +473,11 @@ class _OrderPageState extends PageState<OrderPage> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   small('Sample order. Nothing is really on its way.'),
-                  if (o.open)
-                    Lk('Show the next step', onTap: () {
-                      _justArrived = o.stage == 2 && o.delivery;
-                      store.nextStage(o);
-                      _toTop();
-                    })
-                  else
-                    const SizedBox(height: 8),
+                  Lk('Show the next step', onTap: () {
+                    _justArrived = o.stage == 2 && o.delivery;
+                    store.nextStage(o);
+                    _toTop();
+                  }),
                 ]),
               ),
             ),
@@ -483,21 +492,15 @@ class _OrderPageState extends PageState<OrderPage> {
     final again = Btn('Buy again', onTap: () => nav.buyAgain(o));
     if (o.cancelled) return [again];
     if (o.done) {
-      return o.confirmed
-          ? [
-              Btn('Write a review', style: BtnStyle.soft, onTap: () => nav.later('Write a review')),
-              again,
-            ]
-          : [
-              Btn('Something’s wrong', style: BtnStyle.soft, onTap: () => nav.later('Report a problem')),
-              Btn('I’ve got it', onTap: () {
-                store.confirmGot(o);
-                nav.toast('Thank you. We’ve told ${s.name}.');
-              }),
-            ];
+      return [
+        store.canReport(o)
+            ? Btn('Report a problem', style: BtnStyle.soft, onTap: () => _report(o))
+            : Btn('Write a review', style: BtnStyle.soft, onTap: () => nav.later('Write a review')),
+        again,
+      ];
     }
     if (o.stage != 2) return [];
-    final rider = o.rider ?? 'the rider';
+    final rider = o.rider ?? 'the driver';
     return o.delivery
         ? [
             Btn('Text $rider', style: BtnStyle.soft, onTap: () => nav.talkToRider(rider, o.key)),

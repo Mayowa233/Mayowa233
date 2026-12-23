@@ -71,7 +71,6 @@ class Device {
 typedef PlacedPart = ({
   String shop,
   List<CartItem> items,
-  int due,
   Way way,
   String when,
   String code,
@@ -82,13 +81,11 @@ class PlacedOrder {
     required this.number,
     required this.name,
     required this.phone,
-    required this.pay,
     required this.total,
     required this.delivery,
     required this.parts,
   });
   final String number, name, phone;
-  final PayBy pay;
   final int total;
   final bool delivery;
   final List<PlacedPart> parts;
@@ -125,7 +122,6 @@ class Store extends ChangeNotifier {
   List<CartItem> cart = [CartItem(id: 'slip', colour: 1, size: '41'), CartItem(id: 'buds')];
   Map<String, Way> ways = {};
   CheckoutForm form = CheckoutForm();
-  PayBy pay = PayBy.bank;
   Set<String> saved = {'cush', 'head'};
   Set<String> following = {};
   Set<String> tellMe = {};
@@ -223,7 +219,6 @@ class Store extends ChangeNotifier {
     ],
     'ways': {for (final e in ways.entries) e.key: e.value.name},
     'form': form.toJson(),
-    'pay': pay.name,
     'saved': [...saved],
     'following': [...following],
     'tellMe': [...tellMe],
@@ -276,7 +271,6 @@ class Store extends ChangeNotifier {
     cart = items;
     ways = wayMap;
     form = f;
-    pay = PayBy.values.byName(j['pay']);
     saved = savedIds;
     following = follows;
     tellMe = {...(j['tellMe'] as List).cast<String>()};

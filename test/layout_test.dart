@@ -43,14 +43,12 @@ final _pages = <String, Future<void> Function(Robot)>{
     '$name ${args.join(' ')}': (r) => r.open('home', name, args),
   'details': (r) => r.open('cart', 'details'),
   'payment': (r) async {
-    r.store.pay = PayBy.later;
     await r.open('cart', 'payment');
   },
   'transfer': (r) => r.open('cart', 'transfer'),
   'placed': (r) async {
     fillForm(r);
     r.store.setWay('tobi', Way.pickup);
-    r.store.pay = PayBy.later;
     r.store.placeOrder();
     await r.open('placed');
   },

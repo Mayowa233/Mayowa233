@@ -282,7 +282,7 @@ class _EditProfilePageState extends PageState<EditProfilePage> with Fields {
                 'name',
                 'Full name',
                 kind: FieldKind.name,
-                hint: 'Shops and riders see your first name.',
+                hint: 'Shops and drivers see your first name.',
               ),
               tx('Phone number', 15.5, 600),
               const SizedBox(height: 6),
@@ -570,7 +570,7 @@ class _AddressPageState extends PageState<AddressPage> with Fields {
     setState(() => _noLabel = _label.isEmpty);
     final ok = check({
       if (_label == 'Other') 'lab': value('lab').length > 1 ? null : 'Give this place a name',
-      'addr': value('addr').length > 3 ? null : 'Tell the rider where to bring it',
+      'addr': value('addr').length > 3 ? null : 'Tell the driver where to bring it',
       if (_forOther) ...{
         'who': value('who').length > 1 ? null : 'Enter their full name',
         'phone': phoneOk(value('phone')) ? null : phoneMessage,
@@ -643,12 +643,12 @@ class _AddressPageState extends PageState<AddressPage> with Fields {
               'mark',
               'Nearest landmark',
               tag: 'optional',
-              hint: 'A shop, gate or mosque helps the rider find you.',
+              hint: 'A shop, gate or mosque helps the driver find you.',
             ),
             const Divider(height: 1, color: C.line),
             Toggle(
               'Someone else will receive it',
-              'The rider calls them, not you',
+              'The driver calls them, not you',
               on: _forOther,
               onTap: () {
                 setState(() => _forOther = !_forOther);
@@ -662,7 +662,7 @@ class _AddressPageState extends PageState<AddressPage> with Fields {
                 'phone',
                 'Their phone number',
                 kind: FieldKind.phone,
-                hint: 'The rider calls this number.',
+                hint: 'The driver calls this number.',
               ),
             ],
             if (!alone && !(a?.main ?? false)) ...[

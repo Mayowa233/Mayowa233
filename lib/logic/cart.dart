@@ -32,12 +32,8 @@ extension CartLogic on Store {
   bool _delivers(Group g) => wayFor(g.shop.id) == Way.delivery;
   int get deliveries => groups().where(_delivers).length;
   bool get anyDelivery => deliveries > 0;
-  bool get mixedWays => anyDelivery && groups().any((g) => !_delivers(g));
   int get fee => deliveries * deliveryFee;
   int get total => subtotal + fee;
-  int dueTo(Group g) =>
-      g.items.fold(0, (n, i) => n + priceOf(i)) + (_delivers(g) ? deliveryFee : 0);
-
   bool inCart(String id) => live.any((i) => i.id == id);
 
   /// Yellow, size 41
@@ -141,7 +137,6 @@ extension CartLogic on Store {
       number: 'MM-${20418 + madeCount++}',
       name: form.name.trim(),
       phone: form.phone,
-      pay: pay,
       total: total,
       delivery: anyDelivery,
       parts: [
@@ -149,7 +144,6 @@ extension CartLogic on Store {
           (
             shop: g.shop.id,
             items: [for (final x in g.items) x.copy()],
-            due: dueTo(g),
             way: wayFor(g.shop.id),
             when: slotText(g.shop.id, wayFor(g.shop.id)),
             code: codes[i % 3],
@@ -164,11 +158,10 @@ extension CartLogic on Store {
           number: o.number,
           shop: p.shop,
           way: p.way,
-          pay: pay,
-          items: [for (final x in p.items) x.copy()],
+              items: [for (final x in p.items) x.copy()],
           times: [t],
           due: nextSlot(p.shop, p.way),
-          code: p.way == Way.pickup ? p.code : '',
+          code: p.code,
           contact: Contact(
             name: o.name,
             phone: phoneText(o.phone),

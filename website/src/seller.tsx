@@ -9,7 +9,7 @@ import { MyShop, Sales, Settings, Verify } from './pages/shop';
 import { Today } from './pages/today';
 import { AppFrame, startApp } from './frame';
 import { go, setInside, usePath } from './router';
-import { live, now, toPack, unread, useShared } from './store';
+import { live, now, toFilm, unread, useShared } from './store';
 import { Badge, Empty, Head, Waiting } from './ui';
 
 const tabs: [string, string, IconName][] = [['/today', 'Today', 'home'], ['/orders', 'Orders', 'bag'], ['/items', 'Items', 'tag'], ['/messages', 'Messages', 'msg'], ['/sales', 'Sales', 'sales'], ['/shop', 'My shop', 'shop']];
@@ -42,7 +42,7 @@ function App() {
   if (phase !== 'ready') return <Waiting phase={phase} why={live.why} retry={() => live.start()} />;
   if (!value) return <AppFrame>{path === '/signup' ? <SignUp /> : path === '/login' ? <LogIn /> : null}</AppFrame>;
   if (out) return null;
-  const waiting = (p: string) => (p === '/orders' ? toPack().length : p === '/messages' ? unread() : p === '/items' ? now().items.filter((i) => i.status === 'fix').length : 0);
+  const waiting = (p: string) => (p === '/orders' ? toFilm().length : p === '/messages' ? unread() : p === '/items' ? now().items.filter((i) => i.status === 'fix').length : 0);
   const on = (p: string) => path === p || path.startsWith(`${p}/`) || (p === '/shop' && (path === '/verify' || path === '/settings')) || (p === '/today' && path === '/');
   return (
     <AppFrame name="Your shop" home="/today" brand={<>{now().shop.name}{now().check.stage === 3 && <Badge size={18} />}</>} title={now().shop.name} path={path}

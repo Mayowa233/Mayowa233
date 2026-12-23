@@ -241,7 +241,7 @@ class _CancelSheetState extends PageState<CancelSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final o = widget.order, paid = o.pay != PayBy.later;
+    final o = widget.order;
     final others = store.partsOf(o).any((x) => !x.cancelled);
     final also = others ? ' The other shop’s part of this order stays as it is.' : '';
     return SheetBody(
@@ -269,15 +269,13 @@ class _CancelSheetState extends PageState<CancelSheet> {
           ]),
         ),
         Tip(
-          icon: paid ? 'ret' : 'cash',
+          icon: 'ret',
           margin: EdgeInsets.zero,
           child: rich(
-            paid
-                ? [
-                    B(naira(store.totalOf(o))),
-                    ' goes back to the account you paid from, within 24 hours.$also',
-                  ]
-                : ['You haven’t paid, so there’s nothing to refund.$also'],
+            [
+              B(naira(store.totalOf(o))),
+              ' goes back to the account you paid from, within 24 hours.$also',
+            ],
             style: tipStyle,
           ),
         ),
@@ -297,6 +295,54 @@ class _CancelSheetState extends PageState<CancelSheet> {
       ],
     );
   }
+}
+
+/// Something is wrong with an order the buyer already has.
+class ReportSheet extends StatefulWidget {
+  const ReportSheet(this.order, {super.key, required this.onReport});
+  final Order order;
+  final void Function(String what) onReport;
+  @override
+  State<ReportSheet> createState() => _ReportSheetState();
+}
+
+class _ReportSheetState extends PageState<ReportSheet> {
+  String? _what;
+
+  @override
+  Widget build(BuildContext context) => SheetBody(
+        title: 'What’s wrong with it?',
+        foot: [
+          Btn('Report it', onTap: _what == null
+              ? null
+              : () {
+                  nav.close();
+                  widget.onReport(_what!);
+                }),
+        ],
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 8),
+            child: tx(
+              'We won’t pay ${shops[widget.order.shop]!.name} until this is sorted out. '
+              'We’ll compare it with the shop’s video and call you.',
+              16,
+              400,
+              C.soft,
+              0,
+              1.45,
+            ),
+          ),
+          for (final w in const [
+            'It’s the wrong item',
+            'It’s damaged',
+            'It doesn’t work',
+            'It isn’t what the shop described',
+            'Something is missing',
+          ])
+            CheckRow(w, round: true, on: _what == w, onTap: () => setState(() => _what = w)),
+        ],
+      );
 }
 
 class AddressSheet extends StatelessWidget {
@@ -352,7 +398,7 @@ class NotifySheet extends StatelessWidget {
         ),
       for (final (k, t, x) in const [
         ('orders', 'Your orders', 'Packed, on the way and delivered'),
-        ('messages', 'Messages', 'Replies from shops and riders'),
+        ('messages', 'Messages', 'Replies from shops and drivers'),
         ('saved', 'Things you saved', 'Price drops and back in stock'),
         ('shops', 'Shops you follow', 'When they add something new'),
         ('quiet', 'Quiet at night', 'Only deliveries from 10 pm to 7 am'),
