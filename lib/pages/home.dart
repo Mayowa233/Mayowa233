@@ -62,6 +62,8 @@ class _HomePageState extends PageState<HomePage> {
             const SizedBox(width: 9),
             Ib('bell', 'Notifications, ${store.unreadNotes} new',
                 size: 23, badge: store.unreadNotes, onTap: () => nav.go('notes')),
+            const SizedBox(width: 9),
+            const SwitchBtn(),
           ]),
         ),
         body: CustomScrollView(controller: _scroll, primary: false, slivers: [

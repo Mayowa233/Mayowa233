@@ -487,10 +487,10 @@ class SearchBox extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 52),
           padding: const EdgeInsets.only(left: 18),
           decoration: BoxDecoration(
-            color: focus.hasFocus ? C.card : C.field,
+            color: focus.hasFocus ? context.skin.card : context.skin.field,
             borderRadius: BorderRadius.circular(100),
             border: Border.all(
-              color: focus.hasFocus ? C.link : const Color(0x00000000),
+              color: focus.hasFocus ? context.skin.link : const Color(0x00000000),
               width: 2,
             ),
           ),
@@ -508,7 +508,7 @@ class SearchBox extends StatelessWidget {
               textInputAction: TextInputAction.search,
               autocorrect: false,
               style: ts(17, lh: 1.25),
-              cursorColor: C.link,
+              cursorColor: context.skin.link,
               decoration: InputDecoration(
                 hintText: hint,
                 hintStyle: ts(17, c: C.mute, lh: 1.25),

@@ -64,7 +64,7 @@ class Glass extends StatelessWidget {
               ),
             )
           : DecoratedBox(
-              decoration: BoxDecoration(color: live ? C.raised : color, borderRadius: round),
+              decoration: BoxDecoration(color: live ? context.skin.raised : color, borderRadius: round),
               child: child,
             ),
     );

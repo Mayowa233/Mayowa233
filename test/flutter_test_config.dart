@@ -8,6 +8,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   for (final (family, files) in const [
     ('Figtree', ['figtree']),
+    ('Gabarito', ['gabarito']),
     ('Naira', ['naira', 'naira-b']),
   ]) {
     final loader = FontLoader(family);

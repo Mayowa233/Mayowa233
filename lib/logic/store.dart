@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/catalog.dart';
 import '../data/models.dart';
+import 'food.dart';
 import 'samples.dart';
 import 'text.dart';
 
@@ -108,6 +109,7 @@ class Store extends ChangeNotifier {
     sampleOrders = makeSampleOrders(this);
     sampleChats = makeSampleChats(this);
     sampleNotes = makeSampleNotes(this);
+    sampleFood = makeSampleFood(this);
     _load();
   }
 
@@ -117,6 +119,9 @@ class Store extends ChangeNotifier {
   DateTime now() => clock.now().add(_shift);
 
   bool welcomed = false;
+
+  /// Marketplace or Food, whichever was open last. Null until the buyer has picked one.
+  Side? side;
 
   // Shopping
   List<CartItem> cart = [CartItem(id: 'slip', colour: 1, size: '41'), CartItem(id: 'buds')];
@@ -128,6 +133,17 @@ class Store extends ChangeNotifier {
   List<String> recent = ['Backpack', 'Phone case', 'Size 42 shoes'];
   final picks = <String, Pick>{};
   Pick pick(String id) => picks.putIfAbsent(id, Pick.new);
+
+  // Food. It has its own order, apart from the cart.
+  List<FoodLine> food = [];
+  bool foodBring = true;
+
+  /// Said to the kitchen.
+  String foodNote = '';
+  List<FoodOrder> ownFood = [];
+  int foodMade = 0;
+  late final FoodOrder sampleFood;
+  List<String> foodRecent = [];
 
   // Account
   User? user;
@@ -236,6 +252,13 @@ class Store extends ChangeNotifier {
     ],
     'locked': lockedUntil?.millisecondsSinceEpoch,
     'wrong': wrongPasswords,
+    'side': side?.name,
+    'food': [for (final l in food) l.toJson()],
+    'foodBring': foodBring,
+    'foodNote': foodNote,
+    'foodMine': [for (final o in ownFood) o.toJson()],
+    'foodMade': foodMade,
+    'foodRecent': foodRecent,
   };
 
   void _load() {
@@ -267,7 +290,21 @@ class Store extends ChangeNotifier {
     final follows = {...(j['following'] as List).cast<String>()}
       ..removeWhere((i) => !shops.containsKey(i));
 
+    // Not there if it was saved before Food was added.
+    bool onMenu(FoodLine l) => dishes.containsKey(l.dish);
+    final plates = [for (final l in j['food'] ?? const []) FoodLine.fromJson(l)]
+      ..retainWhere(onMenu);
+    final eaten = [for (final o in j['foodMine'] ?? const []) FoodOrder.fromJson(o)]
+      ..retainWhere((o) => kitchens.containsKey(o.kitchen) && o.lines.every(onMenu));
+
     welcomed = j['welcomed'];
+    side = j['side'] == null ? null : Side.values.byName(j['side']);
+    food = plates;
+    foodBring = j['foodBring'] ?? true;
+    foodNote = j['foodNote'] ?? '';
+    ownFood = eaten;
+    foodMade = j['foodMade'] ?? 0;
+    foodRecent = ((j['foodRecent'] ?? const []) as List).cast<String>();
     cart = items;
     ways = wayMap;
     form = f;

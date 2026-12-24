@@ -52,6 +52,95 @@ abstract final class C {
   static const plateInk = Color(0xFF221F2B);
 }
 
+/// Food's own colours: a warm, dark table, with ripe orange for the main button.
+/// The food itself is the brightest thing on the screen.
+abstract final class F {
+  static const page = Color(0xFF17120F);
+  static const panel = Color(0xFF211A16);
+  static const card = Color(0xFF261E19);
+  static const field = Color(0xFF2C231D);
+  static const line = Color(0xFF332923);
+  static const raised = Color(0xFF3D3129);
+  static const outline = Color(0xFF8B7B70);
+
+  static const ink = Color(0xFFF1EAE4);
+  static const soft = Color(0xFFD6CAC1);
+  static const mute = Color(0xFFB5A79D);
+  static const link = Color(0xFFFFB585);
+
+  static const orange = Color(0xFFFF8F45);
+  static const on = Color(0xFF2B1307);
+
+  /// Behind a choice that's been made.
+  static const chosen = Color(0xFF38261B);
+
+  // The plates: cream enamel, like the ones at home. Each kitchen has its own rim.
+  static const enamel = Color(0xFFE6DBC8);
+  static const enamelLight = Color(0xFFF3EADB);
+  static const enamelDark = Color(0xFFC9BCA6);
+}
+
+/// The colours shared parts take on. Marketplace and Food each have their own, so a page that
+/// belongs to both, such as the addresses, looks at home wherever it's opened from.
+class Skin {
+  const Skin({
+    required this.page,
+    required this.panel,
+    required this.card,
+    required this.field,
+    required this.line,
+    required this.raised,
+    required this.outline,
+    required this.main,
+    required this.on,
+    required this.link,
+    required this.chosen,
+  });
+  final Color page, panel, card, field, line, raised, outline;
+
+  /// The main button, and [on] for the words on it.
+  final Color main, on;
+  final Color link, chosen;
+
+  static const market = Skin(
+    page: C.page,
+    panel: C.panel,
+    card: C.card,
+    field: C.field,
+    line: C.line,
+    raised: C.raised,
+    outline: C.outline,
+    main: C.violet,
+    on: C.on,
+    link: C.link,
+    chosen: C.lilac,
+  );
+  static const food = Skin(
+    page: F.page,
+    panel: F.panel,
+    card: F.card,
+    field: F.field,
+    line: F.line,
+    raised: F.raised,
+    outline: F.outline,
+    main: F.orange,
+    on: F.on,
+    link: F.link,
+    chosen: F.chosen,
+  );
+}
+
+class SkinScope extends InheritedWidget {
+  const SkinScope({super.key, required this.skin, required super.child});
+  final Skin skin;
+  @override
+  bool updateShouldNotify(SkinScope old) => old.skin != skin;
+}
+
+extension SkinOf on BuildContext {
+  Skin get skin => dependOnInheritedWidgetOfExactType<SkinScope>()?.skin ?? Skin.market;
+}
+
 const tileEdge = Color(0xFF232129);
 
 /// Behind everything for sale: one quiet lamp, so black shoes show up as well as white ones.
@@ -96,6 +185,19 @@ TextStyle ts(double size, {int w = 400, Color? c, double ls = 0, double? lh}) =>
   color: c ?? C.ink,
   letterSpacing: ls,
   height: lh ?? 1.4,
+  leadingDistribution: TextLeadingDistribution.even,
+  decoration: TextDecoration.none,
+);
+
+/// Food's headings. Rounder and heavier than the rest of the app.
+TextStyle fs(double size, {int w = 800, Color? c, double ls = -.4, double lh = 1.08}) => TextStyle(
+  fontFamily: 'Gabarito',
+  fontFamilyFallback: const ['Naira'],
+  fontSize: size,
+  fontWeight: FontWeight(w),
+  color: c ?? F.ink,
+  letterSpacing: ls,
+  height: lh,
   leadingDistribution: TextLeadingDistribution.even,
   decoration: TextDecoration.none,
 );

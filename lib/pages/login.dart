@@ -27,7 +27,10 @@ class DoorPage extends StatelessWidget {
         body: Scroll([
           Stack(children: [
             street,
-            if (back) const Positioned(left: 14, top: 8, child: BackBtn(over: true)),
+            if (back)
+              const Positioned(left: 14, top: 8, child: BackBtn(over: true))
+            else
+              const Positioned(right: 14, top: 10, child: SwitchBtn()),
           ]),
           ...children,
         ]),

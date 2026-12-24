@@ -3,11 +3,17 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' hide Thumb;
 
+import 'data/models.dart' show Side;
 import 'data/terms.dart';
 import 'logic/cart.dart';
 import 'nav.dart';
 import 'pages/account.dart';
 import 'pages/buying.dart';
+import 'pages/choose.dart';
+import 'pages/dish.dart';
+import 'pages/eating.dart';
+import 'pages/food.dart';
+import 'pages/food_order.dart';
 import 'pages/home.dart';
 import 'pages/inbox.dart';
 import 'pages/login.dart';
@@ -19,6 +25,7 @@ import 'widgets/common.dart';
 import 'widgets/glass.dart';
 import 'widgets/icons.dart';
 import 'widgets/motion.dart';
+import 'widgets/plate.dart';
 
 /// Every page in the app, by name.
 Widget pageFor(Entry e, {required bool isTab}) {
@@ -66,13 +73,23 @@ Widget pageFor(Entry e, {required bool isTab}) {
     'terms' => const WordsPage('What we all agree to', terms, 'terms'),
     'privacy' => const WordsPage('What we keep about you', privacy, 'privacy'),
     'help' => const HelpPage(),
+    'fhome' => const FoodHomePage(),
+    'fsearch' => const FoodSearchPage(),
+    'forders' => const FoodOrdersPage(),
+    'faccount' => const FoodAccountPage(),
+    'kitchen' => KitchenPage(a),
+    'dish' => DishPage(a, line: int.tryParse(b)),
+    'plate' => const PlatePage(),
+    'fwhere' => WherePage(pay: a == 'pay'),
+    'fpay' => const FoodPayPage(),
+    'track' => TrackPage(a),
     'topic' => TopicPage(int.parse(a)),
     'answer' => AnswerPage((topic: int.parse(a), item: int.parse(b))),
     _ => throw ArgumentError('No page called ${e.name}'),
   };
 }
 
-/// Draws the open pages, the tabs, and the messages that appear over them.
+/// Draws the open pages of both sides, and the messages that appear over them.
 class Shell extends StatelessWidget {
   const Shell({super.key});
 
@@ -88,62 +105,41 @@ class Shell extends StatelessWidget {
 
       return _Frame(child: WelcomePage(onStart: start, onLogIn: () => start(true)));
     }
-    final keyboard = mq.viewInsets.bottom, tabsShown = nav.showsTabs && keyboard == 0;
-    final floor = underGlass(mq.padding.bottom);
-    final stack = nav.stack, at = stack.indexOf(nav.top), under = nav.under;
-    bool shown(int i) {
-      final e = stack[i];
-      return i >= at || !nav.top.settled && (e == under || e.replaced);
-    }
-
+    final now = nav.side, choosing = nav.choosing, crossing = nav.crossing;
+    final keyboard = mq.viewInsets.bottom, floor = underGlass(mq.padding.bottom);
+    final top = nav.top;
     return PopScope(
-      canPop: nav.atRoot,
+      canPop: choosing || nav.atRoot,
       onPopInvokedWithResult: (popped, _) => popped ? null : nav.back(),
       child: _Frame(
-        child: Stack(children: [
-          Padding(
-            padding: EdgeInsets.only(bottom: keyboard),
-            child: ClipRect(
-              child: Stack(fit: StackFit.expand, children: [
-                for (final (i, e) in stack.indexed)
-                  _PageHost(
-                    key: e.key,
-                    entry: e,
-                    isTab: i == 0,
-                    shown: shown(i),
-                    onTop: i == at,
-                    leaving: e.leaving,
-                    // Pages run behind the tabs, and are told how much is covered.
-                    covered: keyboard > 0
-                        ? 0
-                        : Nav.hasTabs(e)
-                            ? _tabsHeight + floor + 6
-                            : mq.padding.bottom,
-                  ),
-              ]),
-            ),
-          ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: floor,
-            child: AnimatedSwitcher(
-              duration: Duration(milliseconds: calm(context) ? 0 : 260),
-              switchInCurve: slideCurve,
-              switchOutCurve: slideCurve.flipped,
-              transitionBuilder: (child, t) => SlideTransition(
-                position: Tween(begin: const Offset(0, 1.5), end: Offset.zero).animate(t),
-                child: child,
+        child: Stack(fit: StackFit.expand, children: [
+          if (choosing || crossing != null && crossing.from == null)
+            KeyedSubtree(
+              key: const ValueKey('choose'),
+              child: IgnorePointer(
+                ignoring: !choosing,
+                child: ExcludeSemantics(excluding: !choosing, child: const ChoosePage()),
               ),
-              child: tabsShown ? const _Tabs() : const SizedBox(width: double.infinity),
             ),
-          ),
+          // The one you're on goes on top. The other stays as it was, out of sight.
+          if (!choosing)
+            for (final s in [...Side.values.where((s) => s != now), now])
+              if (nav.visited(s))
+                _SideHost(
+                  key: ValueKey(s),
+                  side: s,
+                  active: s == now,
+                  shown: s == now || crossing?.from == s,
+                  crossing: s == now ? crossing : null,
+                ),
           Positioned(
             left: 16,
             right: 16,
             bottom: math.max(
               keyboard + 16,
-              floor + 84 + (nav.top.name == 'addresses' || nav.top.name == 'cart' ? 72 : 0),
+              floor +
+                  84 +
+                  (const {'addresses', 'cart'}.contains(top.name) || nav.showsPlate(top) ? 72 : 0),
             ),
             child: const _Toast(),
           ),
@@ -152,6 +148,236 @@ class Shell extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One side of the app, in its own colours.
+class _SideHost extends StatelessWidget {
+  const _SideHost({
+    super.key,
+    required this.side,
+    required this.active,
+    required this.shown,
+    required this.crossing,
+  });
+  final Side side;
+  final bool active, shown;
+  final Crossing? crossing;
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = side == Side.food ? Skin.food : Skin.market;
+    return Offstage(
+      offstage: !shown,
+      child: TickerMode(
+        enabled: shown,
+        child: IgnorePointer(
+          ignoring: !active,
+          child: ExcludeSemantics(
+            excluding: !active,
+            child: ExcludeFocus(
+              excluding: !active,
+              child: _Reveal(
+                crossing: crossing,
+                color: skin.main,
+                child: SkinScope(
+                  skin: skin,
+                  child: TextSelectionTheme(
+                    data: TextSelectionThemeData(
+                      cursorColor: skin.link,
+                      selectionHandleColor: skin.link,
+                      selectionColor: skin.link.withValues(alpha: .35),
+                    ),
+                    child: ColoredBox(color: skin.page, child: _SideView(side)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The open pages of one side, its tabs, and the food order so far.
+class _SideView extends StatelessWidget {
+  const _SideView(this.side);
+  final Side side;
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = context.nav, mq = MediaQuery.of(context);
+    final keyboard = mq.viewInsets.bottom, floor = underGlass(mq.padding.bottom);
+    final stack = nav.stackOf(side), top = nav.topOf(side), under = nav.underOf(side);
+    final at = stack.indexOf(top), tabsShown = Nav.hasTabs(top) && keyboard == 0;
+    bool shown(int i) {
+      final e = stack[i];
+      return i >= at || !top.settled && (e == under || e.replaced);
+    }
+
+    final quick = calm(context);
+    return Stack(children: [
+      Padding(
+        padding: EdgeInsets.only(bottom: keyboard),
+        child: ClipRect(
+          child: Stack(fit: StackFit.expand, children: [
+            for (final (i, e) in stack.indexed)
+              _PageHost(
+                key: e.key,
+                entry: e,
+                isTab: i == 0,
+                shown: shown(i),
+                onTop: i == at,
+                leaving: e.leaving,
+                // Pages run behind the tabs, and are told how much is covered.
+                covered: keyboard > 0
+                    ? 0
+                    : (Nav.hasTabs(e) ? _tabsHeight + floor + 6 : mq.padding.bottom) +
+                        (nav.showsPlate(e) ? PlateBar.height + (Nav.hasTabs(e) ? 8 : 16) : 0),
+              ),
+          ]),
+        ),
+      ),
+      if (side == Side.food)
+        AnimatedPositioned(
+          duration: Duration(milliseconds: quick ? 0 : 300),
+          curve: slideCurve,
+          left: 16,
+          right: 16,
+          bottom: tabsShown ? floor + _tabsHeight + 8 : floor,
+          child: _Rises(
+            show: nav.showsPlate(top) && keyboard == 0,
+            child: const PlateBar(),
+          ),
+        ),
+      Positioned(
+        left: 16,
+        right: 16,
+        bottom: floor,
+        child: _Rises(show: tabsShown, child: _Tabs(side)),
+      ),
+    ]);
+  }
+}
+
+/// Something at the bottom that comes up when it's needed, and goes down again.
+class _Rises extends StatelessWidget {
+  const _Rises({required this.show, required this.child});
+  final bool show;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+        duration: Duration(milliseconds: calm(context) ? 0 : 260),
+        switchInCurve: slideCurve,
+        switchOutCurve: slideCurve.flipped,
+        transitionBuilder: (child, t) => SlideTransition(
+          position: Tween(begin: const Offset(0, 2.6), end: Offset.zero).animate(t),
+          child: child,
+        ),
+        child: show ? child : const SizedBox(width: double.infinity),
+      );
+}
+
+/// Shows a side through a circle that grows until it fills the screen. Its colour runs ahead.
+class _Reveal extends StatefulWidget {
+  const _Reveal({required this.crossing, required this.color, required this.child});
+  final Crossing? crossing;
+  final Color color;
+  final Widget child;
+
+  @override
+  State<_Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<_Reveal> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 680),
+    value: widget.crossing == null ? 1 : 0,
+  );
+  late Nav _nav;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _nav = context.nav;
+    if (widget.crossing != null && _c.value == 0 && !_c.isAnimating) _run();
+  }
+
+  @override
+  void didUpdateWidget(_Reveal old) {
+    super.didUpdateWidget(old);
+    if (widget.crossing != null && widget.crossing != old.crossing) _run();
+  }
+
+  void _run() {
+    final x = widget.crossing;
+    _c.forward(from: 0).whenComplete(() {
+      if (mounted && _nav.crossing == x) _nav.crossed();
+    });
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final x = widget.crossing, size = MediaQuery.sizeOf(context);
+    // On a wide screen the app is a phone-shaped strip in the middle.
+    final at = x == null ? Offset.zero : x.at - Offset(math.max(0, (size.width - 560) / 2), 0);
+    return AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (_, child) => CustomPaint(
+        painter: x == null ? null : _Disc(at, x.radius, _c.value, widget.color),
+        child: ClipPath(
+          clipper: x == null ? null : _Hole(at, _c.value),
+          clipBehavior: x == null ? Clip.none : Clip.antiAlias,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Far enough to reach the furthest corner.
+double _reach(Offset at, Size s) =>
+    Offset(math.max(at.dx, s.width - at.dx), math.max(at.dy, s.height - at.dy)).distance;
+
+class _Disc extends CustomPainter {
+  const _Disc(this.at, this.start, this.t, this.color);
+  final Offset at;
+  final double start, t;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.clipRect(Offset.zero & size);
+    final k = Curves.easeInOutCubic.transform((t / .86).clamp(0, 1));
+    canvas.drawCircle(at, start + (_reach(at, size) - start) * k, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_Disc o) => o.t != t || o.at != at || o.color != color;
+}
+
+class _Hole extends CustomClipper<Path> {
+  const _Hole(this.at, this.t);
+  final Offset at;
+  final double t;
+
+  @override
+  Path getClip(Size size) {
+    final k = Curves.easeInOutCubic.transform(((t - .14) / .86).clamp(0, 1));
+    return Path()..addOval(Rect.fromCircle(center: at, radius: _reach(at, size) * k));
+  }
+
+  @override
+  bool shouldReclip(_Hole o) => o.t != t || o.at != at;
 }
 
 /// Keeps the app phone-shaped on wide screens, and lets text boxes work.
@@ -209,7 +435,10 @@ class _PageHostState extends State<_PageHost> with SingleTickerProviderStateMixi
     value: widget.entry.slide ? 0 : 1,
   );
   late final _t = CurvedAnimation(parent: _c, curve: slideCurve, reverseCurve: slideCurve.flipped);
-  late final Widget _page = pageFor(widget.entry, isTab: widget.isTab);
+  // The pages for logging in have the shop doors on them, so they keep Marketplace's colours.
+  late final Widget _page = authPages.contains(widget.entry.name)
+      ? SkinScope(skin: Skin.market, child: pageFor(widget.entry, isTab: widget.isTab))
+      : pageFor(widget.entry, isTab: widget.isTab);
   bool _started = false;
   late Nav _nav;
 
@@ -290,13 +519,15 @@ class _PageHostState extends State<_PageHost> with SingleTickerProviderStateMixi
 
 const _tabsHeight = 66.0;
 
-/// The five tabs, on a bar of glass that floats over the page.
+/// The tabs, on a bar of glass that floats over the page.
 class _Tabs extends StatelessWidget {
-  const _Tabs();
+  const _Tabs(this.side);
+  final Side side;
 
   @override
   Widget build(BuildContext context) {
     final nav = context.nav, count = context.store.cartCount;
+    final tabs = tabsOf(side), at = nav.tabOf(side);
     return Glass(
       live: true,
       shadow: true,
@@ -305,10 +536,10 @@ class _Tabs extends StatelessWidget {
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.15,
           child: Places(
-            at: tabs.indexWhere((t) => t.$1 == nav.activeTab),
+            at: math.max(0, tabs.indexWhere((t) => t.$1 == at)),
             children: [
               for (final (name, label, icon) in tabs)
-                _tab(nav, name, label, icon, name == 'cart' ? count : 0),
+                _tab(nav, name, label, icon, name == at, name == 'cart' ? count : 0),
             ],
           ),
         ),
@@ -316,8 +547,7 @@ class _Tabs extends StatelessWidget {
     );
   }
 
-  Widget _tab(Nav nav, String name, String label, String icon, int count) {
-    final on = nav.activeTab == name;
+  Widget _tab(Nav nav, String name, String label, String icon, bool on, int count) {
     return Tap(
       tab: true,
       selected: on,

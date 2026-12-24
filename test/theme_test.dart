@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:malete_marketplace/theme.dart';
 import 'package:malete_marketplace/widgets/glass.dart';
+import 'package:malete_marketplace/widgets/plate.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'layout_test.dart' show fillForm, memberPages, pages;
@@ -39,12 +40,18 @@ Future<List<String>> faint(Robot r) async {
     return Color.fromARGB(255, c >> 24 & 255, c >> 16 & 255, c >> 8 & 255);
   }
 
+  // The tabs, and the food order over them.
+  final bars = [
+    for (final f in [find.byType(Places), find.byType(PlateBar)])
+      for (final b in f.evaluate()) r.t.getRect(find.byElementPredicate((e) => e == b)),
+  ];
   for (final e in r.within(find.byType(RichText)).evaluate()) {
     final p = e.renderObject! as RenderParagraph;
     final at = p.localToGlobal(Offset.zero) & p.size, words = p.text.toPlainText().trim();
     if (words.isEmpty || at.width < 4 || at.height < 6) continue;
     if (at.left < 0 || at.top < 0 || at.right > w || at.bottom > h) continue;
-    // Words scrolled under a bar can't be seen.
+    // Words scrolled under a bar can't be seen, or only partly.
+    if (bars.any((b) => b.overlaps(at) && !b.contains(at.topLeft))) continue;
     if (!r.t.hitTestOnBinding(at.center).path.any((t) => t.target == p)) continue;
     final x1 = at.left.ceil(), x2 = at.right.floor();
     final behind = [row(at.top.ceil(), x1, x2), row(at.bottom.floor() - 1, x1, x2)];
@@ -127,6 +134,21 @@ void main() {
     // Glass that would be too faint to see on the page would be no use either.
     final onPage = through(C.page.r, C.page.g, C.page.b);
     expect(contrast(onPage, C.page), greaterThan(1.2));
+  });
+
+  // The colours words come in, on everything they're written on in Food.
+  test('Food can be read', () {
+    for (final on in [F.page, F.panel, F.card, F.field, F.chosen]) {
+      for (final c in [F.ink, F.soft, F.mute, F.link, C.mute, C.amber, C.red]) {
+        expect(contrast(c, on), greaterThan(4.5), reason: '$c on $on');
+      }
+    }
+    expect(contrast(F.on, F.orange), greaterThan(4.5));
+    expect(contrast(F.on, F.enamel), greaterThan(4.5));
+    expect(contrast(F.link, F.on), greaterThan(4.5));
+    // The button that leads to the other side has to stand out on both.
+    expect(contrast(F.orange, C.page), greaterThan(3));
+    expect(contrast(C.violet, F.page), greaterThan(3));
   });
 
   for (final member in [false, true]) {

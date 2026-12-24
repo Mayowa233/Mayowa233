@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:malete_marketplace/data/models.dart' show Side;
 import 'package:malete_marketplace/logic/account.dart';
 import 'package:malete_marketplace/logic/store.dart';
 import 'package:malete_marketplace/logic/text.dart';
@@ -9,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 export 'package:flutter_test/flutter_test.dart';
+export 'package:malete_marketplace/data/models.dart' show Side;
 export 'package:malete_marketplace/logic/account.dart';
 export 'package:malete_marketplace/logic/cart.dart';
 export 'package:malete_marketplace/logic/chats.dart';
@@ -38,6 +40,7 @@ class Robot {
     bool motion = false,
     double textScale = 1,
     bool welcomed = true,
+    Side? side = Side.market,
     bool member = false,
     SharedPreferences? prefs,
   }) async {
@@ -53,6 +56,7 @@ class Robot {
     addTearDown(t.platformDispatcher.clearAllTestValues);
     final store = Store(startAt: at ?? morning, prefs: prefs);
     if (welcomed) store.welcomed = true;
+    store.side ??= side;
     final r = Robot._(t, store);
     if (member) r.logIn();
     await t.pumpWidget(MaleteApp(store: store));
@@ -175,6 +179,12 @@ class Robot {
 
   Future<void> go(String name, [List<String> args = const []]) async {
     nav.go(name, args);
+    await settle();
+  }
+
+  /// The two circles, or the button that changes sides.
+  Future<void> pick(String label) async {
+    await t.tap(button(label, any: true).first);
     await settle();
   }
 

@@ -79,7 +79,7 @@ class Steps extends StatelessWidget {
                     duration: Duration(milliseconds: calm(context) ? 0 : 300),
                     height: 5,
                     decoration: BoxDecoration(
-                      color: i <= at ? C.link : C.line,
+                      color: i <= at ? context.skin.link : context.skin.line,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
@@ -91,7 +91,7 @@ class Steps extends StatelessWidget {
                       size,
                       bold ? (i == at ? 700 : 500) : (i <= at ? 650 : 500),
                       i == at || !bold && i <= at
-                          ? C.link
+                          ? context.skin.link
                           : i <= at
                               ? C.ink
                               : C.mute,
@@ -789,7 +789,7 @@ class LabelRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 66),
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration:
-            first ? null : const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
+            first ? null : BoxDecoration(border: Border(top: BorderSide(color: context.skin.line))),
         child: Row(children: [
           Expanded(
             child: Column(
@@ -812,7 +812,12 @@ class LabelRow extends StatelessWidget {
 enum _Sent { waiting, checking, late }
 
 class TransferPage extends StatefulWidget {
-  const TransferPage({super.key});
+  const TransferPage({super.key, this.total, this.onPaid = finishOrder});
+
+  /// What to send. Null for what's in the cart.
+  final int? total;
+  final void Function(BuildContext) onPaid;
+
   @override
   State<TransferPage> createState() => _TransferPageState();
 }
@@ -843,7 +848,7 @@ class _TransferPageState extends PageState<TransferPage> {
       if (store.offline && !again) {
         setState(() => _state = _Sent.late);
       } else {
-        finishOrder(context);
+        widget.onPaid(context);
       }
     });
   }
@@ -872,7 +877,8 @@ class _TransferPageState extends PageState<TransferPage> {
 
   @override
   Widget build(BuildContext context) {
-    final total = naira(store.total), waiting = _state == _Sent.waiting;
+    final sum = widget.total ?? store.total, total = naira(sum);
+    final waiting = _state == _Sent.waiting;
     return Pg(
       top: const Bar('Bank transfer'),
       body: Scroll([
@@ -901,7 +907,7 @@ class _TransferPageState extends PageState<TransferPage> {
             LabelRow(
               'Amount',
               total,
-              right: CopyBtn(() => nav.copy('${store.total}', 'Amount'), what: 'amount'),
+              right: CopyBtn(() => nav.copy('$sum', 'Amount'), what: 'amount'),
             ),
           ]),
         ),
@@ -948,7 +954,7 @@ class StatusBox extends StatelessWidget {
           margin: const EdgeInsets.fromLTRB(20, 4, 20, 22),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: warn ? C.sand : C.panel,
+            color: warn ? C.sand : context.skin.panel,
             borderRadius: BorderRadius.circular(26),
           ),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

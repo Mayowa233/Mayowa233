@@ -8,7 +8,7 @@ import 'logic/chats.dart';
 import 'logic/store.dart';
 import 'theme.dart';
 
-/// The five tabs: page name, label, icon.
+/// The tabs of each side: page name, label, icon.
 const tabs = [
   ('home', 'Home', 'home'),
   ('categories', 'Categories', 'cat'),
@@ -16,13 +16,35 @@ const tabs = [
   ('cart', 'Cart', 'cart'),
   ('account', 'Account', 'me'),
 ];
+const foodTabs = [
+  ('fhome', 'Home', 'home'),
+  ('fsearch', 'Search', 'se'),
+  ('forders', 'Orders', 'bag'),
+  ('faccount', 'Account', 'me'),
+];
+List<(String, String, String)> tabsOf(Side s) => s == Side.food ? foodTabs : tabs;
+
+/// Pages that are only in Food.
+const foodPages = {
+  'fhome', 'fsearch', 'forders', 'faccount', 'kitchen', 'dish', 'plate', 'fwhere', 'fpay', 'track', //
+};
+
+/// Pages both sides use. They open on the side you're on, in its colours.
+const _sharedPages = {
+  'edit', 'newphone', 'addresses', 'addr', 'settings', 'password', 'phones', 'delacc', 'help', //
+  'topic', 'answer', 'chat', 'messages', ...wordPages, ...authPages,
+};
+
+/// Where the food order so far is shown at the bottom.
+const _withPlate = {'fhome', 'fsearch', 'kitchen'};
 
 /// Pages used to log in. Leaving them goes back to whatever came before.
 const authPages = {'signup', 'login', 'code', 'reset', 'newpass', 'exists', 'inside', 'find'};
 
 const _withoutTabs = {
   'search', 'product', 'reviews', 'details', 'payment', 'transfer', 'placed', 'order', 'chat', //
-  'edit', 'newphone', 'addr', 'password', 'delacc', ...wordPages, ...authPages,
+  'edit', 'newphone', 'addr', 'password', 'delacc', ...wordPages, ...authPages, //
+  'kitchen', 'dish', 'plate', 'fwhere', 'fpay', 'track',
 };
 
 /// Can be read half way through joining.
@@ -58,15 +80,46 @@ class ToastMessage {
   final VoidCallback? onAction;
 }
 
+/// Moving to the other side: a circle grows from where it was tapped until it fills the screen.
+class Crossing {
+  const Crossing(this.from, this.at, this.radius);
+
+  /// The side being left, or null for the page that asks which one to open.
+  final Side? from;
+  final Offset at;
+  final double radius;
+}
+
 /// Which pages are open, plus sheets and short messages.
 class Nav extends ChangeNotifier {
   Nav(this.store) {
+    if (store.side != null) _visited.add(store.side!);
     store.isReading = (id) => top.name == 'chat' && top.arg(0) == id;
   }
 
   final Store store;
   final root = GlobalKey<NavigatorState>();
-  final List<Entry> stack = [Entry('home', const [])];
+
+  /// Each side keeps its own pages, so switching back returns to the same spot.
+  final _stacks = {
+    Side.market: [Entry('home', const [])],
+    Side.food: [Entry('fhome', const [])],
+  };
+  final _visited = <Side>{};
+  Side get side => store.side ?? Side.market;
+  List<Entry> get stack => stackOf(side);
+  List<Entry> stackOf(Side s) => _stacks[s]!;
+
+  /// Sides that have been opened. The other one isn't built until it's needed.
+  bool visited(Side s) => _visited.contains(s) || s == side;
+
+  /// Set when the food search is opened to type in it straight away.
+  bool typing = false;
+
+  /// Nobody has picked a side yet, and no page for logging in is open.
+  bool get choosing => store.side == null && top.name == 'home';
+  Crossing? crossing;
+
   final toastNow = ValueNotifier<ToastMessage?>(null);
 
   /// The sample text message with a code. Tapping it runs the callback.
@@ -76,28 +129,76 @@ class Nav extends ChangeNotifier {
   /// A chat to open after logging in.
   ({String shop, About? about})? nextTalk;
 
-  Entry get top => stack.lastWhere((e) => !e.leaving);
-  Entry? get under {
-    final l = stack.where((e) => !e.leaving && !e.replaced).toList();
+  Entry get top => topOf(side);
+  Entry topOf(Side s) => stackOf(s).lastWhere((e) => !e.leaving);
+  Entry? get under => underOf(side);
+  Entry? underOf(Side s) {
+    final l = stackOf(s).where((e) => !e.leaving && !e.replaced).toList();
     return l.length > 1 ? l[l.length - 2] : null;
   }
 
-  String get activeTab => stack.first.name;
+  String tabOf(Side s) => stackOf(s).first.name;
   static bool hasTabs(Entry e) => !_withoutTabs.contains(e.name);
   bool get showsTabs => hasTabs(top);
-  bool get atRoot => stack.length == 1 && top.name == 'home';
+  bool get atRoot => stack.length == 1 && top.name == _here('home');
+
+  /// The bar with the food order so far belongs on this page.
+  bool showsPlate(Entry e) => _withPlate.contains(e.name) && store.food.isNotEmpty;
+
+  /// Home and Account are different pages on each side.
+  String _here(String name) => side == Side.food
+      ? switch (name) { 'home' => 'fhome', 'account' => 'faccount', _ => name }
+      : name;
+
+  /// Moves to the side a page belongs to, if it's the other one.
+  void _sideFor(String name) {
+    final to = foodPages.contains(name)
+        ? Side.food
+        : _sharedPages.contains(name) || store.side == null
+        ? side
+        : Side.market;
+    if (to != side) _settle(to);
+  }
+
+  void _settle(Side to) {
+    store.side = to;
+    _visited.add(to);
+    store.keep();
+  }
+
+  /// Switches sides, with a circle growing from [from]. [radius] is how big it is already.
+  void cross(Side to, {Offset? from, double radius = 23}) {
+    if (store.side == to) return;
+    close();
+    _unfocus();
+    hideToast();
+    final before = store.side, c = root.currentContext;
+    _settle(to);
+    crossing = from == null || c == null || calm(c) ? null : Crossing(before, from, radius);
+    notifyListeners();
+  }
+
+  void crossed() {
+    crossing = null;
+    notifyListeners();
+  }
 
   void go(String name, [List<String> args = const []]) {
     close();
     _unfocus();
+    name = _here(name);
+    _sideFor(name);
     stack.removeWhere((e) => e.leaving);
     stack.add(Entry(name, args, slide: true));
     notifyListeners();
   }
 
+  /// Opens a tab, with nothing over it.
   void tab(String name) {
     close();
     _unfocus();
+    name = _here(name);
+    _sideFor(name);
     if (stack.any((e) => e.name == 'cart')) store.tidyCart();
     stack
       ..clear()
@@ -124,6 +225,7 @@ class Nav extends ChangeNotifier {
     top.leaving = true;
     if (!authPages.contains(top.name) && !wordPages.contains(top.name)) nextTalk = null;
     if (const {'payment', 'details'}.contains(top.name) && store.live.isEmpty) return tab('cart');
+    if (top.name == 'plate' && store.food.isEmpty) return tab('fhome');
     notifyListeners();
   }
 
@@ -143,8 +245,8 @@ class Nav extends ChangeNotifier {
     while (stack.isNotEmpty && authPages.contains(stack.last.name)) {
       stack.removeLast();
     }
-    if (stack.isEmpty || stack.last.name == 'account') {
-      final to = stack.isEmpty ? 'home' : 'account';
+    if (stack.isEmpty || stack.last.name == _here('account')) {
+      final to = _here(stack.isEmpty ? 'home' : 'account');
       stack
         ..clear()
         ..add(Entry(to, const []));
@@ -161,6 +263,8 @@ class Nav extends ChangeNotifier {
 
   /// A page finished sliding in or out.
   void settled(Entry e) {
+    final side = Side.values.firstWhere((s) => stackOf(s).contains(e), orElse: () => this.side);
+    final stack = stackOf(side), top = topOf(side);
     if (e.leaving) {
       stack.remove(e);
     } else {
@@ -178,12 +282,12 @@ class Nav extends ChangeNotifier {
     close();
     _unfocus();
     final c = root.currentContext!;
-    final slow = !calm(c);
+    final slow = !calm(c), skin = side == Side.food ? Skin.food : Skin.market;
     return showModalBottomSheet<void>(
       context: c,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: C.panel,
+      backgroundColor: skin.panel,
       barrierColor: const Color(0x9E08070C),
       clipBehavior: Clip.antiAlias,
       constraints: BoxConstraints(maxWidth: 560, maxHeight: MediaQuery.sizeOf(c).height * .93),
@@ -195,7 +299,7 @@ class Nav extends ChangeNotifier {
         reverseDuration: Duration(milliseconds: slow ? 180 : 0),
         curve: slideCurve,
       ),
-      builder: builder,
+      builder: (_) => SkinScope(skin: skin, child: Builder(builder: builder)),
     );
   }
 

@@ -480,7 +480,7 @@ class _OrderPageState extends PageState<OrderPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
             child: CustomPaint(
-              painter: const _Dashes(),
+              painter: const Dashes(),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -542,8 +542,8 @@ class Intro2 extends StatelessWidget {
       );
 }
 
-class _Dashes extends CustomPainter {
-  const _Dashes();
+class Dashes extends CustomPainter {
+  const Dashes();
   @override
   void paint(Canvas canvas, Size size) {
     final path = Path()
@@ -560,7 +560,7 @@ class _Dashes extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Dashes o) => false;
+  bool shouldRepaint(Dashes o) => false;
 }
 
 /// One thing that happened, with a dot on a line.

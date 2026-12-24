@@ -2,8 +2,9 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../nav.dart';
+import '../data/models.dart' show Side;
 import '../logic/cart.dart';
+import '../nav.dart';
 import '../theme.dart';
 import 'glass.dart';
 import 'icons.dart';
@@ -40,6 +41,22 @@ Text small(
 /// A page or section heading, announced as one by screen readers.
 Widget heading(String s, double size, {double ls = -.6, TextAlign? align, double lh = 1.15}) =>
     Semantics(header: true, child: tx(s, size, 700, C.ink, ls, lh, align));
+
+/// A page's title, in the lettering of the side it's on.
+Widget pageTitle(BuildContext context, String s, double size, double ls) =>
+    identical(context.skin, Skin.food) ? foodHead(s, size) : heading(s, size, ls: ls, lh: 1.12);
+
+/// A heading in Food's own lettering.
+Widget foodHead(String s, double size, {TextAlign? align, int? max}) => Semantics(
+  header: true,
+  child: Text(
+    s,
+    style: fs(size),
+    textAlign: align,
+    maxLines: max,
+    overflow: max == null ? null : TextOverflow.ellipsis,
+  ),
+);
 
 /// Bold words inside a sentence.
 class B {
@@ -115,7 +132,7 @@ class _TapState extends State<Tap> {
       child = DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
-          border: Border.all(color: C.link, width: 3),
+          border: Border.all(color: context.skin.link, width: 3),
           borderRadius: BorderRadius.circular(16),
         ),
         child: child,
@@ -176,10 +193,11 @@ class Btn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final skin = context.skin;
     final (bg, fg) = switch (style) {
-      _ when busy => (C.violet, C.on),
-      _ when onTap == null => (C.off, C.offInk),
-      BtnStyle.main => (C.violet, C.on),
+      _ when busy => (skin.main, skin.on),
+      _ when onTap == null => (skin.line, C.offInk),
+      BtnStyle.main => (skin.main, skin.on),
       BtnStyle.soft || BtnStyle.white => (C.wash, C.ink),
       BtnStyle.danger => (C.danger, C.on),
       BtnStyle.done => (C.sage, C.green),
@@ -238,20 +256,20 @@ class Two extends StatelessWidget {
   );
 }
 
-/// Violet text that acts as a button.
+/// Coloured text that acts as a button.
 class Lk extends StatelessWidget {
   const Lk(
     this.text, {
     super.key,
     required this.onTap,
-    this.color = C.link,
+    this.color,
     this.size = 15,
     this.label,
     this.pad = 0,
   });
   final String text;
   final VoidCallback? onTap;
-  final Color color;
+  final Color? color;
   final double size, pad;
   final String? label;
 
@@ -267,7 +285,7 @@ class Lk extends StatelessWidget {
           widthFactor: 1,
           heightFactor: 1,
           alignment: Alignment.centerLeft,
-          child: tx(text, size, 650, color, 0, 1.25),
+          child: tx(text, size, 650, color ?? context.skin.link, 0, 1.25),
         ),
       ),
     ),
@@ -322,20 +340,23 @@ class Ib extends StatelessWidget {
 }
 
 class CountDot extends StatelessWidget {
-  const CountDot(this.n, {super.key, this.size = 18, this.color = C.violet});
+  const CountDot(this.n, {super.key, this.size = 18, this.color});
   final Object n;
   final double size;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Container(
     height: size,
     constraints: BoxConstraints(minWidth: size),
     padding: const EdgeInsets.symmetric(horizontal: 4),
-    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(size / 2)),
+    decoration: BoxDecoration(
+      color: color ?? context.skin.main,
+      borderRadius: BorderRadius.circular(size / 2),
+    ),
     child: Center(
       widthFactor: 1,
-      child: MediaQuery.withNoTextScaling(child: tx('$n', size * .66, 650, C.on, 0, 1)),
+      child: MediaQuery.withNoTextScaling(child: tx('$n', size * .66, 650, color == null ? context.skin.on : C.on, 0, 1)),
     ),
   );
 }
@@ -358,6 +379,32 @@ class CartBtn extends StatelessWidget {
   }
 }
 
+/// Goes to the other side: Food from Marketplace, and back. It's in the same corner of every main
+/// page, and in the colour of the place it leads to.
+class SwitchBtn extends StatelessWidget {
+  const SwitchBtn({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = context.nav, food = nav.side == Side.food;
+    final to = food ? Skin.market : Skin.food;
+    return Tap(
+      label: food ? 'Switch to Marketplace' : 'Switch to Food',
+      onTap: () {
+        final box = context.findRenderObject()! as RenderBox;
+        nav.cross(food ? Side.market : Side.food, from: box.localToGlobal(box.size.center(Offset.zero)));
+      },
+      child: Container(
+        width: 46,
+        height: 46,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: to.main, shape: BoxShape.circle),
+        child: Ic(food ? 'door' : 'food', size: 25, color: to.on, width: 2),
+      ),
+    );
+  }
+}
+
 /// The bar at the top of most pages.
 class Bar extends StatelessWidget {
   const Bar(this.title, {super.key, this.right = const []});
@@ -373,7 +420,7 @@ class Bar extends StatelessWidget {
         children: [
           const BackBtn(),
           const SizedBox(width: 13),
-          Expanded(child: title.isEmpty ? const SizedBox() : heading(title, 23, ls: -.6, lh: 1.15)),
+          Expanded(child: title.isEmpty ? const SizedBox() : pageTitle(context, title, 23, -.6)),
           for (final r in right) ...[const SizedBox(width: 8), r],
         ],
       ),
@@ -394,8 +441,10 @@ class TabBarTitle extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 10, 14, 10),
       child: Row(
         children: [
-          Expanded(child: heading(title, 36, ls: -1.3, lh: 1.1)),
+          Expanded(child: pageTitle(context, title, 36, -1.3)),
           ?right,
+          const SizedBox(width: 9),
+          const SwitchBtn(),
         ],
       ),
     ),
@@ -523,7 +572,7 @@ class Pill extends StatelessWidget {
               crossed
                   ? const Color(0xFF8E8A9A)
                   : on
-                  ? C.page
+                  ? context.skin.page
                   : C.ink,
               0,
               1.2,
@@ -541,7 +590,10 @@ class Pill extends StatelessWidget {
           ? CustomPaint(painter: const _Hatch(), child: body)
           : on
           ? DecoratedBox(
-              decoration: BoxDecoration(color: C.soft, borderRadius: BorderRadius.circular(100)),
+              decoration: BoxDecoration(
+                color: context.skin == Skin.food ? F.soft : C.soft,
+                borderRadius: BorderRadius.circular(100),
+              ),
               child: body,
             )
           : Glass(live: over, child: body),
@@ -662,34 +714,40 @@ class Pg extends StatelessWidget {
     this.top,
     required this.body,
     this.bottom,
-    this.topColor = C.page,
+    this.topColor,
+    this.full = false,
   });
+
+  /// The body starts at the very top, behind the clock. It has to keep clear of that itself.
+  final bool full;
   final Widget? top, bottom;
   final Widget body;
-  final Color topColor;
+  final Color? topColor;
 
   @override
   Widget build(BuildContext context) {
     final safe = MediaQuery.paddingOf(context);
+    final page = context.skin.page;
     return ColoredBox(
-      color: C.page,
+      color: page,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ColoredBox(
-            color: topColor,
-            child: SizedBox(height: safe.top),
-          ),
+          if (!full)
+            ColoredBox(
+              color: topColor ?? page,
+              child: SizedBox(height: safe.top),
+            ),
           ?top,
           Expanded(
             child: MediaQuery.removePadding(
               context: context,
-              removeTop: true,
+              removeTop: !full,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
                   Scaffold(
-                    backgroundColor: C.page,
+                    backgroundColor: page,
                     extendBody: true,
                     primary: false,
                     resizeToAvoidBottomInset: false,
@@ -705,7 +763,9 @@ class Pg extends StatelessWidget {
                   ),
                   // The body fades out under the top instead of being cut off.
                   if (top != null)
-                    const Positioned(left: 0, right: 0, top: 0, height: 10, child: Fade()),
+                    const Positioned(left: 0, right: 0, top: 0, height: 10, child: Fade())
+                  else if (full)
+                    Positioned(left: 0, right: 0, top: 0, height: safe.top * 1.3, child: const Fade()),
                 ],
               ),
             ),
@@ -721,17 +781,20 @@ class Fade extends StatelessWidget {
   const Fade({super.key});
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [C.page, C.page.withValues(alpha: 0)],
+  Widget build(BuildContext context) {
+    final page = context.skin.page;
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [page, page.withValues(alpha: 0)],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// At the end of a page with its own scrolling, so the last things can be moved clear of the glass.
@@ -843,28 +906,29 @@ class Spinner extends StatelessWidget {
     ms: 1000,
     builder: (_, t) => Transform.rotate(
       angle: t * 2 * math.pi,
-      child: CustomPaint(size: Size.square(light ? 20 : 26), painter: _SpinPainter(light)),
+      child: CustomPaint(size: Size.square(light ? 20 : 26), painter: _SpinPainter(light, context.skin)),
     ),
   );
 }
 
 class _SpinPainter extends CustomPainter {
-  _SpinPainter(this.light);
+  _SpinPainter(this.light, this.skin);
   final bool light;
+  final Skin skin;
   @override
   void paint(Canvas canvas, Size size) {
     final w = light ? 3.0 : 3.5;
     final p = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = w
-      ..color = light ? const Color(0x55FFFFFF) : C.raised;
+      ..color = light ? skin.on.withValues(alpha: .33) : skin.raised;
     final r = (Offset.zero & size).deflate(w / 2);
     canvas.drawArc(r, 0, 2 * math.pi, false, p);
-    canvas.drawArc(r, -math.pi * .75, math.pi / 2, false, p..color = light ? C.on : C.link);
+    canvas.drawArc(r, -math.pi * .75, math.pi / 2, false, p..color = light ? skin.on : skin.link);
   }
 
   @override
-  bool shouldRepaint(_SpinPainter o) => o.light != light;
+  bool shouldRepaint(_SpinPainter o) => o.light != light || o.skin != skin;
 }
 
 /// A rounded panel with rows of icon, bold line and grey line.
@@ -877,7 +941,7 @@ class Facts extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: margin,
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-    decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(26)),
+    decoration: BoxDecoration(color: context.skin.panel, borderRadius: BorderRadius.circular(26)),
     child: Column(
       children: [
         for (final (i, (icon, title, text)) in rows.indexed)
@@ -885,8 +949,8 @@ class Facts extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: i == 0
                 ? null
-                : const BoxDecoration(
-                    border: Border(top: BorderSide(color: C.line)),
+                : BoxDecoration(
+                    border: Border(top: BorderSide(color: context.skin.line)),
                   ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -930,7 +994,7 @@ class Tip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: margin,
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-    decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(22)),
+    decoration: BoxDecoration(color: context.skin.panel, borderRadius: BorderRadius.circular(22)),
     child: Row(
       children: [
         Ic(icon, size: size, color: iconColor),
@@ -966,8 +1030,8 @@ class Money extends StatelessWidget {
       Container(
         margin: const EdgeInsets.only(top: 8),
         padding: const EdgeInsets.only(top: 12, bottom: 4),
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: C.line)),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: context.skin.line)),
         ),
         child: Row(
           children: [
@@ -1006,9 +1070,9 @@ class Option extends StatelessWidget {
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       decoration: BoxDecoration(
-        color: on ? C.lilac : C.card,
+        color: on ? context.skin.chosen : context.skin.card,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: on ? C.link : C.card, width: 1.5),
+        border: Border.all(color: on ? context.skin.link : context.skin.card, width: 1.5),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1019,10 +1083,10 @@ class Option extends StatelessWidget {
             margin: const EdgeInsets.only(top: 1, right: 12),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: C.card,
+              color: context.skin.card,
               border: on
-                  ? Border.all(color: C.link, width: 7)
-                  : Border.all(color: C.outline, width: 2),
+                  ? Border.all(color: context.skin.link, width: 7)
+                  : Border.all(color: context.skin.outline, width: 2),
             ),
           ),
           Expanded(
@@ -1073,11 +1137,11 @@ class CheckRow extends StatelessWidget {
               height: 24,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: on ? C.violet : null,
+                color: on ? context.skin.main : null,
                 borderRadius: BorderRadius.circular(round ? 12 : 7),
-                border: Border.all(color: on ? C.link : C.outline, width: 2),
+                border: Border.all(color: on ? context.skin.link : context.skin.outline, width: 2),
               ),
-              child: on ? const Ic('chk', size: 17, color: C.on, width: 3) : null,
+              child: on ? Ic('chk', size: 17, color: context.skin.on, width: 3) : null,
             ),
             const SizedBox(width: 12),
             Expanded(child: tx(text)),
@@ -1135,7 +1199,7 @@ class Toggle extends StatelessWidget {
                     height: 32,
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
-                      color: on ? C.violet : const Color(0xFF5E5A6C),
+                      color: on ? context.skin.main : const Color(0xFF5E5A6C),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: AnimatedAlign(
@@ -1229,7 +1293,7 @@ class Group extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: margin,
     padding: const EdgeInsets.symmetric(vertical: 6),
-    decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(26)),
+    decoration: BoxDecoration(color: context.skin.panel, borderRadius: BorderRadius.circular(26)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
   );
 }
@@ -1241,12 +1305,12 @@ class Box extends StatelessWidget {
     required this.child,
     this.pad = const EdgeInsets.all(14),
     this.margin = EdgeInsets.zero,
-    this.color = C.panel,
+    this.color,
     this.radius = 26,
   });
   final Widget child;
   final EdgeInsets pad, margin;
-  final Color color;
+  final Color? color;
   final double radius;
 
   @override
@@ -1254,7 +1318,7 @@ class Box extends StatelessWidget {
     margin: margin,
     padding: pad,
     decoration: BoxDecoration(
-      color: color,
+      color: color ?? context.skin.panel,
       borderRadius: BorderRadius.circular(radius),
     ),
     child: child,
@@ -1300,7 +1364,9 @@ class SheetBody extends StatelessWidget {
                 const SizedBox(width: 8),
               ],
               Expanded(
-                child: Semantics(header: true, child: tx(title, 25, 700, titleColor, -.8, 1.15)),
+                child: titleColor == null
+                    ? pageTitle(context, title, 25, -.8)
+                    : Semantics(header: true, child: tx(title, 25, 700, titleColor, -.8, 1.15)),
               ),
               ?right,
               Ib('x', 'Close', size: 20, width: 2, onTap: () => context.nav.close()),
@@ -1316,8 +1382,8 @@ class SheetBody extends StatelessWidget {
         ),
         if (foot.isNotEmpty)
           Container(
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: C.line)),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: context.skin.line)),
             ),
             padding: EdgeInsets.fromLTRB(20, 14, 20, bottom),
             child: stackFoot

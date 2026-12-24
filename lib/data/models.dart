@@ -1,3 +1,6 @@
+/// The two halves of the app. Each keeps its own pages, tabs, cart and colours.
+enum Side { market, food }
+
 class Shop {
   const Shop({
     required this.id,
@@ -476,4 +479,116 @@ class Note {
   final String Function() text;
   final About? about;
   bool unread;
+}
+
+/// How much pepper goes in.
+enum Pepper {
+  little('A little'),
+  normal('Normal'),
+  plenty('Plenty');
+
+  const Pepper(this.label);
+  final String label;
+}
+
+/// One line in a food order: a dish, and how it should be made.
+class FoodLine {
+  FoodLine({
+    required this.dish,
+    this.picks = const {},
+    this.pepper = Pepper.normal,
+    this.quantity = 1,
+  });
+
+  final String dish;
+
+  /// What was chosen for it, by name.
+  final Set<String> picks;
+  final Pepper pepper;
+  int quantity;
+
+  bool sameAs(FoodLine o) =>
+      dish == o.dish &&
+      pepper == o.pepper &&
+      picks.length == o.picks.length &&
+      picks.containsAll(o.picks);
+  FoodLine copy({int? quantity}) => FoodLine(
+    dish: dish,
+    picks: {...picks},
+    pepper: pepper,
+    quantity: quantity ?? this.quantity,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': dish,
+    'p': [...picks],
+    'h': pepper.name,
+    'q': quantity,
+  };
+  static FoodLine fromJson(Map<String, dynamic> j) => FoodLine(
+    dish: j['id'],
+    picks: {...(j['p'] as List).cast<String>()},
+    pepper: Pepper.values.byName(j['h']),
+    quantity: j['q'],
+  );
+}
+
+/// Food from one kitchen, already paid for.
+class FoodOrder {
+  FoodOrder({
+    required this.number,
+    required this.kitchen,
+    required this.lines,
+    required this.bring,
+    required this.times,
+    required this.code,
+    required this.contact,
+    this.note = '',
+    this.rider = 'Sodiq',
+    this.stage = 0,
+    this.owner = '',
+  });
+
+  final String number, kitchen, code, note, rider;
+  final List<FoodLine> lines;
+
+  /// A rider brings it. Otherwise the buyer collects it.
+  final bool bring;
+
+  /// When each stage was reached: sent, cooking, on the way or ready, and eaten.
+  final List<DateTime> times;
+  final Contact contact;
+  int stage;
+
+  /// Phone number of the account this belongs to, or empty for a guest order.
+  String owner;
+
+  bool get open => stage < 3;
+
+  Map<String, dynamic> toJson() => {
+    'no': number,
+    'k': kitchen,
+    'l': [for (final l in lines) l.toJson()],
+    'b': bring,
+    't': [for (final t in times) t.millisecondsSinceEpoch],
+    'c': code,
+    'to': contact.toJson(),
+    'n': note,
+    'r': rider,
+    's': stage,
+    'u': owner,
+  };
+  static FoodOrder fromJson(Map<String, dynamic> j) => FoodOrder(
+    number: j['no'],
+    kitchen: j['k'],
+    lines: [for (final l in j['l']) FoodLine.fromJson(l)],
+    bring: j['b'],
+    times: [for (final t in j['t']) DateTime.fromMillisecondsSinceEpoch(t)],
+    code: j['c'],
+    contact: Contact.fromJson(j['to']),
+    note: j['n'],
+    rider: j['r'],
+    stage: j['s'],
+    owner: j['u'],
+  );
 }

@@ -20,7 +20,7 @@ void main() {
     for (var i = 0; i < 400; i++) {
       await t.pump(const Duration(milliseconds: 50));
     }
-    await t.tap(find.text('Start shopping'));
+    await t.tap(find.text('Get started'));
     await r.settle(300);
     expect(find.byType(WelcomePage), findsNothing);
     expect(r.page, 'home');

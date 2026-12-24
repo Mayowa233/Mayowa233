@@ -1,8 +1,10 @@
 import 'package:flutter/rendering.dart';
 import 'package:malete_marketplace/data/models.dart';
+import 'package:malete_marketplace/logic/food.dart';
 import 'package:malete_marketplace/pages/buying.dart';
 import 'package:malete_marketplace/shell.dart';
 import 'package:malete_marketplace/widgets/common.dart';
+import 'package:malete_marketplace/widgets/plate.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'robot.dart';
@@ -46,6 +48,7 @@ final pages = <String, Future<void> Function(Robot)>{
   ])
     '$name ${args.join(' ')}': (r) => r.open('home', name, args),
   'details': (r) => r.open('cart', 'details'),
+  ...foodPages,
   'payment': (r) async {
     await r.open('cart', 'payment');
   },
@@ -72,6 +75,63 @@ final pages = <String, Future<void> Function(Robot)>{
       if (p == 'chat') await r.go('chat', ['home']);
     },
 };
+
+/// Food's own pages, and the shared ones as they look when they're opened from Food.
+final foodPages = <String, Future<void> Function(Robot)>{
+  for (final p in const ['fhome', 'fsearch', 'forders', 'faccount']) p: (r) => r.open(p),
+  for (final (name, args) in const <(String, List<String>)>[
+    ('kitchen', ['iya']),
+    ('kitchen', ['oven']),
+    ('dish', ['egusi']),
+    ('dish', ['shawarma']),
+    ('dish', ['pizza']),
+    ('dish', ['orange']),
+    ('plate', []),
+    ('fwhere', []),
+    ('settings', []),
+    ('help', []),
+    ('login', []),
+  ])
+    'food, $name ${args.join(' ')}': (r) => r.open('fhome', name, args),
+  for (final p in const ['fhome', 'kitchen', 'plate', 'fwhere', 'fpay'])
+    'a full plate, $p': (r) async {
+      fillPlate(r);
+      if (p == 'fpay') fillForm(r);
+      await r.open('fhome', p == 'fhome' ? null : p, [if (p == 'kitchen') 'iya']);
+    },
+  for (var stage = 0; stage < 4; stage++)
+    'food on its way, $stage': (r) async {
+      eat(r, stage, bring: stage != 2);
+      await r.open('forders', 'track', [r.store.ownFood.first.number]);
+    },
+  'food orders': (r) async {
+    eat(r, 3);
+    eat(r, 1);
+    await r.open('forders');
+  },
+  'food home while it cooks': (r) async {
+    eat(r, 1);
+    await r.open('fhome');
+  },
+};
+
+void fillPlate(Robot r) => r.store.food = [
+      FoodLine(dish: 'egusi', picks: {'Pounded yam', 'Chicken', 'Beef'}, pepper: Pepper.plenty),
+      FoodLine(dish: 'amala', quantity: 2),
+      FoodLine(dish: 'dodo'),
+    ];
+
+void eat(Robot r, int stage, {bool bring = true}) {
+  fillForm(r);
+  fillPlate(r);
+  r.store
+    ..foodBring = bring
+    ..foodNote = 'Please cut the onions small';
+  final o = r.store.placeFood();
+  for (var i = 0; i < stage; i++) {
+    r.store.nextFoodStage(o);
+  }
+}
 
 /// Two shops, and one of them sells something large as well as something small.
 void largeCart(Robot r) =>
@@ -136,11 +196,13 @@ List<String> problems(Robot r) {
       return !skip && w is! Shell;
     });
     if (skip) continue;
-    final x = p.localToGlobal(Offset.zero).dx, words = p.text.toPlainText();
+    final words = p.text.toPlainText();
+    // Where it really is, also when it's been scaled to fit.
+    double at(double x) => p.localToGlobal(Offset(x, 0)).dx;
     final lines = p.getBoxesForSelection(
       TextSelection(baseOffset: 0, extentOffset: words.length),
     );
-    if (lines.any((l) => x + l.left < 4 || x + l.right > size.width - 4)) {
+    if (lines.any((l) => at(l.left) < 4 || at(l.right) > size.width - 4)) {
       bad.add('off the side: $words');
     }
     if (p.didExceedMaxLines && p.overflow != TextOverflow.ellipsis) {
@@ -187,6 +249,7 @@ void main() {
         for (final f in [
           r.within(find.byType(Foot)),
           r.within(find.byType(PayBar)),
+          find.byType(PlateBar),
           if (r.nav.showsTabs) find.byWidgetPredicate((w) => w is Tap && w.label == 'Home'),
         ])
           ...f.evaluate().map((e) => t.getRect(find.byElementPredicate((x) => x == e)).top),

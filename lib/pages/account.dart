@@ -112,7 +112,7 @@ class _Member extends StatelessWidget {
     final nav = context.nav, store = context.store, u = store.user!;
     final open = store.openOrders, o = _nearest(open), saved = store.saved.length;
     return Pg(
-      topColor: C.dusk,
+      top: const TabBarTitle('Account'),
       body: Scroll([
         MyStreet(
           name: u.name,
@@ -153,6 +153,7 @@ class _Member extends StatelessWidget {
             ]),
           ),
         ),
+
         if (o != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
@@ -587,7 +588,7 @@ class _AddressPageState extends PageState<AddressPage> with Fields {
     }
     store.syncAddresses();
     // Added on the way to paying, so use it for this order.
-    if (store.form.addressId == a.id || nav.under?.name == 'details') store.useAddress(a);
+    if (store.form.addressId == a.id || const {'details', 'plate', 'fhome'}.contains(nav.under?.name)) store.useAddress(a);
     nav.back(drop: true);
     nav.toast(isNew ? 'Address added' : 'Address saved');
   }

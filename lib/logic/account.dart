@@ -105,6 +105,9 @@ extension AccountLogic on Store {
     for (final o in mine) {
       if (o.owner.isEmpty && phoneDigits(o.contact?.phone) == u.phone) o.owner = u.phone;
     }
+    for (final o in ownFood) {
+      if (o.owner.isEmpty && phoneDigits(o.contact.phone) == u.phone) o.owner = u.phone;
+    }
     lockedUntil = null;
     wrongPasswords = 0;
     if (form.name.isEmpty) {
@@ -149,6 +152,9 @@ extension AccountLogic on Store {
     for (final o in mine) {
       if (o.owner == old) o.owner = phone;
     }
+    for (final o in ownFood) {
+      if (o.owner == old) o.owner = phone;
+    }
     if (phoneDigits(form.phone) == old) form.phone = phoneText(phone);
     u.phone = phone;
     known[phone] = u;
@@ -159,6 +165,7 @@ extension AccountLogic on Store {
     final u = user!;
     known.remove(u.phone);
     mine.removeWhere((o) => o.owner == u.phone);
+    ownFood.removeWhere((o) => o.owner == u.phone);
     user = null;
     form = CheckoutForm();
     auth.clear();

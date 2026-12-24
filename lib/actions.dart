@@ -4,6 +4,7 @@ import 'data/catalog.dart';
 import 'data/models.dart';
 import 'logic/cart.dart';
 import 'logic/chats.dart';
+import 'logic/food.dart';
 import 'logic/orders.dart';
 import 'nav.dart';
 import 'sheets.dart';
@@ -114,6 +115,28 @@ extension Actions on Nav {
     }
     go('cart');
     toast('${p.name} is $why');
+  }
+
+  /// Adds a dish as it comes, or opens it first if something has to be chosen.
+  void addDish(Dish d) => d.mustChoose ? go('dish', [d.id]) : addLine(store.plain(d));
+
+  /// False if the order is from another kitchen. Asks what to do about that.
+  bool addLine(FoodLine l, {VoidCallback? then}) {
+    if (store.addFood(l)) {
+      HapticFeedback.lightImpact();
+      close();
+      then?.call();
+      return true;
+    }
+    sheet((_) => OtherKitchenSheet(l, then));
+    return false;
+  }
+
+  void eatAgain(FoodOrder o) {
+    final gone = store.foodAgain(o);
+    if (gone.length == o.lines.length) return toast('${gone.first.name} can’t be made right now');
+    go('plate');
+    if (gone.isNotEmpty) toast('${gone.first.name} can’t be made right now, so it’s not in here');
   }
 
   void openNote(Note n) {

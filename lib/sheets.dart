@@ -5,6 +5,7 @@ import 'data/catalog.dart';
 import 'data/models.dart';
 import 'logic/account.dart';
 import 'logic/cart.dart';
+import 'logic/food.dart';
 import 'logic/orders.dart';
 import 'logic/search.dart';
 import 'logic/text.dart';
@@ -298,6 +299,40 @@ class _CancelSheetState extends PageState<CancelSheet> {
 }
 
 /// Something is wrong with an order the buyer already has.
+class OtherKitchenSheet extends StatelessWidget {
+  const OtherKitchenSheet(this.line, this.then, {super.key});
+  final FoodLine line;
+  final VoidCallback? then;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.store, nav = context.nav, k = store.foodKitchen;
+    return SheetBody(
+      title: 'Start a new order?',
+      foot: [
+        Btn('Start a new order', onTap: () {
+          store.emptyFood();
+          nav.addLine(line, then: then);
+        }),
+        Btn('Keep what I have', style: BtnStyle.soft, onTap: nav.close),
+      ],
+      children: [
+        tx(
+          k == null
+              ? ''
+              : 'You already have food from ${k.name}. One order comes from one kitchen, so it all reaches you hot.',
+          16.5,
+          400,
+          C.soft,
+          0,
+          1.45,
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+}
+
 class ReportSheet extends StatefulWidget {
   const ReportSheet(this.order, {super.key, required this.onReport});
   final Order order;
