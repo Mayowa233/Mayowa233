@@ -168,7 +168,7 @@ class _ListPageState extends PageState<ListPage> {
         ),
         PinnedHeaderSliver(
           child: Container(
-            color: C.white,
+            color: C.page,
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
             child: Row(children: [
               Expanded(
@@ -216,7 +216,7 @@ class _ListPageState extends PageState<ListPage> {
                       text,
                       soft: true,
                       label: 'Remove $text',
-                      trail: const Ic('x', size: 16, width: 2.2, color: C.violet),
+                      trail: const Ic('x', size: 16, width: 2.2, color: C.link),
                       onTap: () => setState(remove),
                     ),
                   Lk('Clear all', pad: 6, onTap: _clear),
@@ -326,7 +326,7 @@ class _SearchPageState extends PageState<SearchPage> {
                           color: C.violet,
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Ic('se', size: 20, width: 2.3, color: C.white),
+                        child: const Ic('se', size: 20, width: 2.3, color: C.on),
                       ),
                     ),
                   ),
@@ -445,7 +445,7 @@ class _SearchPageState extends PageState<SearchPage> {
             height: 54,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: p.tone.color,
+              gradient: lamp(p.tone.color),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Pic(p.photos().first, maxW: 44, maxH: 42),
@@ -484,10 +484,10 @@ class SearchBox extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 52),
           padding: const EdgeInsets.only(left: 14),
           decoration: BoxDecoration(
-            color: focus.hasFocus ? C.white : C.field,
+            color: focus.hasFocus ? C.card : C.field,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: focus.hasFocus ? C.violet : const Color(0x00000000),
+              color: focus.hasFocus ? C.link : const Color(0x00000000),
               width: 2,
             ),
           ),
@@ -505,10 +505,10 @@ class SearchBox extends StatelessWidget {
               textInputAction: TextInputAction.search,
               autocorrect: false,
               style: ts(17, lh: 1.25),
-              cursorColor: C.violet,
+              cursorColor: C.link,
               decoration: InputDecoration(
                 hintText: hint,
-                hintStyle: ts(17, c: const Color(0xFF6F6C78), lh: 1.25),
+                hintStyle: ts(17, c: C.mute, lh: 1.25),
                 hintMaxLines: 1,
                 border: InputBorder.none,
                 isCollapsed: true,
@@ -621,10 +621,10 @@ class _ProductPageState extends PageState<ProductPage> {
                   height: 60,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: p.tone.color,
+                    gradient: lamp(p.tone.color),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: i == _photo ? C.violet : const Color(0x00000000),
+                      color: i == _photo ? C.link : const Color(0x00000000),
                       width: 2,
                     ),
                   ),
@@ -729,9 +729,9 @@ class _ProductPageState extends PageState<ProductPage> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFCFCBDB), width: 1.5),
+              border: Border.all(color: C.outline, width: 1.5),
             ),
-            child: const Ic('msg', size: 25, color: C.violet),
+            child: const Ic('msg', size: 25, color: C.link),
           ),
         ),
         Expanded(
@@ -754,8 +754,8 @@ class _ProductPageState extends PageState<ProductPage> {
             onPageChanged: (i) => setState(() => _photo = i),
             children: [
               for (final (i, n) in photos.indexed)
-                ColoredBox(
-                  color: p.tone.color,
+                DecoratedBox(
+                  decoration: BoxDecoration(gradient: lamp(p.tone.color)),
                   child: p.full
                       ? Image.asset(
                           'assets/img/$n.webp',
@@ -785,20 +785,20 @@ class _ProductPageState extends PageState<ProductPage> {
             right: 12,
             top: 8,
             child: Row(spacing: 8, children: [
-              const BackBtn(bg: C.white),
+              const BackBtn(bg: C.lift),
               const Spacer(),
-              Ib('share', 'Share', size: 23, bg: C.white, onTap: () => nav.later('Sharing')),
+              Ib('share', 'Share', size: 23, bg: C.lift, onTap: () => nav.later('Sharing')),
               Ib(
                 'heart',
                 'Save',
                 size: 24,
-                bg: C.white,
+                bg: C.lift,
                 fill: saved,
-                color: saved ? C.violet : null,
+                color: saved ? C.link : null,
                 selected: saved,
                 onTap: () => nav.toggleSaved(p.id),
               ),
-              const CartBtn(bg: C.white),
+              const CartBtn(bg: C.lift),
             ]),
           ),
           Positioned(
@@ -808,7 +808,7 @@ class _ProductPageState extends PageState<ProductPage> {
               'zoom',
               'View larger photo',
               size: 22,
-              bg: C.white,
+              bg: C.lift,
               onTap: () => showPhotos(nav, photos, _photo),
             ),
           ),
@@ -890,7 +890,7 @@ class TabStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         decoration: const BoxDecoration(
-          color: C.white,
+          color: C.page,
           border: Border(bottom: BorderSide(color: C.line)),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -904,7 +904,7 @@ class TabStrip extends StatelessWidget {
                 constraints: const BoxConstraints(minHeight: 50, minWidth: 44),
                 decoration: name == at
                     ? const BoxDecoration(
-                        border: Border(bottom: BorderSide(color: C.violet, width: 3)),
+                        border: Border(bottom: BorderSide(color: C.link, width: 3)),
                       )
                     : const BoxDecoration(
                         border: Border(bottom: BorderSide(color: Color(0x00000000), width: 3)),
@@ -912,7 +912,7 @@ class TabStrip extends StatelessWidget {
                 child: Center(
                   widthFactor: 1,
                   heightFactor: 1,
-                  child: tx(text, 16.5, name == at ? 650 : 550, name == at ? C.violet : C.mute),
+                  child: tx(text, 16.5, name == at ? 650 : 550, name == at ? C.link : C.mute),
                 ),
               ),
             ),
@@ -1013,7 +1013,7 @@ class _ShopPageState extends PageState<ShopPage> {
 
   Widget _window(Shop s) => Container(
         height: 204,
-        color: s.tone.color,
+        color: C.dusk,
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, spacing: 10, children: [
           for (final (i, d) in s.display.indexed)
@@ -1023,7 +1023,8 @@ class _ShopPageState extends PageState<ShopPage> {
                 top: 58,
                 bottom: 0,
                 lower: 0,
-                color: C.white,
+                color: C.dusk,
+                light: room,
                 align: Alignment.bottomCenter,
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 13),
@@ -1167,7 +1168,7 @@ class LoadingPage extends StatelessWidget {
                       gradient: LinearGradient(
                         begin: Alignment(-3 + 4 * t, -.2),
                         end: Alignment(-1 + 4 * t, .2),
-                        colors: const [Color(0xFFEFEDF3), Color(0xFFF8F7FA), Color(0xFFEFEDF3)],
+                        colors: const [Color(0xFF2A2735), Color(0xFF383445), Color(0xFF2A2735)],
                       ),
                     ),
                   );

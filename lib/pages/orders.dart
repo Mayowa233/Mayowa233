@@ -52,7 +52,7 @@ class CodeDoors extends StatelessWidget {
           padding: EdgeInsets.only(top: compact ? 4 : 8),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: compact ? C.lilac : C.white,
+            color: compact ? C.field : C.plate,
             borderRadius: BorderRadius.vertical(
               top: Radius.circular(compact ? 14 : 32),
               bottom: Radius.circular(compact ? 6 : 11),
@@ -60,7 +60,7 @@ class CodeDoors extends StatelessWidget {
           ),
           child: MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.1,
-            child: tx(d, compact ? 18 : 31, 700, C.violet, 0, 1.2),
+            child: tx(d, compact ? 18 : 31, 700, compact ? C.link : C.plateInk, 0, 1.2),
           ),
         );
     return Semantics(
@@ -282,7 +282,7 @@ class _OrderPageState extends PageState<OrderPage> {
       body: Scroll(controller: _scroll, [
         Stack(children: [
           Trip(o, key: ValueKey('${o.stage}${o.cancelled}'), justArrived: _justArrived),
-          const Positioned(left: 12, top: 6, child: BackBtn(bg: C.white)),
+          const Positioned(left: 12, top: 6, child: BackBtn(bg: C.lift)),
         ]),
         Intro2(title, about),
         if (!o.cancelled)
@@ -595,9 +595,9 @@ class _Update extends StatelessWidget {
               width: first ? 16 : 10,
               height: first ? 16 : 10,
               decoration: BoxDecoration(
-                color: first ? C.violet : C.outline,
+                color: first ? C.link : C.outline,
                 shape: BoxShape.circle,
-                border: first ? Border.all(color: const Color(0xFFCFC8EA), width: 4) : null,
+                border: first ? Border.all(color: const Color(0xFF4D4670), width: 4) : null,
               ),
             ),
           ),

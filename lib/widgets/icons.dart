@@ -141,7 +141,7 @@ class _StarPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 24);
     final path = svgPath(_starPath);
-    if (amount < 1) canvas.drawPath(path, Paint()..color = const Color(0xFFDDD9E4));
+    if (amount < 1) canvas.drawPath(path, Paint()..color = const Color(0xFF514C62));
     if (amount <= 0) return;
     if (amount < 1) canvas.clipRect(Rect.fromLTWH(0, 0, 24 * amount, 24));
     canvas.drawPath(path, Paint()..color = C.star);
@@ -173,7 +173,7 @@ class _BadgePainter extends CustomPainter {
     canvas.drawPath(
       svgPath('M8 12.200l2.800 2.800L16 9.600'),
       Paint()
-        ..color = C.white
+        ..color = C.on
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.2
         ..strokeCap = StrokeCap.round

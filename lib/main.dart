@@ -53,13 +53,13 @@ class MaleteAppState extends State<MaleteApp> {
         theme: ThemeData(
           fontFamily: 'Figtree',
           fontFamilyFallback: const ['Naira'],
-          colorScheme: ColorScheme.fromSeed(seedColor: C.violet, primary: C.violet),
-          scaffoldBackgroundColor: C.white,
+          colorScheme: ColorScheme.fromSeed(seedColor: C.violet, primary: C.link, brightness: Brightness.dark),
+          scaffoldBackgroundColor: C.page,
           visualDensity: VisualDensity.standard,
           textSelectionTheme: const TextSelectionThemeData(
-            cursorColor: C.violet,
-            selectionHandleColor: C.violet,
-            selectionColor: Color(0x40594C99),
+            cursorColor: C.link,
+            selectionHandleColor: C.link,
+            selectionColor: Color(0x668577D6),
           ),
         ),
         builder: (context, child) => AppScope(

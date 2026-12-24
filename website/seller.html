@@ -5,16 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Your shop on Malete Marketplace</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#22202b">
+<meta name="theme-color" content="#1c1a24">
+<meta name="color-scheme" content="dark">
 <link rel="manifest" href="/seller.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/src/base.css">
 <link rel="stylesheet" href="/src/app.css">
+<link rel="stylesheet" href="/src/old.css">
 </head>
 <body>
 <div id="app"></div>
+<script>
+// If the page is still empty after a while, say so.
+setTimeout(function () { var a = document.getElementById('app'); if (a && !a.firstChild) a.innerHTML = '<div class="late"><h1>Still opening</h1><p>If nothing happens, your connection may be slow or your browser too old. Update Chrome in the Play Store, or open this page in another browser.</p></div>'; }, 9000);
+</script>
 <noscript><p style="padding:24px">Your shop needs JavaScript. Please turn it on in your browser and open this page again.</p></noscript>
 <script type="module" src="/src/seller.tsx"></script>
 </body>

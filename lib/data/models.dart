@@ -1,12 +1,12 @@
 import 'dart:ui' show Color;
 
-/// The five soft background colours used behind products.
+/// The five background colours used behind products. See [lamp] in theme.dart.
 enum Tone {
-  lilac(Color(0xFFEAE7F5)),
-  sand(Color(0xFFF6EEDF)),
-  sage(Color(0xFFE2F0E8)),
-  sky(Color(0xFFE1EDF6)),
-  blush(Color(0xFFF9E9E5));
+  lilac(Color(0xFF413A5E)),
+  sand(Color(0xFF4D4133)),
+  sage(Color(0xFF33493F)),
+  sky(Color(0xFF2F4555)),
+  blush(Color(0xFF503A3C));
 
   const Tone(this.color);
   final Color color;

@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'robot.dart';
 
 /// Every page, opened as a guest or with the sample account.
-final _pages = <String, Future<void> Function(Robot)>{
+final pages = <String, Future<void> Function(Robot)>{
   for (final p in const ['home', 'categories', 'saved', 'cart', 'account'])
     p: (r) => r.open(p),
   for (final (name, args) in const <(String, List<String>)>[
@@ -76,7 +76,7 @@ final _pages = <String, Future<void> Function(Robot)>{
 void largeCart(Robot r) =>
     r.store.cart = [CartItem(id: 'slip', size: '41'), CartItem(id: 'chair'), CartItem(id: 'mug')];
 
-final _memberPages = <String, Future<void> Function(Robot)>{
+final memberPages = <String, Future<void> Function(Robot)>{
   for (final (name, args) in const <(String, List<String>)>[
     ('edit', []),
     ('newphone', []),
@@ -159,7 +159,7 @@ void main() {
     (Size(320, 568), 1.3),
   ]) {
     for (final member in [false, true]) {
-      final all = {..._pages, if (member) ..._memberPages};
+      final all = {...pages, if (member) ...memberPages};
       for (final e in all.entries) {
         testWidgets(
           '${e.key} fits ${size.width.round()} wide, text x$scale${member ? ', logged in' : ''}',

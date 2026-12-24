@@ -47,7 +47,7 @@ class ReviewSummary extends StatelessWidget {
                     child: Row(children: [
                       SizedBox(
                         width: 14,
-                        child: tx('$i', 14.5, on == i ? 700 : 400, on == i ? C.violet : null),
+                        child: tx('$i', 14.5, on == i ? 700 : 400, on == i ? C.link : null),
                       ),
                       const SizedBox(width: 6),
                       Expanded(
@@ -56,7 +56,7 @@ class ReviewSummary extends StatelessWidget {
                           child: SizedBox(
                             height: 9,
                             child: ColoredBox(
-                              color: const Color(0xFFEDEBF2),
+                              color: C.line,
                               child: FractionallySizedBox(
                                 alignment: Alignment.centerLeft,
                                 widthFactor: counts[i]! / p.count,
@@ -75,7 +75,7 @@ class ReviewSummary extends StatelessWidget {
                       SizedBox(
                         width: 26,
                         child: tx('${counts[i]}', 14.5, on == i ? 700 : 400,
-                            on == i ? C.violet : C.mute, 0, 1.4, TextAlign.right),
+                            on == i ? C.link : C.mute, 0, 1.4, TextAlign.right),
                       ),
                     ]),
                   ),
@@ -107,7 +107,7 @@ class BuyerPhotos extends StatelessWidget {
             height: 92,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: const [C.sand, C.sky, C.blush, C.sage][i % 4],
+              gradient: lamp([Tone.sand, Tone.sky, Tone.blush, Tone.sage][i % 4].color),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Pic(n, maxW: 78, maxH: 70),
@@ -152,7 +152,7 @@ class ReviewCard extends StatelessWidget {
                 ),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                tx('Reply from Fola Wears', 15.5, 650, C.violet, 0, 1.45),
+                tx('Reply from Fola Wears', 15.5, 650, C.link, 0, 1.45),
                 tx(r.reply!, 15.5, 400, null, 0, 1.45),
               ]),
             ),

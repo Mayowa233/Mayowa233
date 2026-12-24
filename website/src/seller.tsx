@@ -1,3 +1,4 @@
+import './old';
 import { render } from 'preact';
 import { useEffect } from 'preact/hooks';
 import type { IconName } from './icons';

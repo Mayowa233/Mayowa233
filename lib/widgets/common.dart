@@ -105,7 +105,7 @@ class _TapState extends State<Tap> {
       child = DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
-          border: Border.all(color: const Color(0xFFA79CDB), width: 3),
+          border: Border.all(color: C.link, width: 3),
           borderRadius: BorderRadius.circular(8),
         ),
         child: child,
@@ -167,12 +167,12 @@ class Btn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, fg) = switch (style) {
-      _ when busy => (C.violet, C.white),
-      _ when onTap == null => (const Color(0xFFDAD7E3), C.mute),
-      BtnStyle.main => (C.violet, C.white),
-      BtnStyle.soft => (C.lilac, C.violet),
-      BtnStyle.white => (C.white, C.violet),
-      BtnStyle.danger => (C.red, C.white),
+      _ when busy => (C.violet, C.on),
+      _ when onTap == null => (C.off, C.offInk),
+      BtnStyle.main => (C.violet, C.on),
+      BtnStyle.soft => (C.lilac, C.link),
+      BtnStyle.white => (C.lift, C.link),
+      BtnStyle.danger => (C.danger, C.on),
       BtnStyle.done => (C.sage, C.green),
     };
     return Tap(
@@ -241,7 +241,7 @@ class Lk extends StatelessWidget {
     this.text, {
     super.key,
     required this.onTap,
-    this.color = C.violet,
+    this.color = C.link,
     this.size = 15,
     this.label,
     this.pad = 0,
@@ -328,7 +328,7 @@ class CountDot extends StatelessWidget {
     decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(size / 2)),
     child: Center(
       widthFactor: 1,
-      child: MediaQuery.withNoTextScaling(child: tx('$n', size * .66, 650, C.white, 0, 1)),
+      child: MediaQuery.withNoTextScaling(child: tx('$n', size * .66, 650, C.on, 0, 1)),
     ),
   );
 }
@@ -478,9 +478,9 @@ class Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = crossed
-        ? const Color(0xFF8B8894)
+        ? const Color(0xFF8E899D)
         : on || soft
-        ? C.violet
+        ? C.link
         : C.ink;
     return Tap(
       onTap: onTap,
@@ -504,7 +504,7 @@ class Pill extends StatelessWidget {
                 ? C.field
                 : null,
             borderRadius: BorderRadius.circular(13),
-            border: soft || grey ? null : Border.all(color: on ? C.violet : C.line, width: 1.5),
+            border: soft || grey ? null : Border.all(color: on ? C.link : C.raised, width: 1.5),
           ),
           child: Row(
             mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
@@ -541,7 +541,7 @@ class _Hatch extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.clipRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(13)));
     final p = Paint()
-      ..color = const Color(0xFFE4E1EB)
+      ..color = C.line
       ..strokeWidth = 1.2;
     for (var x = -size.height; x < size.width; x += 11) {
       canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), p);
@@ -634,7 +634,7 @@ class Scroll extends StatelessWidget {
 /// A page: something fixed on top, a scrolling body, and something fixed below.
 /// [topColor] fills the space behind the phone's status bar.
 class Pg extends StatelessWidget {
-  const Pg({super.key, this.top, required this.body, this.bottom, this.topColor = C.white});
+  const Pg({super.key, this.top, required this.body, this.bottom, this.topColor = C.page});
   final Widget? top, bottom;
   final Widget body;
   final Color topColor;
@@ -643,7 +643,7 @@ class Pg extends StatelessWidget {
   Widget build(BuildContext context) {
     final safe = MediaQuery.paddingOf(context);
     return ColoredBox(
-      color: C.white,
+      color: C.page,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -675,7 +675,7 @@ class Foot extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     decoration: const BoxDecoration(
-      color: C.white,
+      color: C.panel,
       border: Border(top: BorderSide(color: C.line)),
     ),
     padding: EdgeInsets.fromLTRB(20, 12, 20, math.max(12, MediaQuery.paddingOf(context).bottom)),
@@ -755,10 +755,10 @@ class _SpinPainter extends CustomPainter {
     final p = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = w
-      ..color = light ? const Color(0x55FFFFFF) : const Color(0xFFD8D3EA);
+      ..color = light ? const Color(0x55FFFFFF) : const Color(0xFF4D4670);
     final r = (Offset.zero & size).deflate(w / 2);
     canvas.drawArc(r, 0, 2 * math.pi, false, p);
-    canvas.drawArc(r, -math.pi * .75, math.pi / 2, false, p..color = light ? C.white : C.violet);
+    canvas.drawArc(r, -math.pi * .75, math.pi / 2, false, p..color = light ? C.on : C.link);
   }
 
   @override
@@ -789,7 +789,7 @@ class Facts extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Ic(icon, color: C.violet),
+                Ic(icon, color: C.link),
                 const SizedBox(width: 13),
                 Expanded(
                   child: Column(
@@ -906,9 +906,9 @@ class Option extends StatelessWidget {
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       decoration: BoxDecoration(
-        color: on ? const Color(0xFFF6F4FB) : null,
+        color: on ? C.lilac : null,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: on ? C.violet : C.line, width: 1.5),
+        border: Border.all(color: on ? C.link : C.line, width: 1.5),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -919,10 +919,10 @@ class Option extends StatelessWidget {
             margin: const EdgeInsets.only(top: 1, right: 12),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: C.white,
+              color: C.card,
               border: on
-                  ? Border.all(color: C.violet, width: 7)
-                  : Border.all(color: const Color(0xFFA9A6B5), width: 2),
+                  ? Border.all(color: C.link, width: 7)
+                  : Border.all(color: C.outline, width: 2),
             ),
           ),
           Expanded(
@@ -975,9 +975,9 @@ class CheckRow extends StatelessWidget {
               decoration: BoxDecoration(
                 color: on ? C.violet : null,
                 borderRadius: BorderRadius.circular(round ? 12 : 7),
-                border: Border.all(color: on ? C.violet : const Color(0xFFA9A6B5), width: 2),
+                border: Border.all(color: on ? C.link : C.outline, width: 2),
               ),
-              child: on ? const Ic('chk', size: 17, color: C.white, width: 3) : null,
+              child: on ? const Ic('chk', size: 17, color: C.on, width: 3) : null,
             ),
             const SizedBox(width: 12),
             Expanded(child: tx(text)),
@@ -1035,7 +1035,7 @@ class Toggle extends StatelessWidget {
                     height: 32,
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
-                      color: on ? C.violet : const Color(0xFF8F8B9C),
+                      color: on ? C.violet : const Color(0xFF686279),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: AnimatedAlign(
@@ -1044,7 +1044,7 @@ class Toggle extends StatelessWidget {
                       child: Container(
                         width: 26,
                         height: 26,
-                        decoration: const BoxDecoration(color: C.white, shape: BoxShape.circle),
+                        decoration: const BoxDecoration(color: C.on, shape: BoxShape.circle),
                       ),
                     ),
                   ),
@@ -1110,7 +1110,7 @@ class RowLink extends StatelessWidget {
             ?trail,
             if (arrow) ...[
               const SizedBox(width: 8),
-              const Ic('right', size: 20, color: Color(0xFF8F8B9C)),
+              const Ic('right', size: 20, color: C.mute),
             ],
           ],
         ),
@@ -1124,7 +1124,7 @@ const thinLine = Divider(height: 1, thickness: 1, color: C.line, indent: 20, end
 /// A soft grey band between groups of rows.
 const band = Padding(
   padding: EdgeInsets.symmetric(vertical: 5),
-  child: SizedBox(height: 8, child: ColoredBox(color: Color(0xFFF4F3F7))),
+  child: SizedBox(height: 8, child: ColoredBox(color: C.road)),
 );
 
 /// Rounded box with a thin outline.
@@ -1245,7 +1245,7 @@ class CopyBtn extends StatelessWidget {
       height: 44,
       padding: const EdgeInsets.symmetric(horizontal: 17),
       decoration: BoxDecoration(color: C.lilac, borderRadius: BorderRadius.circular(12)),
-      child: Center(widthFactor: 1, child: tx('Copy', 15, 650, C.violet)),
+      child: Center(widthFactor: 1, child: tx('Copy', 15, 650, C.link)),
     ),
   );
 }

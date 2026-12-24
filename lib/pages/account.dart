@@ -53,7 +53,7 @@ class _Why extends StatelessWidget {
             Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 14, children: [
               Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: Ic(icon, size: 25, color: C.violet),
+                child: Ic(icon, size: 25, color: C.link),
               ),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -111,7 +111,7 @@ class _Member extends StatelessWidget {
     final nav = context.nav, store = context.store, u = store.user!;
     final open = store.openOrders, o = _nearest(open), saved = store.saved.length;
     return Pg(
-      topColor: C.lilac,
+      topColor: C.dusk,
       body: Scroll([
         MyStreet(
           name: u.name,
@@ -141,11 +141,11 @@ class _Member extends StatelessWidget {
                   constraints: const BoxConstraints(minHeight: 44),
                   padding: const EdgeInsets.symmetric(horizontal: 15),
                   decoration:
-                      BoxDecoration(color: C.white, borderRadius: BorderRadius.circular(12)),
+                      BoxDecoration(color: C.lift, borderRadius: BorderRadius.circular(12)),
                   child: Center(
                     widthFactor: 1,
                     heightFactor: 1,
-                    child: tx('Edit profile', 16, 600, C.violet),
+                    child: tx('Edit profile', 16, 600, C.link),
                   ),
                 ),
               ),
@@ -407,7 +407,7 @@ class _DoorIcon extends StatelessWidget {
         height: 48,
         color: C.lilac,
         lower: 4,
-        child: Center(child: Ic(icon, size: 22, color: C.violet)),
+        child: Center(child: Ic(icon, size: 22, color: C.link)),
       );
 }
 
@@ -474,9 +474,9 @@ class _AddressCardState extends State<_AddressCard> {
       margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
       padding: const EdgeInsets.fromLTRB(16, 15, 16, 5),
       decoration: BoxDecoration(
-        color: a.main ? const Color(0xFFFBFAFE) : C.white,
+        color: a.main ? C.panel : C.page,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: a.main ? const Color(0xFFBDB4DF) : C.line, width: 1.5),
+        border: Border.all(color: a.main ? const Color(0xFF6B6296) : C.line, width: 1.5),
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _DoorIcon(_placeIcon(a.label)),

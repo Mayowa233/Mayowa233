@@ -3,62 +3,75 @@
 @font-face { font-family: Naira; src: url(/fonts/naira-b.woff2) format('woff2'); font-weight: 551 900; unicode-range: U+20A6; font-display: swap; }
 
 :root {
-  color-scheme: light;
-  --violet: #594c99; --violet-deep: #473b82; --door: #8073bc; --ink: #22202b; --soft: #3b3846; --mute: #66636f;
-  --line: #e8e6ee; --outline: #c9c5d6; --field: #f2f1f5; --panel: #f7f6fa;
-  --lilac: #eae7f5; --sand: #f6eedf; --sage: #e2f0e8; --sky: #e1edf6; --blush: #f9e9e5;
-  --green: #1b7044; --red: #b3261e; --amber: #8a5a00; --knob: #f2d08a;
+  color-scheme: dark;
+  /* The street after dark. Nothing is pure black or pure white, so it's easy to look at for long.
+     lib/theme.dart in the app has the same colours. tests/phone.test.cjs checks that words can be read. */
+  --page: #1c1a24; --panel: #25222f; --card: #2a2735; --field: #2f2c3b; --line: #383445; --outline: #7a7492; --raised: #3f3b50;
+  --ink: #e9e6ef; --soft: #cdc9d8; --mute: #a9a4b8; --link: #bfb4f0;
+  --violet: #6f60b5; --violet-deep: #6052a3; --on: #faf8ff; --off: #37333f; --off-ink: #a39eb0;
+  --dusk: #2b2740; --far: #38334f; --road: #131119; --dash: #67627c; --window: #5a5474; --door: #51458f; --knob: #f0cf8e;
+  --plate: #eadfc9; --plate-ink: #221f2b;
+  /* A lamp is on inside. */
+  --room: radial-gradient(75% 55% at 50% 30%, #d8bb88, #a98b5f 60%, #806a4a);
+  /* Quiet backgrounds for words, */
+  --lilac: #312c48; --sand: #362f27; --sage: #24352d; --sky: #233440; --blush: #3d2a2b;
+  /* and lit ones for things people sell. */
+  --t-lilac: radial-gradient(65% 55% at 50% 48%, #6a6190, #413a5e); --t-sand: radial-gradient(65% 55% at 50% 48%, #7f6d54, #4d4133);
+  --t-sage: radial-gradient(65% 55% at 50% 48%, #557768, #33493f); --t-sky: radial-gradient(65% 55% at 50% 48%, #51718a, #2f4555); --t-blush: radial-gradient(65% 55% at 50% 48%, #80605f, #503a3c);
+  --t-field: #37333f;
+  --green: #84cba0; --red: #f2a69c; --amber: #e3ba78; --danger: #b04a40;
   --ease: cubic-bezier(.2, .8, .2, 1);
 }
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 88px; }
-body { margin: 0; background: #fff; color: var(--ink); font: 400 16.5px/1.5 Figtree, Naira, system-ui, sans-serif; overflow-x: clip; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 400 16.5px/1.5 Figtree, Naira, system-ui, sans-serif; overflow-x: hidden; overflow-x: clip; }
 h1, h2, h3, p, ul, ol, dl, dd, figure, fieldset { margin: 0; padding: 0; border: 0; }
 h1, h2, h3 { line-height: 1.12; letter-spacing: -.02em; font-weight: 700; text-wrap: balance; }
 ul, ol { list-style: none; }
 img, svg { display: block; max-width: 100%; }
-a { color: var(--violet); font-weight: 600; text-decoration: none; }
+a { color: var(--link); font-weight: 600; text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 3px; }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
-:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 [hidden] { display: none !important; }
 
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 52px; padding: 10px 24px; border-radius: 16px; background: var(--violet); color: #fff; font-weight: 700; text-align: center; transition: background .15s; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 52px; padding: 10px 24px; border-radius: 16px; background: var(--violet); color: var(--on); font-weight: 700; text-align: center; text-wrap: balance; transition: background .15s; }
 .btn:hover { background: var(--violet-deep); text-decoration: none; }
-.btn.soft { background: var(--lilac); color: var(--violet); }
-.btn.soft:hover { background: #dedaf0; }
+.btn.soft { background: var(--lilac); color: var(--link); }
+.btn.soft:hover { background: #3d3759; }
 .btn.small { min-height: 44px; padding: 8px 16px; border-radius: 13px; font-size: 15.5px; }
-.btn[disabled], .btn[aria-disabled=true] { background: #dcd9e4; color: #5d5a67; cursor: default; }
+.btn[disabled], .btn[aria-disabled=true] { background: var(--off); color: var(--off-ink); cursor: default; }
 
-.input { width: 100%; min-height: 52px; padding: 10px 16px; border: 1.500px solid var(--outline); border-radius: 14px; background: #fff; font-size: 17px; }
-.input:focus { outline: 2.500px solid var(--violet); outline-offset: -1.500px; border-color: var(--violet); }
-.input::placeholder { color: #77747f; }
+.input { width: 100%; min-height: 52px; padding: 10px 16px; border: 1.500px solid var(--outline); border-radius: 14px; background: var(--card); font-size: 17px; }
+.input:focus { outline: 2.500px solid var(--link); outline-offset: -1.500px; border-color: var(--link); }
+.input::placeholder { color: var(--mute); opacity: 1; }
 
-.pill { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 16px; border: 1.500px solid #dcd9e4; border-radius: 13px; background: #fff; font-weight: 600; font-size: 15.5px; cursor: pointer; white-space: nowrap; }
-.pill:hover { border-color: var(--door); }
-.pill[aria-pressed=true], .pill[aria-selected=true], .pill:has(input:checked) { border-color: var(--violet); background: var(--lilac); color: var(--violet); box-shadow: inset 0 0 0 .5px var(--violet); }
-.pill:has(input:focus-visible) { outline: 3px solid var(--violet); outline-offset: 2px; }
+.pill { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 16px; border: 1.500px solid var(--raised); border-radius: 13px; background: var(--card); font-weight: 600; font-size: 15.5px; cursor: pointer; white-space: nowrap; }
+.pill:hover { border-color: var(--outline); }
+.pill[aria-pressed=true], .pill[aria-selected=true], .pill.on { border-color: var(--link); background: var(--lilac); color: var(--link); box-shadow: inset 0 0 0 .5px var(--link); }
+.pill:focus-within { outline: 3px solid var(--link); outline-offset: 2px; }
+.pill:focus-within:not(:has(:focus-visible)) { outline: 0; }
 .pill input { position: absolute; opacity: 0; pointer-events: none; }
 
 /* A shop is the logo at the size of a building: a doorway, and a window behind it.
    --u is one unit of the logo's grid, 342 wide and 394 tall. */
 .shop { --u: 1px; position: relative; width: calc(342 * var(--u)); height: calc(394 * var(--u)); flex: none; }
-.shop .arch { position: absolute; bottom: 0; width: calc(190 * var(--u)); height: 100%; border: calc(38 * var(--u)) solid var(--violet); border-bottom: 0; border-radius: calc(95 * var(--u)) calc(95 * var(--u)) 0 0; background: #fff; perspective: calc(900 * var(--u)); }
-.shop .arch.front { left: 0; box-shadow: 0 0 0 calc(6 * var(--u)) var(--street, var(--lilac)); clip-path: inset(calc(-6 * var(--u)) calc(-6 * var(--u)) 0 calc(-6 * var(--u))); }
-.shop .arch.window { right: 0; border-color: var(--ink); }
+.shop .arch { position: absolute; bottom: 0; width: calc(190 * var(--u)); height: 100%; border: calc(38 * var(--u)) solid var(--violet); border-bottom: 0; border-radius: calc(95 * var(--u)) calc(95 * var(--u)) 0 0; background: var(--room); perspective: calc(900 * var(--u)); }
+.shop .arch.front { left: 0; box-shadow: 0 0 0 calc(6 * var(--u)) var(--street, var(--dusk)); clip-path: inset(calc(-6 * var(--u)) calc(-6 * var(--u)) 0 calc(-6 * var(--u))); }
+.shop .arch.window { right: 0; border-color: var(--window); }
 .shop .leaf { position: absolute; inset: 0; transform-origin: left; border-radius: calc(57 * var(--u)) calc(57 * var(--u)) 0 0; background: var(--door); transition: transform .9s cubic-bezier(.45, 0, .2, 1); }
-.shop .leaf::after { content: ''; position: absolute; right: 10%; top: 62%; width: calc(13 * var(--u)); aspect-ratio: 1; border-radius: 50%; background: var(--knob); }
-.shop .plate { position: absolute; left: 9%; right: 9%; top: 36%; padding: .35em .3em; border-radius: calc(7 * var(--u)); background: #fff; color: var(--ink); font-size: calc(17 * var(--u)); font-weight: 700; line-height: 1.2; text-align: center; }
+.shop .leaf::after { content: ''; position: absolute; right: 10%; top: 62%; width: calc(13 * var(--u)); height: calc(13 * var(--u)); border-radius: 50%; background: var(--knob); }
+.shop .plate { position: absolute; left: 9%; right: 9%; top: 36%; padding: .35em .3em; border-radius: calc(7 * var(--u)); background: var(--plate); color: var(--plate-ink); font-size: calc(17 * var(--u)); font-weight: 700; line-height: 1.2; text-align: center; }
 .shop.open .leaf { transform: rotateY(-78deg); }
-.shop .good { position: absolute; bottom: 0; left: 50%; max-width: none; transform: translateX(-50%); filter: drop-shadow(0 4px 5px rgb(24 20 40 / .22)); }
-.shop .sign { position: absolute; z-index: 1; left: 50%; top: calc(-22 * var(--u)); display: flex; align-items: center; justify-content: center; gap: .25em; width: calc(330 * var(--u)); height: calc(66 * var(--u)); padding: 0 calc(14 * var(--u)); transform: translateX(-50%); border-radius: calc(14 * var(--u)); background: #fff; color: var(--ink); font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+.shop .good { position: absolute; bottom: 0; left: 50%; max-width: none; transform: translateX(-50%); filter: drop-shadow(0 4px 5px rgb(10 8 16 / .45)); }
+.shop .sign { position: absolute; z-index: 1; left: 50%; top: calc(-22 * var(--u)); display: flex; align-items: center; justify-content: center; gap: .25em; width: calc(330 * var(--u)); height: calc(66 * var(--u)); padding: 0 calc(14 * var(--u)); transform: translateX(-50%); border-radius: calc(14 * var(--u)); background: var(--plate); color: var(--plate-ink); font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
 .shop .sign svg { width: .85em; height: .85em; flex: none; }
 
-.road { position: relative; height: 34px; background: var(--ink); }
-.road::before { content: ''; position: absolute; left: 0; right: 0; top: 15px; height: 4px; background: repeating-linear-gradient(90deg, #a9a6b5 0 30px, transparent 30px 58px); }
+.road { position: relative; height: 34px; background: var(--road); }
+.road::before { content: ''; position: absolute; left: 0; right: 0; top: 15px; height: 4px; background: repeating-linear-gradient(90deg, var(--dash) 0, var(--dash) 30px, transparent 30px, transparent 58px); }
 
-.rider { width: 118px; }
+.rider { width: 118px; overflow: visible; }
 .wheel { animation: turn .8s linear infinite; }
 .bob { animation: bob 1s ease-in-out infinite; }
 @keyframes turn { to { transform: rotate(360deg); } }

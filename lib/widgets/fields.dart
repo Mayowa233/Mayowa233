@@ -174,18 +174,18 @@ mixin Fields<T extends StatefulWidget> on PageState<T> {
                 onChanged?.call(v);
               }),
               style: ts(17, lh: 1.25),
-              cursorColor: C.violet,
+              cursorColor: C.link,
               decoration: InputDecoration(
                 filled: true,
-                fillColor: C.white,
-                hoverColor: C.white,
+                fillColor: C.card,
+                hoverColor: C.card,
                 hintText: placeholder,
-                hintStyle: ts(17, c: const Color(0xFF77747F), lh: 1.25),
+                hintStyle: ts(17, c: C.mute, lh: 1.25),
                 counterText: '',
                 isDense: true,
                 contentPadding: EdgeInsets.fromLTRB(15, 15, secret ? 76 : 15, 15),
                 enabledBorder: border(error != null ? C.red : C.outline, 1.5),
-                focusedBorder: border(error != null ? C.red : C.violet, 2),
+                focusedBorder: border(error != null ? C.red : C.link, 2),
               ),
             ),
             if (secret)

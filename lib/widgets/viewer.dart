@@ -53,7 +53,7 @@ class _ViewerState extends State<_Viewer> {
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-        color: C.white,
+        color: C.page,
         child: SafeArea(
           child: Column(children: [
             Padding(

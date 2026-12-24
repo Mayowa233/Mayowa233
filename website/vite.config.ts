@@ -21,7 +21,8 @@ export default defineConfig({
   // While working on the pages, PHP runs beside Vite. See README.
   server: { proxy: Object.fromEntries(['/api', '/media', '/private'].map((p) => [p, 'http://localhost:8099'])) },
   build: {
-    target: 'es2020',
+    // Many phones here are a few years old. Newer grammar is rewritten for them, and src/old.ts adds what's missing.
+    target: ['chrome70', 'edge79', 'firefox68', 'safari12.1', 'ios12.2'],
     assetsInlineLimit: 0,
     rollupOptions: { input: { home: 'index.html', seller: 'seller.html', drive: 'drive.html', team: 'team.html', privacy: 'privacy.html', terms: 'terms.html' } },
   },

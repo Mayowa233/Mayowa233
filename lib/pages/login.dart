@@ -27,7 +27,7 @@ class DoorPage extends StatelessWidget {
         body: Scroll([
           Stack(children: [
             street,
-            if (back) const Positioned(left: 12, top: 6, child: BackBtn(bg: C.white)),
+            if (back) const Positioned(left: 12, top: 6, child: BackBtn(bg: C.lift)),
           ]),
           ...children,
         ]),
@@ -112,7 +112,7 @@ class _SignUpPageState extends PageState<SignUpPage> with Fields, _Typed {
   WidgetSpan _inText(String what, String page) => WidgetSpan(
         alignment: PlaceholderAlignment.baseline,
         baseline: TextBaseline.alphabetic,
-        child: Tap(onTap: () => nav.go(page), child: tx(what, 14.5, 650, C.violet, 0, 1.45)),
+        child: Tap(onTap: () => nav.go(page), child: tx(what, 14.5, 650, C.link, 0, 1.45)),
       );
 
   @override
@@ -694,7 +694,7 @@ class _CodePageState extends PageState<CodePage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [
-            const Ic('shield', size: 22, color: C.violet),
+            const Ic('shield', size: 22, color: C.link),
             Expanded(
               child: small('Never tell anyone this code. We won’t ask you for it.', size: 15),
             ),
@@ -719,11 +719,11 @@ class _CodePageState extends PageState<CodePage> {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: wrong
-                      ? const Color(0xFFFCEBE9)
+                      ? C.blush
                       : right
                           ? C.sage
                           : _focus.hasFocus && i == at
-                              ? C.white
+                              ? C.card
                               : i < v.length
                                   ? C.lilac
                                   : C.field,
@@ -736,14 +736,14 @@ class _CodePageState extends PageState<CodePage> {
                     color: wrong
                         ? C.red
                         : _state == _Code.typing && _focus.hasFocus && i == at
-                            ? C.violet
+                            ? C.link
                             : const Color(0x00000000),
                   ),
                 ),
                 child: i < v.length
                     ? MediaQuery.withClampedTextScaling(
                         maxScaleFactor: 1.15,
-                        child: tx(v[i], 29, 700, wrong ? C.red : right ? C.green : C.violet, 0, 1.2),
+                        child: tx(v[i], 29, 700, wrong ? C.red : right ? C.green : C.link, 0, 1.2),
                       )
                     : _state == _Code.typing && _focus.hasFocus && i == at
                         ? Loop(
@@ -751,7 +751,7 @@ class _CodePageState extends PageState<CodePage> {
                             builder: (_, t) => Container(
                               width: 2,
                               height: 27,
-                              color: t < .5 ? C.violet : const Color(0x00000000),
+                              color: t < .5 ? C.link : const Color(0x00000000),
                             ),
                           )
                         : null,

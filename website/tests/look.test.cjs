@@ -97,7 +97,9 @@ test('buying a large item opens the chat, and the seller hands it over with the 
   await tidy(p); await shot(p, 'large-hand'); await wide(p, 'large-hand');
   await button(p, 'They didn’t take it').click();
   await shot(p, 'large-untaken', false);
+  await p.locator('dialog[open]').waitFor();
   await p.keyboard.press('Escape');
+  await p.locator('dialog').waitFor({ state: 'detached' });
   const code = (await t.get('team/state')).state.orders[0].code;
   await p.getByLabel(/4-digit code/).fill(code);
   await p.locator('main .btn', { hasText: /hand|deliver|has it/i }).first().click();

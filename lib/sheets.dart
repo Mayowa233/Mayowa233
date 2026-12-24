@@ -185,7 +185,7 @@ class _FilterSheetState extends PageState<FilterSheet> {
                 decoration: BoxDecoration(
                   color: Color(colourHex[c]!),
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0x3322202B)),
+                  border: Border.all(color: const Color(0x4DE9E6EF)),
                 ),
               ),
             ),

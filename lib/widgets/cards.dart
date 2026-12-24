@@ -28,10 +28,14 @@ class Arch extends StatelessWidget {
     this.bottom = 9,
     this.lower = 6,
     this.align = Alignment.center,
+    this.light,
   });
   final double? width, top;
   final double height, bottom, lower;
   final Color color;
+
+  /// The light inside, if it isn't a soft lamp in the tile's own colour.
+  final Gradient? light;
   final Widget? child;
   final Alignment align;
 
@@ -43,7 +47,7 @@ class Arch extends StatelessWidget {
         alignment: align,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: color,
+          gradient: light ?? lamp(color),
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(top ?? (width ?? height) / 2),
             bottom: Radius.circular(bottom),
@@ -87,11 +91,11 @@ class Thumb extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
           decoration: BoxDecoration(
-            color: C.ink,
+            color: C.raised,
             borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: C.white, width: 2),
+            border: Border.all(color: C.page, width: 2),
           ),
-          child: tx('+$more', 13, 700, C.white, 0, 1.2),
+          child: tx('+$more', 13, 700, C.ink, 0, 1.2),
         ),
       ),
     ]);
@@ -117,8 +121,8 @@ class SaveBtn extends StatelessWidget {
             width: 34,
             height: 34,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(color: C.white, shape: BoxShape.circle),
-            child: Ic('heart', size: 19, color: on ? C.violet : C.ink, fill: on),
+            decoration: const BoxDecoration(color: C.lift, shape: BoxShape.circle),
+            child: Ic('heart', size: 19, color: on ? C.link : C.ink, fill: on),
           ),
         ),
       ),
@@ -176,7 +180,7 @@ class _ProductCardState extends State<ProductCard> {
             height: widget.height,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: p.tone.color,
+              gradient: lamp(p.tone.color),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Stack(fit: StackFit.expand, children: [
@@ -198,7 +202,7 @@ class _ProductCardState extends State<ProductCard> {
                         width: 6,
                         height: 6,
                         decoration: BoxDecoration(
-                          color: i == _at ? C.ink : const Color(0x3322202B),
+                          color: i == _at ? C.ink : const Color(0x55E9E6EF),
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -217,7 +221,7 @@ class _ProductCardState extends State<ProductCard> {
                     decoration: BoxDecoration(
                       color: Color(colourHex[c]!),
                       shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0x2622202B)),
+                      border: Border.all(color: const Color(0x40FFFFFF)),
                     ),
                   ),
               ]),
@@ -286,7 +290,7 @@ class ShopCard extends StatelessWidget {
                   top: 46,
                   bottom: 8,
                   lower: 12,
-                  color: const [C.sky, C.sand, C.lilac][i],
+                  color: [Tone.sky, Tone.sand, Tone.lilac][i].color,
                   child: LayoutBuilder(
                     builder: (_, b) => Pic(
                       products[d]!.photos().first,
@@ -317,7 +321,7 @@ class ShopCard extends StatelessWidget {
                     color: C.lilac,
                     borderRadius: BorderRadius.circular(11),
                   ),
-                  child: tx('Visit', 15, 650, C.violet),
+                  child: tx('Visit', 15, 650, C.link),
                 ),
             ]),
           ),
@@ -400,14 +404,14 @@ class ChatFace extends StatelessWidget {
         ChatKind.rider => Arch(
             width: size,
             height: size * 1.1,
-            color: C.sky,
+            color: Tone.sky.color,
             align: Alignment.bottomCenter,
             child: RiderFace(width: size * .9),
           ),
         ChatKind.help => Arch(
             width: size,
             height: size * 1.1,
-            color: C.lilac,
+            color: Tone.lilac.color,
             child: Logo(size: size * .6),
           ),
       };
@@ -569,11 +573,11 @@ class SavedCard extends StatelessWidget {
                 height: 38,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: C.white,
+                  color: C.card,
                   shape: BoxShape.circle,
                   border: Border.all(color: C.line),
                 ),
-                child: const Ic('heart', size: 22, color: C.violet, fill: true),
+                child: const Ic('heart', size: 22, color: C.link, fill: true),
               ),
             ),
           ),

@@ -1,4 +1,5 @@
 /** The Malete team's own page: checking items, shops and drivers, and following orders. */
+import './old';
 import { render, type ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Enter, Join, LogIn } from './account';

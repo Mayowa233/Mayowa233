@@ -1,3 +1,4 @@
+import './old';
 import { goods, rider } from './art';
 import { badgePath } from './icons';
 
@@ -24,7 +25,8 @@ addEventListener('resize', paint);
 paint();
 
 $('#kinds').addEventListener('change', (e) => {
-  const pictures = goods[(e.target as HTMLInputElement).value];
+  const picked = e.target as HTMLInputElement, pictures = goods[picked.value];
+  document.querySelectorAll('#kinds .pill').forEach((p) => p.classList.toggle('on', p.contains(picked)));
   ['.d', '.w1', '.w2'].forEach((q, i) => {
     const img = $<HTMLImageElement>(`#shop ${q}`);
     img.classList.remove('swap');

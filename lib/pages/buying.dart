@@ -69,7 +69,7 @@ class Steps extends StatelessWidget {
                     duration: Duration(milliseconds: calm(context) ? 0 : 300),
                     height: 5,
                     decoration: BoxDecoration(
-                      color: i <= at ? C.violet : const Color(0xFFE3E0EC),
+                      color: i <= at ? C.link : C.line,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
@@ -81,7 +81,7 @@ class Steps extends StatelessWidget {
                       size,
                       bold ? (i == at ? 700 : 500) : (i <= at ? 650 : 500),
                       i == at || !bold && i <= at
-                          ? C.violet
+                          ? C.link
                           : i <= at
                               ? C.ink
                               : C.mute,
@@ -289,7 +289,7 @@ class _CartRow extends StatelessWidget {
                 icon,
                 size: 20,
                 width: 2.2,
-                color: onTap == null ? const Color(0xFFB4B1BF) : C.ink,
+                color: onTap == null ? const Color(0xFF777189) : C.ink,
               ),
             ),
           ),
@@ -761,7 +761,7 @@ class _IconLine extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Ic(icon, size: 20, color: C.violet),
+          Ic(icon, size: 20, color: C.link),
           const SizedBox(width: 9),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1056,7 +1056,7 @@ class PlacedPage extends StatelessWidget {
                     BoxDecoration(color: C.lilac, borderRadius: BorderRadius.circular(13)),
                 child: Row(children: [
                   Expanded(child: tx('Your code for the shop', 15, 400, C.soft)),
-                  tx(p.code, 24, 700, C.violet, 3),
+                  tx(p.code, 24, 700, C.link, 3),
                 ]),
               ),
             Row(spacing: 8, children: [

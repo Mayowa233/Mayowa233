@@ -1,0 +1,132 @@
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:malete_marketplace/theme.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'layout_test.dart' show fillForm, memberPages, pages;
+import 'robot.dart';
+
+double _light(Color c) => c.computeLuminance();
+double contrast(Color a, Color b) {
+  final x = _light(a), y = _light(b);
+  return (math.max(x, y) + .05) / (math.min(x, y) + .05);
+}
+
+/// Words that don't stand out enough from what is really behind them on screen.
+Future<List<String>> faint(Robot r) async {
+  final bad = <String>[], view = r.t.view.physicalSize;
+  final layer = r.t.binding.renderViews.first.debugLayer! as OffsetLayer;
+  late final ByteData px;
+  await r.t.runAsync(() async {
+    final image = await layer.toImage(Offset.zero & view);
+    px = (await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba))!;
+    image.dispose();
+  });
+  final w = view.width.round(), h = view.height.round();
+
+  /// The usual colour along one row, just above or below the letters.
+  Color row(int y, int x1, int x2) {
+    final seen = <int, int>{};
+    for (var x = x1; x < x2; x++) {
+      final c = px.getUint32((y * w + x) * 4);
+      seen[c] = (seen[c] ?? 0) + 1;
+    }
+    final c = seen.entries.reduce((a, b) => b.value > a.value ? b : a).key;
+    return Color.fromARGB(255, c >> 24 & 255, c >> 16 & 255, c >> 8 & 255);
+  }
+
+  for (final e in r.within(find.byType(RichText)).evaluate()) {
+    final p = e.renderObject! as RenderParagraph;
+    final at = p.localToGlobal(Offset.zero) & p.size, words = p.text.toPlainText().trim();
+    if (words.isEmpty || at.width < 4 || at.height < 6) continue;
+    if (at.left < 0 || at.top < 0 || at.right > w || at.bottom > h) continue;
+    // Words scrolled under a bar can't be seen.
+    if (!r.t.hitTestOnBinding(at.center).path.any((t) => t.target == p)) continue;
+    final x1 = at.left.ceil(), x2 = at.right.floor();
+    final behind = [row(at.top.ceil(), x1, x2), row(at.bottom.floor() - 1, x1, x2)];
+    p.text.visitChildren((s) {
+      if (s is! TextSpan) return true;
+      final style = s.style, words = s.text?.trim() ?? '';
+      final color = style?.color ?? p.text.style?.color;
+      if (words.isEmpty || color == null) return true;
+      final size = style?.fontSize ?? p.text.style?.fontSize ?? 14;
+      final bold = (style?.fontWeight ?? p.text.style?.fontWeight ?? FontWeight.w400).value >= 600;
+      final need = size >= 24 || size >= 18.5 && bold ? 3 : 4.5;
+      for (final b in behind) {
+        final c = contrast(color, b);
+        if (c < need) {
+          String hex(Color c) => c.toARGB32().toRadixString(16);
+          bad.add('${c.toStringAsFixed(2)} "$words" ${hex(color)} on ${hex(b)}');
+          break;
+        }
+      }
+      return true;
+    });
+  }
+  return bad;
+}
+
+void main() {
+  test('words can be read on every background they are used on', () {
+    const text = {
+      'ink': C.ink, 'soft': C.soft, 'mute': C.mute, 'link': C.link,
+      'green': C.green, 'red': C.red, 'amber': C.amber, 'star': C.star, //
+    };
+    const behind = {
+      'page': C.page, 'panel': C.panel, 'card': C.card, 'field': C.field, 'lift': C.lift,
+      'lilac': C.lilac, 'sand': C.sand, 'sage': C.sage, 'sky': C.sky, 'blush': C.blush,
+      'dusk': C.dusk, //
+    };
+    for (final t in text.entries) {
+      for (final b in behind.entries) {
+        expect(contrast(t.value, b.value), greaterThan(4.5), reason: '${t.key} on ${b.key}');
+      }
+    }
+    expect(contrast(C.on, C.violet), greaterThan(4.5));
+    expect(contrast(C.on, C.danger), greaterThan(4.5));
+    expect(contrast(C.offInk, C.off), greaterThan(4.5));
+    expect(contrast(C.plateInk, C.plate), greaterThan(7));
+    // The edge of a text box.
+    expect(contrast(C.outline, C.page), greaterThan(3));
+  });
+
+  test('nothing is pure black or white', () {
+    for (final c in [C.page, C.road, C.panel, C.card]) {
+      expect(_light(c), greaterThan(.004));
+    }
+    for (final c in [C.ink, C.on]) {
+      expect(c, isNot(const Color(0xFFFFFFFF)));
+    }
+    // Bright enough to read, but not glaring.
+    expect(contrast(C.ink, C.page), inInclusiveRange(11, 15.5));
+  });
+
+  test('the website uses the same colours', () {
+    final css = File('website/src/base.css').readAsStringSync().toLowerCase();
+    for (final MapEntry(key: name, value: c) in const {
+      'page': C.page, 'panel': C.panel, 'card': C.card, 'line': C.line, 'ink': C.ink,
+      'soft': C.soft, 'mute': C.mute, 'link': C.link, 'violet': C.violet, 'green': C.green,
+      'red': C.red, 'amber': C.amber, 'plate': C.plate, 'dusk': C.dusk, 'road': C.road, //
+    }.entries) {
+      final hex = c.toARGB32().toRadixString(16).substring(2);
+      expect(css, contains(RegExp('--$name:\\s*#$hex')), reason: name);
+    }
+  });
+
+  for (final member in [false, true]) {
+    for (final e in {...pages, if (member) ...memberPages}.entries) {
+      testWidgets('${e.key} can be read${member ? ', logged in' : ''}', (t) async {
+        // Tall, so that the whole page is on screen.
+        final r = await Robot.start(t, size: const Size(390, 2400), member: member);
+        if (e.key == 'payment') fillForm(r);
+        await e.value(r);
+        await r.settle(400);
+        expect(await faint(r), isEmpty);
+      });
+    }
+  }
+}

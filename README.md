@@ -50,6 +50,7 @@ flutter test
 | `lib/pages` | Every screen |
 | `lib/widgets` | Buttons, cards, doorways and other shared parts |
 | `lib/nav.dart`, `lib/shell.dart` | Moving between screens |
+| `lib/theme.dart` | The dark colours. `website/src/base.css` has the same ones, and a test keeps them equal |
 | `test` | Tests that use the app the way a buyer does |
 
 ## The website
@@ -110,6 +111,10 @@ composer install --no-dev
 npm run build   # makes website/dist
 npm test        # needs Playwright, and a build
 ```
+
+`tests/phone.test.cjs` opens every page on small and large phones and checks that it fits, that buttons are big
+enough to tap and that words can be read. The build also works in older phones' browsers, back to Chrome 70
+(2018): the build rewrites newer grammar, and `src/old.ts` and `src/old.css` fill in what's missing.
 
 `npm run dev` shows changes as you make them, and expects the PHP server on port 8099.
 

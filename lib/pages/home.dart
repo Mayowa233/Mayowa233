@@ -70,7 +70,7 @@ class HomePage extends StatelessWidget {
         ),
         const SizedBox(height: 26),
         ColoredBox(
-          color: C.ink,
+          color: C.dusk,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 26, 20, 8),
@@ -78,10 +78,10 @@ class HomePage extends StatelessWidget {
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child: tx('Under ₦5,000', 22, 700, C.white, -.6, 1.15),
+                    child: tx('Under ₦5,000', 22, 700, C.ink, -.6, 1.15),
                   ),
                 ),
-                Lk('See all', color: const Color(0xFFC9C1EC), onTap: () => list('Under ₦5,000')),
+                Lk('See all', color: C.link, onTap: () => list('Under ₦5,000')),
               ]),
             ),
             HRow(gap: 26, pad: const EdgeInsets.fromLTRB(24, 4, 24, 24), [
@@ -106,8 +106,8 @@ class HomePage extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      tx(products[id]!.name, 15, 400, const Color(0xFFD9D6E2)),
-                      tx(naira(products[id]!.price), 17, 700, C.white),
+                      tx(products[id]!.name, 15, 400, C.soft),
+                      tx(naira(products[id]!.price), 17, 700, C.ink),
                     ]),
                   ),
                 ),
@@ -160,8 +160,8 @@ class _Banners extends StatelessWidget {
                   ..color = Color(color)
                   ..style = PaintingStyle.stroke
                   ..strokeWidth = 22;
-                c.drawPath(svgPath('M112 222V92a58 58 0 0 1 116 0V222'), p(0xFF473B82));
-                c.drawPath(svgPath('M6 222V92a58 58 0 0 1 116 0V222'), p(0xFF6D60AE));
+                c.drawPath(svgPath('M112 222V92a58 58 0 0 1 116 0V222'), p(0xFF5B4DA0));
+                c.drawPath(svgPath('M6 222V92a58 58 0 0 1 116 0V222'), p(0xFF8375C8));
               }),
             ),
             const Positioned(
@@ -176,7 +176,7 @@ class _Banners extends StatelessWidget {
           title: 'Sound for your room',
           text: '₦12,000 for three\nat Tobi Gadgets',
           button: 'See speakers',
-          color: C.ink,
+          color: C.dusk,
           onTap: () => nav.go('product', ['spk']),
           art: const [
             Positioned(
@@ -215,18 +215,18 @@ class _Banners extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 170),
-                    child: tx(title, 25, 700, C.white, -.7, 1.06),
+                    child: tx(title, 25, 700, C.on, -.7, 1.06),
                   ),
                   const SizedBox(height: 8),
-                  tx(text, 14.5, 400, const Color(0xFFE7E3F6), 0, 1.35),
+                  tx(text, 14.5, 400, C.on, 0, 1.35),
                   const Spacer(),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                     decoration: BoxDecoration(
-                      color: C.white,
+                      color: C.plate,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: tx(button, 15, 650),
+                    child: tx(button, 15, 650, C.plateInk),
                   ),
                 ]),
               ),

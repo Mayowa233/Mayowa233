@@ -5,16 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sell on Malete Marketplace</title>
 <meta name="description" content="Open a shop on Malete Marketplace. Add your items, sell and talk to buyers around Malete from your phone.">
-<meta name="theme-color" content="#22202b">
+<meta name="theme-color" content="#2b2740">
+<meta name="color-scheme" content="dark">
 <link rel="canonical" href="https://maletemarketplace.tech/">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/src/base.css">
 <link rel="stylesheet" href="/src/home.css">
+<link rel="stylesheet" href="/src/old.css">
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="/"><img src="/logo.svg" alt="" width="40" height="40">Malete Marketplace</a>
+  <a class="brand" href="/"><img src="/mark.svg" alt="" width="40" height="40">Malete Marketplace</a>
   <nav aria-label="Main">
     <a class="hide" href="#checks">How it works</a>
     <a class="hide" href="#badge">Verified shops</a>
@@ -24,15 +26,17 @@
 
 <main>
   <section class="hero">
-    <form class="pitch" action="/signup">
+    <div class="pitch">
       <h1>Open your shop in Malete</h1>
       <p class="lead">Put your items in the Malete Marketplace app. Buyers around you pay, and we send a driver to collect.</p>
+    </div>
+    <form class="begin" action="/signup">
       <label for="shop-name">What is your shop called?</label>
       <input class="input" id="shop-name" name="shop" maxlength="24" autocomplete="organization" placeholder="Your shop name">
       <fieldset>
         <legend>What do you sell?</legend>
         <div class="kinds" id="kinds">
-          <label class="pill"><input type="radio" name="kind" value="Shoes" checked>Shoes</label>
+          <label class="pill on"><input type="radio" name="kind" value="Shoes" checked>Shoes</label>
           <label class="pill"><input type="radio" name="kind" value="Clothes">Clothes</label>
           <label class="pill"><input type="radio" name="kind" value="Bags">Bags</label>
           <label class="pill"><input type="radio" name="kind" value="Gadgets">Gadgets</label>
@@ -100,7 +104,7 @@
       <div>
         <h2>Get verified, and buyers know you’re real</h2>
         <p>You can sell without the badge. When you want it, ask for it from your shop page, and we’ll come and see you.</p>
-        <div class="name"><span>Your shop</span><svg viewBox="0 0 24 24" aria-label="Verified"><path id="badge-shape" fill="#8073bc"/><path d="M8 12.200l2.700 2.700L16 9.500" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="name"><span>Your shop</span><svg viewBox="0 0 24 24" aria-label="Verified"><path id="badge-shape" fill="#6f60b5"/><path d="M8 12.200l2.700 2.700L16 9.500" fill="none" stroke="#faf8ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       </div>
       <ol class="steps">
         <li><b>Send your details</b>Photos of your shop, an ID, and your business papers if you have them.</li>
@@ -136,7 +140,7 @@
 </main>
 
 <footer class="wide foot">
-  <span class="brand"><img src="/logo.svg" alt="" width="32" height="32">Malete Marketplace</span>
+  <span class="brand"><img src="/mark.svg" alt="" width="32" height="32">Malete Marketplace</span>
   <nav aria-label="Footer"><a href="/signup">Open a shop</a><a href="/login">Log in</a><a href="/drive">Deliver for us</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></nav>
 </footer>
 <script type="module" src="/src/home.ts"></script>

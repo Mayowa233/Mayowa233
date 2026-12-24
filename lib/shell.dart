@@ -148,18 +148,18 @@ class _Frame extends StatelessWidget {
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: const SystemUiOverlayStyle(
           statusBarColor: Color(0x00000000),
-          statusBarIconBrightness: Brightness.dark,
-          statusBarBrightness: Brightness.light,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
           systemNavigationBarColor: Color(0x00000000),
-          systemNavigationBarIconBrightness: Brightness.dark,
+          systemNavigationBarIconBrightness: Brightness.light,
           systemNavigationBarContrastEnforced: false,
         ),
         child: ColoredBox(
-          color: C.field,
+          color: C.road,
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: Material(color: C.white, child: child),
+              child: Material(color: C.page, child: child),
             ),
           ),
         ),
@@ -270,7 +270,7 @@ class _Tabs extends StatelessWidget {
     final nav = context.nav, count = context.store.cartCount;
     return Container(
       decoration: const BoxDecoration(
-        color: C.white,
+        color: C.panel,
         border: Border(top: BorderSide(color: C.line)),
       ),
       padding: EdgeInsets.fromLTRB(4, 0, 4, math.max(4, MediaQuery.paddingOf(context).bottom)),
@@ -285,7 +285,7 @@ class _Tabs extends StatelessWidget {
   }
 
   Widget _tab(Nav nav, String name, String label, String icon, int count) {
-    final on = nav.activeTab == name, color = on ? C.violet : C.mute;
+    final on = nav.activeTab == name, color = on ? C.link : C.mute;
     return Tap(
       tab: true,
       selected: on,
@@ -320,7 +320,7 @@ class _Toast extends StatelessWidget {
       builder: (_, m, _) {
         if (m == null) return const SizedBox();
         final action = m.action;
-        final text = tx(m.text, 15.5, 400, C.white);
+        final text = tx(m.text, 15.5, 400, C.ink);
         final shown = Play(
           key: ObjectKey(m),
           ms: 240,
@@ -337,7 +337,7 @@ class _Toast extends StatelessWidget {
                       ? const EdgeInsets.symmetric(horizontal: 16, vertical: 14)
                       : const EdgeInsets.fromLTRB(16, 6, 8, 6),
                   decoration: BoxDecoration(
-                    color: C.ink,
+                    color: C.raised,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: action == null
@@ -345,7 +345,7 @@ class _Toast extends StatelessWidget {
                       : Row(children: [
                           Expanded(child: text),
                           const SizedBox(width: 14),
-                          Lk(action, color: const Color(0xFFC9C1EC), pad: 12, onTap: () {
+                          Lk(action, color: C.link, pad: 12, onTap: () {
                             nav.hideToast();
                             m.onAction?.call();
                           }),
@@ -384,18 +384,18 @@ class _SampleText extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                         decoration: BoxDecoration(
-                          color: C.white,
+                          color: C.raised,
                           borderRadius: BorderRadius.circular(20),
                           boxShadow: const [
                             BoxShadow(
-                              color: Color(0x421E143C),
+                              color: Color(0x8A08070C),
                               blurRadius: 34,
                               offset: Offset(0, 10),
                             ),
                           ],
                         ),
                         child: Row(spacing: 12, children: [
-                          const Ic('msg', size: 24, color: C.violet),
+                          const Ic('msg', size: 24, color: C.link),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,

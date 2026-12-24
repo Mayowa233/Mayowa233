@@ -65,7 +65,7 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-        color: C.white,
+        color: C.page,
         child: SafeArea(
           child: LayoutBuilder(builder: (context, box) {
             final scaler = MediaQuery.textScalerOf(context).scale(16) / 16;
@@ -106,7 +106,7 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
                           .65,
                           16,
                           tx('Find what you need from shops and sellers around Malete.', 17.5, 400,
-                              const Color(0xFF55525F)),
+                              C.soft),
                         ),
                       ]),
                     ),
@@ -130,7 +130,7 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
                         alignment: WrapAlignment.center,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          tx('Already have an account? ', 16, 400, const Color(0xFF55525F)),
+                          tx('Already have an account? ', 16, 400, C.mute),
                           Lk('Log in', size: 16, onTap: widget.onLogIn),
                         ],
                       ),
@@ -307,7 +307,7 @@ class _Shade extends CustomPainter {
   void paint(Canvas canvas, Size size) => canvas.drawOval(
         Offset.zero & size,
         Paint()
-          ..color = const Color(0xFF181428).withValues(alpha: .42 * strength)
+          ..color = const Color(0xFF08070C).withValues(alpha: .42 * strength)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
       );
   @override
@@ -347,7 +347,7 @@ class _ArchPainter extends CustomPainter {
       ..arcToPoint(Offset(at + 2 * r, cy), radius: Radius.circular(r))
       ..lineTo(at + 2 * r, bottom);
     final ri = w / 2 - th + .5;
-    Path room(double at) => Path()
+    Path inside(double at) => Path()
       ..moveTo(at + th / 2 - .5, cy)
       ..arcToPoint(Offset(at + th / 2 - .5 + 2 * ri, cy), radius: Radius.circular(ri))
       ..lineTo(at + th / 2 - .5 + 2 * ri, bottom)
@@ -360,8 +360,10 @@ class _ArchPainter extends CustomPainter {
       ..lineTo(x + w + gap, bottom + 30)
       ..close();
 
-    final fill = Paint()
-      ..color = const Color(0xFFF0EFF4).withValues(alpha: WelcomeScene.part(t, 1.8, 2.28));
+    // The lamps come on once the doors are up.
+    Paint light(Path p) => Paint()
+      ..shader = room.createShader(p.getBounds())
+      ..color = C.on.withValues(alpha: WelcomeScene.part(t, 1.8, 2.28));
     void line(Path p, double amount, Color color) {
       if (amount <= 0) return;
       final paint = Paint()
@@ -373,18 +375,18 @@ class _ArchPainter extends CustomPainter {
       }
     }
 
-    canvas.drawPath(room(x1), fill);
+    canvas.drawPath(inside(x1), light(inside(x1)));
     canvas.save();
     canvas.clipPath(Path.combine(
       PathOperation.difference,
       Path()..addRect(const Rect.fromLTWH(-50, -50, 900, 1000)),
       front,
     ));
-    canvas.drawPath(room(x2), fill);
+    canvas.drawPath(inside(x2), light(inside(x2)));
     final second = t < .66
         ? 0.0
         : WelcomeScene._mix(.36, 1, _draw.transform(WelcomeScene.part(t, .66, 1.36)));
-    line(frame(x2), second, C.ink);
+    line(frame(x2), second, C.window);
     canvas.restore();
     line(frame(x1), _draw.transform(WelcomeScene.part(t, .15, .95)), C.violet);
   }

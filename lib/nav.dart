@@ -182,8 +182,8 @@ class Nav extends ChangeNotifier {
       context: c,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: C.white,
-      barrierColor: const Color(0x80171228),
+      backgroundColor: C.panel,
+      barrierColor: const Color(0x9E08070C),
       clipBehavior: Clip.antiAlias,
       constraints: BoxConstraints(maxWidth: 560, maxHeight: MediaQuery.sizeOf(c).height * .93),
       shape: const RoundedRectangleBorder(

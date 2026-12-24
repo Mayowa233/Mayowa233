@@ -65,7 +65,7 @@ class _SavedPageState extends PageState<SavedPage> {
                 alignment: PlaceholderAlignment.middle,
                 child: Semantics(
                   label: 'the heart',
-                  child: const Ic('heart', size: 19, color: C.violet),
+                  child: const Ic('heart', size: 19, color: C.link),
                 ),
               ),
               const TextSpan(
@@ -148,7 +148,7 @@ class _SavedPageState extends PageState<SavedPage> {
             height: 44,
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(color: C.lilac, borderRadius: BorderRadius.circular(11)),
-            child: Center(widthFactor: 1, child: tx('Following', 15, 650, C.violet)),
+            child: Center(widthFactor: 1, child: tx('Following', 15, 650, C.link)),
           ),
         ),
         details: [
@@ -232,7 +232,7 @@ class _ChatRow extends StatelessWidget {
                   store.listTime(last.at),
                   14,
                   unread ? 650 : 400,
-                  unread ? C.violet : C.mute,
+                  unread ? C.link : C.mute,
                   0,
                   1.35,
                 ),
@@ -250,7 +250,7 @@ class _ChatRow extends StatelessWidget {
                 if (unread)
                   Semantics(label: '${c.unread} new', child: CountDot(c.unread, size: 20))
                 else if (last.status == Sent.failed)
-                  const CountDot('!', size: 20, color: C.red),
+                  const CountDot('!', size: 20, color: C.danger),
               ]),
               _line(store.chatSubject(c), 14, 400, C.mute),
             ]),
@@ -458,7 +458,7 @@ class _ChatPageState extends PageState<ChatPage> {
                   decoration:
                       BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(14)),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 9, children: [
-                    const Ic('shield', size: 20, color: C.violet),
+                    const Ic('shield', size: 20, color: C.link),
                     Expanded(
                       child: small(
                         'Pay only on the checkout page, so we can help if anything goes wrong.',
@@ -609,17 +609,17 @@ class _ChatPageState extends PageState<ChatPage> {
               onEditingComplete: () {},
               onSubmitted: (_) => _send(c),
               style: ts(17, lh: 1.35),
-              cursorColor: C.violet,
+              cursorColor: C.link,
               decoration: InputDecoration(
                 hintText: 'Message',
-                hintStyle: ts(17, c: const Color(0xFF6F6C78), lh: 1.35),
+                hintStyle: ts(17, c: C.mute, lh: 1.35),
                 filled: true,
-                fillColor: _focus.hasFocus ? C.white : C.field,
+                fillColor: _focus.hasFocus ? C.card : C.field,
                 hoverColor: const Color(0x00000000),
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
                 enabledBorder: border(const Color(0x00000000)),
-                focusedBorder: border(C.violet),
+                focusedBorder: border(C.link),
               ),
             ),
           ),
@@ -633,13 +633,13 @@ class _ChatPageState extends PageState<ChatPage> {
             height: 48,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: can ? C.violet : const Color(0xFFE3E0EC),
+              color: can ? C.violet : C.off,
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(24),
                 bottom: Radius.circular(13),
               ),
             ),
-            child: Ic('send', size: 22, width: 2, color: can ? C.white : const Color(0xFF7A7786)),
+            child: Ic('send', size: 22, width: 2, color: can ? C.on : C.offInk),
           ),
         ),
       ]),
@@ -670,8 +670,8 @@ class _BubbleState extends State<_Bubble> {
   @override
   Widget build(BuildContext context) {
     final m = widget.message, mine = widget.mine, failed = m?.status == Sent.failed;
-    final color = failed ? const Color(0xFFE9E5F6) : mine ? C.violet : const Color(0xFFF1EFF7);
-    final fg = mine && !failed ? C.white : failed ? C.violet : C.ink;
+    final color = failed ? C.lilac : mine ? C.violet : C.field;
+    final fg = mine && !failed ? C.on : failed ? C.link : C.ink;
     const big = Radius.circular(19), tail = Radius.circular(5);
     final photo = m?.photo;
     final Widget body = photo != null
@@ -706,10 +706,10 @@ class _BubbleState extends State<_Bubble> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFDEDAEA),
+                        color: const Color(0xFF4A4560),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: tx('account number hidden', 15, 400, C.mute),
+                      child: tx('account number hidden', 15, 400, C.soft),
                     ),
                   ),
               ]),
@@ -763,7 +763,7 @@ class _Typing extends StatelessWidget {
             margin: const EdgeInsets.only(top: 3),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
             decoration: const BoxDecoration(
-              color: Color(0xFFF1EFF7),
+              color: C.field,
               borderRadius: BorderRadius.only(
                 topLeft: Radius.circular(19),
                 topRight: Radius.circular(19),
@@ -780,7 +780,7 @@ class _Typing extends StatelessWidget {
                     child: const SizedBox.square(
                       dimension: 8,
                       child: DecoratedBox(
-                        decoration: BoxDecoration(color: Color(0xFF9C95B5), shape: BoxShape.circle),
+                        decoration: BoxDecoration(color: C.mute, shape: BoxShape.circle),
                       ),
                     ),
                   ),
@@ -875,7 +875,7 @@ class _AskPush extends StatelessWidget {
           const SizedBox(width: 14),
           const Padding(
             padding: EdgeInsets.only(top: 4, right: 6),
-            child: Ic('bell', size: 30, color: C.violet),
+            child: Ic('bell', size: 30, color: C.link),
           ),
         ]),
         const SizedBox(height: 14),
@@ -897,7 +897,7 @@ class _NoteRow extends StatelessWidget {
   Widget build(BuildContext context) => Tap(
         onTap: () => context.nav.openNote(n),
         child: ColoredBox(
-          color: n.unread ? const Color(0xFFF8F6FC) : C.white,
+          color: n.unread ? C.panel : C.page,
           child: Stack(children: [
             if (!first)
               Positioned(
@@ -922,9 +922,9 @@ class _NoteRow extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: C.violet,
                         shape: BoxShape.circle,
-                        border: Border.all(color: C.white, width: 2),
+                        border: Border.all(color: C.page, width: 2),
                       ),
-                      child: Ic(n.icon, size: 15, width: 2.2, color: C.white),
+                      child: Ic(n.icon, size: 15, width: 2.2, color: C.on),
                     ),
                   ),
                 ]),
@@ -941,7 +941,7 @@ class _NoteRow extends StatelessWidget {
                     child: const SizedBox.square(
                       dimension: 10,
                       child: DecoratedBox(
-                        decoration: BoxDecoration(color: C.violet, shape: BoxShape.circle),
+                        decoration: BoxDecoration(color: C.link, shape: BoxShape.circle),
                       ),
                     ),
                   ),
