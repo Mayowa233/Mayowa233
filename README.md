@@ -100,7 +100,7 @@ team check the rest. The key is kept beside the uploads on the server, not in th
 
 ### Running it on a computer
 
-You need Node, PHP 8.2 or newer with Composer, and MySQL or MariaDB with a user `malete` (password `malete`) that has
+You need Node, PHP 8.3 or newer with Composer, and MySQL or MariaDB with a user `malete` (password `malete`) that has
 all rights on databases starting with `malete`. Set `MALETE_DB_PORT` if it isn't on port 3307.
 
 ```sh
