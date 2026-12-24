@@ -117,7 +117,7 @@ mixin Fields<T extends StatefulWidget> on PageState<T> {
     }
     final at = fieldOrder.indexOf(k), last = at == fieldOrder.length - 1;
     OutlineInputBorder border(Color color, double w) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(20),
           borderSide: BorderSide(color: color, width: w),
         );
     return Padding(
@@ -135,57 +135,66 @@ mixin Fields<T extends StatefulWidget> on PageState<T> {
           label: [label, ?tag].join(', '),
           hint: error ?? hint,
           child: Stack(alignment: Alignment.centerRight, children: [
-            TextField(
-              key: ValueKey('field-$k'),
-              controller: c,
-              focusNode: focusOf(k),
-              obscureText: hidden,
-              autocorrect: false,
-              enableSuggestions: !secret,
-              maxLength: max,
-              keyboardType: switch (kind) {
-                FieldKind.phone => TextInputType.phone,
-                FieldKind.email => TextInputType.emailAddress,
-                FieldKind.address => TextInputType.streetAddress,
-                FieldKind.name => TextInputType.name,
-                _ => hidden || !secret ? TextInputType.text : TextInputType.visiblePassword,
-              },
-              textCapitalization: switch (kind) {
-                FieldKind.name => TextCapitalization.words,
-                FieldKind.address || FieldKind.text => TextCapitalization.sentences,
-                FieldKind.number => TextCapitalization.characters,
-                _ => TextCapitalization.none,
-              },
-              autofillHints: switch (kind) {
-                FieldKind.name => const [AutofillHints.name],
-                FieldKind.phone => const [AutofillHints.telephoneNumber],
-                FieldKind.email => const [AutofillHints.email],
-                FieldKind.address => const [AutofillHints.fullStreetAddress],
-                FieldKind.password => const [AutofillHints.password],
-                FieldKind.newPassword => const [AutofillHints.newPassword],
-                _ => null,
-              },
-              inputFormatters: [if (kind == FieldKind.phone) PhoneFormat()],
-              textInputAction: last ? TextInputAction.done : TextInputAction.next,
-              onSubmitted: (_) =>
-                  last ? submit() : focusOf(fieldOrder[at + 1]).requestFocus(),
-              onChanged: (v) => setState(() {
-                errors.remove(k);
-                onChanged?.call(v);
-              }),
-              style: ts(17, lh: 1.25),
-              cursorColor: C.link,
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: C.card,
-                hoverColor: C.card,
-                hintText: placeholder,
-                hintStyle: ts(17, c: C.mute, lh: 1.25),
-                counterText: '',
-                isDense: true,
-                contentPadding: EdgeInsets.fromLTRB(15, 15, secret ? 76 : 15, 15),
-                enabledBorder: border(error != null ? C.red : C.outline, 1.5),
-                focusedBorder: border(error != null ? C.red : C.link, 2),
+            // Glass at the bottom covers a part of the page. A box being typed in stays clear of it.
+            Builder(
+              builder: (context) => TextField(
+                key: ValueKey('field-$k'),
+                controller: c,
+                focusNode: focusOf(k),
+                scrollPadding: EdgeInsets.fromLTRB(
+                  20,
+                  20,
+                  20,
+                  20 + MediaQuery.paddingOf(context).bottom,
+                ),
+                obscureText: hidden,
+                autocorrect: false,
+                enableSuggestions: !secret,
+                maxLength: max,
+                keyboardType: switch (kind) {
+                  FieldKind.phone => TextInputType.phone,
+                  FieldKind.email => TextInputType.emailAddress,
+                  FieldKind.address => TextInputType.streetAddress,
+                  FieldKind.name => TextInputType.name,
+                  _ => hidden || !secret ? TextInputType.text : TextInputType.visiblePassword,
+                },
+                textCapitalization: switch (kind) {
+                  FieldKind.name => TextCapitalization.words,
+                  FieldKind.address || FieldKind.text => TextCapitalization.sentences,
+                  FieldKind.number => TextCapitalization.characters,
+                  _ => TextCapitalization.none,
+                },
+                autofillHints: switch (kind) {
+                  FieldKind.name => const [AutofillHints.name],
+                  FieldKind.phone => const [AutofillHints.telephoneNumber],
+                  FieldKind.email => const [AutofillHints.email],
+                  FieldKind.address => const [AutofillHints.fullStreetAddress],
+                  FieldKind.password => const [AutofillHints.password],
+                  FieldKind.newPassword => const [AutofillHints.newPassword],
+                  _ => null,
+                },
+                inputFormatters: [if (kind == FieldKind.phone) PhoneFormat()],
+                textInputAction: last ? TextInputAction.done : TextInputAction.next,
+                onSubmitted: (_) =>
+                    last ? submit() : focusOf(fieldOrder[at + 1]).requestFocus(),
+                onChanged: (v) => setState(() {
+                  errors.remove(k);
+                  onChanged?.call(v);
+                }),
+                style: ts(17, lh: 1.25),
+                cursorColor: C.link,
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: C.card,
+                  hoverColor: C.card,
+                  hintText: placeholder,
+                  hintStyle: ts(17, c: C.mute, lh: 1.25),
+                  counterText: '',
+                  isDense: true,
+                  contentPadding: EdgeInsets.fromLTRB(15, 15, secret ? 76 : 15, 15),
+                  enabledBorder: border(error != null ? C.red : C.outline, 1.5),
+                  focusedBorder: border(error != null ? C.red : C.link, 2),
+                ),
               ),
             ),
             if (secret)

@@ -27,7 +27,7 @@ class DoorPage extends StatelessWidget {
         body: Scroll([
           Stack(children: [
             street,
-            if (back) const Positioned(left: 12, top: 6, child: BackBtn(bg: C.lift)),
+            if (back) const Positioned(left: 14, top: 8, child: BackBtn(over: true)),
           ]),
           ...children,
         ]),
@@ -237,7 +237,7 @@ class _LogInPageState extends PageState<LogInPage> with Fields, _Typed {
   Widget build(BuildContext context) {
     final lock = store.lockSeconds;
     return DoorPage(
-      street: const Street(color: C.sand, items: ['pack', 'slip'], side: ['sun', 'orange']),
+      street: const Street(items: ['pack', 'slip'], side: ['sun', 'orange']),
       children: [
         const Intro('Log in'),
         if (lock > 0)
@@ -306,7 +306,7 @@ class _ResetPageState extends PageState<ResetPage> with Fields, _Typed {
 
   @override
   Widget build(BuildContext context) => DoorPage(
-        street: const Street(color: C.sky, items: ['pack', 'mini'], side: ['head', 'mug']),
+        street: const Street(items: ['pack', 'mini'], side: ['head', 'mug']),
         children: [
           Intro(
             'Reset your password',
@@ -351,7 +351,7 @@ class _NewPasswordPageState extends PageState<NewPasswordPage> with Fields {
 
   @override
   Widget build(BuildContext context) => DoorPage(
-        street: const Street(color: C.sage, items: ['pack', 'runner'], side: ['sun', 'greens']),
+        street: const Street(items: ['pack', 'runner'], side: ['sun', 'greens']),
         children: [
           const Intro('Choose a new password'),
           Padding(
@@ -663,8 +663,6 @@ class _CodePageState extends PageState<CodePage> {
           )
         else
           Box(
-            line: false,
-            color: C.panel,
             margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
             pad: const EdgeInsets.all(18),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -834,7 +832,7 @@ class _FindOrderPageState extends PageState<FindOrderPage> with Fields, _Typed {
 
   @override
   Widget build(BuildContext context) => DoorPage(
-        street: const Street(color: C.sky, items: ['pack', 'slip'], side: ['head', 'mug']),
+        street: const Street(items: ['pack', 'slip'], side: ['head', 'mug']),
         children: [
           Intro(
             'Find an order',

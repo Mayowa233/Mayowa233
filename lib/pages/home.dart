@@ -2,259 +2,229 @@ import 'package:flutter/widgets.dart';
 
 import '../data/catalog.dart';
 import '../logic/chats.dart';
+import '../logic/search.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
 import '../widgets/cards.dart';
 import '../widgets/common.dart';
 import '../widgets/doors.dart';
-import '../widgets/icons.dart';
 import '../widgets/pic.dart';
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends PageState<HomePage> {
+  static const _few = 8;
+  final _scroll = ScrollController();
+  String _show = 'All';
 
   @override
-  Widget build(BuildContext context) {
-    final nav = context.nav, store = context.store;
-    final wide = MediaQuery.sizeOf(context).width, narrow = wide <= 350;
-    void list(String name) => nav.go('list', [name]);
-    return Pg(
-      top: Padding(
-        padding: EdgeInsets.fromLTRB(narrow ? 16 : 20, 8, 12, 8),
-        child: Row(children: [
-          if (!narrow) ...[const Logo(), const SizedBox(width: 8)],
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: heading('Malete Marketplace', 21, ls: -.5),
-              ),
-            ),
-          ),
-          Ib('msg', 'Messages, ${store.unreadMessages} new',
-              badge: store.unreadMessages, onTap: () => nav.go('messages')),
-          Ib('bell', 'Notifications, ${store.unreadNotes} new',
-              size: 26, badge: store.unreadNotes, onTap: () => nav.go('notes')),
-        ]),
-      ),
-      body: Scroll([
-        SearchLink('Search shoes, gadgets, drinks', onTap: () => nav.go('search')),
-        _Banners(width: wide),
-        const CategoryDoors(),
-        Hd('New today', onTap: () => list('New today')),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: IntrinsicHeight(
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: const [
-              Expanded(
-                flex: 56,
-                child: ProductCard('cush', height: 334, colours: false, rating: false),
-              ),
-              SizedBox(width: 14),
-              Expanded(
-                flex: 40,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ProductCard('buds', height: 122, scale: .9, colours: false, rating: false),
-                    SizedBox(height: 14),
-                    ProductCard('mini', height: 122, scale: .84, colours: false, rating: false),
-                  ],
-                ),
-              ),
-            ]),
-          ),
-        ),
-        const SizedBox(height: 26),
-        ColoredBox(
-          color: C.dusk,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 26, 20, 8),
-              child: Row(children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: tx('Under ₦5,000', 22, 700, C.ink, -.6, 1.15),
-                  ),
-                ),
-                Lk('See all', color: C.link, onTap: () => list('Under ₦5,000')),
-              ]),
-            ),
-            HRow(gap: 26, pad: const EdgeInsets.fromLTRB(24, 4, 24, 24), [
-              for (final (id, h) in const [
-                ('carrot', 126.0),
-                ('mug', 78.0),
-                ('orange', 126.0),
-                ('hat', 56.0),
-                ('case', 122.0),
-              ])
-                Tap(
-                  onTap: () => nav.go('product', [id]),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 88),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      SizedBox(
-                        height: 132,
-                        child: Align(
-                          alignment: Alignment.bottomLeft,
-                          widthFactor: 1,
-                          child: Pic(products[id]!.images.first, maxH: h),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      tx(products[id]!.name, 15, 400, C.soft),
-                      tx(naira(products[id]!.price), 17, 700, C.ink),
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _open(String name) {
+    setState(() => _show = name);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  void _list(String name) => nav.go('list', [name]);
+
+  @override
+  Widget build(BuildContext context) => Pg(
+        top: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 14, 10),
+          child: Row(children: [
+            Expanded(
+              child: Semantics(
+                label: 'Malete Marketplace',
+                excludeSemantics: true,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(children: [
+                      const Logo(size: 32),
+                      const SizedBox(width: 10),
+                      heading('Malete', 36, ls: -1.3, lh: 1.1),
                     ]),
                   ),
                 ),
-            ]),
+              ),
+            ),
+            Ib('msg', 'Messages, ${store.unreadMessages} new',
+                badge: store.unreadMessages, onTap: () => nav.go('messages')),
+            const SizedBox(width: 9),
+            Ib('bell', 'Notifications, ${store.unreadNotes} new',
+                size: 23, badge: store.unreadNotes, onTap: () => nav.go('notes')),
           ]),
         ),
-        Hd('Shops in Malete', onTap: () => nav.go('shops')),
-        HRow([for (final s in const ['campus', 'tobi', 'fola']) ShopCard(s, width: 300)]),
+        body: CustomScrollView(controller: _scroll, primary: false, slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: SearchLink('Search shoes, gadgets, drinks', onTap: () => nav.go('search')),
+            ),
+          ),
+          PinnedHeaderSliver(
+            child: Afloat([
+              for (final c in ['All', for (final c in categories) c.name])
+                Pill(c, over: true, on: c == _show, onTap: () => _open(c)),
+            ]),
+          ),
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _show == 'All' ? _all() : _only(_show),
+            ),
+          ),
+          const UnderGlass(),
+        ]),
+      );
+
+  List<Widget> _all() => [
+        _Feature(onTap: () => _list('Shoes')),
+        Hd('New today', onTap: () => _list('New today')),
+        Grid2([
+          for (final i in const ['cush', 'buds', 'mini', 'teal']) ProductCard(i, rating: false),
+        ]),
+        Hd('Shops in Malete', top: 6, onTap: () => nav.go('shops')),
+        HRow([for (final s in const ['campus', 'tobi', 'fola']) ShopCard(s, width: 312)]),
+        _Shelf(onTap: () => _list('Under ₦5,000')),
         const Hd('More to explore'),
         Grid2([
-          for (final i in const ['teal', 'head', 'sun', 'pack']) ProductCard(i, rating: false),
+          for (final i in const ['head', 'sun', 'pack', 'navy']) ProductCard(i, rating: false),
         ]),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-          child: small('Shops, prices and reviews are samples.', size: 13.5, align: TextAlign.center),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: small('Shops, prices and reviews are samples.', align: TextAlign.center),
         ),
+      ];
+
+  /// The best few of one category, without leaving the page.
+  List<Widget> _only(String name) {
+    final items = itemsIn(name);
+    return [
+      Hd(name, top: 8, onTap: () => _list(name)),
+      Grid2([
+        for (final p in items.take(_few)) ProductCard(p.id, key: ValueKey(p.id), rating: false),
       ]),
-    );
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        child: Btn(
+          items.length > _few ? 'See all ${items.length}' : 'Filter by price and size',
+          style: BtnStyle.soft,
+          onTap: () => _list(name),
+        ),
+      ),
+    ];
   }
 }
 
-/// The two large banners. They snap into place when swiped.
-class _Banners extends StatelessWidget {
-  const _Banners({required this.width});
-  final double width;
+/// The one big thing at the top: shoes in a lit doorway.
+class _Feature extends StatelessWidget {
+  const _Feature({required this.onTap});
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final nav = context.nav;
-    // Wide enough to read, narrow enough to show that there is another one.
-    final w = (width - 56).clamp(250.0, 334.0);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: _Snap(w + 12),
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-      child: Row(spacing: 12, children: [
-        _banner(
-          w,
-          title: 'Bright shoes, just in',
-          text: 'From ₦9,500\nat Fola Wears',
-          button: 'See shoes',
-          color: C.violet,
-          onTap: () => nav.go('list', ['Shoes']),
-          art: [
-            Positioned(
-              right: -46,
-              top: 0,
-              child: Drawing(const Size(230, 214), (c) {
-                Paint p(int color) => Paint()
-                  ..color = Color(color)
-                  ..style = PaintingStyle.stroke
-                  ..strokeWidth = 22;
-                c.drawPath(svgPath('M112 222V92a58 58 0 0 1 116 0V222'), p(0xFF5B4DA0));
-                c.drawPath(svgPath('M6 222V92a58 58 0 0 1 116 0V222'), p(0xFF8375C8));
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Tap(
+          onTap: onTap,
+          label: 'Bright shoes, just in. From ₦9,500 at Fola Wears',
+          child: Container(
+            height: (MediaQuery.sizeOf(context).height * .43).clamp(300, 356),
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(color: C.violet, borderRadius: BorderRadius.circular(36)),
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.15,
+              child: LayoutBuilder(builder: (_, b) {
+                final w = b.maxWidth;
+                return Stack(alignment: Alignment.topCenter, children: [
+                  Positioned(
+                    bottom: 0,
+                    child: Arch(
+                      width: w * .74,
+                      height: b.maxHeight * .66,
+                      bottom: 0,
+                      lower: 0,
+                      light: const RadialGradient(
+                        center: Alignment(0, -.1),
+                        radius: .8,
+                        colors: [Color(0xFF7A6BD6), Color(0xFF493D8F)],
+                      ),
+                      child: const SizedBox(),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 26,
+                    child: Pic('slip-y3', maxW: w * .86, maxH: b.maxHeight * .54, shadow: .4, drop: 16),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 26, 24, 0),
+                    child: Column(children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: tx('Bright shoes, just in', 29, 700, C.on, -1, 1.1),
+                      ),
+                      const SizedBox(height: 6),
+                      tx('From ₦9,500 at Fola Wears', 16, 450, C.on, 0, 1.3, TextAlign.center),
+                    ]),
+                  ),
+                ]);
               }),
             ),
-            const Positioned(
-              right: 8,
-              bottom: 16,
-              child: Pic('slip-y3', maxW: 196, shadow: .35, drop: 12),
-            ),
-          ],
-        ),
-        _banner(
-          w,
-          title: 'Sound for your room',
-          text: '₦12,000 for three\nat Tobi Gadgets',
-          button: 'See speakers',
-          color: C.dusk,
-          onTap: () => nav.go('product', ['spk']),
-          art: const [
-            Positioned(
-              right: 18,
-              bottom: 22,
-              child: Pic('mini-speakers', maxW: 158, shadow: .35, drop: 12),
-            ),
-          ],
-        ),
-      ]),
-    );
-  }
-
-  Widget _banner(
-    double w, {
-    required String title,
-    required String text,
-    required String button,
-    required Color color,
-    required VoidCallback onTap,
-    required List<Widget> art,
-  }) =>
-      Tap(
-        onTap: onTap,
-        child: Container(
-          width: w,
-          height: 214,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(22)),
-          child: Stack(children: [
-            ...art,
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.1,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 170),
-                    child: tx(title, 25, 700, C.on, -.7, 1.06),
-                  ),
-                  const SizedBox(height: 8),
-                  tx(text, 14.5, 400, C.on, 0, 1.35),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-                    decoration: BoxDecoration(
-                      color: C.plate,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: tx(button, 15, 650, C.plateInk),
-                  ),
-                ]),
-              ),
-            ),
-          ]),
+          ),
         ),
       );
 }
 
-/// Stops scrolling at the start of an item.
-class _Snap extends ScrollPhysics {
-  const _Snap(this.step, {super.parent});
-  final double step;
+/// Small things standing on a shelf.
+class _Shelf extends StatelessWidget {
+  const _Shelf({required this.onTap});
+  final VoidCallback onTap;
 
   @override
-  _Snap applyTo(ScrollPhysics? ancestor) => _Snap(step, parent: buildParent(ancestor));
-
-  @override
-  Simulation? createBallisticSimulation(ScrollMetrics position, double velocity) {
-    if (position.outOfRange) return super.createBallisticSimulation(position, velocity);
-    final tolerance = toleranceFor(position);
-    var page = position.pixels / step;
-    if (velocity.abs() > tolerance.velocity) page += velocity > 0 ? .5 : -.5;
-    final to = (page.round() * step).clamp(position.minScrollExtent, position.maxScrollExtent);
-    if ((to - position.pixels).abs() < tolerance.distance) return null;
-    return ScrollSpringSimulation(spring, position.pixels, to, velocity, tolerance: tolerance);
-  }
-
-  @override
-  bool get allowImplicitScrolling => false;
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.fromLTRB(20, 34, 20, 0),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(36)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Hd('Under ₦5,000', top: 16, onTap: onTap),
+          HRow(gap: 26, pad: const EdgeInsets.fromLTRB(22, 8, 22, 26), [
+            for (final (id, h) in const [
+              ('carrot', 126.0),
+              ('mug', 78.0),
+              ('orange', 126.0),
+              ('hat', 56.0),
+              ('case', 122.0),
+            ])
+              Tap(
+                onTap: () => context.nav.go('product', [id]),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 88),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    SizedBox(
+                      height: 132,
+                      child: Align(
+                        alignment: Alignment.bottomLeft,
+                        widthFactor: 1,
+                        child: Pic(products[id]!.images.first, maxH: h),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    tx(products[id]!.name, 15.5, 450, C.soft, 0, 1.3),
+                    const SizedBox(height: 1),
+                    tx(naira(products[id]!.price), 18, 700, null, -.4),
+                  ]),
+                ),
+              ),
+          ]),
+        ]),
+      );
 }

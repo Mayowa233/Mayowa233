@@ -1,68 +1,74 @@
 import 'package:flutter/widgets.dart';
 
-/// The street after dark. Nothing is pure black or pure white, so it's easy to look at for long.
-/// website/src/base.css has the same colours, and test/theme_test.dart checks that words can be read.
+/// Quiet, almost grey surfaces, so the colour on a screen comes from what's for sale.
+/// Violet is kept for the main button and for showing where you are.
+/// Nothing is pure black or pure white. test/theme_test.dart checks that words can be read.
 abstract final class C {
   // What everything stands on.
-  static const page = Color(0xFF1C1A24);
-  static const panel = Color(0xFF25222F);
-  static const card = Color(0xFF2A2735);
-  static const field = Color(0xFF2F2C3B);
-  static const line = Color(0xFF383445);
-  static const raised = Color(0xFF3F3B50);
-  static const lift = Color(0xFF39344F);
-  static const outline = Color(0xFF7A7492);
+  static const page = Color(0xFF141318);
+  static const panel = Color(0xFF1D1C22);
+  static const card = Color(0xFF211F27);
+  static const field = Color(0xFF27252E);
+  static const line = Color(0xFF2C2A33);
+  static const raised = Color(0xFF35333D);
+  static const outline = Color(0xFF7C7889);
 
   // Words.
-  static const ink = Color(0xFFE9E6EF);
-  static const soft = Color(0xFFCDC9D8);
-  static const mute = Color(0xFFA9A4B8);
-  static const link = Color(0xFFBFB4F0);
-  static const green = Color(0xFF84CBA0);
+  static const ink = Color(0xFFECEAF1);
+  static const soft = Color(0xFFCDCAD5);
+  static const mute = Color(0xFFA7A4B2);
+  static const link = Color(0xFFBEB2FA);
+  static const green = Color(0xFF86CDA3);
   static const red = Color(0xFFF2A69C);
   static const amber = Color(0xFFE3BA78);
   static const star = Color(0xFFE0B45E);
 
   // Buttons, with [on] for the words on them.
-  static const violet = Color(0xFF6F60B5);
+  static const violet = Color(0xFF7162CF);
   static const danger = Color(0xFFB04A40);
   static const on = Color(0xFFFAF8FF);
-  static const off = Color(0xFF37333F);
-  static const offInk = Color(0xFFA39EB0);
+  static const off = Color(0xFF2C2A33);
+  static const offInk = Color(0xFF9E9BA9);
+
+  /// A little light on top of any surface. Buttons that aren't the main one use it.
+  static const wash = Color(0x17FFFFFF);
 
   // Quiet backgrounds for words.
-  static const lilac = Color(0xFF312C48);
-  static const sand = Color(0xFF362F27);
-  static const sage = Color(0xFF24352D);
-  static const sky = Color(0xFF233440);
-  static const blush = Color(0xFF3D2A2B);
+  static const lilac = Color(0xFF2A2838);
+  static const sand = Color(0xFF2E2A24);
+  static const sage = Color(0xFF212D27);
+  static const sky = Color(0xFF212B32);
+  static const blush = Color(0xFF362829);
 
   // The street and its doors.
-  static const dusk = Color(0xFF2B2740);
-  static const far = Color(0xFF38334F);
-  static const road = Color(0xFF131119);
-  static const dash = Color(0xFF67627C);
-  static const window = Color(0xFF5A5474);
-  static const door = Color(0xFF51458F);
+  static const dusk = Color(0xFF1F1D28);
+  static const far = Color(0xFF2B2937);
+  static const road = Color(0xFF0F0E12);
+  static const dash = Color(0xFF5C5869);
+  static const window = Color(0xFF4D495C);
+  static const door = Color(0xFF5749A3);
   static const knob = Color(0xFFF0CF8E);
   static const plate = Color(0xFFEADFC9);
   static const plateInk = Color(0xFF221F2B);
 }
 
-/// A lamp behind something for sale, so black shoes show up as well as white ones.
-RadialGradient lamp(Color c) => RadialGradient(
-  center: const Alignment(0, -.04),
-  radius: .65,
-  colors: [Color.lerp(c, const Color(0xFFFFF1DC), .24)!, c],
-  transform: const _Glow(-.04, .85),
+const tileEdge = Color(0xFF232129);
+
+/// Behind everything for sale: one quiet lamp, so black shoes show up as well as white ones.
+/// A shop's own doorway has [room] instead.
+const tile = RadialGradient(
+  center: Alignment(0, -.04),
+  radius: .7,
+  colors: [Color(0xFF45434E), tileEdge],
+  transform: _Glow(-.04, .85),
 );
 
 /// The light inside a doorway.
 const room = RadialGradient(
   center: Alignment(0, -.4),
   radius: .75,
-  colors: [Color(0xFFD8BB88), Color(0xFFA98B5F), Color(0xFF806A4A)],
-  stops: [0, .6, 1],
+  colors: [Color(0xFFEFD2A0), Color(0xFFBF9561), Color(0xFF7A5E43)],
+  stops: [0, .52, 1],
   transform: _Glow(-.4, .73),
 );
 

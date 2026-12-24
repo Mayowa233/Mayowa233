@@ -15,6 +15,7 @@ import '../widgets/cards.dart';
 import '../widgets/choices.dart';
 import '../widgets/common.dart';
 import '../widgets/doors.dart';
+import '../widgets/glass.dart';
 import '../widgets/icons.dart';
 import '../widgets/motion.dart';
 import '../widgets/pic.dart';
@@ -28,46 +29,51 @@ class CategoriesPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final nav = context.nav;
     return Pg(
-      top: const TabBarTitle('Categories', right: CartBtn()),
+      top: TabBarTitle(
+        'Categories',
+        right: Ib('se', 'Search all categories', onTap: () => nav.go('search')),
+      ),
       body: Scroll([
-        SearchLink('Search all categories', onTap: () => nav.go('search')),
-        Grid2(pad: const EdgeInsets.fromLTRB(20, 18, 20, 28), gap: 22, [
+        Grid2(pad: const EdgeInsets.fromLTRB(20, 8, 20, 30), gap: 26, [
           for (final c in categories)
             Tap(
               onTap: () => nav.go('list', [c.name]),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Arch(
-                  height: 150,
-                  top: 84,
-                  bottom: 16,
+                  height: 176,
+                  top: 90,
+                  bottom: 26,
                   lower: 0,
-                  color: c.tone.color,
                   align: Alignment.bottomCenter,
                   child: Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.only(bottom: 20),
                     child: LayoutBuilder(
                       builder: (_, b) => Align(
                         alignment: Alignment.bottomCenter,
                         child: Pic(
                           c.image,
                           maxW: b.maxWidth * c.width * .0106,
-                          maxH: 118,
-                          shadow: .15,
+                          maxH: 134,
+                          shadow: .2,
                         ),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 11),
-                tx(c.name, 18, 700, null, -.3),
-                tx(c.note, 14, 400, C.mute, 0, 1.3),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    tx(c.name, 19, 700, null, -.4),
+                    tx(c.note, 14.5, 400, C.mute, 0, 1.3),
+                  ]),
+                ),
               ]),
             ),
         ]),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
           child: Box(
-            pad: EdgeInsets.zero,
+            pad: const EdgeInsets.symmetric(horizontal: 4),
             child: RowLink(
               'Browse by shop',
               sub: 'See every seller in Malete',
@@ -127,7 +133,13 @@ class _ListPageState extends PageState<ListPage> {
     return Pg(
       top: q.isNotEmpty
           ? _SearchTop(q, widget.scope)
-          : Bar(widget.name, right: const [CartBtn()]),
+          : Bar(widget.name, right: [
+              Ib(
+                'se',
+                'Search in ${cat?.name ?? 'all shops'}',
+                onTap: () => nav.go('search', [cat?.name ?? '']),
+              ),
+            ]),
       body: CustomScrollView(controller: _scroll, primary: false, slivers: [
         SliverToBoxAdapter(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -152,59 +164,52 @@ class _ListPageState extends PageState<ListPage> {
                     style: ts(15.5),
                   ),
                 ),
-            ] else if (cat != null) ...[
-              SearchLink('Search in ${cat.name}', onTap: () => nav.go('search', [cat.name])),
-              if (cat.subs.isNotEmpty)
-                HRow(gap: 8, pad: const EdgeInsets.fromLTRB(20, 12, 20, 0), [
-                  for (final s in ['All', ...cat.subs])
-                    Pill(
-                      s,
-                      on: (_sub.isEmpty ? 'All' : _sub) == s,
-                      onTap: () => setState(() => _sub = s == 'All' ? '' : s),
-                    ),
-                ]),
-            ],
+            ] else if (cat != null && cat.subs.isNotEmpty)
+              HRow(gap: 8, pad: const EdgeInsets.fromLTRB(20, 8, 20, 0), [
+                for (final s in ['All', ...cat.subs])
+                  Pill(
+                    s,
+                    on: (_sub.isEmpty ? 'All' : _sub) == s,
+                    onTap: () => setState(() => _sub = s == 'All' ? '' : s),
+                  ),
+              ]),
           ]),
         ),
         PinnedHeaderSliver(
-          child: Container(
-            color: C.page,
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
-            child: Row(children: [
-              Expanded(
-                child: Wrap(spacing: 10, runSpacing: 8, children: [
-                  Pill(
-                    'Filter',
-                    grey: true,
-                    lead: const Ic('filt', size: 20),
-                    trail: _f.count > 0 ? CountDot(_f.count, size: 20) : null,
-                    onTap: () => nav.sheet((_) => FilterSheet(
-                          items: _all,
-                          start: _f,
-                          within: _within,
-                          onApply: (f) {
-                            setState(() => _f = f);
-                            if (_scroll.hasClients) _scroll.jumpTo(0);
-                          },
-                        )),
-                  ),
-                  Pill(
-                    _sort,
-                    grey: true,
-                    lead: const Ic('sort', size: 19),
-                    onTap: () => nav.sheet(
-                      (_) => SortSheet(now: _sort, onPick: (s) => setState(() => _sort = s)),
-                    ),
-                  ),
-                ]),
+          child: Afloat(scrolls: false, [
+            Pill(
+              'Filter',
+              over: true,
+              toggles: false,
+              lead: const Ic('filt', size: 20),
+              trail: _f.count > 0 ? CountDot(_f.count, size: 20) : null,
+              onTap: () => nav.sheet((_) => FilterSheet(
+                    items: _all,
+                    start: _f,
+                    within: _within,
+                    onApply: (f) {
+                      setState(() => _f = f);
+                      if (_scroll.hasClients) _scroll.jumpTo(0);
+                    },
+                  )),
+            ),
+            Pill(
+              _sort,
+              over: true,
+              toggles: false,
+              lead: const Ic('sort', size: 19),
+              onTap: () => nav.sheet(
+                (_) => SortSheet(now: _sort, onPick: (s) => setState(() => _sort = s)),
               ),
-              const SizedBox(width: 8),
-              Semantics(liveRegion: true, child: small(plural(items.length, 'item'))),
-            ]),
-          ),
+            ),
+          ]),
         ),
         SliverToBoxAdapter(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 20, 12),
+              child: Semantics(liveRegion: true, child: small(plural(items.length, 'item'))),
+            ),
             if (chosen.isNotEmpty)
               HRow(
                 gap: 8,
@@ -214,9 +219,9 @@ class _ListPageState extends PageState<ListPage> {
                   for (final (text, remove) in chosen)
                     Pill(
                       text,
-                      soft: true,
                       label: 'Remove $text',
-                      trail: const Ic('x', size: 16, width: 2.2, color: C.link),
+                      toggles: false,
+                      trail: const Ic('x', size: 16, width: 2.2),
                       onTap: () => setState(remove),
                     ),
                   Lk('Clear all', pad: 6, onTap: _clear),
@@ -233,6 +238,7 @@ class _ListPageState extends PageState<ListPage> {
               Grid2([for (final p in items) ProductCard(p.id, key: ValueKey(p.id))]),
           ]),
         ),
+        const UnderGlass(),
       ]),
     );
   }
@@ -245,18 +251,18 @@ class _SearchTop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(6, 6, 8, 8),
-        child: Row(spacing: 4, children: [
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+        child: Row(spacing: 9, children: [
           const BackBtn(),
           Expanded(
             child: SearchLink(
               query,
               dark: true,
               inset: false,
+              height: 46,
               onTap: () => context.nav.go('search', [scope, query]),
             ),
           ),
-          const CartBtn(),
         ]),
       );
 }
@@ -301,8 +307,8 @@ class _SearchPageState extends PageState<SearchPage> {
   @override
   Widget build(BuildContext context) => Pg(
         top: Padding(
-          padding: const EdgeInsets.fromLTRB(6, 6, 16, 8),
-          child: Row(spacing: 4, children: [
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+          child: Row(spacing: 9, children: [
             const BackBtn(),
             Expanded(
               child: SearchBox(
@@ -319,13 +325,10 @@ class _SearchPageState extends PageState<SearchPage> {
                     height: 48,
                     child: Center(
                       child: Container(
-                        width: 44,
+                        width: 40,
                         height: 40,
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: C.violet,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
+                        decoration: const BoxDecoration(color: C.violet, shape: BoxShape.circle),
                         child: const Ic('se', size: 20, width: 2.3, color: C.on),
                       ),
                     ),
@@ -445,8 +448,8 @@ class _SearchPageState extends PageState<SearchPage> {
             height: 54,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              gradient: lamp(p.tone.color),
-              borderRadius: BorderRadius.circular(12),
+              gradient: tile,
+              borderRadius: BorderRadius.circular(16),
             ),
             child: Pic(p.photos().first, maxW: 44, maxH: 42),
           ),
@@ -482,10 +485,10 @@ class SearchBox extends StatelessWidget {
         listenable: focus,
         builder: (_, child) => Container(
           constraints: const BoxConstraints(minHeight: 52),
-          padding: const EdgeInsets.only(left: 14),
+          padding: const EdgeInsets.only(left: 18),
           decoration: BoxDecoration(
             color: focus.hasFocus ? C.card : C.field,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(100),
             border: Border.all(
               color: focus.hasFocus ? C.link : const Color(0x00000000),
               width: 2,
@@ -571,6 +574,9 @@ class _ProductPageState extends PageState<ProductPage> {
   int _photo = 0;
   bool _missing = false, _help = false;
 
+  /// Leaves room for the photos that float over the bottom of the big one.
+  bool get _more => p.photos(store.pick(p.id).colour).length > 1;
+
   @override
   void dispose() {
     _photos.dispose();
@@ -600,48 +606,19 @@ class _ProductPageState extends PageState<ProductPage> {
     final buyerPhotos = [for (final r in reviews) ...r.photos];
     if (_photo >= photos.length) _photo = 0;
     return Pg(
-      topColor: p.tone.color,
-      body: Scroll([
-        _gallery(photos, saved),
-        if (photos.length > 1)
-          HRow(gap: 9, pad: const EdgeInsets.fromLTRB(20, 12, 20, 0), [
-            for (final (i, n) in photos.indexed)
-              Tap(
-                label: 'Photo ${i + 1}',
-                selected: i == _photo,
-                onTap: () => calm(context)
-                    ? _photos.jumpToPage(i)
-                    : _photos.animateToPage(
-                        i,
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeOut,
-                      ),
-                child: Container(
-                  width: 64,
-                  height: 60,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    gradient: lamp(p.tone.color),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: i == _photo ? C.link : const Color(0x00000000),
-                      width: 2,
-                    ),
-                  ),
-                  child: Pic(n, maxW: 50, maxH: 44),
-                ),
-              ),
-          ]),
+      topColor: tileEdge,
+      body: _floating(saved, Scroll([
+        _gallery(photos),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            heading(p.name, 25, ls: -.7, lh: 1.12),
-            const SizedBox(height: 4),
+            heading(p.name, 30, ls: -1.1, lh: 1.1),
+            const SizedBox(height: 6),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                tx(naira(p.price), 27, 700, null, -.7),
+                tx(naira(p.price), 25, 700, null, -.7),
                 Tap(
                   onTap: () => nav.go('reviews', [p.id]),
                   child: SizedBox(
@@ -716,22 +693,16 @@ class _ProductPageState extends PageState<ProductPage> {
         Hd(p.cat == 'Shoes' ? 'Similar shoes' : 'Similar items'),
         HRow(pad: const EdgeInsets.fromLTRB(20, 0, 20, 26), [
           for (final x in products.values.where((x) => x.cat == p.cat && x != p).take(4))
-            SizedBox(width: 150, child: ProductCard(x.id, height: 138)),
+            SizedBox(width: 164, child: ProductCard(x.id, height: 164)),
         ]),
-      ]),
+      ])),
       bottom: Foot([
         Tap(
           label: 'Message ${s.name}',
           onTap: () => nav.talkToShop(p.shop, About.product(p.id)),
-          child: Container(
-            width: 56,
-            height: 56,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: C.outline, width: 1.5),
-            ),
-            child: const Ic('msg', size: 25, color: C.link),
+          child: const SizedBox.square(
+            dimension: 56,
+            child: Glass(color: glassPatch, child: Center(child: Ic('msg', size: 24))),
           ),
         ),
         Expanded(
@@ -746,73 +717,119 @@ class _ProductPageState extends PageState<ProductPage> {
     );
   }
 
-  Widget _gallery(List<String> photos, bool saved) => SizedBox(
-        height: 322,
+  /// Back, save and cart stay in reach while the page moves behind them.
+  Widget _floating(bool saved, Widget page) => Stack(children: [
+        Positioned.fill(child: page),
+        Positioned(
+          left: 14,
+          right: 14,
+          top: 8,
+          child: BackdropGroup(
+            child: Row(spacing: 9, children: [
+              const BackBtn(over: true),
+              const Spacer(),
+              Ib(
+                'heart',
+                'Save',
+                over: true,
+                fill: saved,
+                selected: saved,
+                onTap: () => nav.toggleSaved(p.id),
+              ),
+              const CartBtn(over: true),
+            ]),
+          ),
+        ),
+      ]);
+
+  /// Leaves the name and price in sight on a short phone.
+  double get _tall => (MediaQuery.sizeOf(context).height * .5).clamp(316, 408);
+
+  Widget _gallery(List<String> photos) => Container(
+        height: _tall,
+        clipBehavior: Clip.antiAlias,
+        decoration: const BoxDecoration(
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
+        ),
         child: Stack(children: [
           PageView(
             controller: _photos,
             onPageChanged: (i) => setState(() => _photo = i),
             children: [
               for (final (i, n) in photos.indexed)
-                DecoratedBox(
-                  decoration: BoxDecoration(gradient: lamp(p.tone.color)),
-                  child: p.full
-                      ? Image.asset(
-                          'assets/img/$n.webp',
-                          fit: BoxFit.cover,
-                          semanticLabel: p.name,
-                        )
-                      : LayoutBuilder(
-                          builder: (_, b) => Padding(
-                            padding: const EdgeInsets.only(top: 30),
-                            child: Center(
-                              child: Pic(
-                                n,
-                                maxW: b.maxWidth * (p.width > 60 ? .76 : .46),
-                                maxH: n.endsWith('2') ? 232 : 248,
-                                shadow: .17,
-                                drop: 16,
-                                label: '${p.name}, photo ${i + 1}',
+                Tap(
+                  label: 'View larger photo',
+                  onTap: () => showPhotos(nav, photos, _photo),
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(gradient: tile),
+                    child: p.full
+                        ? Image.asset(
+                            'assets/img/$n.webp',
+                            fit: BoxFit.cover,
+                            semanticLabel: p.name,
+                          )
+                        : LayoutBuilder(
+                            builder: (_, b) => Padding(
+                              padding: EdgeInsets.only(top: 40, bottom: _more ? 62 : 0),
+                              child: Center(
+                                child: Pic(
+                                  n,
+                                  maxW: b.maxWidth * (p.width > 60 ? .8 : .5),
+                                  maxH: _tall - 132,
+                                  shadow: .3,
+                                  drop: 16,
+                                  label: '${p.name}, photo ${i + 1}',
+                                ),
                               ),
                             ),
                           ),
-                        ),
+                  ),
                 ),
             ],
           ),
-          Positioned(
-            left: 12,
-            right: 12,
-            top: 8,
-            child: Row(spacing: 8, children: [
-              const BackBtn(bg: C.lift),
-              const Spacer(),
-              Ib('share', 'Share', size: 23, bg: C.lift, onTap: () => nav.later('Sharing')),
-              Ib(
-                'heart',
-                'Save',
-                size: 24,
-                bg: C.lift,
-                fill: saved,
-                color: saved ? C.link : null,
-                selected: saved,
-                onTap: () => nav.toggleSaved(p.id),
-              ),
-              const CartBtn(bg: C.lift),
-            ]),
-          ),
-          Positioned(
-            right: 12,
-            bottom: 12,
-            child: Ib(
-              'zoom',
-              'View larger photo',
-              size: 22,
-              bg: C.lift,
-              onTap: () => showPhotos(nav, photos, _photo),
+          if (photos.length > 1)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 16,
+              child: Center(child: _thumbs(photos)),
             ),
-          ),
         ]),
+      );
+
+  /// The other photos, on glass over the big one.
+  Widget _thumbs(List<String> photos) => Glass(
+        live: true,
+        radius: 24,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.all(5),
+          child: Row(mainAxisSize: MainAxisSize.min, spacing: 3, children: [
+            for (final (i, n) in photos.indexed)
+              Tap(
+                label: 'Photo ${i + 1}',
+                selected: i == _photo,
+                onTap: () => calm(context)
+                    ? _photos.jumpToPage(i)
+                    : _photos.animateToPage(
+                        i,
+                        duration: const Duration(milliseconds: 320),
+                        curve: slideCurve,
+                      ),
+                child: SizedBox(
+                  width: 56,
+                  height: 46,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: i == _photo ? const Color(0x38FFFFFF) : const Color(0x00000000),
+                      borderRadius: BorderRadius.circular(19),
+                    ),
+                    child: Center(child: Pic(n, maxW: 42, maxH: 34)),
+                  ),
+                ),
+              ),
+          ]),
+        ),
       );
 }
 
@@ -833,7 +850,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
     final photos = [for (final r in all) ...r.photos];
     final shown = all.where((r) => _stars == 0 || r.stars == _stars).toList();
     return Pg(
-      top: const Bar('Reviews', right: [CartBtn()]),
+      top: const Bar('Reviews'),
       body: Scroll([
         ReviewSummary(
           p,
@@ -842,11 +859,9 @@ class _ReviewsPageState extends State<ReviewsPage> {
         ),
         if (p.cat == 'Shoes')
           Box(
-            line: false,
-            color: C.panel,
-            radius: 14,
+            radius: 22,
             margin: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-            pad: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            pad: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
             child: Row(children: [
               tx('Fit', 15),
               const SizedBox(width: 12),
@@ -878,7 +893,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
   }
 }
 
-/// Tabs with a violet line under the open one.
+/// The parts of a page, on glass. A patch of light shows which one is open.
 class TabStrip extends StatelessWidget {
   const TabStrip(this.names, {super.key, required this.at, required this.onTap});
 
@@ -888,35 +903,34 @@ class TabStrip extends StatelessWidget {
   final void Function(String) onTap;
 
   @override
-  Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(
-          color: C.page,
-          border: Border(bottom: BorderSide(color: C.line)),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Row(spacing: 26, children: [
-          for (final (name, text) in names)
-            Tap(
-              tab: true,
-              selected: name == at,
-              onTap: () => onTap(name),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 50, minWidth: 44),
-                decoration: name == at
-                    ? const BoxDecoration(
-                        border: Border(bottom: BorderSide(color: C.link, width: 3)),
-                      )
-                    : const BoxDecoration(
-                        border: Border(bottom: BorderSide(color: Color(0x00000000), width: 3)),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+        child: Glass(
+          live: true,
+          child: Places(
+            at: names.indexWhere((n) => n.$1 == at),
+            children: [
+              for (final (name, text) in names)
+                Tap(
+                  tab: true,
+                  selected: name == at,
+                  onTap: () => onTap(name),
+                  child: SizedBox(
+                    height: 44,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: tx(text, 15.5, name == at ? 700 : 550),
+                        ),
                       ),
-                child: Center(
-                  widthFactor: 1,
-                  heightFactor: 1,
-                  child: tx(text, 16.5, name == at ? 650 : 550, name == at ? C.link : C.mute),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-        ]),
+            ],
+          ),
+        ),
       );
 }
 
@@ -937,18 +951,17 @@ class _ShopPageState extends PageState<ShopPage> {
     final following = store.following.contains(id);
     return Pg(
       top: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        child: Row(spacing: 2, children: [
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        child: Row(spacing: 9, children: [
           const BackBtn(),
           Expanded(
             child: SearchLink(
               'Search in this shop',
               inset: false,
-              height: 44,
+              height: 46,
               onTap: () => nav.go('search', [s.name]),
             ),
           ),
-          const CartBtn(),
         ]),
       ),
       body: CustomScrollView(primary: false, slivers: [
@@ -958,8 +971,8 @@ class _ShopPageState extends PageState<ShopPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Semantics(header: true, child: ShopName(id, size: 26, tick: 22, w: 700)),
-                const SizedBox(height: 3),
+                Semantics(header: true, child: ShopName(id, size: 31, tick: 24, w: 700)),
+                const SizedBox(height: 4),
                 tx(s.kind, 16, 400, C.mute),
                 const SizedBox(height: 10),
                 Wrap(spacing: 18, runSpacing: 4, children: [
@@ -985,7 +998,7 @@ class _ShopPageState extends PageState<ShopPage> {
                     onTap: () => nav.toggleFollow(id),
                   ),
                 ]),
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
               ]),
             ),
           ]),
@@ -1007,24 +1020,24 @@ class _ShopPageState extends PageState<ShopPage> {
             },
           ),
         ),
+        const UnderGlass(),
       ]),
     );
   }
 
   Widget _window(Shop s) => Container(
-        height: 204,
-        color: C.dusk,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.end, spacing: 10, children: [
+        height: 214,
+        margin: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(34)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, spacing: 9, children: [
           for (final (i, d) in s.display.indexed)
             Expanded(
               child: Arch(
-                height: i == 1 ? 160 : 146,
-                top: 58,
+                height: i == 1 ? 172 : 156,
+                top: 54,
                 bottom: 0,
                 lower: 0,
-                color: C.dusk,
-                light: room,
                 align: Alignment.bottomCenter,
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 13),
@@ -1035,7 +1048,7 @@ class _ShopPageState extends PageState<ShopPage> {
                         products[d]!.photos().first,
                         maxW: b.maxWidth * math.min(products[d]!.width, 88) * .0092,
                         maxH: 120,
-                        shadow: .17,
+                        shadow: .3,
                         drop: 7,
                       ),
                     ),
@@ -1047,13 +1060,14 @@ class _ShopPageState extends PageState<ShopPage> {
       );
 
   List<Widget> _items(List<Product> items) => [
-        HRow(gap: 8, pad: const EdgeInsets.fromLTRB(20, 12, 20, 16), [
-          for (final c in {'All', for (final p in items) p.cat})
-            Pill(c, on: c == _cat, onTap: () => setState(() => _cat = c)),
-        ]),
+        if ({for (final p in items) p.cat}.length > 1)
+          HRow(gap: 8, pad: const EdgeInsets.fromLTRB(20, 4, 20, 16), [
+            for (final c in {'All', for (final p in items) p.cat})
+              Pill(c, on: c == _cat, onTap: () => setState(() => _cat = c)),
+          ]),
         Grid2([
           for (final p in items)
-            if (_cat == 'All' || p.cat == _cat) ProductCard(p.id, key: ValueKey(p.id), shop: false),
+            if (_cat == 'All' || p.cat == _cat) ProductCard(p.id, key: ValueKey(p.id)),
         ]),
       ];
 
@@ -1120,27 +1134,31 @@ class _ShopsPageState extends State<ShopsPage> {
     final list = shops.values.where(_groups[_show]!).toList()
       ..sort((a, b) => b.rating.compareTo(a.rating));
     return Pg(
-      top: const Bar('Shops in Malete', right: [CartBtn()]),
-      body: Scroll([
-        SearchLink('Search shops by name', onTap: () => context.nav.go('search')),
-        HRow(gap: 8, pad: const EdgeInsets.fromLTRB(20, 12, 20, 6), [
-          for (final g in _groups.keys)
-            Pill(g, on: g == _show, onTap: () => setState(() => _show = g)),
-        ]),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-          child: small('${plural(list.length, 'shop')}, best rated first'),
+      top: Bar('Shops', right: [
+        Ib('se', 'Search shops by name', onTap: () => context.nav.go('search')),
+      ]),
+      body: CustomScrollView(primary: false, slivers: [
+        PinnedHeaderSliver(
+          child: Afloat([
+            for (final g in _groups.keys)
+              Pill(g, over: true, on: g == _show, onTap: () => setState(() => _show = g)),
+          ]),
         ),
-        for (final s in list)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-            child: ShopCard(s.id, details: [
-              Rate(s.rating, '${s.count}', size: 14.5),
-              OpenText(s),
-              small(s.area),
-            ]),
-          ),
-        const SizedBox(height: 12),
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          sliver: SliverList.list(children: [
+            for (final s in list)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: ShopCard(s.id, details: [
+                  Rate(s.rating, '${s.count}', size: 15),
+                  OpenText(s),
+                  small(s.area),
+                ]),
+              ),
+          ]),
+        ),
+        const UnderGlass(),
       ]),
     );
   }
@@ -1153,7 +1171,7 @@ class LoadingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Pg(
-        top: Bar(name, right: const [CartBtn()]),
+        top: Bar(name),
         body: Semantics(
           label: 'Loading',
           child: Loop(
@@ -1168,29 +1186,26 @@ class LoadingPage extends StatelessWidget {
                       gradient: LinearGradient(
                         begin: Alignment(-3 + 4 * t, -.2),
                         end: Alignment(-1 + 4 * t, .2),
-                        colors: const [Color(0xFF2A2735), Color(0xFF383445), Color(0xFF2A2735)],
+                        colors: const [C.panel, C.raised, C.panel],
                       ),
                     ),
                   );
               return Scroll([
-                SearchLink('Search in $name', onTap: () => context.nav.go('search', [name])),
                 HRow(gap: 8, pad: const EdgeInsets.fromLTRB(20, 12, 20, 0), [
-                  for (final w in const [52.0, 88.0, 96.0, 84.0]) bone(w, 44),
+                  for (final w in const [58.0, 96.0, 104.0, 92.0]) bone(w, 44, 22),
                 ]),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
-                  child: Row(spacing: 10, children: [bone(96, 44), bone(142, 44)]),
+                  child: Row(spacing: 8, children: [bone(100, 44, 22), bone(150, 44, 22)]),
                 ),
                 Grid2([
                   for (var i = 0; i < 6; i++)
                     Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      bone(null, 172, 16),
+                      bone(null, 190, 26),
                       const SizedBox(height: 12),
                       bone(130, 14, 7),
                       const SizedBox(height: 9),
                       bone(72, 18, 9),
-                      const SizedBox(height: 9),
-                      bone(96, 13, 6),
                     ]),
                 ]),
               ]);
@@ -1207,10 +1222,10 @@ class OfflinePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Pg(
-        top: Bar(name, right: const [CartBtn()]),
+        top: Bar(name),
         body: Scroll([
           Empty(
-            top: 70,
+            top: 40,
             art: const EmptyDoors(dashed: true),
             title: 'You’re offline',
             text:

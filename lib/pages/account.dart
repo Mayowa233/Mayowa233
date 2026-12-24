@@ -16,6 +16,7 @@ import '../widgets/cards.dart';
 import '../widgets/common.dart';
 import '../widgets/doors.dart';
 import '../widgets/fields.dart';
+import '../widgets/glass.dart';
 import '../widgets/icons.dart';
 import '../widgets/motion.dart';
 import 'login.dart';
@@ -137,15 +138,15 @@ class _Member extends StatelessWidget {
               const SizedBox(height: 9),
               Tap(
                 onTap: () => nav.go('edit'),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 15),
-                  decoration:
-                      BoxDecoration(color: C.lift, borderRadius: BorderRadius.circular(12)),
-                  child: Center(
-                    widthFactor: 1,
-                    heightFactor: 1,
-                    child: tx('Edit profile', 16, 600, C.link),
+                child: Glass(
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    child: Center(
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: tx('Edit profile', 15.5, 620),
+                    ),
                   ),
                 ),
               ),
@@ -154,14 +155,14 @@ class _Member extends StatelessWidget {
         ),
         if (o != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
             child: Tap(
               onTap: () => nav.go('order', [o.key]),
               child: Container(
-                padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+                padding: const EdgeInsets.fromLTRB(14, 14, 18, 14),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: C.line),
+                  color: C.lilac,
+                  borderRadius: BorderRadius.circular(26),
                 ),
                 child: Row(spacing: 14, children: [
                   Thumb(o.items.first, w: 56, h: 62),
@@ -177,41 +178,42 @@ class _Member extends StatelessWidget {
             ),
           )
         else
-          const SizedBox(height: 10),
-        RowLink(
-          'My orders',
-          icon: 'bag',
-          sub: open.isEmpty ? null : '${open.length} still to come',
-          onTap: () => nav.go('orders'),
-        ),
-        RowLink(
-          'Messages',
-          icon: 'msg',
-          count: store.unreadMessages,
-          onTap: () => nav.go('messages'),
-        ),
-        RowLink(
-          'Saved',
-          icon: 'heart',
-          sub: saved == 0 ? null : plural(saved, 'item'),
-          onTap: () => nav.tab('saved'),
-        ),
-        RowLink(
-          'My addresses',
-          icon: 'pin',
-          sub: store.mainAddress?.address ?? 'Add one for quicker checkout',
-          onTap: () => nav.go('addresses'),
-        ),
-        band,
-        RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
-        RowLink('Help', icon: 'ask', onTap: () => nav.go('help')),
-        band,
-        RowLink('Log out', icon: 'out', arrow: false, onTap: () {
-          store.logOut();
-          nav.tab('account');
-          nav.toast('You’re logged out');
-        }),
-        const SizedBox(height: 18),
+          const SizedBox(height: 18),
+        Group([
+          RowLink(
+            'My orders',
+            icon: 'bag',
+            sub: open.isEmpty ? null : '${open.length} still to come',
+            onTap: () => nav.go('orders'),
+          ),
+          RowLink(
+            'Messages',
+            icon: 'msg',
+            count: store.unreadMessages,
+            onTap: () => nav.go('messages'),
+          ),
+          RowLink(
+            'Saved',
+            icon: 'heart',
+            sub: saved == 0 ? null : plural(saved, 'item'),
+            onTap: () => nav.tab('saved'),
+          ),
+          RowLink(
+            'My addresses',
+            icon: 'pin',
+            sub: store.mainAddress?.address ?? 'Add one for quicker checkout',
+            onTap: () => nav.go('addresses'),
+          ),
+        ]),
+        Group([
+          RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
+          RowLink('Help', icon: 'ask', onTap: () => nav.go('help')),
+          RowLink('Log out', icon: 'out', arrow: false, onTap: () {
+            store.logOut();
+            nav.tab('account');
+            nav.toast('You’re logged out');
+          }),
+        ]),
       ]),
     );
   }
@@ -289,9 +291,9 @@ class _EditProfilePageState extends PageState<EditProfilePage> with Fields {
               const SizedBox(height: 6),
               Container(
                 constraints: const BoxConstraints(minHeight: 56),
-                padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
+                padding: const EdgeInsets.fromLTRB(18, 4, 8, 4),
                 decoration:
-                    BoxDecoration(color: C.field, borderRadius: BorderRadius.circular(14)),
+                    BoxDecoration(color: C.field, borderRadius: BorderRadius.circular(20)),
                 child: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -405,9 +407,8 @@ class _DoorIcon extends StatelessWidget {
   Widget build(BuildContext context) => Arch(
         width: 44,
         height: 48,
-        color: C.lilac,
         lower: 4,
-        child: Center(child: Ic(icon, size: 22, color: C.link)),
+        child: Center(child: Ic(icon, size: 22)),
       );
 }
 
@@ -438,14 +439,9 @@ class AddressesPage extends StatelessWidget {
                 child: small('An address you type at checkout is saved here too.'),
               ),
             ]),
-      bottom: Container(
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        child: Btn(
-          'Add an address',
-          style: list.isEmpty ? BtnStyle.main : BtnStyle.soft,
-          onTap: () => nav.go('addr'),
-        ),
+      bottom: Padding(
+        padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.paddingOf(context).bottom + 4),
+        child: Btn('Add an address', onTap: () => nav.go('addr')),
       ),
     );
   }
@@ -472,12 +468,8 @@ class _AddressCardState extends State<_AddressCard> {
     final a = widget.a, store = context.store, nav = context.nav;
     final card = Container(
       margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-      padding: const EdgeInsets.fromLTRB(16, 15, 16, 5),
-      decoration: BoxDecoration(
-        color: a.main ? C.panel : C.page,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: a.main ? const Color(0xFF6B6296) : C.line, width: 1.5),
-      ),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+      decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(26)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _DoorIcon(_placeIcon(a.label)),
         const SizedBox(width: 14),
@@ -699,41 +691,45 @@ class SettingsPage extends StatelessWidget {
     return Pg(
       top: const Bar('Settings'),
       body: Scroll([
-        RowLink(
-          'Notifications',
-          icon: 'bell',
-          sub: store.push == true ? 'On, for $on of 4 things' : 'Off on this phone',
-          onTap: () => nav.sheet((_) => const NotifySheet()),
-        ),
-        Toggle('Use less data', 'Load smaller photos', icon: 'data', on: store.lite, onTap: () {
-          store.lite = !store.lite;
-          store.changed();
-        }),
-        if (member) ...[
-          band,
-          RowLink('Change password', icon: 'lock', onTap: () => nav.go('password')),
+        const SizedBox(height: 6),
+        Group([
           RowLink(
-            'Phones logged in',
-            icon: 'phone',
-            sub: store.devices.isEmpty
-                ? 'Only this one'
-                : 'This one and ${store.devices.length} more',
-            onTap: () => nav.go('phones'),
+            'Notifications',
+            icon: 'bell',
+            sub: store.push == true ? 'On, for $on of 4 things' : 'Off on this phone',
+            onTap: () => nav.sheet((_) => const NotifySheet()),
           ),
-        ],
-        band,
-        RowLink('Terms', icon: 'doc', onTap: () => nav.go('terms')),
-        RowLink('Privacy policy', icon: 'shield', onTap: () => nav.go('privacy')),
-        if (member) ...[
-          band,
-          RowLink(
-            'Delete account',
-            icon: 'bin',
-            color: C.red,
-            onTap: () => nav.go('delacc'),
-          ),
-        ],
-        const SizedBox(height: 16),
+          Toggle('Use less data', 'Load smaller photos', icon: 'data', on: store.lite, onTap: () {
+            store.lite = !store.lite;
+            store.changed();
+          }),
+        ]),
+        if (member)
+          Group([
+            RowLink('Change password', icon: 'lock', onTap: () => nav.go('password')),
+            RowLink(
+              'Phones logged in',
+              icon: 'phone',
+              sub: store.devices.isEmpty
+                  ? 'Only this one'
+                  : 'This one and ${store.devices.length} more',
+              onTap: () => nav.go('phones'),
+            ),
+          ]),
+        Group([
+          RowLink('Terms', icon: 'doc', onTap: () => nav.go('terms')),
+          RowLink('Privacy policy', icon: 'shield', onTap: () => nav.go('privacy')),
+        ]),
+        if (member)
+          Group([
+            RowLink(
+              'Delete account',
+              icon: 'bin',
+              color: C.red,
+              onTap: () => nav.go('delacc'),
+            ),
+          ]),
+        const SizedBox(height: 6),
         small('Malete Marketplace, version 1.0', size: 13.5, align: TextAlign.center),
         Center(
           child: Lk(
@@ -992,9 +988,7 @@ class _Question extends StatelessWidget {
       );
 }
 
-List<Widget> _questions(Iterable<HelpHit> hits) => [
-      for (final (i, h) in hits.indexed) ...[if (i > 0) thinLine, _Question(h)],
-    ];
+Widget _questions(Iterable<HelpHit> hits) => Group([for (final h in hits) _Question(h)]);
 
 /// The violet box with two ways to reach a person.
 class _TalkToUs extends StatelessWidget {
@@ -1015,10 +1009,9 @@ class _TalkToUs extends StatelessWidget {
       ),
     ];
     return Box(
-      line: false,
       color: C.lilac,
-      margin: const EdgeInsets.fromLTRB(20, 22, 20, 4),
-      pad: const EdgeInsets.all(18),
+      margin: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+      pad: const EdgeInsets.all(20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         heading(title, 19, ls: -.4, lh: 1.3),
         const SizedBox(height: 3),
@@ -1078,7 +1071,7 @@ class _HelpPageState extends PageState<HelpPage> {
 
   List<Widget> _results(String v) {
     final hits = searchHelp(v);
-    if (hits.isNotEmpty) return [..._questions(hits), const _TalkToUs('Not what you’re looking for?')];
+    if (hits.isNotEmpty) return [_questions(hits), const _TalkToUs('Not what you’re looking for?')];
     return [
       Empty(
         art: null,
@@ -1095,7 +1088,7 @@ class _HelpPageState extends PageState<HelpPage> {
     return [
       if (o != null) _aboutOrder(o),
       const Hd('People often ask', top: 18),
-      ..._questions(const [
+      _questions(const [
         (topic: 0, item: 1),
         (topic: 0, item: 4),
         (topic: 1, item: 1),
@@ -1103,9 +1096,10 @@ class _HelpPageState extends PageState<HelpPage> {
       ]),
       const _TalkToUs('Talk to us'),
       const Hd('All topics'),
-      for (final (i, t) in helpTopics.indexed)
-        RowLink(t.title, icon: t.icon, onTap: () => nav.go('topic', ['$i'])),
-      const SizedBox(height: 20),
+      Group([
+        for (final (i, t) in helpTopics.indexed)
+          RowLink(t.title, icon: t.icon, onTap: () => nav.go('topic', ['$i'])),
+      ]),
     ];
   }
 
@@ -1113,11 +1107,10 @@ class _HelpPageState extends PageState<HelpPage> {
     void open() => nav.go('order', [o.key]);
     final rider = o.rider;
     Widget pill(String s, VoidCallback onTap) =>
-        Pill(s, soft: true, toggles: false, onTap: onTap);
+        Pill(s, toggles: false, onTap: onTap);
     return Box(
       margin: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-      radius: 18,
-      pad: const EdgeInsets.only(top: 6, bottom: 14),
+      pad: const EdgeInsets.only(top: 8, bottom: 18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         RowLink(
           store.aboutOrder(o).$1,
@@ -1155,7 +1148,7 @@ class TopicPage extends StatelessWidget {
     return Pg(
       top: Bar(t.title),
       body: Scroll([
-        ..._questions([for (var i = 0; i < t.items.length; i++) (topic: topic, item: i)]),
+        _questions([for (var i = 0; i < t.items.length; i++) (topic: topic, item: i)]),
         const _TalkToUs('Can’t find it?'),
         const SizedBox(height: 20),
       ]),
@@ -1228,10 +1221,7 @@ class _AnswerPageState extends PageState<AnswerPage> {
                   WidgetsBinding.instance.addPostFrameCallback((_) {
                     final c = _talk.currentContext;
                     if (c == null) return;
-                    Scrollable.ensureVisible(
-                      c,
-                      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-                    );
+                    Scrollable.ensureVisible(c, alignment: .4);
                   });
                 }),
               ],
@@ -1239,7 +1229,7 @@ class _AnswerPageState extends PageState<AnswerPage> {
           )
         else
           KeyedSubtree(key: _talk, child: const _TalkToUs('Let’s sort it out')),
-        if (more.isNotEmpty) ...[const Hd('Related'), ..._questions(more)],
+        if (more.isNotEmpty) ...[const Hd('Related'), _questions(more)],
         const SizedBox(height: 20),
       ]),
     );
@@ -1281,7 +1271,6 @@ class WordsPage extends StatelessWidget {
           Tip(
             icon: 'doc',
             size: 21,
-            color: C.panel,
             margin: const EdgeInsets.fromLTRB(20, 18, 20, 26),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Shops and drivers have their own parts, on our website:', style: tipStyle),

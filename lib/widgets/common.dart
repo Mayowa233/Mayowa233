@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../nav.dart';
 import '../logic/cart.dart';
 import '../theme.dart';
+import 'glass.dart';
 import 'icons.dart';
 import 'motion.dart';
 
@@ -65,7 +66,7 @@ Widget rich(List<Object> parts, {TextStyle? style, TextAlign? align}) => Text.ri
   textAlign: align,
 );
 
-/// Anything that can be tapped. Fades a little while pressed.
+/// Anything that can be tapped. Gives way a little while pressed.
 class Tap extends StatefulWidget {
   const Tap({
     super.key,
@@ -91,14 +92,23 @@ class Tap extends StatefulWidget {
 
 class _TapState extends State<Tap> {
   bool _down = false, _focus = false;
-  void _press(bool v) => mounted && _down != v ? setState(() => _down = v) : null;
+  double _give = .97;
+
+  /// Everything gives way by about the same distance, so wide things don't shrink more.
+  void _press(bool v) {
+    if (!mounted || _down == v) return;
+    final wide = context.size?.width ?? 0;
+    if (v && wide > 0) _give = 1 - (6 / wide).clamp(.012, .08);
+    setState(() => _down = v);
+  }
 
   @override
   Widget build(BuildContext context) {
     final on = widget.onTap != null;
-    Widget child = AnimatedOpacity(
-      opacity: _down ? .6 : 1,
-      duration: Duration(milliseconds: _down ? 0 : 120),
+    Widget child = AnimatedScale(
+      scale: _down ? _give : 1,
+      duration: Duration(milliseconds: calm(context) ? 0 : 140),
+      curve: Curves.easeOut,
       child: widget.child,
     );
     if (_focus) {
@@ -106,7 +116,7 @@ class _TapState extends State<Tap> {
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
           border: Border.all(color: C.link, width: 3),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(16),
         ),
         child: child,
       );
@@ -170,8 +180,7 @@ class Btn extends StatelessWidget {
       _ when busy => (C.violet, C.on),
       _ when onTap == null => (C.off, C.offInk),
       BtnStyle.main => (C.violet, C.on),
-      BtnStyle.soft => (C.lilac, C.link),
-      BtnStyle.white => (C.lift, C.link),
+      BtnStyle.soft || BtnStyle.white => (C.wash, C.ink),
       BtnStyle.danger => (C.danger, C.on),
       BtnStyle.done => (C.sage, C.green),
     };
@@ -184,13 +193,7 @@ class Btn extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(
-            height < 48
-                ? 13
-                : height < 56
-                ? 14
-                : 16,
-          ),
+          borderRadius: BorderRadius.circular(100),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -271,16 +274,17 @@ class Lk extends StatelessWidget {
   );
 }
 
-/// A round 44 by 44 icon button, with a count if [badge] is above zero.
+/// A round glass button with an icon, and a count if [badge] is above zero.
+/// [over] is for one that floats on a picture.
 class Ib extends StatelessWidget {
   const Ib(
     this.icon,
     this.label, {
     super.key,
     required this.onTap,
-    this.size = 25,
+    this.size = 22,
     this.color,
-    this.bg,
+    this.over = false,
     this.badge = 0,
     this.width = 1.8,
     this.fill = false,
@@ -289,9 +293,9 @@ class Ib extends StatelessWidget {
   final String icon, label;
   final VoidCallback? onTap;
   final double size, width;
-  final Color? color, bg;
+  final Color? color;
   final int badge;
-  final bool fill;
+  final bool fill, over;
   final bool? selected;
 
   @override
@@ -299,15 +303,18 @@ class Ib extends StatelessWidget {
     onTap: onTap,
     label: label,
     selected: selected,
-    child: Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+    child: SizedBox.square(
+      dimension: 46,
       child: Stack(
-        alignment: Alignment.center,
+        clipBehavior: Clip.none,
         children: [
-          Ic(icon, size: size, color: color, width: width, fill: fill),
-          if (badge > 0) Positioned(right: 2, top: 2, child: CountDot(badge)),
+          Positioned.fill(
+            child: Glass(
+              live: over,
+              child: Center(child: Ic(icon, size: size, color: color, width: width, fill: fill)),
+            ),
+          ),
+          if (badge > 0) Positioned(right: -3, top: -3, child: CountDot(badge)),
         ],
       ),
     ),
@@ -334,20 +341,20 @@ class CountDot extends StatelessWidget {
 }
 
 class BackBtn extends StatelessWidget {
-  const BackBtn({super.key, this.bg});
-  final Color? bg;
+  const BackBtn({super.key, this.over = false});
+  final bool over;
   @override
   Widget build(BuildContext context) =>
-      Ib('back', 'Back', onTap: () => context.nav.back(), width: 2, bg: bg);
+      Ib('back', 'Back', onTap: () => context.nav.back(), width: 2, over: over);
 }
 
 class CartBtn extends StatelessWidget {
-  const CartBtn({super.key, this.bg});
-  final Color? bg;
+  const CartBtn({super.key, this.over = false});
+  final bool over;
   @override
   Widget build(BuildContext context) {
     final n = context.store.cartCount;
-    return Ib('cart', 'Cart, $n items', badge: n, bg: bg, onTap: () => context.nav.go('cart'));
+    return Ib('cart', 'Cart, $n items', badge: n, over: over, onTap: () => context.nav.go('cart'));
   }
 }
 
@@ -359,15 +366,15 @@ class Bar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
-    constraints: const BoxConstraints(minHeight: 56),
+    constraints: const BoxConstraints(minHeight: 62),
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       child: Row(
         children: [
           const BackBtn(),
-          const SizedBox(width: 4),
-          Expanded(child: title.isEmpty ? const SizedBox() : heading(title, 20, ls: -.4, lh: 1.2)),
-          ...right,
+          const SizedBox(width: 13),
+          Expanded(child: title.isEmpty ? const SizedBox() : heading(title, 23, ls: -.6, lh: 1.15)),
+          for (final r in right) ...[const SizedBox(width: 8), r],
         ],
       ),
     ),
@@ -382,12 +389,12 @@ class TabBarTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
-    constraints: const BoxConstraints(minHeight: 56),
+    constraints: const BoxConstraints(minHeight: 72),
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 6, 8, 6),
+      padding: const EdgeInsets.fromLTRB(20, 10, 14, 10),
       child: Row(
         children: [
-          Expanded(child: heading(title, 28, ls: -.8)),
+          Expanded(child: heading(title, 36, ls: -1.3, lh: 1.1)),
           ?right,
         ],
       ),
@@ -395,9 +402,9 @@ class TabBarTitle extends StatelessWidget {
   );
 }
 
-/// A section heading with an optional link on the right.
+/// A section heading. With [onTap] it opens the rest: an arrow after the words, or [link] on the right.
 class Hd extends StatelessWidget {
-  const Hd(this.title, {super.key, this.link, this.onTap, this.top = 24});
+  const Hd(this.title, {super.key, this.link, this.onTap, this.top = 34});
   final String title;
   final String? link;
   final VoidCallback? onTap;
@@ -405,13 +412,32 @@ class Hd extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(20, top, 20, 8),
-    child: Row(
-      children: [
-        Expanded(child: heading(title, 22)),
-        if (onTap != null) Lk(link ?? 'See all', onTap: onTap),
-      ],
-    ),
+    padding: EdgeInsets.fromLTRB(20, top, 20, 12),
+    child: onTap != null && link == null
+        ? Align(
+            alignment: Alignment.centerLeft,
+            child: Tap(
+              onTap: onTap,
+              label: 'See all, $title',
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    Flexible(child: heading(title, 25, ls: -.8)),
+                    const Ic('right', size: 21, width: 2.4, color: C.mute),
+                  ],
+                ),
+              ),
+            ),
+          )
+        : Row(
+            children: [
+              Expanded(child: heading(title, 25, ls: -.8)),
+              if (onTap != null) Lk(link!, onTap: onTap),
+            ],
+          ),
   );
 }
 
@@ -422,7 +448,7 @@ class SearchLink extends StatelessWidget {
     super.key,
     required this.onTap,
     this.dark = false,
-    this.height = 50,
+    this.height = 52,
     this.inset = true,
   });
   final String text;
@@ -435,23 +461,26 @@ class SearchLink extends StatelessWidget {
     padding: EdgeInsets.symmetric(horizontal: inset ? 20 : 0),
     child: Tap(
       onTap: onTap,
-      child: Container(
-        height: height,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: BoxDecoration(color: C.field, borderRadius: BorderRadius.circular(14)),
-        child: Row(
-          children: [
-            Ic('se', size: 21, color: dark ? C.ink : C.mute),
-            const SizedBox(width: 10),
-            Expanded(child: tx(text, dark ? 17 : 16, 400, dark ? C.ink : C.mute, 0, 1.2, null, 1)),
-          ],
+      child: Glass(
+        child: Container(
+          height: height,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Row(
+            children: [
+              Ic('se', size: 21, color: dark ? C.ink : C.mute),
+              const SizedBox(width: 11),
+              Expanded(
+                child: tx(text, dark ? 17 : 16, 400, dark ? C.ink : C.mute, 0, 1.2, null, 1),
+              ),
+            ],
+          ),
         ),
       ),
     ),
   );
 }
 
-/// A choice chip.
+/// A glass chip. The chosen one is lit.
 class Pill extends StatelessWidget {
   const Pill(
     this.text, {
@@ -461,75 +490,61 @@ class Pill extends StatelessWidget {
     this.lead,
     this.trail,
     this.height = 44,
-    this.soft = false,
-    this.grey = false,
     this.crossed = false,
     this.fill = false,
     this.label,
     this.toggles = true,
+    this.over = false,
   });
   final String text;
   final VoidCallback? onTap;
-  final bool on, soft, grey, crossed, fill, toggles;
+
+  /// [over] is for one that stays put while the page moves behind it.
+  final bool on, crossed, fill, toggles, over;
   final Widget? lead, trail;
   final double height;
   final String? label;
 
   @override
   Widget build(BuildContext context) {
-    final fg = crossed
-        ? const Color(0xFF8E899D)
-        : on || soft
-        ? C.link
-        : C.ink;
+    final body = Container(
+      constraints: BoxConstraints(minHeight: height),
+      padding: EdgeInsets.symmetric(horizontal: fill ? 4 : 17),
+      child: Row(
+        mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (lead != null) ...[lead!, const SizedBox(width: 7)],
+          Flexible(
+            child: tx(
+              text,
+              15.5,
+              620,
+              crossed
+                  ? const Color(0xFF8E8A9A)
+                  : on
+                  ? C.page
+                  : C.ink,
+              0,
+              1.2,
+            ),
+          ),
+          if (trail != null) ...[const SizedBox(width: 7), trail!],
+        ],
+      ),
+    );
     return Tap(
       onTap: onTap,
       label: label,
-      selected: toggles && !soft && !grey ? on : null,
-      child: CustomPaint(
-        painter: crossed ? const _Hatch() : null,
-        child: Container(
-          constraints: BoxConstraints(minHeight: height),
-          padding: EdgeInsets.symmetric(
-            horizontal: fill
-                ? 4
-                : height < 44
-                ? 12
-                : 14,
-          ),
-          decoration: BoxDecoration(
-            color: soft || on
-                ? C.lilac
-                : grey
-                ? C.field
-                : null,
-            borderRadius: BorderRadius.circular(13),
-            border: soft || grey ? null : Border.all(color: on ? C.link : C.raised, width: 1.5),
-          ),
-          child: Row(
-            mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (lead != null) ...[lead!, const SizedBox(width: 7)],
-              Flexible(
-                child: tx(
-                  text,
-                  15,
-                  on
-                      ? 650
-                      : soft || grey
-                      ? 600
-                      : 550,
-                  fg,
-                  0,
-                  1.2,
-                ),
-              ),
-              if (trail != null) ...[const SizedBox(width: 7), trail!],
-            ],
-          ),
-        ),
-      ),
+      selected: toggles ? on : null,
+      child: crossed
+          ? CustomPaint(painter: const _Hatch(), child: body)
+          : on
+          ? DecoratedBox(
+              decoration: BoxDecoration(color: C.soft, borderRadius: BorderRadius.circular(100)),
+              child: body,
+            )
+          : Glass(live: over, child: body),
     );
   }
 }
@@ -539,7 +554,13 @@ class _Hatch extends CustomPainter {
   const _Hatch();
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.clipRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(13)));
+    final r = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(size.height / 2));
+    final edge = Paint()
+      ..color = C.raised
+      ..style = PaintingStyle.stroke;
+    canvas
+      ..drawRRect(r.deflate(.5), edge)
+      ..clipRRect(r);
     final p = Paint()
       ..color = C.line
       ..strokeWidth = 1.2;
@@ -579,8 +600,8 @@ class Grid2 extends StatelessWidget {
   const Grid2(
     this.children, {
     super.key,
-    this.pad = const EdgeInsets.fromLTRB(20, 6, 20, 28),
-    this.gap = 24,
+    this.pad = const EdgeInsets.fromLTRB(20, 4, 20, 28),
+    this.gap = 26,
     this.across = 14,
     this.stretch = false,
   });
@@ -625,16 +646,24 @@ class Scroll extends StatelessWidget {
   Widget build(BuildContext context) => SingleChildScrollView(
     controller: controller,
     primary: false,
-    padding: pad,
+    // The last things can be scrolled clear of the glass at the bottom.
+    padding: pad + EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
   );
 }
 
-/// A page: something fixed on top, a scrolling body, and something fixed below.
+/// A page: something fixed on top, a scrolling body, and glass that floats over it at the bottom.
+/// The body runs behind the glass. It's told how much is covered as [MediaQueryData.padding].
 /// [topColor] fills the space behind the phone's status bar.
 class Pg extends StatelessWidget {
-  const Pg({super.key, this.top, required this.body, this.bottom, this.topColor = C.page});
+  const Pg({
+    super.key,
+    this.top,
+    required this.body,
+    this.bottom,
+    this.topColor = C.page,
+  });
   final Widget? top, bottom;
   final Widget body;
   final Color topColor;
@@ -656,30 +685,102 @@ class Pg extends StatelessWidget {
             child: MediaQuery.removePadding(
               context: context,
               removeTop: true,
-              removeBottom: true,
-              child: body,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Scaffold(
+                    backgroundColor: C.page,
+                    extendBody: true,
+                    primary: false,
+                    resizeToAvoidBottomInset: false,
+                    body: body,
+                    // The column keeps it as tall as what's in it, and no taller.
+                    bottomNavigationBar: bottom == null
+                        ? null
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [bottom!],
+                          ),
+                  ),
+                  // The body fades out under the top instead of being cut off.
+                  if (top != null)
+                    const Positioned(left: 0, right: 0, top: 0, height: 10, child: Fade()),
+                ],
+              ),
             ),
           ),
-          if (bottom != null) bottom! else SizedBox(height: safe.bottom),
         ],
       ),
     );
   }
 }
 
-/// The strip of buttons fixed at the bottom of a page.
+/// The page's own colour, fading to nothing.
+class Fade extends StatelessWidget {
+  const Fade({super.key});
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [C.page, C.page.withValues(alpha: 0)],
+        ),
+      ),
+    ),
+  );
+}
+
+/// At the end of a page with its own scrolling, so the last things can be moved clear of the glass.
+class UnderGlass extends StatelessWidget {
+  const UnderGlass({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom));
+}
+
+/// Chips that stay under the title while the page moves behind them.
+class Afloat extends StatelessWidget {
+  const Afloat(this.children, {super.key, this.scrolls = true});
+  final List<Widget> children;
+  final bool scrolls;
+
+  @override
+  // They all share one blur, which is easier on the phone.
+  Widget build(BuildContext context) => BackdropGroup(
+    child: scrolls
+        ? HRow(gap: 8, pad: const EdgeInsets.fromLTRB(20, 12, 20, 12), children)
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            child: Wrap(spacing: 8, runSpacing: 8, children: children),
+          ),
+  );
+}
+
+/// How far floating glass stays from the bottom of the screen.
+double underGlass(double safe) => safe > 0 ? safe + 4 : 12;
+
+/// The buttons at the bottom of a page, on glass that floats over it.
 class Foot extends StatelessWidget {
   const Foot(this.children, {super.key});
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: const BoxDecoration(
-      color: C.panel,
-      border: Border(top: BorderSide(color: C.line)),
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(12, 8, 12, underGlass(MediaQuery.paddingOf(context).bottom)),
+    child: Glass(
+      live: true,
+      shadow: true,
+      radius: 36,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Row(spacing: 8, children: children),
+      ),
     ),
-    padding: EdgeInsets.fromLTRB(20, 12, 20, math.max(12, MediaQuery.paddingOf(context).bottom)),
-    child: Row(spacing: 10, children: children),
   );
 }
 
@@ -692,7 +793,7 @@ class Rate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: '$rating stars, $count',
+    label: count.isEmpty ? '$rating stars' : '$rating stars, $count',
     excludeSemantics: true,
     child: Text.rich(
       TextSpan(
@@ -705,10 +806,11 @@ class Rate extends StatelessWidget {
             text: '$rating',
             style: const TextStyle(color: C.star, fontWeight: FontWeight(650)),
           ),
-          TextSpan(
-            text: ' ($count)',
-            style: const TextStyle(color: C.mute),
-          ),
+          if (count.isNotEmpty)
+            TextSpan(
+              text: ' ($count)',
+              style: const TextStyle(color: C.mute),
+            ),
         ],
       ),
       style: ts(size, lh: 1.35),
@@ -755,7 +857,7 @@ class _SpinPainter extends CustomPainter {
     final p = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = w
-      ..color = light ? const Color(0x55FFFFFF) : const Color(0xFF4D4670);
+      ..color = light ? const Color(0x55FFFFFF) : C.raised;
     final r = (Offset.zero & size).deflate(w / 2);
     canvas.drawArc(r, 0, 2 * math.pi, false, p);
     canvas.drawArc(r, -math.pi * .75, math.pi / 2, false, p..color = light ? C.on : C.link);
@@ -774,8 +876,8 @@ class Facts extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     margin: margin,
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-    decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(18)),
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+    decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(26)),
     child: Column(
       children: [
         for (final (i, (icon, title, text)) in rows.indexed)
@@ -789,8 +891,8 @@ class Facts extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Ic(icon, color: C.link),
-                const SizedBox(width: 13),
+                Ic(icon, color: C.soft),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -814,14 +916,12 @@ class Tip extends StatelessWidget {
     super.key,
     required this.icon,
     required this.child,
-    this.color = C.sand,
     this.margin = const EdgeInsets.fromLTRB(20, 0, 20, 12),
     this.iconColor,
     this.size = 20,
   });
   final String icon;
   final Widget child;
-  final Color color;
   final Color? iconColor;
   final EdgeInsets margin;
   final double size;
@@ -829,12 +929,12 @@ class Tip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     margin: margin,
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(13)),
+    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+    decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(22)),
     child: Row(
       children: [
         Ic(icon, size: size, color: iconColor),
-        const SizedBox(width: 9),
+        const SizedBox(width: 12),
         Expanded(child: child),
       ],
     ),
@@ -906,9 +1006,9 @@ class Option extends StatelessWidget {
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       decoration: BoxDecoration(
-        color: on ? C.lilac : null,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: on ? C.link : C.line, width: 1.5),
+        color: on ? C.lilac : C.card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: on ? C.link : C.card, width: 1.5),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1035,7 +1135,7 @@ class Toggle extends StatelessWidget {
                     height: 32,
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
-                      color: on ? C.violet : const Color(0xFF686279),
+                      color: on ? C.violet : const Color(0xFF5E5A6C),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: AnimatedAlign(
@@ -1071,8 +1171,8 @@ class RowLink extends StatelessWidget {
     this.arrow = true,
     this.color,
     this.bold = false,
-    this.minHeight = 56,
-    this.pad = 20,
+    this.minHeight = 58,
+    this.pad = 18,
     this.trail,
   });
   final String text;
@@ -1119,30 +1219,35 @@ class RowLink extends StatelessWidget {
   );
 }
 
-const thinLine = Divider(height: 1, thickness: 1, color: C.line, indent: 20, endIndent: 20);
+/// Rows that belong together, on one card.
+class Group extends StatelessWidget {
+  const Group(this.children, {super.key, this.margin = const EdgeInsets.fromLTRB(20, 0, 20, 14)});
+  final List<Widget> children;
+  final EdgeInsets margin;
 
-/// A soft grey band between groups of rows.
-const band = Padding(
-  padding: EdgeInsets.symmetric(vertical: 5),
-  child: SizedBox(height: 8, child: ColoredBox(color: C.road)),
-);
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: margin,
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(26)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+  );
+}
 
-/// Rounded box with a thin outline.
+/// A rounded card.
 class Box extends StatelessWidget {
   const Box({
     super.key,
     required this.child,
-    this.pad = const EdgeInsets.all(12),
+    this.pad = const EdgeInsets.all(14),
     this.margin = EdgeInsets.zero,
-    this.color,
-    this.radius = 20,
-    this.line = true,
+    this.color = C.panel,
+    this.radius = 26,
   });
   final Widget child;
   final EdgeInsets pad, margin;
-  final Color? color;
+  final Color color;
   final double radius;
-  final bool line;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -1151,7 +1256,6 @@ class Box extends StatelessWidget {
     decoration: BoxDecoration(
       color: color,
       borderRadius: BorderRadius.circular(radius),
-      border: line ? Border.all(color: C.line) : null,
     ),
     child: child,
   );
@@ -1188,7 +1292,7 @@ class SheetBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 10, 6),
+          padding: const EdgeInsets.fromLTRB(20, 18, 14, 10),
           child: Row(
             children: [
               if (titleIcon != null) ...[
@@ -1196,10 +1300,10 @@ class SheetBody extends StatelessWidget {
                 const SizedBox(width: 8),
               ],
               Expanded(
-                child: Semantics(header: true, child: tx(title, 22, 700, titleColor, -.5, 1.2)),
+                child: Semantics(header: true, child: tx(title, 25, 700, titleColor, -.8, 1.15)),
               ),
               ?right,
-              Ib('x', 'Close', size: 24, onTap: () => context.nav.close()),
+              Ib('x', 'Close', size: 20, width: 2, onTap: () => context.nav.close()),
             ],
           ),
         ),
@@ -1243,9 +1347,9 @@ class CopyBtn extends StatelessWidget {
     label: 'Copy $what',
     child: Container(
       height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 17),
-      decoration: BoxDecoration(color: C.lilac, borderRadius: BorderRadius.circular(12)),
-      child: Center(widthFactor: 1, child: tx('Copy', 15, 650, C.link)),
+      padding: const EdgeInsets.symmetric(horizontal: 19),
+      decoration: BoxDecoration(color: C.wash, borderRadius: BorderRadius.circular(100)),
+      child: Center(widthFactor: 1, child: tx('Copy', 15, 650)),
     ),
   );
 }

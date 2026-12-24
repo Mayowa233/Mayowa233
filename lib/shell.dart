@@ -16,6 +16,7 @@ import 'pages/shopping.dart';
 import 'pages/welcome.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
+import 'widgets/glass.dart';
 import 'widgets/icons.dart';
 import 'widgets/motion.dart';
 
@@ -88,6 +89,7 @@ class Shell extends StatelessWidget {
       return _Frame(child: WelcomePage(onStart: start, onLogIn: () => start(true)));
     }
     final keyboard = mq.viewInsets.bottom, tabsShown = nav.showsTabs && keyboard == 0;
+    final floor = underGlass(mq.padding.bottom);
     final stack = nav.stack, at = stack.indexOf(nav.top), under = nav.under;
     bool shown(int i) {
       final e = stack[i];
@@ -101,35 +103,48 @@ class Shell extends StatelessWidget {
         child: Stack(children: [
           Padding(
             padding: EdgeInsets.only(bottom: keyboard),
-            child: Column(children: [
-              Expanded(
-                child: MediaQuery(
-                  data: (tabsShown || keyboard > 0
-                          ? mq.removePadding(removeBottom: true)
-                          : mq)
-                      .removeViewInsets(removeBottom: true),
-                  child: ClipRect(
-                    child: Stack(fit: StackFit.expand, children: [
-                      for (final (i, e) in stack.indexed)
-                        _PageHost(
-                          key: e.key,
-                          entry: e,
-                          isTab: i == 0,
-                          shown: shown(i),
-                          onTop: i == at,
-                          leaving: e.leaving,
-                        ),
-                    ]),
+            child: ClipRect(
+              child: Stack(fit: StackFit.expand, children: [
+                for (final (i, e) in stack.indexed)
+                  _PageHost(
+                    key: e.key,
+                    entry: e,
+                    isTab: i == 0,
+                    shown: shown(i),
+                    onTop: i == at,
+                    leaving: e.leaving,
+                    // Pages run behind the tabs, and are told how much is covered.
+                    covered: keyboard > 0
+                        ? 0
+                        : Nav.hasTabs(e)
+                            ? _tabsHeight + floor + 6
+                            : mq.padding.bottom,
                   ),
-                ),
-              ),
-              if (tabsShown) const _Tabs(),
-            ]),
+              ]),
+            ),
           ),
           Positioned(
-            left: 20,
-            right: 20,
-            bottom: math.max(keyboard + 20, nav.top.name == 'addresses' ? 178 : 104),
+            left: 16,
+            right: 16,
+            bottom: floor,
+            child: AnimatedSwitcher(
+              duration: Duration(milliseconds: calm(context) ? 0 : 260),
+              switchInCurve: slideCurve,
+              switchOutCurve: slideCurve.flipped,
+              transitionBuilder: (child, t) => SlideTransition(
+                position: Tween(begin: const Offset(0, 1.5), end: Offset.zero).animate(t),
+                child: child,
+              ),
+              child: tabsShown ? const _Tabs() : const SizedBox(width: double.infinity),
+            ),
+          ),
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: math.max(
+              keyboard + 16,
+              floor + 84 + (nav.top.name == 'addresses' || nav.top.name == 'cart' ? 72 : 0),
+            ),
             child: const _Toast(),
           ),
           Positioned(left: 18, right: 18, top: mq.padding.top + 10, child: const _SampleText()),
@@ -175,9 +190,13 @@ class _PageHost extends StatefulWidget {
     required this.shown,
     required this.onTop,
     required this.leaving,
+    required this.covered,
   });
   final Entry entry;
   final bool isTab, shown, onTop, leaving;
+
+  /// How much of the bottom has something floating over it.
+  final double covered;
   @override
   State<_PageHost> createState() => _PageHostState();
 }
@@ -231,6 +250,10 @@ class _PageHostState extends State<_PageHost> with SingleTickerProviderStateMixi
     super.dispose();
   }
 
+  MediaQueryData _inside(MediaQueryData mq) => mq.removeViewInsets(removeBottom: true).copyWith(
+        padding: mq.padding.copyWith(bottom: widget.covered),
+      );
+
   @override
   Widget build(BuildContext context) => Offstage(
         offstage: !widget.shown,
@@ -252,7 +275,10 @@ class _PageHostState extends State<_PageHost> with SingleTickerProviderStateMixi
                     ),
                   ),
                   child: RepaintBoundary(
-                    child: EntryScope(entry: widget.entry, child: _page),
+                    child: MediaQuery(
+                      data: _inside(MediaQuery.of(context)),
+                      child: EntryScope(entry: widget.entry, child: _page),
+                    ),
                   ),
                 ),
               ),
@@ -262,45 +288,55 @@ class _PageHostState extends State<_PageHost> with SingleTickerProviderStateMixi
       );
 }
 
+const _tabsHeight = 66.0;
+
+/// The five tabs, on a bar of glass that floats over the page.
 class _Tabs extends StatelessWidget {
   const _Tabs();
 
   @override
   Widget build(BuildContext context) {
     final nav = context.nav, count = context.store.cartCount;
-    return Container(
-      decoration: const BoxDecoration(
-        color: C.panel,
-        border: Border(top: BorderSide(color: C.line)),
-      ),
-      padding: EdgeInsets.fromLTRB(4, 0, 4, math.max(4, MediaQuery.paddingOf(context).bottom)),
-      child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.15,
-        child: Row(children: [
-          for (final (name, label, icon) in tabs)
-            Expanded(child: _tab(nav, name, label, icon, name == 'cart' ? count : 0)),
-        ]),
+    return Glass(
+      live: true,
+      shadow: true,
+      child: SizedBox(
+        height: _tabsHeight,
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.15,
+          child: Places(
+            at: tabs.indexWhere((t) => t.$1 == nav.activeTab),
+            children: [
+              for (final (name, label, icon) in tabs)
+                _tab(nav, name, label, icon, name == 'cart' ? count : 0),
+            ],
+          ),
+        ),
       ),
     );
   }
 
   Widget _tab(Nav nav, String name, String label, String icon, int count) {
-    final on = nav.activeTab == name, color = on ? C.link : C.mute;
+    final on = nav.activeTab == name;
     return Tap(
       tab: true,
       selected: on,
       label: count > 0 ? '$label, ${count == 1 ? '1 item' : '$count items'}' : label,
       onTap: () => nav.tab(name),
-      child: Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 6),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: SizedBox(
+        height: _tabsHeight - 10,
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Stack(clipBehavior: Clip.none, children: [
-            Ic(icon, size: 25, width: on ? 2 : 1.7, color: color),
+            Ic(icon, size: 24, width: 1.8, fill: on),
             if (count > 0) Positioned(right: -11, top: -5, child: CountDot(count)),
           ]),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: tx(label, 12.5, on ? 650 : 500, color),
+          const SizedBox(height: 1),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: tx(label, 12, on ? 700 : 500, null, 0, 1.25),
+            ),
           ),
         ]),
       ),
@@ -320,7 +356,7 @@ class _Toast extends StatelessWidget {
       builder: (_, m, _) {
         if (m == null) return const SizedBox();
         final action = m.action;
-        final text = tx(m.text, 15.5, 400, C.ink);
+        final text = tx(m.text, 15.5, 550);
         final shown = Play(
           key: ObjectKey(m),
           ms: 240,
@@ -332,24 +368,25 @@ class _Toast extends StatelessWidget {
               child: Semantics(
                 liveRegion: true,
                 container: true,
-                child: Container(
-                  padding: action == null
-                      ? const EdgeInsets.symmetric(horizontal: 16, vertical: 14)
-                      : const EdgeInsets.fromLTRB(16, 6, 8, 6),
-                  decoration: BoxDecoration(
-                    color: C.raised,
-                    borderRadius: BorderRadius.circular(14),
+                child: Glass(
+                  live: true,
+                  shadow: true,
+                  radius: 28,
+                  child: Padding(
+                    padding: action == null
+                        ? const EdgeInsets.symmetric(horizontal: 20, vertical: 17)
+                        : const EdgeInsets.fromLTRB(20, 7, 7, 7),
+                    child: action == null
+                        ? SizedBox(width: double.infinity, child: text)
+                        : Row(children: [
+                            Expanded(child: text),
+                            const SizedBox(width: 12),
+                            Pill(action, toggles: false, onTap: () {
+                              nav.hideToast();
+                              m.onAction?.call();
+                            }),
+                          ]),
                   ),
-                  child: action == null
-                      ? text
-                      : Row(children: [
-                          Expanded(child: text),
-                          const SizedBox(width: 14),
-                          Lk(action, color: C.link, pad: 12, onTap: () {
-                            nav.hideToast();
-                            m.onAction?.call();
-                          }),
-                        ]),
                 ),
               ),
             ),
@@ -381,38 +418,32 @@ class _SampleText extends StatelessWidget {
                     liveRegion: true,
                     child: Tap(
                       onTap: use,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                        decoration: BoxDecoration(
-                          color: C.raised,
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x8A08070C),
-                              blurRadius: 34,
-                              offset: Offset(0, 10),
+                      child: Glass(
+                        live: true,
+                        shadow: true,
+                        radius: 28,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+                          child: Row(spacing: 13, children: [
+                            const Ic('msg', size: 24),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  tx('Sample text message', 14, 700, null, 0, 1.35),
+                                  tx(
+                                    '482 915 is your Malete Marketplace code. Tap to use it.',
+                                    15,
+                                    450,
+                                    null,
+                                    0,
+                                    1.35,
+                                  ),
+                                ],
+                              ),
                             ),
-                          ],
+                          ]),
                         ),
-                        child: Row(spacing: 12, children: [
-                          const Ic('msg', size: 24, color: C.link),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                tx('Sample text message', 14, 650, C.mute, 0, 1.35),
-                                tx(
-                                  '482 915 is your Malete Marketplace code. Tap to use it.',
-                                  15,
-                                  400,
-                                  null,
-                                  0,
-                                  1.35,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ]),
                       ),
                     ),
                   ),

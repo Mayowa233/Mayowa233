@@ -14,6 +14,7 @@ import '../sheets.dart';
 import '../theme.dart';
 import '../widgets/cards.dart';
 import '../widgets/common.dart';
+import '../widgets/glass.dart';
 import '../widgets/icons.dart';
 import '../widgets/motion.dart';
 import '../widgets/pic.dart';
@@ -37,18 +38,26 @@ class _SavedPageState extends PageState<SavedPage> {
     final following = [...store.following];
     String count(String name, int n) => n > 0 ? '$name ($n)' : name;
     return Pg(
-      top: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const TabBarTitle('Saved'),
-        TabStrip(
-          [
-            ('Items', count('Items', items.length)),
-            ('Shops', count('Shops', following.length)),
-          ],
-          at: _tab,
-          onTap: (t) => setState(() => _tab = t),
+      top: const TabBarTitle('Saved'),
+      body: CustomScrollView(key: ValueKey(_tab), primary: false, slivers: [
+        PinnedHeaderSliver(
+          child: TabStrip(
+            [
+              ('Items', count('Items', items.length)),
+              ('Shops', count('Shops', following.length)),
+            ],
+            at: _tab,
+            onTap: (t) => setState(() => _tab = t),
+          ),
         ),
+        SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: _tab == 'Items' ? _items(items) : _shops(following),
+          ),
+        ),
+        const UnderGlass(),
       ]),
-      body: Scroll(key: ValueKey(_tab), _tab == 'Items' ? _items(items) : _shops(following)),
     );
   }
 
@@ -92,7 +101,7 @@ class _SavedPageState extends PageState<SavedPage> {
     };
     return [
       if (all.length > 3)
-        HRow(gap: 8, pad: const EdgeInsets.fromLTRB(20, 12, 20, 0), [
+        HRow(gap: 8, pad: const EdgeInsets.fromLTRB(20, 2, 20, 0), [
           for (final g in ['All', if (dropped.isNotEmpty) _dropped, ...cats])
             Pill(g, on: g == show, onTap: () => setState(() => _show = g)),
         ]),
@@ -126,7 +135,6 @@ class _SavedPageState extends PageState<SavedPage> {
       ];
     }
     return [
-      const SizedBox(height: 14),
       for (final id in ids) _followed(id),
       const SizedBox(height: 12),
     ];
@@ -140,16 +148,11 @@ class _SavedPageState extends PageState<SavedPage> {
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
       child: ShopCard(
         id,
-        visit: false,
-        button: Tap(
+        button: Pill(
+          'Following',
           label: 'Stop following ${s.name}',
+          toggles: false,
           onTap: () => nav.unfollow(id),
-          child: Container(
-            height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(color: C.lilac, borderRadius: BorderRadius.circular(11)),
-            child: Center(widthFactor: 1, child: tx('Following', 15, 650, C.link)),
-          ),
         ),
         details: [
           OpenText(s),
@@ -343,17 +346,22 @@ class _ChatPageState extends PageState<ChatPage> {
         explicitChildNodes: true,
         child: _messages(c),
       ),
-      bottom: Container(
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
-        padding: EdgeInsets.only(bottom: math.max(10, MediaQuery.paddingOf(context).bottom)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (_text.text.trim().isEmpty && quick.isNotEmpty)
-            HRow(gap: 8, pad: const EdgeInsets.fromLTRB(16, 10, 16, 2), [
-              for (final q in quick)
-                Pill(q, soft: true, toggles: false, onTap: () => _say(c, text: q)),
-            ]),
-          _composer(c),
-        ]),
+      bottom: Padding(
+        padding: EdgeInsets.only(bottom: underGlass(MediaQuery.paddingOf(context).bottom)),
+        child: BackdropGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_text.text.trim().isEmpty && quick.isNotEmpty)
+                HRow(gap: 8, pad: const EdgeInsets.fromLTRB(16, 8, 16, 0), [
+                  for (final q in quick)
+                    Pill(q, over: true, toggles: false, onTap: () => _say(c, text: q)),
+                ]),
+              _composer(c),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -366,8 +374,8 @@ class _ChatPageState extends PageState<ChatPage> {
       ChatKind.shop => s!.open ? s.replies : 'Closed, ${uncap(s.hours)}',
     };
     return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
-      child: Row(children: [
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+      child: Row(spacing: 9, children: [
         const BackBtn(),
         Expanded(
           child: Tap(
@@ -440,13 +448,15 @@ class _ChatPageState extends PageState<ChatPage> {
     final s = shops[c.id], m = c.messages, fresh = m.isEmpty && s != null;
     final last = m.lastOrNull;
     return LayoutBuilder(
-      builder: (_, box) => SingleChildScrollView(
+      builder: (context, box) => SingleChildScrollView(
         controller: _scroll,
         // Starts at the newest message and stays there when the keyboard opens.
         reverse: true,
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+        padding: EdgeInsets.fromLTRB(16, 14, 16, 10 + MediaQuery.paddingOf(context).bottom),
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: math.max(0, box.maxHeight - 24)),
+          constraints: BoxConstraints(
+            minHeight: math.max(0, box.maxHeight - 24 - MediaQuery.paddingOf(context).bottom),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisAlignment: fresh ? MainAxisAlignment.spaceBetween : MainAxisAlignment.end,
@@ -454,11 +464,11 @@ class _ChatPageState extends PageState<ChatPage> {
               if (s != null)
                 Container(
                   margin: const EdgeInsets.only(bottom: 4),
-                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                   decoration:
-                      BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(14)),
+                      BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(22)),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 9, children: [
-                    const Ic('shield', size: 20, color: C.link),
+                    const Ic('shield', size: 20, color: C.soft),
                     Expanded(
                       child: small(
                         'Pay only on the checkout page, so we can help if anything goes wrong.',
@@ -563,7 +573,7 @@ class _ChatPageState extends PageState<ChatPage> {
   Widget _warning() => Container(
         margin: const EdgeInsets.only(top: 10, bottom: 4),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-        decoration: BoxDecoration(color: C.sand, borderRadius: BorderRadius.circular(18)),
+        decoration: BoxDecoration(color: C.sand, borderRadius: BorderRadius.circular(24)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [
           const Ic('shield', size: 25, color: C.amber),
           Expanded(
@@ -584,65 +594,65 @@ class _ChatPageState extends PageState<ChatPage> {
 
   Widget _composer(Chat c) {
     final can = _text.text.trim().isNotEmpty;
-    OutlineInputBorder border(Color color) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(19),
-          borderSide: BorderSide(color: color, width: 2),
-        );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 12, 0),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Ib('cam', 'Send a photo', color: C.mute, onTap: () => _photo(c)),
-        const SizedBox(width: 4),
-        Expanded(
-          child: Semantics(
-            label: 'Message ${c.name}',
-            child: TextField(
-              key: const ValueKey('field-message'),
-              controller: _text,
-              focusNode: _focus,
-              minLines: 1,
-              maxLines: 4,
-              keyboardType: TextInputType.text,
-              textInputAction: TextInputAction.send,
-              textCapitalization: TextCapitalization.sentences,
-              // Keeps the keyboard open after sending.
-              onEditingComplete: () {},
-              onSubmitted: (_) => _send(c),
-              style: ts(17, lh: 1.35),
-              cursorColor: C.link,
-              decoration: InputDecoration(
-                hintText: 'Message',
-                hintStyle: ts(17, c: C.mute, lh: 1.35),
-                filled: true,
-                fillColor: _focus.hasFocus ? C.card : C.field,
-                hoverColor: const Color(0x00000000),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-                enabledBorder: border(const Color(0x00000000)),
-                focusedBorder: border(C.link),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Glass(
+        live: true,
+        shadow: true,
+        radius: 30,
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Tap(
+              label: 'Send a photo',
+              onTap: () => _photo(c),
+              child: const SizedBox.square(dimension: 48, child: Center(child: Ic('cam', size: 24))),
+            ),
+            Expanded(
+              child: Semantics(
+                label: 'Message ${c.name}',
+                child: TextField(
+                  key: const ValueKey('field-message'),
+                  controller: _text,
+                  focusNode: _focus,
+                  minLines: 1,
+                  maxLines: 4,
+                  keyboardType: TextInputType.text,
+                  textInputAction: TextInputAction.send,
+                  textCapitalization: TextCapitalization.sentences,
+                  // Keeps the keyboard open after sending.
+                  onEditingComplete: () {},
+                  onSubmitted: (_) => _send(c),
+                  style: ts(17, lh: 1.35),
+                  cursorColor: C.link,
+                  decoration: InputDecoration(
+                    hintText: 'Message',
+                    // As dark as words on glass can be.
+                    hintStyle: ts(17, c: const Color(0xFFD6D3DD), lh: 1.35),
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.fromLTRB(6, 13, 10, 13),
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Tap(
-          label: 'Send',
-          onTap: can ? () => _send(c) : null,
-          child: Container(
-            width: 48,
-            height: 48,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: can ? C.violet : C.off,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(24),
-                bottom: Radius.circular(13),
+            Tap(
+              label: 'Send',
+              onTap: can ? () => _send(c) : null,
+              child: Container(
+                width: 48,
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: can ? C.violet : glassPatch,
+                  shape: BoxShape.circle,
+                ),
+                child: Ic('send', size: 21, width: 2, color: can ? C.on : C.soft),
               ),
             ),
-            child: Ic('send', size: 22, width: 2, color: can ? C.on : C.offInk),
-          ),
+          ]),
         ),
-      ]),
+      ),
     );
   }
 }
@@ -672,7 +682,7 @@ class _BubbleState extends State<_Bubble> {
     final m = widget.message, mine = widget.mine, failed = m?.status == Sent.failed;
     final color = failed ? C.lilac : mine ? C.violet : C.field;
     final fg = mine && !failed ? C.on : failed ? C.link : C.ink;
-    const big = Radius.circular(19), tail = Radius.circular(5);
+    const big = Radius.circular(22), tail = Radius.circular(5);
     final photo = m?.photo;
     final Widget body = photo != null
         ? Tap(
@@ -682,7 +692,7 @@ class _BubbleState extends State<_Bubble> {
               width: 212,
               height: 200,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: C.sky, borderRadius: BorderRadius.circular(19)),
+              decoration: BoxDecoration(gradient: tile, borderRadius: BorderRadius.circular(26)),
               child: Pic(photo, maxW: 174, maxH: 176),
             ),
           )
@@ -706,7 +716,7 @@ class _BubbleState extends State<_Bubble> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF4A4560),
+                        color: C.raised,
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: tx('account number hidden', 15, 400, C.soft),
@@ -829,11 +839,11 @@ class NotesPage extends StatelessWidget {
                     nav.toast('All marked as read');
                   },
           ),
-          for (final (i, n) in today.indexed) _NoteRow(n, first: i == 0),
+          for (final n in today) _NoteRow(n),
         ],
         if (earlier.isNotEmpty) ...[
           const Hd('Earlier'),
-          for (final (i, n) in earlier.indexed) _NoteRow(n, first: i == 0),
+          for (final n in earlier) _NoteRow(n),
         ],
         const SizedBox(height: 24),
       ]),
@@ -854,10 +864,9 @@ class _AskPush extends StatelessWidget {
     }
 
     return Box(
-      line: false,
       color: C.lilac,
-      margin: const EdgeInsets.fromLTRB(20, 4, 20, 6),
-      pad: const EdgeInsets.all(18),
+      margin: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+      pad: const EdgeInsets.all(20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
@@ -889,64 +898,55 @@ class _AskPush extends StatelessWidget {
 }
 
 class _NoteRow extends StatelessWidget {
-  const _NoteRow(this.n, {required this.first});
+  const _NoteRow(this.n);
   final Note n;
-  final bool first;
 
   @override
   Widget build(BuildContext context) => Tap(
         onTap: () => context.nav.openNote(n),
-        child: ColoredBox(
-          color: n.unread ? C.panel : C.page,
-          child: Stack(children: [
-            if (!first)
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+          padding: const EdgeInsets.fromLTRB(12, 14, 14, 14),
+          decoration: BoxDecoration(
+            color: n.unread ? C.panel : C.page,
+            borderRadius: BorderRadius.circular(26),
+          ),
+          child: Row(spacing: 14, children: [
+            Stack(clipBehavior: Clip.none, children: [
+              context.thumbFor(n.about, w: 58, h: 64) ?? const SizedBox(width: 58, height: 64),
               Positioned(
-                left: MediaQuery.sizeOf(context).width <= 350 ? 20 : 92,
-                right: 20,
-                top: 0,
-                height: 1,
-                child: const ColoredBox(color: C.line),
-              ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
-              child: Row(spacing: 14, children: [
-                Stack(clipBehavior: Clip.none, children: [
-                  context.thumbFor(n.about, w: 58, h: 64) ?? const SizedBox(width: 58, height: 64),
-                  Positioned(
-                    right: -6,
-                    bottom: -5,
-                    child: Container(
-                      width: 27,
-                      height: 27,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: C.violet,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: C.page, width: 2),
-                      ),
-                      child: Ic(n.icon, size: 15, width: 2.2, color: C.on),
-                    ),
+                right: -6,
+                bottom: -5,
+                child: Container(
+                  width: 27,
+                  height: 27,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: C.violet,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: C.page, width: 2),
                   ),
-                ]),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    tx(n.title, 16.5, n.unread ? 700 : 550, null, 0, 1.35),
-                    tx(n.text(), 15, 400, C.soft, 0, 1.35),
-                    small(cap(context.store.when(n.at)), size: 14),
-                  ]),
+                  child: Ic(n.icon, size: 15, width: 2.2, color: C.on),
                 ),
-                if (n.unread)
-                  Semantics(
-                    label: 'New',
-                    child: const SizedBox.square(
-                      dimension: 10,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(color: C.link, shape: BoxShape.circle),
-                      ),
-                    ),
-                  ),
+              ),
+            ]),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                tx(n.title, 16.5, n.unread ? 700 : 550, null, 0, 1.35),
+                tx(n.text(), 15, 400, C.soft, 0, 1.35),
+                small(cap(context.store.when(n.at)), size: 14),
               ]),
             ),
+            if (n.unread)
+              Semantics(
+                label: 'New',
+                child: const SizedBox.square(
+                  dimension: 10,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: C.link, shape: BoxShape.circle),
+                  ),
+                ),
+              ),
           ]),
         ),
       );

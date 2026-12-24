@@ -14,6 +14,7 @@ import '../widgets/cards.dart';
 import '../widgets/common.dart';
 import '../widgets/doors.dart';
 import '../widgets/fields.dart';
+import '../widgets/glass.dart';
 import '../widgets/icons.dart';
 
 /// The total and the button that moves things on.
@@ -22,25 +23,34 @@ class PayBar extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
-  /// The cart has the tabs under it, which already leave space at the bottom.
+  /// The cart has the tabs under it. Two bars would be too much, so there it's only the button.
   final bool overTabs;
 
   @override
   Widget build(BuildContext context) {
-    final row = Row(spacing: MediaQuery.sizeOf(context).width <= 350 ? 10 : 16, children: [
+    final total = naira(context.store.total);
+    if (overTabs) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.paddingOf(context).bottom + 4),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            borderRadius: BorderRadius.all(Radius.circular(100)),
+            boxShadow: [BoxShadow(color: Color(0x8C050408), blurRadius: 26, offset: Offset(0, 8))],
+          ),
+          child: Btn('$label, $total', onTap: onTap),
+        ),
+      );
+    }
+    final narrow = MediaQuery.sizeOf(context).width <= 350;
+    return Foot([
+      SizedBox(width: narrow ? 4 : 10),
       Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        small('Total', size: 14),
-        tx(naira(context.store.total), 21, 700, null, -.5, 1.25),
+        tx('Total', 13.5, 500, null, 0, 1.25),
+        tx(total, 21, 700, null, -.5, 1.2),
       ]),
+      SizedBox(width: narrow ? 0 : 6),
       Expanded(child: Btn(label, onTap: onTap)),
     ]);
-    return overTabs
-        ? Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
-            child: row,
-          )
-        : Foot([Expanded(child: row)]);
   }
 }
 
@@ -107,10 +117,9 @@ class CartPage extends StatelessWidget {
     );
     final rows = [
       for (final g in store.groups(store.cart))
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: 20),
-          padding: const EdgeInsets.only(top: 4, bottom: 8),
-          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.line))),
+        Box(
+          margin: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+          pad: const EdgeInsets.fromLTRB(16, 6, 16, 8),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Tap(
               onTap: () => nav.go('shop', [g.shop.id]),
@@ -138,8 +147,8 @@ class CartPage extends StatelessWidget {
             HRow(pad: const EdgeInsets.fromLTRB(20, 0, 20, 26), [
               for (final id in savedIds)
                 SizedBox(
-                  width: 150,
-                  child: ProductCard(id, key: ValueKey(id), height: 138, colours: false),
+                  width: 164,
+                  child: ProductCard(id, key: ValueKey(id), height: 164, rating: false),
                 ),
             ]),
           ];
@@ -185,7 +194,7 @@ class CartPage extends StatelessWidget {
             ]),
       bottom: n > 0
           ? PayBar('Checkout', overTabs: true, onTap: () => nav.go('details'))
-          : const SizedBox(),
+          : null,
     );
   }
 }
@@ -202,7 +211,7 @@ class _Undo extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.only(top: 2, bottom: 12),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        decoration: BoxDecoration(color: C.field, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: C.field, borderRadius: BorderRadius.circular(20)),
         child: Row(children: [
           Expanded(
             child: tx(
@@ -289,7 +298,7 @@ class _CartRow extends StatelessWidget {
                 icon,
                 size: 20,
                 width: 2.2,
-                color: onTap == null ? const Color(0xFF777189) : C.ink,
+                color: onTap == null ? const Color(0xFF77738A) : C.ink,
               ),
             ),
           ),
@@ -309,8 +318,7 @@ class _CartRow extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 12,
         children: [
-          DecoratedBox(
-            decoration: BoxDecoration(color: C.field, borderRadius: BorderRadius.circular(13)),
+          Glass(
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               step(
                 'minus',
@@ -372,11 +380,8 @@ class WhoBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Box(
-        line: false,
-        color: C.panel,
-        radius: 16,
         margin: margin,
-        pad: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        pad: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -400,7 +405,6 @@ class LargeNote extends StatelessWidget {
   Widget build(BuildContext context) => Tip(
         icon: 'truck',
         size: 22,
-        color: C.panel,
         margin: margin,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           tx('Too big for our bikes', 16, 650),
@@ -945,7 +949,7 @@ class StatusBox extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: warn ? C.sand : C.panel,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(26),
           ),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             lead,
@@ -1053,7 +1057,7 @@ class PlacedPage extends StatelessWidget {
                 margin: const EdgeInsets.only(top: 2, bottom: 12),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                 decoration:
-                    BoxDecoration(color: C.lilac, borderRadius: BorderRadius.circular(13)),
+                    BoxDecoration(color: C.lilac, borderRadius: BorderRadius.circular(20)),
                 child: Row(children: [
                   Expanded(child: tx('Your code for the shop', 15, 400, C.soft)),
                   tx(p.code, 24, 700, C.link, 3),
@@ -1101,8 +1105,6 @@ class PlacedPage extends StatelessWidget {
         ),
         if (store.user == null)
           Box(
-            line: false,
-            color: C.panel,
             margin: const EdgeInsets.fromLTRB(20, 0, 20, 30),
             pad: const EdgeInsets.all(20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

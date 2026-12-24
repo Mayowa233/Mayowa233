@@ -107,8 +107,8 @@ class BuyerPhotos extends StatelessWidget {
             height: 92,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              gradient: lamp([Tone.sand, Tone.sky, Tone.blush, Tone.sage][i % 4].color),
-              borderRadius: BorderRadius.circular(14),
+              gradient: tile,
+              borderRadius: BorderRadius.circular(20),
             ),
             child: Pic(n, maxW: 78, maxH: 70),
           ),

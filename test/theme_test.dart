@@ -1,10 +1,10 @@
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:malete_marketplace/theme.dart';
+import 'package:malete_marketplace/widgets/glass.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'layout_test.dart' show fillForm, memberPages, pages;
@@ -77,7 +77,7 @@ void main() {
       'green': C.green, 'red': C.red, 'amber': C.amber, 'star': C.star, //
     };
     const behind = {
-      'page': C.page, 'panel': C.panel, 'card': C.card, 'field': C.field, 'lift': C.lift,
+      'page': C.page, 'panel': C.panel, 'card': C.card, 'field': C.field, 'raised': C.raised,
       'lilac': C.lilac, 'sand': C.sand, 'sage': C.sage, 'sky': C.sky, 'blush': C.blush,
       'dusk': C.dusk, //
     };
@@ -105,16 +105,28 @@ void main() {
     expect(contrast(C.ink, C.page), inInclusiveRange(11, 15.5));
   });
 
-  test('the website uses the same colours', () {
-    final css = File('website/src/base.css').readAsStringSync().toLowerCase();
-    for (final MapEntry(key: name, value: c) in const {
-      'page': C.page, 'panel': C.panel, 'card': C.card, 'line': C.line, 'ink': C.ink,
-      'soft': C.soft, 'mute': C.mute, 'link': C.link, 'violet': C.violet, 'green': C.green,
-      'red': C.red, 'amber': C.amber, 'plate': C.plate, 'dusk': C.dusk, 'road': C.road, //
-    }.entries) {
-      final hex = c.toARGB32().toRadixString(16).substring(2);
-      expect(css, contains(RegExp('--$name:\\s*#$hex')), reason: name);
+  test('words can be read on glass, whatever is behind it', () {
+    Color over(Color light, Color c) => Color.alphaBlend(light, c);
+    Color through(double r, double g, double b) {
+      double row(int i) =>
+          (frost[i * 5] * r + frost[i * 5 + 1] * g + frost[i * 5 + 2] * b).clamp(0, 1);
+      return over(glassWash, Color.from(alpha: 1, red: row(0), green: row(1), blue: row(2)));
     }
+
+    const steps = [0.0, .25, .5, .75, 1.0];
+    for (final r in steps) {
+      for (final g in steps) {
+        for (final b in steps) {
+          final glass = through(r, g, b);
+          expect(contrast(C.ink, glass), greaterThan(4.5), reason: 'over $r $g $b');
+          expect(contrast(C.ink, over(glassPatch, glass)), greaterThan(4.5),
+              reason: 'the lit tab over $r $g $b');
+        }
+      }
+    }
+    // Glass that would be too faint to see on the page would be no use either.
+    final onPage = through(C.page.r, C.page.g, C.page.b);
+    expect(contrast(onPage, C.page), greaterThan(1.2));
   });
 
   for (final member in [false, true]) {

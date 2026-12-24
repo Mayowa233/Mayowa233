@@ -136,7 +136,8 @@ class Robot {
   }
 
   Future<void> press(Finder f) async {
-    await t.ensureVisible(f);
+    // In the middle, clear of the glass at the top and bottom.
+    await Scrollable.ensureVisible(t.element(f), alignment: .5);
     await t.pump();
     await t.tap(f);
     await settle();

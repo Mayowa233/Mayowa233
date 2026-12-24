@@ -50,7 +50,8 @@ flutter test
 | `lib/pages` | Every screen |
 | `lib/widgets` | Buttons, cards, doorways and other shared parts |
 | `lib/nav.dart`, `lib/shell.dart` | Moving between screens |
-| `lib/theme.dart` | The dark colours. `website/src/base.css` has the same ones, and a test keeps them equal |
+| `lib/theme.dart` | The colours. Grey surfaces, and violet only for the main button and for where you are |
+| `lib/widgets/glass.dart` | The frosted glass. It's for what floats over a page: the tabs, chips, round buttons and messages. Cards stay solid. "Use less data" turns it off, which also helps slow phones |
 | `test` | Tests that use the app the way a buyer does |
 
 ## The website

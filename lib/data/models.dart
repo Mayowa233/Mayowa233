@@ -1,17 +1,3 @@
-import 'dart:ui' show Color;
-
-/// The five background colours used behind products. See [lamp] in theme.dart.
-enum Tone {
-  lilac(Color(0xFF413A5E)),
-  sand(Color(0xFF4D4133)),
-  sage(Color(0xFF33493F)),
-  sky(Color(0xFF2F4555)),
-  blush(Color(0xFF503A3C));
-
-  const Tone(this.color);
-  final Color color;
-}
-
 class Shop {
   const Shop({
     required this.id,
@@ -26,7 +12,6 @@ class Shop {
     required this.replies,
     required this.since,
     required this.display,
-    required this.tone,
     required this.about,
   });
 
@@ -37,7 +22,6 @@ class Shop {
 
   /// Three product ids shown in the shop window.
   final List<String> display;
-  final Tone tone;
 }
 
 class Product {
@@ -49,7 +33,6 @@ class Product {
     required this.cat,
     required this.images,
     required this.width,
-    required this.tone,
     required this.rating,
     required this.count,
     required this.colours,
@@ -74,7 +57,6 @@ class Product {
   /// Lower is newer.
   final int rank;
   final List<String> images, colours, sizes, out, codes, variants;
-  final Tone tone;
   final double rating;
   final int? left;
 
@@ -100,10 +82,9 @@ class Product {
 }
 
 class Category {
-  const Category(this.name, this.image, this.width, this.tone, this.note, this.subs);
+  const Category(this.name, this.image, this.width, this.note, this.subs);
   final String name, image, note;
   final int width;
-  final Tone tone;
   final List<String> subs;
 }
 

@@ -69,8 +69,8 @@ class Choices extends StatelessWidget {
                 height: 66,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  gradient: lamp(p.tone.color),
-                  borderRadius: BorderRadius.circular(14),
+                  gradient: tile,
+                  borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: i == k.colour ? C.link : const Color(0x00000000),
                     width: 2,
@@ -168,7 +168,7 @@ class ItemSummary extends StatelessWidget {
         width: 84,
         height: 84,
         alignment: Alignment.center,
-        decoration: BoxDecoration(gradient: lamp(p.tone.color), borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(gradient: tile, borderRadius: BorderRadius.circular(22)),
         child: Pic(p.photos(item.colour).first, maxW: 72, maxH: 66),
       ),
       const SizedBox(width: 14),

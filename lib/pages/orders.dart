@@ -85,7 +85,7 @@ class OrdersPage extends StatelessWidget {
     final past = store.orders.where((o) => !o.open).toList();
     if (open.isEmpty && past.isEmpty) {
       return Pg(
-        top: const Bar('My orders', right: [CartBtn()]),
+        top: const Bar('My orders'),
         body: Scroll([
           Empty(
             title: member ? 'No orders yet' : 'No orders on this phone',
@@ -104,7 +104,7 @@ class OrdersPage extends StatelessWidget {
       );
     }
     return Pg(
-      top: const Bar('My orders', right: [CartBtn()]),
+      top: const Bar('My orders'),
       body: Scroll([
         if (open.isNotEmpty) const Hd('Still to come', top: 10),
         for (final o in open)
@@ -148,11 +148,7 @@ class OpenOrderCard extends StatelessWidget {
       onTap: () => context.nav.go('order', [o.key]),
       child: Container(
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(20)),
-        foregroundDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: C.line),
-        ),
+        decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(30)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (riding) Trip(o, compact: true),
           Padding(
@@ -282,7 +278,7 @@ class _OrderPageState extends PageState<OrderPage> {
       body: Scroll(controller: _scroll, [
         Stack(children: [
           Trip(o, key: ValueKey('${o.stage}${o.cancelled}'), justArrived: _justArrived),
-          const Positioned(left: 12, top: 6, child: BackBtn(bg: C.lift)),
+          const Positioned(left: 14, top: 8, child: BackBtn(over: true)),
         ]),
         Intro2(title, about),
         if (!o.cancelled)
@@ -294,10 +290,9 @@ class _OrderPageState extends PageState<OrderPage> {
           ),
         if (o.code.isNotEmpty && o.open)
           Box(
-            line: false,
             color: C.lilac,
             margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-            pad: const EdgeInsets.all(16),
+            pad: const EdgeInsets.all(20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               tx(
                 o.stage < 2
@@ -339,7 +334,6 @@ class _OrderPageState extends PageState<OrderPage> {
           Tip(
             icon: 'shield',
             size: 21,
-            color: C.panel,
             margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
             child: rich([
               'We’re keeping your money until ',
@@ -349,11 +343,9 @@ class _OrderPageState extends PageState<OrderPage> {
           ),
         if (o.canCancel)
           Box(
-            line: false,
-            color: C.panel,
-            radius: 13,
+            radius: 20,
             margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-            pad: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+            pad: const EdgeInsets.fromLTRB(18, 5, 10, 5),
             child: Row(children: [
               Expanded(
                 child: Text(
@@ -597,7 +589,7 @@ class _Update extends StatelessWidget {
               decoration: BoxDecoration(
                 color: first ? C.link : C.outline,
                 shape: BoxShape.circle,
-                border: first ? Border.all(color: const Color(0xFF4D4670), width: 4) : null,
+                border: first ? Border.all(color: C.raised, width: 4) : null,
               ),
             ),
           ),

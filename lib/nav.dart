@@ -83,7 +83,8 @@ class Nav extends ChangeNotifier {
   }
 
   String get activeTab => stack.first.name;
-  bool get showsTabs => !_withoutTabs.contains(top.name);
+  static bool hasTabs(Entry e) => !_withoutTabs.contains(e.name);
+  bool get showsTabs => hasTabs(top);
   bool get atRoot => stack.length == 1 && top.name == 'home';
 
   void go(String name, [List<String> args = const []]) {
@@ -187,7 +188,7 @@ class Nav extends ChangeNotifier {
       clipBehavior: Clip.antiAlias,
       constraints: BoxConstraints(maxWidth: 560, maxHeight: MediaQuery.sizeOf(c).height * .93),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(34)),
       ),
       sheetAnimationStyle: AnimationStyle(
         duration: Duration(milliseconds: slow ? 280 : 0),

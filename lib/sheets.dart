@@ -387,7 +387,7 @@ class NotifySheet extends StatelessWidget {
         Container(
           margin: const EdgeInsets.only(top: 4, bottom: 8),
           padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-          decoration: BoxDecoration(color: C.sand, borderRadius: BorderRadius.circular(13)),
+          decoration: BoxDecoration(color: C.sand, borderRadius: BorderRadius.circular(20)),
           child: Row(children: [
             Expanded(child: Text('Notifications are off on this phone', style: tipStyle)),
             Lk('Turn on', pad: 10, onTap: () {
