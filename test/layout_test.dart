@@ -22,6 +22,9 @@ final _pages = <String, Future<void> Function(Robot)>{
     ('product', ['slip']),
     ('product', ['pad']),
     ('product', ['pack']),
+    ('product', ['chair']),
+    ('terms', []),
+    ('privacy', []),
     ('reviews', ['slip']),
     ('shop', ['fola']),
     ('shop', ['kike']),
@@ -52,7 +55,26 @@ final _pages = <String, Future<void> Function(Robot)>{
     r.store.placeOrder();
     await r.open('placed');
   },
+  for (final p in const ['cart', 'details', 'payment'])
+    'a large item, $p': (r) async {
+      largeCart(r);
+      if (p != 'details') fillForm(r);
+      await r.open('cart', p == 'cart' ? null : p);
+    },
+  for (final p in const ['placed', 'order', 'chat'])
+    'a large item, $p': (r) async {
+      largeCart(r);
+      fillForm(r);
+      r.store.placeOrder();
+      await r.open('placed');
+      if (p == 'order') await r.go('order', [r.store.mine.firstWhere((o) => o.large).key]);
+      if (p == 'chat') await r.go('chat', ['home']);
+    },
 };
+
+/// Two shops, and one of them sells something large as well as something small.
+void largeCart(Robot r) =>
+    r.store.cart = [CartItem(id: 'slip', size: '41'), CartItem(id: 'chair'), CartItem(id: 'mug')];
 
 final _memberPages = <String, Future<void> Function(Robot)>{
   for (final (name, args) in const <(String, List<String>)>[

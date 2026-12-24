@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { Enter, Join, LogIn as LogInForm, useBad } from '../account';
+import { Agree, Enter, Join, LogIn as LogInForm, useBad } from '../account';
 import { useBusy, type Who } from '../api';
 import { kinds } from '../art';
 import { go } from '../router';
@@ -37,6 +37,14 @@ export function SignUp() {
     </Enter>
   );
 }
+
+export const Terms = () => (
+  <Enter scene={<ShopFront name="How we work" kind="Bags" open />}>
+    <Agree onYes={() => live.post('agree')} onOut={() => live.logOut()} points={[
+      'You set your price and get all of it. We add 12% on top, and that’s our fee.', 'Film each order within 24 hours of payment. After that we cancel it and return the money.', 'Send exactly what you listed. If it’s wrong or damaged, you pay for the trip back.',
+      'We send your money 2 days after the buyer has the item, unless they report a problem.', 'If an item is too big for a bike, you and the buyer agree on delivery in your chat.', 'Take payment only in the app.']} />
+  </Enter>
+);
 
 export const LogIn = () => (
   <Enter scene={<ShopFront name="Welcome back" kind="Bags" open />}>

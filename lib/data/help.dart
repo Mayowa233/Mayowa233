@@ -27,10 +27,23 @@ const helpTopics = <HelpTopic>[
     ),
     HelpItem(
       'How much is delivery?',
-      ['₦500 for each shop you buy from, anywhere in Malete.', 'Collecting it yourself is free.'],
+      [
+        '₦1,200 for each shop you buy from, anywhere in Malete.',
+        'Collecting it yourself is free.',
+      ],
       link: '',
       target: '',
       keywords: 'fee cost price charge',
+    ),
+    HelpItem(
+      'What if it’s too big for a bike?',
+      [
+        'Some things, like chairs and fridges, don’t fit on our bikes. You don’t pay us for delivery on those, and the item’s page says so before you buy.',
+        'When you’ve paid, your chat with the shop opens and asks if they can deliver it. Agree there on the fee, or pick it up yourself. If they bring it, you pay them when it arrives.',
+      ],
+      link: '',
+      target: '',
+      keywords: 'large big heavy furniture sofa fridge bed chair truck car',
     ),
     HelpItem(
       'Can I collect it myself?',

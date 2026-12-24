@@ -9,7 +9,7 @@ RewriteRule ^(api|media|private)(/|$) /api/index.php [L]
 
 # Each address that isn't a file belongs to one of the apps.
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule ^(team|drive|privacy)(/[^.]*)?$ /$1.html [L]
+RewriteRule ^(team|drive|privacy|terms)(/[^.]*)?$ /$1.html [L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^(?!$)[^.]*$ /seller.html [L]
 

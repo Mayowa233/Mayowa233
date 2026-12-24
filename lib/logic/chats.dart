@@ -61,9 +61,27 @@ extension ChatLogic on Store {
     changed();
   }
 
-  void sendMessage(Chat c, {String text = '', String? photo}) {
-    final m = Message(at: now(), text: text, photo: photo, mine: true, status: Sent.waiting)
-      ..fresh = true;
+  /// A large item can't go on a bike, so the chat opens by asking the shop to deliver it.
+  void askToDeliver(Order o) {
+    final to = contactOf(o).address;
+    sendMessage(
+      startChat(ChatKind.shop, o.shop, shops[o.shop]!.name, About.order(o.key)),
+      text:
+          'Hi, I’ve paid for ${orderName(o)}. It’s too big for a Malete bike. Can you deliver it to '
+          '$to, and how much would that cost? Or should I come and pick it up?',
+      auto: true,
+    );
+  }
+
+  void sendMessage(Chat c, {String text = '', String? photo, bool auto = false}) {
+    final m = Message(
+      at: now(),
+      text: text,
+      photo: photo,
+      mine: true,
+      auto: auto,
+      status: Sent.waiting,
+    )..fresh = true;
     c.messages.add(m);
     changed();
     _deliver(c, m);
@@ -116,6 +134,11 @@ extension ChatLogic on Store {
         'Please wait 5 minutes',
       ],
       ChatKind.help => ['Where is my order?', 'I want my money back', 'I can’t pay'],
+      ChatKind.shop when orderBy(c.about?.order ?? '')?.large ?? false => [
+        'Can you bring it today?',
+        'I’ll come and pick it up',
+        'That’s fine. I’ll pay you when it arrives.',
+      ],
       ChatKind.shop when c.about?.order != null => [
         'What time do you close?',
         'I’m on my way',
@@ -199,6 +222,13 @@ List<Reply> replyTo(Chat c, Message m) {
     );
   }
   final s = shops[c.id]!;
+  if (c.about?.order != null) {
+    if (has('bike|bring it|how much')) {
+      return say('Yes, we can bring it this evening for ₦3,000. You pay us when it arrives.');
+    }
+    if (has('that’s fine')) return say('Thank you. We’ll call you before we set off.');
+    if (has('pick it up')) return say('OK. Come with a car or a keke, and we’ll help you load it.');
+  }
   if (has('close')) return say('${s.hours}.');
   if (has('someone else')) return say('Yes. They just need to show us the code.');
   if (has('on my way')) return say('OK, we’ll have it at the counter.');

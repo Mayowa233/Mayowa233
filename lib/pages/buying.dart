@@ -154,15 +154,20 @@ class CartPage extends StatelessWidget {
                   Money(
                     [
                       ('Items ($n)', naira(store.subtotal)),
-                      ('Delivery in Malete', store.fee == 0 ? 'Free pickup' : naira(store.fee)),
+                      ('Delivery in Malete', store.feeText),
                     ],
                     'Total',
                     naira(store.total),
                   ),
                   const SizedBox(height: 8),
-                  small(
-                    '${naira(deliveryFee)} for each shop. You can switch to free pickup on the next page.',
-                  ),
+                  if (store.groups().any((g) => !g.large))
+                    small(
+                      '${naira(deliveryFee)} for each shop. You can switch to free pickup on the next page.',
+                    ),
+                  if (store.anyLarge)
+                    small(
+                      'Large items don’t fit on our bikes, so you pay no delivery here. You agree on that with the shop after you buy.',
+                    ),
                 ]),
               ),
               ...fromSaved,
@@ -385,6 +390,28 @@ class WhoBox extends StatelessWidget {
       );
 }
 
+/// What happens with an item that's too big for a bike.
+class LargeNote extends StatelessWidget {
+  const LargeNote(this.shop, {super.key, this.margin = EdgeInsets.zero});
+  final String shop;
+  final EdgeInsets margin;
+
+  @override
+  Widget build(BuildContext context) => Tip(
+        icon: 'truck',
+        size: 22,
+        color: C.panel,
+        margin: margin,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          tx('Too big for our bikes', 16, 650),
+          Text(
+            'When you’ve paid, we ask $shop in your chat if they can deliver it. You agree on the fee together, or you pick it up.',
+            style: tipStyle,
+          ),
+        ]),
+      );
+}
+
 List<String> _steps(Store s) => [s.anyDelivery ? 'Delivery' : 'Pickup', 'Payment', 'Done'];
 
 class DetailsPage extends StatefulWidget {
@@ -423,10 +450,10 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
 
   @override
   void submit() {
-    const messages = {
+    final messages = {
       'name': 'Enter your full name',
       'phone': phoneMessage,
-      'address': 'Tell the driver where to bring it',
+      'address': store.deliveries > 0 ? 'Tell the driver where to bring it' : 'Say where you live',
     };
     final bad = store.badFields();
     if (bad.isNotEmpty) {
@@ -465,7 +492,8 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
 
   @override
   Widget build(BuildContext context) {
-    final deliver = store.anyDelivery, left = deliver ? store.timeLeftToday() : null;
+    final deliver = store.anyDelivery, bikes = store.deliveries > 0;
+    final left = bikes ? store.timeLeftToday() : null, who = bikes ? 'driver' : 'shop';
     final editing = _edit!;
     return Pg(
       top: Column(children: [const Bar('Checkout'), Steps(_steps(store), 0)]),
@@ -489,25 +517,29 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
                   Expanded(child: tx(g.shop.name, 16.5, 650)),
                 ]),
               ),
-              Option(
-                on: store.wayFor(g.shop.id) == Way.delivery,
-                title: 'Delivery',
-                lines: [store.slotText(g.shop.id, Way.delivery)],
-                trail: tx(naira(deliveryFee), 16, 650),
-                onTap: () => store.setWay(g.shop.id, Way.delivery),
-              ),
-              const SizedBox(height: 8),
-              Option(
-                on: store.wayFor(g.shop.id) == Way.pickup,
-                title: 'Pick up',
-                lines: [store.slotText(g.shop.id, Way.pickup), g.shop.area],
-                trail: tx('Free', 16, 650),
-                onTap: () => store.setWay(g.shop.id, Way.pickup),
-              ),
+              if (g.large)
+                LargeNote(g.shop.name)
+              else ...[
+                Option(
+                  on: store.wayFor(g) == Way.delivery,
+                  title: 'Delivery',
+                  lines: [store.slotText(g.shop.id, Way.delivery)],
+                  trail: tx(naira(deliveryFee), 16, 650),
+                  onTap: () => store.setWay(g.shop.id, Way.delivery),
+                ),
+                const SizedBox(height: 8),
+                Option(
+                  on: store.wayFor(g) == Way.pickup,
+                  title: 'Pick up',
+                  lines: [store.slotText(g.shop.id, Way.pickup), g.shop.area],
+                  trail: tx('Free', 16, 650),
+                  onTap: () => store.setWay(g.shop.id, Way.pickup),
+                ),
+              ],
             ]),
           ),
         Hd(
-          deliver ? 'Where should it go?' : 'Who is collecting?',
+          bikes ? 'Where should it go?' : deliver ? 'Who is it for?' : 'Who is collecting?',
           link: 'Change',
           onTap: editing ? null : _change,
         ),
@@ -521,9 +553,11 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
                   'phone',
                   'Phone number',
                   FieldKind.phone,
-                  hint: deliver
+                  hint: bikes
                       ? 'The driver calls this number when they’re close.'
-                      : 'The shop calls this number when it’s ready.',
+                      : deliver
+                          ? 'The shop calls this number about delivery.'
+                          : 'The shop calls this number when it’s ready.',
                 ),
                 if (deliver) ...[
                   _box('address', 'Hostel or house address', FieldKind.address),
@@ -535,11 +569,11 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
                     placeholder: 'Such as a shop, gate or mosque',
                   ),
                   if (store.form.note != null)
-                    _box('note', 'Note for the driver', FieldKind.text, tag: 'optional')
+                    _box('note', 'Note for the $who', FieldKind.text, tag: 'optional')
                   else
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: Lk('Add a note for the driver', onTap: () {
+                      child: Lk('Add a note for the $who', onTap: () {
                         store.form.note = '';
                         store.changed();
                         after(50, () => focusField('note'));
@@ -642,16 +676,19 @@ class PaymentPage extends StatelessWidget {
             onChange: nav.back,
             children: [
               _IconLine(
-                store.wayFor(g.shop.id) == Way.delivery ? 'truck' : 'bag',
-                store.wayFor(g.shop.id) == Way.delivery
-                    ? 'Delivery. ${store.slotText(g.shop.id, Way.delivery)}'
-                    : 'Pick up. ${store.slotText(g.shop.id, Way.pickup)}. ${g.shop.area}',
+                store.wayFor(g) == Way.pickup ? 'bag' : 'truck',
+                switch (store.wayFor(g)) {
+                  Way.delivery => 'Delivery. ${store.slotText(g.shop.id, Way.delivery)}',
+                  Way.pickup =>
+                    'Pick up. ${store.slotText(g.shop.id, Way.pickup)}. ${g.shop.area}',
+                  Way.seller => 'Too big for our bikes. You and the shop agree on delivery in your chat.',
+                },
               ),
               for (final i in g.items) ItemLine(i),
             ],
           ),
         Hd(
-          store.anyDelivery ? 'Delivering to' : 'Collecting',
+          store.deliveries > 0 ? 'Delivering to' : store.anyDelivery ? 'For' : 'Collecting',
           link: 'Change',
           onTap: nav.back,
         ),
@@ -663,7 +700,7 @@ class PaymentPage extends StatelessWidget {
               ('Items (${store.cartCount})', naira(store.subtotal)),
               (
                 store.deliveries > 1 ? 'Delivery from ${store.deliveries} shops' : 'Delivery',
-                store.deliveries > 0 ? naira(store.fee) : 'Free pickup',
+                store.feeText,
               ),
             ],
             'Total to pay',
@@ -931,7 +968,7 @@ class PlacedPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = context.store, nav = context.nav, o = store.placed;
     if (o == null) return const SizedBox();
-    final parts = o.parts;
+    final parts = o.parts, from = {for (final p in parts) p.shop}.length;
     final first = parts.first.items.first;
     final second =
         parts.length > 1 ? parts[1].items.first : parts.first.items.elementAtOrNull(1);
@@ -951,7 +988,7 @@ class PlacedPage extends StatelessWidget {
             const SizedBox(height: 4),
             tx(
               'Thank you, ${firstName(o.name)}. '
-              '${parts.length > 1 ? (parts.length == 2 ? 'Both shops have' : 'The shops have') : 'The shop has'}'
+              '${from > 1 ? (from == 2 ? 'Both shops have' : 'The shops have') : 'The shop has'}'
               ' your order and will get it ready.',
               16.5,
               400,
@@ -983,10 +1020,34 @@ class PlacedPage extends StatelessWidget {
         for (final p in parts)
           _ShopPart(shop: p.shop, children: [
             _IconLine(
-              p.way == Way.delivery ? 'truck' : 'bag',
-              p.way == Way.delivery ? p.when : '${p.when}. ${shops[p.shop]!.area}',
-              title: p.way == Way.delivery ? 'Arrives' : 'Ready to collect',
+              p.way == Way.pickup ? 'bag' : 'truck',
+              switch (p.way) {
+                Way.delivery => p.when,
+                Way.pickup => '${p.when}. ${shops[p.shop]!.area}',
+                Way.seller =>
+                  'It’s too big for our bikes, so we asked the shop in your chat if they can deliver it.',
+              },
+              title: switch (p.way) {
+                Way.delivery => 'Arrives',
+                Way.pickup => 'Ready to collect',
+                Way.seller => 'Agree on delivery',
+              },
             ),
+            if (p.way == Way.seller)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Btn(
+                  'Open the chat',
+                  icon: 'msg',
+                  height: 48,
+                  size: 16,
+                  style: BtnStyle.soft,
+                  onTap: () => nav.talkToShop(
+                    p.shop,
+                    About.order('${o.number}${p.shop}-large'),
+                  ),
+                ),
+              ),
             if (p.way == Way.pickup)
               Container(
                 margin: const EdgeInsets.only(top: 2, bottom: 12),

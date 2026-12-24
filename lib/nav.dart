@@ -22,8 +22,11 @@ const authPages = {'signup', 'login', 'code', 'reset', 'newpass', 'exists', 'ins
 
 const _withoutTabs = {
   'search', 'product', 'reviews', 'details', 'payment', 'transfer', 'placed', 'order', 'chat', //
-  'edit', 'newphone', 'addr', 'password', 'delacc', ...authPages,
+  'edit', 'newphone', 'addr', 'password', 'delacc', ...wordPages, ...authPages,
 };
+
+/// Can be read half way through joining.
+const wordPages = {'terms', 'privacy'};
 
 /// One open page. Pages under it stay alive, so Back returns to the same spot.
 class Entry {
@@ -118,7 +121,7 @@ class Nav extends ChangeNotifier {
     if (stack.where((e) => !e.leaving).length < 2) return tab('home');
     if (top.name == 'cart') store.tidyCart();
     top.leaving = true;
-    if (!authPages.contains(top.name)) nextTalk = null;
+    if (!authPages.contains(top.name) && !wordPages.contains(top.name)) nextTalk = null;
     if (const {'payment', 'details'}.contains(top.name) && store.live.isEmpty) return tab('cart');
     notifyListeners();
   }

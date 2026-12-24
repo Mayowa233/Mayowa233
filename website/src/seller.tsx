@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { useEffect } from 'preact/hooks';
 import type { IconName } from './icons';
 import { ItemPage, Items } from './pages/items';
-import { LogIn, SignUp } from './pages/enter';
+import { LogIn, SignUp, Terms } from './pages/enter';
 import { Messages } from './pages/messages';
 import { OrderPage, Orders } from './pages/orders';
 import { MyShop, Sales, Settings, Verify } from './pages/shop';
@@ -13,7 +13,7 @@ import { live, now, toFilm, unread, useShared } from './store';
 import { Badge, Empty, Head, Waiting } from './ui';
 
 const tabs: [string, string, IconName][] = [['/today', 'Today', 'home'], ['/orders', 'Orders', 'bag'], ['/items', 'Items', 'tag'], ['/messages', 'Messages', 'msg'], ['/sales', 'Sales', 'sales'], ['/shop', 'My shop', 'shop']];
-setInside((p) => p !== '/' && !/^\/(team|drive|privacy|media|private|api)(\/|$)/.test(p));
+setInside((p) => p !== '/' && !/^\/(team|drive|privacy|terms|media|private|api)(\/|$)/.test(p));
 
 function page(path: string) {
   const [, first, id] = path.split('/').map(decodeURIComponent);
@@ -40,6 +40,7 @@ function App() {
     else if (who && !value) go(`/signup${path === '/signup' ? location.search : ''}`, { replace: true, force: true });
   }, [phase, path, !!who, !!value]);
   if (phase !== 'ready') return <Waiting phase={phase} why={live.why} retry={() => live.start()} />;
+  if (who && !who.agreed) return <AppFrame><Terms /></AppFrame>;
   if (!value) return <AppFrame>{path === '/signup' ? <SignUp /> : path === '/login' ? <LogIn /> : null}</AppFrame>;
   if (out) return null;
   const waiting = (p: string) => (p === '/orders' ? toFilm().length : p === '/messages' ? unread() : p === '/items' ? now().items.filter((i) => i.status === 'fix').length : 0);

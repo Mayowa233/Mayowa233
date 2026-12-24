@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 /// Pixel size of every photo, so a photo has its shape before it has loaded.
 const imgSizes = <String, Size>{
+  'armchair': Size(584, 640),
   'backpack': Size(487, 640),
   'banana': Size(224, 640),
   'blush': Size(760, 456),

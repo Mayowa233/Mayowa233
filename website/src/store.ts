@@ -1,34 +1,34 @@
 /** What the seller app knows, and everything a seller can do. The server decides; this keeps a copy to draw. */
 import { get, Live, post, type User } from './api';
-import { first, toast } from './words';
+import { first, toast, total } from './words';
 export * from './words';
 
 export type ItemStatus = 'checking' | 'live' | 'fix' | 'refused' | 'hidden';
 export interface Stock { label: string; left: number }
 export interface Item {
   id: string; name: string; kind: string; price: number; was: number | null; about: string;
-  used: boolean; sealed: boolean; photos: string[]; stock: Stock[]; status: ItemStatus; note: string | null;
+  used: boolean; sealed: boolean; /** Too big for a bike, so the seller delivers it or the buyer picks it up. */ large: boolean; photos: string[]; stock: Stock[]; status: ItemStatus; note: string | null;
   /** Passed a check, so hiding and showing it needs no new one. */
   passed: boolean; sent: number;
 }
-export interface Line { item: string; name: string; photo: string; option: string; price: number; qty: number }
+export interface Line { item: string; name: string; photo: string; option: string; /** What the buyer paid for one, and what the seller gets for it. */ price: number; gets: number; qty: number }
 export interface Driver { name: string; phone: string; vehicle: string; plate: string; face: string }
 export interface Order {
-  id: string; buyer: string; way: 'delivery' | 'pickup'; place: string; lines: Line[]; paid: boolean; stage: 0 | 1 | 2 | 3;
+  id: string; buyer: string; way: 'delivery' | 'pickup' | 'seller'; place: string; phone: string | null; lines: Line[]; paid: boolean; stage: 0 | 1 | 2 | 3;
   cancelled: string | null; at: number; note: string | null; video: string; test: boolean; problem: string | null; driver: Driver | null;
   /** When it has to be filmed by, why it's coming back, and what the buyer said after getting it. */
   filmBy: number; back: string | null; report: string | null; pay: number;
   /** When the money can be sent, and when it was. */
   dueAt: number; settledAt: number;
 }
-export interface Message { me: boolean; text: string; at: number }
+export interface Message { me: boolean; text: string; auto: boolean; at: number }
 export interface Chat { id: string; buyer: string; item: string | null; order: string | null; unread: number; messages: Message[] }
 export interface Hours { days: string; opens: string; closes: string }
 export interface Shop { name: string; kind: string; area: string; about: string; hours: Hours; open: boolean; pickup: boolean }
 export interface Bank { bank: string; number: string; name: string }
 /** 0 not asked, 1 sent, 2 details fine and visit booked, 3 verified. */
 export interface Check { stage: 0 | 1 | 2 | 3; note: string; address: string; landmark: string; id: string; day: string; time: string }
-export interface State { user: User; shop: Shop; items: Item[]; orders: Order[]; chats: Chat[]; days: number[]; check: Check; bank: Bank | null }
+export interface State { user: User; shop: Shop; items: Item[]; orders: Order[]; chats: Chat[]; days: number[]; /** Percent added to each price. */ fee: number; ai: boolean; check: Check; bank: Bank | null }
 
 // ——— Stock is typed quickly, so it shows at once and is sent when the tapping stops
 const typing = new Map<string, { stock: Stock[]; timer: number }>();
@@ -46,7 +46,9 @@ export const setOpen = (open: boolean) => { live.edit((s) => { s.shop.open = ope
 // ——— Items
 export const left = (i: { stock: Stock[] }) => i.stock.reduce((n, s) => n + s.left, 0);
 export const itemBy = (id?: string | null) => now().items.find((i) => i.id === id);
-export const saveItem = async (d: object): Promise<'checking' | 'saved'> => (await act('item', d)).how;
+/** Something to ask the seller before an item is saved. */
+export interface Ask { about: 'large' | 'small' | 'problems'; ai: boolean; say: string; list: string[] }
+export const saveItem = (d: object): Promise<{ how: 'checking' | 'saved'; ask?: Ask }> => act('item', d);
 export const showItem = (id: string, show: boolean) => act('item/show', { id, show });
 function sendStock(id: string) {
   const t = typing.get(id);
@@ -67,21 +69,21 @@ export async function removeItem(i: Item) {
 }
 
 // ——— Orders
-export const total = (o: { lines: Line[] }) => o.lines.reduce((n, l) => n + l.price * l.qty, 0);
 export const isOpen = (o: Order) => !o.cancelled && o.stage < 3;
-export const stages = (o: Order) => ['Paid', 'Filmed', ...(o.way === 'pickup' ? ['Ready', 'Collected'] : ['With driver', 'Delivered'])];
+export const stages = (o: Order) => ['Paid', 'Filmed', ...{ pickup: ['Ready', 'Collected'], seller: ['Arrange it', 'Received'], delivery: ['With driver', 'Delivered'] }[o.way]];
 /** What an order is waiting for, in the seller's words. */
 export function orderSays(o: Order): string {
   if (o.cancelled) return 'Cancelled';
   if (o.stage === 0) return 'Film it now';
   if (o.stage === 1) return o.driver ? `${first(o.driver.name)} is coming` : 'Finding a driver';
   if (o.back) return 'Coming back to you';
-  if (o.stage === 2) return o.way === 'pickup' ? 'Ready to collect' : 'With the driver';
-  return o.way === 'pickup' ? 'Collected' : 'Delivered';
+  return { pickup: ['Ready to collect', 'Collected'], seller: ['Agree on delivery', 'With the buyer'], delivery: ['With the driver', 'Delivered'] }[o.way][o.stage - 2];
 }
-export const filmOrder = (id: string, video: string) => act('order/film', { id, video });
+/** Gives back what the AI noticed, if it noticed something. The order only moves on when it didn't, or when the seller is sure. */
+export const filmOrder = async (id: string, video: string, frames: string[], sure: boolean): Promise<string[]> => (await act('order/film', { id, video, frames, sure })).ask ?? [];
 export const gotBack = (id: string) => act('order/returned', { id });
 export const handOver = (id: string, code: string) => act('order/hand', { id, code });
+export const untaken = (id: string, why: string) => act('order/untaken', { id, why });
 export const cancelOrder = (id: string, why: string) => act('order/cancel', { id, why });
 
 // ——— Messages
@@ -101,6 +103,6 @@ export const toFilm = () => now().orders.filter((o) => !o.cancelled && o.stage =
 /** Money for delivered orders that hasn't been sent yet: still in its 2 days, ready, or held because of a report. */
 export function owed() {
   const sold = now().orders.filter((o) => !o.test && !o.settledAt), done = sold.filter((o) => !o.cancelled && o.stage === 3), sum = (l: Order[]) => l.reduce((n, o) => n + total(o), 0);
-  const trips = sold.filter((o) => o.cancelled && (o.back === 'It’s the wrong item' || o.back === 'It’s damaged')).reduce((n, o) => n + o.pay, 0);
+  const trips = sold.filter((o) => o.cancelled && (o.stage === 3 || o.back === 'It’s the wrong item' || o.back === 'It’s damaged')).reduce((n, o) => n + o.pay, 0);
   return { waiting: sum(done.filter((o) => !o.report && o.dueAt > Date.now())), ready: Math.max(0, sum(done.filter((o) => !o.report && o.dueAt <= Date.now())) - trips), held: sum(done.filter((o) => o.report)), trips };
 }

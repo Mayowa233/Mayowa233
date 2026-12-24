@@ -11,7 +11,7 @@ after(() => s?.stop());
 const codeIn = async (to, n = 0) => (await s.mailTo(to, 'is your Malete', n)).subject.replace(/\D/g, '');
 const join = async (name, email, phone) => {
   const p = person(s.site), n = s.mail().length;
-  assert.deepEqual(await p.post('signup', { name, email, phone, password: pw }), { status: 200, sent: true });
+  assert.deepEqual(await p.post('signup', { name, email, phone, password: pw, agree: true }), { status: 200, sent: true });
   const r = await p.post('signup/code', { email, code: await codeIn(email, n) });
   assert.equal(r.who.user.email, email);
   return p;
@@ -31,15 +31,15 @@ test('signing up needs real details and the emailed code', async () => {
   const p = person(s.site);
   const bad = await p.post('signup', { name: 'A', email: 'nope', phone: '123', password: '11111111' });
   assert.equal(bad.status, 422);
-  assert.deepEqual(Object.keys(bad.fields), ['name', 'email', 'phone', 'pw']);
-  await p.post('signup', { name: 'Fola Ade', email: 'Fola@Example.com', phone: '+234 803 000 0010', password: pw });
+  assert.deepEqual(Object.keys(bad.fields), ['name', 'email', 'phone', 'pw', 'agree']);
+  await p.post('signup', { name: 'Fola Ade', email: 'Fola@Example.com', phone: '+234 803 000 0010', password: pw, agree: true });
   const right = await codeIn('fola@example.com');
   assert.equal((await p.post('signup/code', { email: 'fola@example.com', code: right === '111111' ? '222222' : '111111' })).status, 422);
   assert.equal((await p.get('me')).who, null);
   const ok = await p.post('signup/code', { email: 'fola@example.com', code: right });
-  assert.deepEqual(ok.who, { user: { name: 'Fola Ade', email: 'fola@example.com', phone: '0803 000 0010' }, team: false, shop: false, driver: null });
+  assert.deepEqual(ok.who, { user: { name: 'Fola Ade', email: 'fola@example.com', phone: '0803 000 0010' }, team: false, shop: false, driver: null, agreed: true });
   assert.equal((await p.post('signup/code', { email: 'fola@example.com', code: right })).status, 400, 'a code works once');
-  const again = await person(s.site).post('signup', { name: 'Someone', email: 'fola@example.com', phone: '08030000010', password: pw });
+  const again = await person(s.site).post('signup', { name: 'Someone', email: 'fola@example.com', phone: '08030000010', password: pw, agree: true });
   assert.deepEqual(Object.keys(again.fields), ['email', 'phone']);
   seller = p;
 });
@@ -118,7 +118,7 @@ test('a video that stops halfway carries on from where it was', async () => {
 test('an item needs a photo, a name, a price and a few words', async () => {
   const good = await newItem(seller);
   const empty = await seller.post('seller/item', { name: 'x' });
-  assert.deepEqual(Object.keys(empty.fields), ['photos', 'name', 'kind', 'about', 'price']);
+  assert.deepEqual(Object.keys(empty.fields), ['photos', 'name', 'kind', 'about', 'used', 'price']);
   const other = await join('Other Seller', 'other@example.com', '08030000030');
   await other.post('seller/shop', { name: 'Other Shop', kind: 'Bags', area: 'Main road' });
   assert.ok((await other.post('seller/item', { ...good })).fields.photos, 'someone else’s photos are refused');
@@ -239,7 +239,7 @@ test('an item that doesn’t match its video is filmed again', async () => {
 test('an order nobody films in 24 hours is cancelled and refunded', async () => {
   const { id } = await order();
   // A real one from here on, so stock and money count.
-  s.sql(`UPDATE orders SET test=0, fee=500, film_by=${Date.now() + 36e5} WHERE id=${num(id)}`);
+  s.sql(`UPDATE orders SET test=0, film_by=${Date.now() + 36e5} WHERE id=${num(id)}`);
   s.sql(`UPDATE items SET stock='[{"label":"","left":4}]' WHERE id=${item.id}`);
   const n = s.mail().length;
   await sweep(); await sweep();
@@ -252,16 +252,17 @@ test('an order nobody films in 24 hours is cancelled and refunded', async () => 
   assert.equal((await seller.get('seller/state')).state.items[0].stock[0].left, 5, 'back in stock');
   assert.equal((await film(id)).status, 400);
   const { refund } = (await boss.get('team/state')).state.money;
-  assert.deepEqual(refund.map((r) => [r.id, r.sum]), [[id, 10000]], 'the item and the delivery');
+  assert.deepEqual(refund.map((r) => [r.id, r.sum]), [[id, 11840]], 'the price with our 12%, and the delivery');
   assert.equal((await seller.post('team/refunded', { id })).status, 403);
-  assert.equal((await boss.post('team/refunded', { id })).state.money.refund.length, 0);
-  assert.equal((await boss.post('team/refunded', { id })).status, 409);
+  assert.equal((await boss.post('team/refunded', { id, sum: 1 })).status, 409, 'not a different amount');
+  assert.equal((await boss.post('team/refunded', { id, sum: 11840 })).state.money.refund.length, 0);
+  assert.equal((await boss.post('team/refunded', { id, sum: 11840 })).status, 409);
 });
 
 test('a buyer can refuse it at the door, and it goes back to the shop', async () => {
-  for (const [why, sum] of [['It’s the wrong item', 10000], ['They changed their mind', 9500]]) {
+  for (const [why, sum] of [['It’s the wrong item', 11840], ['They changed their mind', 10640]]) {
     const o = await order();
-    s.sql(`UPDATE orders SET test=0, fee=500 WHERE id=${num(o.id)}`);
+    s.sql(`UPDATE orders SET test=0 WHERE id=${num(o.id)}`);
     await film(o.id);
     await ada.post('driver/take', { id: o.id });
     assert.equal((await ada.post('driver/back', { id: o.id, why })).status, 409, 'not before it was collected');

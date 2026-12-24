@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart' hide Thumb;
 import '../actions.dart';
 import '../data/help.dart';
 import '../data/models.dart';
+import '../data/terms.dart' show Section, website;
 import '../logic/account.dart';
 import '../logic/chats.dart';
 import '../logic/orders.dart';
@@ -721,8 +722,8 @@ class SettingsPage extends StatelessWidget {
           ),
         ],
         band,
-        RowLink('Terms', icon: 'doc', onTap: () => nav.later('Terms')),
-        RowLink('Privacy policy', icon: 'shield', onTap: () => nav.later('Privacy policy')),
+        RowLink('Terms', icon: 'doc', onTap: () => nav.go('terms')),
+        RowLink('Privacy policy', icon: 'shield', onTap: () => nav.go('privacy')),
         if (member) ...[
           band,
           RowLink(
@@ -1243,4 +1244,50 @@ class _AnswerPageState extends PageState<AnswerPage> {
       ]),
     );
   }
+}
+
+/// The terms, or what we keep about people, in plain words.
+class WordsPage extends StatelessWidget {
+  const WordsPage(this.title, this.parts, this.at, {super.key});
+  final String title, at;
+  final List<Section> parts;
+
+  @override
+  Widget build(BuildContext context) => Pg(
+        top: Bar(title),
+        body: Scroll([
+          for (final (i, p) in parts.indexed) ...[
+            Hd(p.title, top: i == 0 ? 14 : 26),
+            for (final t in p.points)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Container(
+                    width: 9,
+                    height: 10,
+                    margin: const EdgeInsets.only(top: 7, right: 13),
+                    decoration: const BoxDecoration(
+                      color: C.violet,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(5),
+                        bottom: Radius.circular(2),
+                      ),
+                    ),
+                  ),
+                  Expanded(child: tx(t, 16, 400, C.soft, 0, 1.5)),
+                ]),
+              ),
+          ],
+          Tip(
+            icon: 'doc',
+            size: 21,
+            color: C.panel,
+            margin: const EdgeInsets.fromLTRB(20, 18, 20, 26),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Shops and drivers have their own parts, on our website:', style: tipStyle),
+              Lk('Copy $website/$at', onTap: () => context.nav.copy('https://$website/$at', 'Address')),
+            ]),
+          ),
+        ]),
+      );
 }

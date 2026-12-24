@@ -22,8 +22,7 @@ There is no server behind it yet, so:
 - No text messages are sent. The code is always **482 915**.
 - No real money moves. Don't send anything to the account number shown at checkout.
 - Accounts exist only on the phone they were made on.
-- Writing a review, reporting a shop, sharing, the terms and the privacy policy haven't been
-  designed. Their buttons say so.
+- Writing a review, reporting a shop and sharing haven't been designed. Their buttons say so.
 
 ## Updating the app
 
@@ -46,7 +45,7 @@ flutter test
 
 | Folder | What is in it |
 | --- | --- |
-| `lib/data` | The shops, items and help answers |
+| `lib/data` | The shops, items, help answers and the short terms |
 | `lib/logic` | The cart, orders, chats and accounts, and saving them |
 | `lib/pages` | Every screen |
 | `lib/widgets` | Buttons, cards, doorways and other shared parts |
@@ -64,31 +63,50 @@ TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
 | `src/seller.tsx`, `src/pages` | The seller's shop |
 | `src/drive.tsx`, `src/team.tsx` | The drivers' and the team's pages |
 | `src/film.tsx` | Filming an item once it's paid for |
+| `terms.html`, `privacy.html` | What everyone agrees to. `lib/data/terms.dart` has the buyers' short version, so change both. When a change matters, raise `TERMS` in `lib.php` and everyone is asked to agree again |
 | `public/api/index.php` | Every address the server answers |
 | `public/api/orders.php` | Orders and their money, from the shop to the buyer. The app will use it too |
+| `public/api/ai.php` | The AI checks: what Claude is shown, what it's asked, and what comes back |
 | `public/api/schema.php` | The database tables. They make themselves; only add to the end of the list |
 | `public/sw.js`, `public/api/push.php` | Alerts on phones |
 
 ### How an order works
 
-1. The buyer pays by bank transfer, and Malete keeps the money. The app isn't connected yet, so for now
+1. The buyer sees the seller's price plus Malete's 12% fee, and pays ₦1,200 for a bike to each shop's
+   order. There's no other fee. They pay by bank transfer, and Malete keeps the money. The app isn't connected yet, so for now
    the team makes test orders at `/team/orders`.
-2. The seller films the item within 24 hours, or the order is cancelled and refunded.
+2. The seller films the item within 24 hours, or the order is cancelled and refunded. Drivers are told
+   only when the seller has checked the video and sent it.
 3. A driver accepts it, compares the item with the video, and collects it.
 4. The buyer checks it, then gives the driver their 4-digit code.
-5. The seller is paid after 2 days. A problem reported before then holds the money until the team decides.
+5. The seller is paid their full price after 2 days. A problem reported before then holds the money until the team decides.
 
 `/team/money` lists what to send to sellers and back to buyers. Sending it is done by hand until a
 payment company is chosen.
 
+Items the seller marked as too big for a bike have no delivery fee and no driver. Once one is paid for,
+the seller gets an automatic message in the order's chat asking if they can deliver it, and the two of
+them agree on the fee. The buyer still gives their code when they have the item.
+
+### The AI checks
+
+Claude looks at the photos and words of a new item, and at a few pictures from each video. It points out
+items that look too big for a bike, and videos that don't show what was sold. It never stops a seller:
+if they carry on anyway, the team gets an email and sees the note on the item or the order.
+
+It's off until someone on the team adds a Claude API key at `/team/ai`, where they also set the most
+checks in a day. Without it, a list of words (fridge, sofa, bed) catches large items, and drivers and the
+team check the rest. The key is kept beside the uploads on the server, not in this repository.
+
 ### Running it on a computer
 
-You need Node, PHP 8.2 or newer, and MySQL or MariaDB with a user `malete` (password `malete`) that has
+You need Node, PHP 8.2 or newer with Composer, and MySQL or MariaDB with a user `malete` (password `malete`) that has
 all rights on databases starting with `malete`. Set `MALETE_DB_PORT` if it isn't on port 3307.
 
 ```sh
 cd website
 npm install
+composer install --no-dev
 npm run build   # makes website/dist
 npm test        # needs Playwright, and a build
 ```
@@ -120,5 +138,6 @@ drivers about bags that are waiting. Never put the real settings file in this re
 ## Credits
 
 Product photos come from the Material Components web codelabs (MIT), Saleor (BSD-3-Clause) and
-PrimeReact (MIT). The typeface is Figtree, with the naira sign from Inter (both SIL Open Font
+PrimeReact (MIT). The leather armchair is by Ksenia Chernaya on
+[Pexels](https://www.pexels.com/photo/a-brown-leather-chair-on-a-white-surface-11112729/). The typeface is Figtree, with the naira sign from Inter (both SIL Open Font
 License). The full texts are in the app, under Settings.

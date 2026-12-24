@@ -5,7 +5,7 @@ import { defineConfig, type Connect, type Plugin } from 'vite';
 const pages = (): Plugin => {
   const rewrite: Connect.NextHandleFunction = (req, _res, next) => {
     const path = (req.url ?? '/').split('?')[0];
-    if (path !== '/' && !path.includes('.') && !/^\/(@|api\/|media\/|private\/)/.test(path)) req.url = `/${/^\/(team|drive|privacy)(\/|$)/.exec(path)?.[1] ?? 'seller'}.html`;
+    if (path !== '/' && !path.includes('.') && !/^\/(@|api\/|media\/|private\/)/.test(path)) req.url = `/${/^\/(team|drive|privacy|terms)(\/|$)/.exec(path)?.[1] ?? 'seller'}.html`;
     next();
   };
   return {
@@ -23,6 +23,6 @@ export default defineConfig({
   build: {
     target: 'es2020',
     assetsInlineLimit: 0,
-    rollupOptions: { input: { home: 'index.html', seller: 'seller.html', drive: 'drive.html', team: 'team.html', privacy: 'privacy.html' } },
+    rollupOptions: { input: { home: 'index.html', seller: 'seller.html', drive: 'drive.html', team: 'team.html', privacy: 'privacy.html', terms: 'terms.html' } },
   },
 });

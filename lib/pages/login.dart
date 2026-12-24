@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../actions.dart';
 import '../data/catalog.dart';
 import '../logic/account.dart';
 import '../logic/orders.dart';
@@ -110,10 +109,10 @@ class _SignUpPageState extends PageState<SignUpPage> with Fields, _Typed {
   }
 
   /// A link that flows with the sentence around it.
-  WidgetSpan _inText(String what) => WidgetSpan(
+  WidgetSpan _inText(String what, String page) => WidgetSpan(
         alignment: PlaceholderAlignment.baseline,
         baseline: TextBaseline.alphabetic,
-        child: Tap(onTap: () => nav.later(what), child: tx(what, 14.5, 650, C.violet, 0, 1.45)),
+        child: Tap(onTap: () => nav.go(page), child: tx(what, 14.5, 650, C.violet, 0, 1.45)),
       );
 
   @override
@@ -168,9 +167,9 @@ class _SignUpPageState extends PageState<SignUpPage> with Fields, _Typed {
           child: Text.rich(
             TextSpan(children: [
               const TextSpan(text: 'By creating an account you agree to the '),
-              _inText('Terms'),
+              _inText('Terms', 'terms'),
               const TextSpan(text: ' and '),
-              _inText('Privacy policy'),
+              _inText('Privacy policy', 'privacy'),
               const TextSpan(text: '.'),
             ]),
             style: ts(14.5, c: C.mute, lh: 1.45),

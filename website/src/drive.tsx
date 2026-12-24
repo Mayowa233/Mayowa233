@@ -1,7 +1,7 @@
 /** The drivers' side: joining, sending papers, and doing deliveries. */
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { Enter, Join, LogIn, NewPassword } from './account';
+import { Agree, Enter, Join, LogIn, NewPassword } from './account';
 import { Alerts, forgetPhone } from './alerts';
 import { Live, post, useBusy, type Bad, type User, type Who } from './api';
 import { useDraft } from './draft';
@@ -12,7 +12,7 @@ import { Draw, Empty, Field, Head, Ic, Paper, Pick, Sheet, Switch, toFirstError,
 import { count, first, lower, naira, phoneOk, phoneText, small, toast, useShared, when } from './words';
 
 interface Job { id: string; shop: string; area: string; place: string; pay: number; count: number; packed: number; test: boolean; stage: 1 | 2 }
-interface Mine extends Job { shopPhone: string; buyer: string; buyerPhone: string; note: string; video: string; back: string; problem: string; lines: { name: string; option: string; qty: number }[] }
+interface Mine extends Job { shopPhone: string; buyer: string; buyerPhone: string; note: string; video: string; /** What the AI noticed in the video. */ look: string[]; back: string; problem: string; lines: { name: string; option: string; qty: number }[] }
 interface Me { status: 'waiting' | 'fix' | 'approved' | 'declined' | 'paused'; note: string; duty: boolean; byEmail: boolean; vehicle: string; plate: string; area: string; idKind: string; backer: string; backerPhone: string; face: string; paper: string; licence: string; ride: string; bank: { bank: string; number: string; name: string } | null }
 interface State { user: User; driver: Me | null; free: Job[]; mine: Mine[]; past: { id: string; shop: string; place: string; at: number; pay: number; test: boolean; back: boolean }[]; pay: number }
 
@@ -48,7 +48,7 @@ const Landing = () => (
         <ul>{([['phone', 'A phone with internet'], ['truck', 'A motorbike, tricycle, car, van or bicycle'], ['cardi', 'Your ID, and a rider’s or driver’s licence unless you ride a bicycle'], ['me', 'Someone who can speak for you, and their phone number']] as [IconName, string][]).map(([i, t]) => <li key={t}><span class="blob"><Ic name={i} /></span>{t}</li>)}</ul>
         <p class="lead">We check every application before anyone starts. Your papers are only seen by the Malete team.</p><a class="btn" href="/drive/join">Apply to deliver</a></section>
     </main>
-    <footer class="base"><a href="/">Sell on Malete</a><a href="/privacy">Privacy</a></footer>
+    <footer class="base"><a href="/">Sell on Malete</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></footer>
   </>
 );
 
@@ -152,13 +152,14 @@ function Current({ j }: { j: Mine }) {
       {j.note && got && !j.back && <p class="aside"><Ic name="msg" size={20} />“{j.note}”</p>}
       {!got && (
         <>
+          {j.look.length > 0 && <div class="fix"><Ic name="ask" /><div><b>Look closely at this one</b>{j.look.map((t) => <p key={t}>{t}</p>)}<p>Our AI noticed this in the seller’s video, and it can be wrong. You decide when you see the item.</p></div></div>}
           <div class="match"><video src={j.video} controls playsInline preload="metadata" aria-label="The seller’s video of the item" /><div><h3>At the shop, watch the video</h3><p>Is this the item in front of you?</p><ul>{j.lines.map((l, i) => <li key={i}>{l.qty > 1 && `${l.qty} × `}{l.name}{l.option && `, ${lower(l.option)}`}</li>)}</ul></div></div>
           <button class="btn go" disabled={busy} onClick={() => run(async () => { await act('collect', { id: j.id }); toast(`Collected. Take it to ${j.buyer}.`); scrollTo(0, 0); })}>It matches, I’ve collected it</button>
           <button class="btn soft go" onClick={() => setAsking('mismatch')}>It doesn’t match</button>
-          <button class="link red" onClick={() => setAsking('drop')}>I can’t collect this</button>
+          <div class="outs"><button class="link red" onClick={() => setAsking('big')}>It’s too big for my bike</button><button class="link red" onClick={() => setAsking('drop')}>I can’t collect this</button></div>
         </>
       )}
-      {got && j.back && <p>{j.buyer} didn’t take it. Give it to the seller, and ask them to tap “I have it back”.</p>}
+      {got && j.back && <p>{j.back === 'Nobody answered' ? 'We couldn’t reach them either.' : `${j.buyer} didn’t take it.`} Give it to the seller, and ask them to tap “I have it back”.</p>}
       {got && !j.back && (
         <>
           {j.problem ? <p class="aside"><Ic name="clock" size={20} />You told us about a problem. We’ll call you soon. Keep the item safe.</p> : null}
@@ -171,6 +172,7 @@ function Current({ j }: { j: Mine }) {
         </>
       )}
       {asking === 'mismatch' && <Sheet title="Is it a different item?" onClose={() => setAsking('')}><p>Don’t take it. We’ll ask the seller to film the right one and send a driver again.</p><div class="both"><button class="btn soft" onClick={() => setAsking('')}>Look again</button><button class="btn red" disabled={busy} onClick={() => run(async () => { await act('mismatch', { id: j.id }); toast('Thank you. You can leave it with the seller.'); })}>It’s different</button></div></Sheet>}
+      {asking === 'big' && <Sheet title="Is it too big to carry?" onClose={() => setAsking('')}><p>Leave it at the shop. The seller and the buyer will agree on how to get it there, and you won’t have this delivery any more.</p><div class="both"><button class="btn soft" onClick={() => setAsking('')}>I can carry it</button><button class="btn red" disabled={busy} onClick={() => run(async () => { await act('too-big', { id: j.id }); toast('Thank you. You can leave it with the seller.'); })}>It’s too big</button></div></Sheet>}
       {asking === 'back' && <Sheet title="Why don’t they want it?" onClose={() => setAsking('')}><p>Keep it with you and take it back to {j.shop}. We’ll tell the seller.</p>
         <div class="choices">{Object.entries(sentBack).map(([v, [t, s]]) => <label key={v}><input type="radio" name="back" checked={what === v} onChange={() => setWhat(v)} />{t}<small>{s}</small></label>)}</div>
         <button class="btn" disabled={busy || !sentBack[what]} onClick={() => run(async () => { await act('back', { id: j.id, why: what }); setAsking(''); toast(`Take it back to ${j.shop}.`); scrollTo(0, 0); })}>Take it back to the shop</button></Sheet>}
@@ -217,6 +219,7 @@ function Details() {
         <div class="savebar"><button class="btn" disabled={!changed || busy}>Save changes</button></div>
       </form>
       <NewPassword />
+      <p class="legal"><a href="/terms" target="_blank" rel="noopener">Terms</a><a href="/privacy" target="_blank" rel="noopener">Privacy</a></p>
       <button class="link red" onClick={leaveNow}><Ic name="out" size={20} />Log out</button>
     </div></>
   );
@@ -235,6 +238,9 @@ function App() {
   const at = !who ? (coding ? 1 : 0) : me && me.status !== 'fix' ? 3 : 2, steps = ['You', 'Your email', 'Your papers', 'We check'];
   if (!who || !value) return <AppFrame>{path === '/drive/join' ? <Enter scene={<Road />} steps={steps} at={at}><Join title="Apply to deliver" login="/drive/login" onStep={setCoding} onWho={welcome} /></Enter>
     : path === '/drive/login' ? <Enter scene={<Road />}><LogIn title="Log in to deliver" onWho={welcome}><p class="other">New here? <a href="/drive/join">Apply to deliver</a></p></LogIn></Enter> : <Landing />}</AppFrame>;
+  if (!who.agreed) return <AppFrame><Enter scene={<Road />}><Agree onYes={() => live.post('agree')} onOut={leaveNow} points={[
+    'Compare each item with the seller’s video before you take it. If it’s different, leave it at the shop.', 'Let the buyer check it, then ask for their code. Never ask for the code first.', 'If they don’t want it, take it back to the shop.',
+    'You see what a delivery pays before you accept it.', 'Look after each item until you hand it over, and tell us straight away if something goes wrong.', 'Keep people’s addresses and numbers private.']} /></Enter></AppFrame>;
   if (!me || me.status !== 'approved') return <AppFrame><Enter scene={<Road />} steps={me && me.status !== 'waiting' && me.status !== 'fix' ? undefined : steps} at={at}>{!me || me.status === 'fix' ? <Apply key={me ? 'fix' : 'new'} old={me ?? null} /> : <Hold me={me} />}</Enter></AppFrame>;
   const [, , sub] = path.split('/');
   const tabs = ([['/drive', 'Deliveries', 'truck'], ['/drive/done', 'Done', 'chk'], ['/drive/me', 'My details', 'me']] as [string, string, IconName][]).map(([href, label, icon]) => ({ href, label, icon, on: path === href, dot: href === '/drive' ? value.mine.length : 0 }));

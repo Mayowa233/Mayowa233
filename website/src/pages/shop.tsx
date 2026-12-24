@@ -109,7 +109,7 @@ export function Verify() {
 export function Sales() {
   const { days, orders, bank } = now(), sum = days.reduce((a, b) => a + b, 0), money = owed();
   const paid = orders.filter((o) => o.stage === 3 && !o.cancelled && !o.test).flatMap((o) => o.lines);
-  const top = Object.values(paid.reduce<Record<string, { name: string; photo: string; n: number; money: number }>>((m, l) => { const x = (m[l.item] ??= { name: l.name, photo: l.photo, n: 0, money: 0 }); x.n += l.qty; x.money += l.qty * l.price; return m; }, {})).sort((a, b) => b.money - a.money);
+  const top = Object.values(paid.reduce<Record<string, { name: string; photo: string; n: number; money: number }>>((m, l) => { const x = (m[l.item] ??= { name: l.name, photo: l.photo, n: 0, money: 0 }); x.n += l.qty; x.money += l.qty * l.gets; return m; }, {})).sort((a, b) => b.money - a.money);
   return (
     <>
       <Head title="Sales" />
@@ -163,6 +163,7 @@ export function Settings() {
         </form>
         <Alerts title="Alerts on this phone" url="/today">Your phone tells you when someone orders, even when this page is closed.</Alerts>
         <NewPassword />
+        <p class="legal"><a href="/terms" target="_blank" rel="noopener">Terms</a><a href="/privacy" target="_blank" rel="noopener">Privacy</a></p>
         <button class="link red" disabled={busy} onClick={() => run(async () => { await forgetPhone(); await live.logOut(); go('/login', { force: true }); })}><Ic name="out" size={20} />Log out</button>
       </div>
     </>

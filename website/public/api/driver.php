@@ -22,7 +22,7 @@ function driver_state(): array {
 function job_out(array $o, bool $mine): array {
     $lines = json($o['bits']);
     $j = ['id' => order_ref($o), 'shop' => $o['shop'], 'area' => $o['area'], 'place' => $o['place'], 'pay' => (int) $o['pay'], 'count' => array_sum(array_column($lines, 'qty')), 'packed' => (int) $o['packed'], 'test' => (bool) $o['test'], 'stage' => (int) $o['stage']];
-    return !$mine ? $j : $j + ['shopPhone' => phone_text($o['shop_phone']), 'buyer' => $o['buyer'], 'buyerPhone' => phone_text($o['buyer_phone']), 'note' => $o['note'], 'video' => private_url($o['video']), 'back' => $o['back'],
+    return !$mine ? $j : $j + ['shopPhone' => phone_text($o['shop_phone']), 'buyer' => $o['buyer'], 'buyerPhone' => phone_text($o['buyer_phone']), 'note' => $o['note'], 'video' => private_url($o['video']), 'look' => noticed($o['ai']), 'back' => $o['back'],
         'problem' => $o['problem'], 'lines' => array_map(fn ($l) => ['name' => $l['name'], 'option' => $l['option'], 'qty' => $l['qty']], $lines)];
 }
 function my_job(int $stage): array {
@@ -34,7 +34,7 @@ function driver_routes(): array {
     return [
         'GET driver/state' => fn () => driver_state(),
         'POST driver/apply' => function () {
-            $m = me(); $old = one('SELECT * FROM drivers WHERE user_id=?', [$m['id']]);
+            agreed(); $m = me(); $old = one('SELECT * FROM drivers WHERE user_id=?', [$m['id']]);
             if ($old && $old['status'] !== 'fix') fail('We already have your application.');
             $v = pick('vehicle', VEHICLES); $motor = $v !== '' && $v !== 'Bicycle';
             $d = ['vehicle' => $v, 'plate' => $motor ? mb_strtoupper(text('plate', 12)) : '', 'area' => text('area', 120), 'id_kind' => pick('idKind', IDS), 'backer' => text('backer', 80), 'backer_phone' => phone(text('backerPhone', 30))];
@@ -53,7 +53,7 @@ function driver_routes(): array {
         'POST driver/duty' => function () { update('drivers', (int) my_driver()['id'], ['on_duty' => (int) yes('on')]); return driver_state(); },
         'POST driver/by-email' => function () { update('drivers', (int) my_driver()['id'], ['by_email' => (int) yes('on')]); return driver_state(); },
         'POST driver/take' => function () {
-            $d = my_driver();
+            agreed(); $d = my_driver();
             if ((int) val("SELECT COUNT(*) FROM orders WHERE driver_id=? AND stage IN (1,2) AND cancelled=''", [$d['id']]) >= 3) fail('You have 3 deliveries already. Finish one first.');
             $id = (int) preg_replace('/\D/', '', text('id'));
             // Whoever's request arrives first changes the row. Everyone after finds nothing to change.
@@ -79,15 +79,21 @@ function driver_routes(): array {
         // The seller has to film the right item, and another driver is called when they have.
         'POST driver/mismatch' => function () {
             $o = my_job(1);
-            q("UPDATE orders SET stage=0, driver_id=NULL, taken=0, packed=0, video='', film_by=?, problem='The driver said the item doesn’t match your video.' WHERE id=? AND stage=1", [now() + FILM_WITHIN, $o['id']]);
+            film_again($o, 'The driver said the item doesn’t match your video.');
             did('Said ' . order_ref($o) . ' doesn’t match its video');
             tell_seller($o, 'The driver couldn’t take it', 'The item for ' . order_ref($o) . ' doesn’t match your video. Film the right item, and we’ll send a driver again');
-            tell_team(me()['name'] . ' said the item for ' . order_ref($o) . ' doesn’t match the seller’s video.');
+            tell_team(me()['name'] . ' said the item for ' . order_ref($o) . ' doesn’t match the seller’s video.', true);
+            return driver_state();
+        },
+        'POST driver/too-big' => function () {
+            $o = my_job(1);
+            too_big($o);
+            did('Said ' . order_ref($o) . ' is too big for a bike');
             return driver_state();
         },
         // The buyer looked at it and didn't want it, so it goes back to the shop.
         'POST driver/back' => function () {
-            $o = my_job(2); $why = pick('why', array_keys(BACK)) ?: fail('Choose why they don’t want it.');
+            $o = my_job(2); $why = pick('why', DOOR) ?: fail('Choose why they don’t want it.');
             update('orders', (int) $o['id'], ['back' => $why, 'problem' => '']);
             tell_seller($o, 'An item is coming back', "$o[buyer] didn’t take " . order_ref($o) . '. ' . ['It’s the wrong item' => 'They said it’s the wrong item', 'It’s damaged' => 'They said it’s damaged', 'They changed their mind' => 'They changed their mind'][$why]);
             return driver_state();
@@ -107,7 +113,7 @@ function driver_routes(): array {
             $o = my_job(2); $t = text('what', 300, true);
             check(['what' => mb_strlen($t) < 5 ? 'Tell us what happened' : false]);
             update('orders', (int) $o['id'], ['problem' => $t]);
-            tell_team(me()['name'] . ' has a problem with ' . order_ref($o) . ": $t");
+            tell_team(me()['name'] . ' has a problem with ' . order_ref($o) . ": $t", true);
             return driver_state();
         },
     ];

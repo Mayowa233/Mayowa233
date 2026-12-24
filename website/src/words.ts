@@ -6,6 +6,12 @@ export const phoneText = (t: string) => { const d = digits(t).slice(0, 11); retu
 export const phoneOk = (t: string) => /^0[789]\d{9}$/.test(digits(t));
 export const emailOk = (t: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(t.trim());
 export const naira = (n: number) => `₦${n.toLocaleString('en-NG')}`;
+/** The price buyers see: the seller's own price with our fee added. The server works it out the same way. */
+export const withFee = (price: number, fee: number) => price + Math.floor((price * fee + 50) / 100);
+type Priced = { lines: { price: number; gets: number; qty: number }[] };
+/** What the seller gets for an order, and what the buyer paid for it. */
+export const total = (o: Priced) => o.lines.reduce((n, l) => n + l.gets * l.qty, 0);
+export const buyerPaid = (o: Priced) => o.lines.reduce((n, l) => n + l.price * l.qty, 0);
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const first = (name: string) => name.trim().split(/\s+/)[0] ?? '';
 export const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);

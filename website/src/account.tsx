@@ -2,7 +2,7 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { mailOn, post, useBusy, type Bad, type Problem, type Who } from './api';
-import { Field, Password, toFirstError } from './ui';
+import { Field, Password, Tick, toFirstError } from './ui';
 import { emailOk, phoneOk, phoneText, toast } from './words';
 
 export const Enter = ({ scene, steps, at = 0, children }: { scene: ComponentChildren; steps?: string[]; at?: number; children: ComponentChildren }) => (
@@ -57,11 +57,12 @@ function Code({ email, onCode, onBack, onAgain }: { email: string; onCode: (code
 
 /** Name, email, number and password, then the emailed code. `at` changes where they are sent, for people joining the team. */
 export function Join({ title, lead, login, onStep, onWho, at = 'signup', extra = {} }: { title: string; lead?: string; login?: string; onStep?: (code: boolean) => void; onWho: (w: Who) => void; at?: string; extra?: object }) {
-  const [f, setF] = useState({ name: '', email: '', phone: '', password: '' }), [code, setCode] = useState(false);
+  const [f, setF] = useState({ name: '', email: '', phone: '', password: '' }), [agree, setAgree] = useState(false), [code, setCode] = useState(false);
   const [bad, check, clear, setBad] = useBad(), [busy, run] = useBusy(setBad);
   const set = (k: keyof typeof f, err: string = k) => (v: string) => { setF((o) => ({ ...o, [k]: v })); clear(err); };
+  const team = at !== 'signup';
   const step = (c: boolean) => { setCode(c); onStep?.(c); scrollTo(0, 0); };
-  const send = async () => { const r = await post(at, { ...f, ...extra }); if (r.who) onWho(r.who); else step(true); };
+  const send = async () => { const r = await post(at, { ...f, agree, ...extra }); if (r.who) onWho(r.who); else step(true); };
   if (code) return <Code email={f.email.trim()} onBack={() => step(false)} onAgain={send} onCode={async (c) => onWho((await post('signup/code', { email: f.email, code: c })).who)} />;
   return (
     <form class="form" noValidate onSubmit={(e) => {
@@ -71,14 +72,16 @@ export function Join({ title, lead, login, onStep, onWho, at = 'signup', extra =
         email: !emailOk(f.email) && 'Enter an email address like name@example.com',
         phone: !phoneOk(f.phone) && 'Enter an 11-digit number that starts with 070, 080, 081, 090 or 091',
         pw: passwordBad(f.password, f.phone),
+        agree: !team && !agree && 'Tick this box to carry on',
       })) run(send);
     }}>
       <h1>{title}</h1>
       {lead && <p class="lead">{lead}</p>}
       <Field label="Full name" autocomplete="name" value={f.name} onInput={(e) => set('name')(e.currentTarget.value)} error={bad.name} />
-      <Field label="Email" type="email" autocomplete="email" value={f.email} onInput={(e) => set('email')(e.currentTarget.value)} error={bad.email} hint={at === 'signup' && mailOn ? 'We’ll email you a code to check it’s yours.' : undefined} />
+      <Field label="Email" type="email" autocomplete="email" value={f.email} onInput={(e) => set('email')(e.currentTarget.value)} error={bad.email} hint={!team && mailOn ? 'We’ll email you a code to check it’s yours.' : undefined} />
       <Field label="Phone number" type="tel" autocomplete="tel" value={f.phone} onInput={(e) => set('phone')(e.currentTarget.value)} onBlur={() => phoneOk(f.phone) && set('phone')(phoneText(f.phone))} error={bad.phone} />
       <Password label="Choose a password" auto="new-password" value={f.password} onInput={set('password', 'pw')} error={bad.pw} hint="At least 8 characters. A few words together are easy to remember." />
+      {!team && <Tick on={agree} onChange={(v) => { setAgree(v); clear('agree'); }} error={bad.agree} label={<>I agree to the <a href="/terms" target="_blank" rel="noopener">terms</a> and have read the <a href="/privacy" target="_blank" rel="noopener">privacy page</a></>} />}
       <button class="btn" disabled={busy}>{busy ? 'One moment…' : 'Continue'}</button>
       {login && <p class="other">Have an account already? <a href={login}>Log in</a></p>}
     </form>
@@ -101,6 +104,21 @@ export function LogIn({ title, onWho, children }: { title: string; onWho: (w: Wh
       <button class="btn" disabled={busy}>Log in</button>
       <button type="button" class="btn soft" disabled={busy} onClick={() => { if (check({ login: !emailOk(login) && 'Enter your email address first, then we can send you a code' })) run(() => sendCode(login.trim().toLowerCase())); }}>Email me a code instead</button>
       {children}
+    </form>
+  );
+}
+
+/** For people who joined before the terms. The points are the ones that cause arguments when nobody knows them. */
+export function Agree({ points, onYes, onOut }: { points: string[]; onYes: () => Promise<unknown>; onOut: () => void }) {
+  const [on, setOn] = useState(false), [bad, setBad] = useState(''), [busy, run] = useBusy();
+  return (
+    <form class="form agree" noValidate onSubmit={(e) => { e.preventDefault(); if (!on) return setBad('Tick this box to carry on'); run(onYes); }}>
+      <h1>We’ve written down how we work</h1>
+      <p class="lead">Read this once, so nobody has to argue about it later.</p>
+      <ul class="must">{points.map((p) => <li key={p}>{p}</li>)}</ul>
+      <Tick on={on} onChange={(v) => { setOn(v); setBad(''); }} error={bad} label={<>I agree to the <a href="/terms" target="_blank" rel="noopener">terms</a> and have read the <a href="/privacy" target="_blank" rel="noopener">privacy page</a></>} />
+      <button class="btn" disabled={busy}>Carry on</button>
+      <p class="other"><button type="button" class="link" onClick={onOut}>Log out</button></p>
     </form>
   );
 }

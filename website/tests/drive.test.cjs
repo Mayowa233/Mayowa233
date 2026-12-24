@@ -77,9 +77,9 @@ const film = async (p, pictures) => {
   if (pictures) await shot(p, 'camera-ready', false);
   await button(p, 'Start filming').click();
   if (pictures) { await p.locator('.camera .say', { hasText: 'Turn it' }).waitFor(); await shot(p, 'camera', false); }
-  await button(p, 'Send it').waitFor({ timeout: 16000 });
+  await button(p, 'Yes, send it').waitFor({ timeout: 16000 });
   if (pictures) { await tidy(p); await shot(p, 'filmed'); }
-  await button(p, 'Send it').click();
+  await button(p, 'Yes, send it').click();
 };
 
 test('a test order goes from the shop, through a driver, to the buyer', async () => {
@@ -131,7 +131,7 @@ test('a test order goes from the shop, through a driver, to the buyer', async ()
   await button(d, 'It’s different').click();
   await d.locator('.toast', { hasText: 'leave it with the seller' }).waitFor();
   await p.reload();
-  await p.getByText('The driver couldn’t take it').waitFor();
+  await p.locator('.fix', { hasText: 'doesn’t match your video' }).waitFor();
   await shot(p, 'order-again');
   await film(p);
   await p.getByRole('heading', { name: 'We’re finding a driver' }).waitFor();
@@ -169,7 +169,7 @@ test('a test order goes from the shop, through a driver, to the buyer', async ()
 });
 
 test('a buyer refuses one at the door, another reports a problem, and the team sends the money', async () => {
-  const t = team, p = seller, d = driver, real = () => s.sql('UPDATE orders SET test=0, fee=500');
+  const t = team, p = seller, d = driver, real = () => s.sql('UPDATE orders SET test=0');
   const make = async () => {
     await t.goto(`${s.site}/team/orders`);
     await button(t, 'Make a test order').first().click();

@@ -334,7 +334,7 @@ class Store extends ChangeNotifier {
     final t = now();
     final open = shops[shop]!.open;
     DateTime at(int day, int minute) => DateTime(t.year, t.month, t.day + day, 0, minute);
-    if (way == Way.delivery) {
+    if (way != Way.pickup) {
       return open && t.hour < cutOffHour ? at(0, 18 * 60) : at(1, 13 * 60);
     }
     final m = ((t.hour * 60 + t.minute + 120) / 30).ceil() * 30;

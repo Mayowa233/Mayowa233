@@ -133,7 +133,10 @@ List<Chat> makeSampleChats(Store s) {
       kind: ChatKind.shop,
       name: 'Home Corner',
       about: const About.product('mug'),
-      messages: [me(at(1, 20, 15), 'Do you have this mug in black?', Sent.sent)],
+      messages: [
+        me(at(1, 16, 15), 'Do you have this mug in black?'),
+        them(at(1, 17, 2), 'Not yet. We only have this colour for now.'),
+      ],
     ),
     Chat(
       id: 'kike',

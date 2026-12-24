@@ -2,4 +2,4 @@
 // Settings for tests only. The real ones are on the server, outside the public folder.
 $dir = getenv('MALETE_DIR');
 return ['db_host' => '127.0.0.1', 'db_port' => (int) (getenv('MALETE_DB_PORT') ?: 3307), 'db_name' => getenv('MALETE_DB') ?: 'malete_test', 'db_user' => 'malete', 'db_pass' => 'malete',
-    'files' => "$dir/files", 'secret' => 'only-for-tests', 'site' => getenv('MALETE_SITE'), 'debug' => true, 'mail' => ['file' => "$dir/mail.txt"], 'first_key_hash' => hash('sha256', 'first-key')];
+    'files' => "$dir/files", 'secret' => 'only-for-tests', 'site' => getenv('MALETE_SITE'), 'debug' => true, 'mail' => ['file' => "$dir/mail.txt"], 'ai_url' => getenv('MALETE_AI') ?: null, 'first_key_hash' => hash('sha256', 'first-key')];

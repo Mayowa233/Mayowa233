@@ -14,14 +14,39 @@ const steps = (things: Thing[], long: number): [number, string][] => things.flat
   return [[at, `${one}how the front`], [at + each * .3, t.sealed ? 'Turn it. Don’t open it.' : 'Turn it slowly to show every side'], [at + each * .7, t.sealed ? 'Get close to the seal and the label' : 'Get close to the size or label']];
 });
 
-/** One button to film, then one to send. It starts sending while the seller is still looking at it. */
-export function Film({ things, label, onSend }: { things: Thing[]; label: string; onSend: (video: string) => Promise<unknown> }) {
-  const long = Math.min(MOST, EACH * things.length);
+/** Pictures from the video, for the AI to compare with the listing: more of them when there's more to show. */
+const shots = (things: Thing[]) => Math.min(9, Math.max(5, things.length * 3));
+function grab(v: HTMLVideoElement): string {
+  const k = Math.min(1, 800 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
+  c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+  c.getContext('2d')!.drawImage(v, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', .72);
+}
+/** The same from a finished video. If the phone can't, there are none, and the order goes on without them. */
+async function framesOf(video: Blob, many: number): Promise<string[]> {
+  const v = document.createElement('video'), out: string[] = [], url = URL.createObjectURL(video);
+  const wait = (name: string) => new Promise((yes, no) => { v.addEventListener(name, yes, { once: true }); v.addEventListener('error', no, { once: true }); setTimeout(no, 6000); });
+  v.muted = true; v.playsInline = true; v.preload = 'auto';
+  try {
+    const open = wait('loadeddata');
+    v.src = url;
+    await open;
+    const long = Number.isFinite(v.duration) ? v.duration : EACH;
+    for (let i = 0; i < many; i += 1) { const there = wait('seeked'); v.currentTime = (long * (i + .5)) / many; await there; out.push(grab(v)); }
+  } catch { /* Whatever we have is enough. */ } finally { URL.revokeObjectURL(url); }
+  return out;
+}
+
+/** One button to film, then one to say it's the right thing. It starts sending while the seller is still looking at it. The answer can be things the AI noticed, and then the seller films again or sends it anyway. */
+export function Film({ things, label, ai, onSend }: { things: Thing[]; label: string; ai: boolean; onSend: (video: string, frames: string[], sure: boolean) => Promise<string[]> }) {
+  const long = Math.min(MOST, EACH * things.length), frames = useRef<Promise<string[]>>(Promise.resolve([])), sure = useRef(false), [saw, setSaw] = useState<string[]>([]);
   const [open, setOpen] = useState(false), [show, setShow] = useState(''), [held, setHeld] = useState<Blob | null>(null), [part, setPart] = useState(0), [url, setUrl] = useState(''), [want, setWant] = useState(false), [bad, setBad] = useState('');
   const stop = useRef<AbortController | null>(null), [busy, run] = useBusy((b) => { setBad(b.video ?? 'Film it again.'); });
   useEffect(() => () => stop.current?.abort(), []);
-  useEffect(() => { if (want && url) run(() => onSend(url)).then((ok) => { if (!ok) setWant(false); }); }, [want, url]);
-  const send = async (video: Blob) => {
+  useEffect(() => { if (want && url) run(async () => { const list = await onSend(url, sure.current ? [] : await frames.current, sure.current); if (list.length) { setSaw(list); setWant(false); } }).then((ok) => { if (!ok) setWant(false); }); }, [want, url]);
+  const send = async (video: Blob, taken?: string[]) => {
+    frames.current = !ai ? Promise.resolve([]) : taken?.length ? Promise.resolve(taken) : framesOf(video, shots(things));
+    sure.current = false; setSaw([]);
     setBad(''); setUrl(''); setPart(0); setWant(false); setHeld(video); setShow(URL.createObjectURL(video));
     await upload(video);
   };
@@ -31,26 +56,38 @@ export function Film({ things, label, onSend }: { things: Thing[]; label: string
     setBad('');
     try { const u = await sendVideo(video, setPart, a.signal); if (!a.signal.aborted) setUrl(u); } catch (e) { if (!a.signal.aborted) { setBad((e as Problem).message); setWant(false); } }
   };
-  const again = () => { stop.current?.abort(); setShow(''); setHeld(null); setBad(''); setWant(false); setOpen(true); };
+  const again = () => { stop.current?.abort(); setShow(''); setHeld(null); setBad(''); setSaw([]); setWant(false); setOpen(true); };
   const go = () => { if (bad && !url && held) upload(held); setWant(true); };
   return (
     <div class="film">
       {show ? (
         <>
           <video src={show} controls autoplay muted playsInline aria-label="The video you just filmed" />
-          <button type="button" class="btn go" disabled={busy || want} onClick={go}>{want ? (url ? 'Sending…' : `Sending ${Math.round(part * 100)}%`) : bad && !url ? 'Try sending again' : 'Send it'}</button>
-          <button type="button" class="link" disabled={busy} onClick={again}>Film it again</button>
+          {saw.length > 0 ? (
+            <>
+              <div class="fix" role="alert"><Ic name="ask" /><div><b>Our AI noticed something</b>{saw.map((t) => <p key={t}>{t}</p>)}<p>It can be wrong. If you send it anyway, the driver and the Malete team will look closely.</p></div></div>
+              <button type="button" class="btn go" disabled={busy || want} onClick={again}>Film it again</button>
+              <button type="button" class="btn soft go" disabled={busy || want} onClick={() => { sure.current = true; go(); }}>{want ? 'Sending…' : 'It’s right, send it anyway'}</button>
+            </>
+          ) : (
+            <>
+              <p class="right"><b>Is this what they bought?</b> {things.map((t) => t.name).join(', ')}</p>
+              <button type="button" class="btn go" disabled={busy || want} onClick={go}>{want ? (url ? (ai ? 'Checking it…' : 'Sending…') : `Sending ${Math.round(part * 100)}%`) : bad && !url ? 'Try sending again' : 'Yes, send it'}</button>
+              {want && url && ai && <p class="hint" role="status">Our AI is comparing it with your listing. This takes a few seconds.</p>}
+              <button type="button" class="link" disabled={busy} onClick={again}>Film it again</button>
+            </>
+          )}
         </>
       ) : <button type="button" class="btn go" onClick={() => setOpen(true)}><Ic name="film" />{label}</button>}
       {bad && <p class="error" role="alert">{bad}</p>}
-      {open && <Camera things={things} long={long} onClose={() => setOpen(false)} onVideo={(b) => { setOpen(false); send(b); }} />}
+      {open && <Camera things={things} long={long} onClose={() => setOpen(false)} onVideo={(b, taken) => { setOpen(false); send(b, taken); }} />}
     </div>
   );
 }
 
 /** Records with the phone's camera, small enough for a weak network, and says what to show next. */
-function Camera({ things, long, onVideo, onClose }: { things: Thing[]; long: number; onVideo: (b: Blob) => void; onClose: () => void }) {
-  const view = useRef<HTMLVideoElement>(null), box = useRef<HTMLDialogElement>(null), rec = useRef<MediaRecorder | null>(null), keep = useRef(false);
+function Camera({ things, long, onVideo, onClose }: { things: Thing[]; long: number; onVideo: (b: Blob, frames?: string[]) => void; onClose: () => void }) {
+  const taken = useRef<string[]>([]), view = useRef<HTMLVideoElement>(null), box = useRef<HTMLDialogElement>(null), rec = useRef<MediaRecorder | null>(null), keep = useRef(false);
   const [no, setNo] = useState(''), [ready, setReady] = useState(false), [secs, setSecs] = useState(-1);
   useEffect(() => {
     let gone = false, stream: MediaStream | undefined;
@@ -69,6 +106,8 @@ function Camera({ things, long, onVideo, onClose }: { things: Thing[]; long: num
   }, []);
   useEffect(() => {
     if (secs < 0) return;
+    const many = shots(things);
+    if (Array.from({ length: many }, (_, i) => Math.floor((long * (i + .5)) / many)).includes(secs)) try { taken.current.push(grab(view.current!)); } catch { /* One picture fewer. */ }
     if (secs >= long) { keep.current = true; if (rec.current?.state === 'recording') rec.current.stop(); return; }
     const t = setTimeout(() => setSecs((s) => s + 1), 1000);
     return () => clearTimeout(t);
@@ -77,7 +116,7 @@ function Camera({ things, long, onVideo, onClose }: { things: Thing[]; long: num
     const parts: Blob[] = [], kind = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp8', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
     const r = (rec.current = new MediaRecorder(view.current!.srcObject as MediaStream, { mimeType: kind, videoBitsPerSecond: 1_600_000 }));
     r.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
-    r.onstop = () => { if (keep.current) onVideo(new Blob(parts, { type: r.mimeType })); };
+    r.onstop = () => { if (keep.current) onVideo(new Blob(parts, { type: r.mimeType }), taken.current); };
     r.start(1000);
     setSecs(0);
   };

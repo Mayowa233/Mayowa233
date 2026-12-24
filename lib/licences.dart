@@ -34,6 +34,10 @@ void addLicences() {
       ['Sample photos: PrimeReact'],
       'Copyright (c) PrimeTek\n$_mit',
     );
+    yield const LicenseEntryWithLineBreaks(
+      ['Sample photo of the armchair: Ksenia Chernaya, on Pexels'],
+      'Free to use under the Pexels licence: https://www.pexels.com/license/',
+    );
     yield LicenseEntryWithLineBreaks(
       const ['Fonts: Figtree, and the naira sign from Inter'],
       await rootBundle.loadString('assets/font/OFL.txt'),

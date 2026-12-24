@@ -16,7 +16,7 @@ void main() {
     r.has([
       'Arriving today, by 10:30 am', 'Pullover hoodie', 'Check it, then give this code', 'Ready to collect', //
       'Running late', 'Now arriving today, by 2 pm', 'Delivered 11 December', 'and 1 more',
-      '₦10,800', 'Cancelled 20 November', 'Refunded ₦12,500',
+      '₦11,500', 'Cancelled 20 November', 'Refunded ₦13,200',
     ]);
 
     // On its way: it can be called, not cancelled.
@@ -52,7 +52,7 @@ void main() {
     await r.tap('Knit running shoes');
     r.has(['It was due yesterday, by 6 pm']);
     await r.tap('Cancel order');
-    r.has(['₦15,500 goes back']);
+    r.has(['₦16,200 goes back']);
     r.hasNot(['other shop']);
     await r.tap('I changed my mind');
     await r.tap('Keep order');
@@ -63,7 +63,7 @@ void main() {
     r.hasNot(['Delivering to']);
     await r.back();
     r.hasNot(['Still to come']);
-    r.has(['Refund of ₦15,500']);
+    r.has(['Refund of ₦16,200']);
     await r.back();
     r.hasNot(['still to come']);
   });
@@ -88,7 +88,7 @@ void main() {
     r.has(['Splash slip-ons', 'Wireless earbuds']);
     await r.tap('Splash slip-ons');
     r.has([
-      'Arrives today, by 6 pm', 'Block C, room 4', '₦10,000', 'MM-20418', 'Also in this order', //
+      'Arrives today, by 6 pm', 'Block C, room 4', '₦10,700', 'MM-20418', 'Also in this order', //
     ]);
     await r.tap('Wireless earbuds');
     await r.settle();
@@ -129,7 +129,7 @@ void main() {
     expect(r.page, 'order');
     r.has(['Only give it to the driver after']);
     await r.tap('Cancel order');
-    r.has(['₦3,700 goes back']);
+    r.has(['₦4,400 goes back']);
     await r.tap('Cancel order');
     r.has(['Being refunded']);
     await r.back();

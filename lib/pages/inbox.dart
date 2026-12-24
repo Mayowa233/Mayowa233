@@ -501,7 +501,7 @@ class _ChatPageState extends PageState<ChatPage> {
           tx(
             s.verified
                 ? 'We checked the owner’s ID and visited the shop'
-                : 'Not verified yet. Pay only when you collect the item.',
+                : 'Not verified yet. We still keep your money until 2 days after you get your order.',
             15,
             400,
             C.mute,
@@ -540,13 +540,18 @@ class _ChatPageState extends PageState<ChatPage> {
             tx('Not sent.', 13, 550, C.red),
             Lk('Try again', color: C.red, size: 13, pad: 8, onTap: () => store.retryMessage(c, m)),
           ])
-        else if (end)
+        else if (end || m.auto)
           Padding(
             padding: const EdgeInsets.fromLTRB(5, 3, 5, 9),
             child: small(
               m.status == Sent.waiting
                   ? 'Sending'
-                  : clock12(m.at) + (m.mine && m.status != null ? ', sent' : ''),
+                  : clock12(m.at) +
+                      (m.auto
+                          ? ', sent automatically'
+                          : m.mine && m.status != null
+                              ? ', sent'
+                              : ''),
               size: 13,
             ),
           ),

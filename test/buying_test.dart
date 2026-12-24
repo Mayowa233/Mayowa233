@@ -13,26 +13,26 @@ Future<void> typeDetails(Robot r) async {
 void main() {
   buyer('cart sums, limits, removing and undoing', (r) async {
     await r.tab('Cart');
-    expect(total(r), '₦22,000');
+    expect(total(r), '₦23,400');
     await r.tap('One more Splash slip-ons');
-    expect(total(r), '₦31,500');
+    expect(total(r), '₦32,900');
     await r.tap('One more Splash slip-ons');
     r.has(['Only 3 left']);
     expect(r.enabled('One more Splash slip-ons'), isFalse);
     await r.tap('Remove Wireless earbuds');
-    expect(total(r), '₦29,000');
+    expect(total(r), '₦29,700');
     r.has(['Wireless earbuds removed']);
     await r.tap('Undo');
-    expect(total(r), '₦41,000');
+    expect(total(r), '₦42,400');
     await r.tap('One less Splash slip-ons');
     await r.tap('One less Splash slip-ons');
     expect(r.enabled('One less Splash slip-ons'), isFalse);
     await r.tap('Save Wireless earbuds for later');
     r.has(['Wireless earbuds moved to saved']);
-    expect(total(r), '₦10,000');
+    expect(total(r), '₦10,700');
     expect(r.store.saved, contains('buds'));
     await r.tap('Undo');
-    expect(total(r), '₦22,000');
+    expect(total(r), '₦23,400');
     expect(r.store.saved, isNot(contains('buds')));
   });
 
@@ -57,7 +57,7 @@ void main() {
     r.hasNot(['Enter your full name']);
     r.has(['Enter an 11-digit number']);
     await r.tap('Pick up', at: 0);
-    expect(total(r), '₦21,500');
+    expect(total(r), '₦22,200');
     expect(r.value('name'), 'Aisha Bello');
     await r.tap('Pick up', at: 1);
     expect(total(r), '₦21,000');
@@ -73,7 +73,7 @@ void main() {
     r.has(['Call first <b>']);
     r.has(['Pay by bank transfer', '2 days after']);
     r.hasNot(['card', 'on delivery']);
-    expect(total(r), '₦21,500');
+    expect(total(r), '₦22,200');
     await r.back();
     expect(r.page, 'details');
     expect(r.field('name'), findsNothing);
@@ -96,7 +96,7 @@ void main() {
     await r.tap('Go to payment');
     await r.tap('Get account number');
     expect(r.page, 'transfer');
-    r.has(['Send exactly', '₦12,000', '0123 456 789', 'Waiting for your transfer']);
+    r.has(['Send exactly', '₦12,700', '0123 456 789', 'Waiting for your transfer']);
     final before = r.text;
     await r.settle(2000);
     expect(r.text, isNot(before), reason: 'The time left counts down');
@@ -149,14 +149,14 @@ void main() {
   buyer('an item that sold out is not charged, and can be replaced', (r) async {
     r.store.cart.first.gone = true;
     await r.tab('Cart');
-    expect(total(r), '₦12,000');
+    expect(total(r), '₦12,700');
     r.has(['Size 41 sold out']);
     await r.tap('Choose another size');
     await r.tap('42');
     await r.tap('Add to cart');
     await r.tap('View cart');
     r.hasNot(['sold out']);
-    expect(total(r), '₦22,000');
+    expect(total(r), '₦23,400');
   });
 
   buyer('emptying the cart during checkout goes back to the cart', (r) async {
@@ -180,8 +180,8 @@ void main() {
   });
 
   test('delivery is charged for each shop', () async {
-    expect(deliveryFee, 500);
-    expect(Way.values, hasLength(2));
+    expect(deliveryFee, 1200);
+    expect(Way.values, hasLength(3));
   });
 
   buyer('typing works in every box', (r) async {

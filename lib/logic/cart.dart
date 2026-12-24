@@ -1,12 +1,15 @@
 import '../data/catalog.dart';
 import '../data/models.dart';
+import 'chats.dart';
 import 'store.dart';
 import 'text.dart';
 
-const deliveryFee = 500;
+/// What a buyer pays for one of our drivers, for each shop.
+const deliveryFee = 1200;
 
 /// Items from one shop, which are delivered or collected together.
-typedef Group = ({Shop shop, List<CartItem> items});
+/// Large ones are on their own, because the shop delivers those.
+typedef Group = ({Shop shop, bool large, List<CartItem> items});
 
 enum AddResult { added, chooseSize }
 
@@ -21,17 +24,29 @@ extension CartLogic on Store {
   int get subtotal => live.fold(0, (n, i) => n + priceOf(i));
 
   List<Group> groups([List<CartItem>? items]) {
-    final by = <String, List<CartItem>>{};
+    final by = <(String, bool), List<CartItem>>{};
     for (final i in items ?? live) {
-      by.putIfAbsent(products[i.id]!.shop, () => []).add(i);
+      final p = products[i.id]!;
+      by.putIfAbsent((p.shop, p.large), () => []).add(i);
     }
-    return [for (final e in by.entries) (shop: shops[e.key]!, items: e.value)];
+    return [
+      for (final e in by.entries) (shop: shops[e.key.$1]!, large: e.key.$2, items: e.value),
+    ];
   }
 
-  Way wayFor(String shop) => ways[shop] ?? Way.delivery;
-  bool _delivers(Group g) => wayFor(g.shop.id) == Way.delivery;
-  int get deliveries => groups().where(_delivers).length;
-  bool get anyDelivery => deliveries > 0;
+  Way wayFor(Group g) => g.large ? Way.seller : ways[g.shop.id] ?? Way.delivery;
+  int get deliveries => groups().where((g) => wayFor(g) == Way.delivery).length;
+
+  /// Something is brought by our driver, or may be brought by the shop, so we need an address.
+  bool get anyDelivery => groups().any((g) => wayFor(g) != Way.pickup);
+  bool get anyLarge => groups().any((g) => g.large);
+
+  /// What stands beside "Delivery" in the totals.
+  String get feeText => deliveries > 0
+      ? naira(fee)
+      : anyLarge
+      ? 'Agreed in your chat'
+      : 'Free pickup';
   int get fee => deliveries * deliveryFee;
   int get total => subtotal + fee;
   bool inCart(String id) => live.any((i) => i.id == id);
@@ -144,8 +159,8 @@ extension CartLogic on Store {
           (
             shop: g.shop.id,
             items: [for (final x in g.items) x.copy()],
-            way: wayFor(g.shop.id),
-            when: slotText(g.shop.id, wayFor(g.shop.id)),
+            way: wayFor(g),
+            when: g.large ? '' : slotText(g.shop.id, wayFor(g)),
             code: codes[i % 3],
           ),
       ],
@@ -154,13 +169,13 @@ extension CartLogic on Store {
     mine.insertAll(0, [
       for (final p in o.parts)
         Order(
-          key: '${o.number}${p.shop}',
+          key: '${o.number}${p.shop}${p.way == Way.seller ? '-large' : ''}',
           number: o.number,
           shop: p.shop,
           way: p.way,
-              items: [for (final x in p.items) x.copy()],
+          items: [for (final x in p.items) x.copy()],
           times: [t],
-          due: nextSlot(p.shop, p.way),
+          due: p.way == Way.seller ? null : nextSlot(p.shop, p.way),
           code: p.code,
           contact: Contact(
             name: o.name,
@@ -174,6 +189,9 @@ extension CartLogic on Store {
     cart = [];
     ways = {};
     placed = o;
+    for (final x in mine.take(o.parts.length)) {
+      if (x.large) askToDeliver(x);
+    }
     changed();
     return o;
   }

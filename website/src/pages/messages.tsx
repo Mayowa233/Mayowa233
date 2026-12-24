@@ -28,9 +28,11 @@ export function Messages({ id }: { id?: string }) {
 }
 
 const ready = ['Yes, we have it.', 'It’s sold out, sorry.', 'You can come and try it in the shop.'];
+const large = ['Yes, I can deliver it.', 'I can’t deliver it. Can you come and pick it up?'], fee = 'Delivery will cost ₦';
 
 function Thread({ chat }: { chat: Chat }) {
-  const [busy, run] = useBusy(), [text, setText] = useState(''), end = useRef<HTMLDivElement>(null), a = about(chat);
+  const [busy, run] = useBusy(), [text, setText] = useState(''), end = useRef<HTMLDivElement>(null), box = useRef<HTMLInputElement>(null), a = about(chat);
+  const own = now().orders.find((o) => o.id === chat.order && o.way === 'seller');
   useEffect(() => { read(chat.id); }, [chat.unread]);
   useEffect(() => { const b = end.current!.parentElement!; b.scrollTop = b.scrollHeight; }, [chat.messages.length]);
   const say = (t: string) => {
@@ -43,11 +45,12 @@ function Thread({ chat }: { chat: Chat }) {
       {a && <a class="topic" href={a.href}><Thumb src={a.photo} size={44} tone={a.tone} /><span><b>{a.name}</b><small>{a.more}</small></span><Ic name="right" size={20} /></a>}
       <div class="bubbles" role="log" tabIndex={0} aria-label="Messages">
         <p class="safe"><Ic name="shield" size={20} />Keep payment in the app. We hide account numbers in messages.</p>
-        {chat.messages.map((m, i) => <div key={i} class={m.me ? 'me' : ''}><p>{m.text}</p>{(i === chat.messages.length - 1 || chat.messages[i + 1].me !== m.me) && <small>{ago(m.at)}</small>}</div>)}
+        {own && !own.cancelled && own.stage < 3 && <p class="safe deal"><Ic name="truck" size={20} />Agree here on who brings it and what delivery costs. {chat.buyer} pays you for delivery when it arrives, not in the app.</p>}
+        {chat.messages.map((m, i) => <div key={i} class={m.me ? 'me' : ''}><p>{m.text}</p>{(i === chat.messages.length - 1 || chat.messages[i + 1].me !== m.me || m.auto) && <small>{m.auto && 'Sent automatically, '}{m.auto ? ago(m.at).replace(/^Just now$/, 'just now') : ago(m.at)}</small>}</div>)}
         <div ref={end} />
       </div>
-      <div class="pills scroll quick">{[...ready, `We close at ${h.closes}.`].map((q) => <button key={q} class="pill" disabled={busy} onClick={() => say(q)}>{q}</button>)}</div>
-      <form class="write" onSubmit={(e) => { e.preventDefault(); say(text); }}><input class="input" aria-label={`Message ${chat.buyer}`} placeholder="Message" value={text} onInput={(e) => setText(e.currentTarget.value)} /><button class="btn" aria-label="Send" disabled={busy || !text.trim()}><Ic name="send" /></button></form>
+      <div class="pills scroll quick">{[...(own ? large : ready), `We close at ${h.closes}.`].map((q) => <button key={q} class="pill" disabled={busy} onClick={() => say(q)}>{q}</button>)}{own && <button class="pill" onClick={() => { setText(fee); box.current?.focus(); }}>{fee}…</button>}</div>
+      <form class="write" onSubmit={(e) => { e.preventDefault(); say(text); }}><input ref={box} class="input" aria-label={`Message ${chat.buyer}`} placeholder="Message" value={text} onInput={(e) => setText(e.currentTarget.value)} /><button class="btn" aria-label="Send" disabled={busy || !text.trim()}><Ic name="send" /></button></form>
     </section>
   );
 }

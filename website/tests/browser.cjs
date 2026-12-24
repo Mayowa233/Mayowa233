@@ -37,14 +37,15 @@ const join = async (p, name, email, number) => {
   await p.getByLabel('Email').fill(email);
   await p.getByLabel('Phone number').fill(number);
   await p.getByLabel('Choose a password').fill(pw);
+  await p.getByLabel(/I agree to the terms/).check();
   await button(p, 'Continue').click();
   await p.getByRole('heading', { name: 'Enter the code' }).waitFor();
   await p.locator('#code').fill((await s.mailTo(email, 'is your Malete', n)).subject.replace(/\D/g, ''));
 };
 const paper = async (p, label, name) => { await p.locator('.paper', { hasText: label }).locator('input').setInputFiles(img(name)); await p.locator('.paper', { hasText: label }).locator('.hole img').waitFor(); };
 
-const start = async (port) => {
-  s = await serve(root, port);
+const start = async (port, ai) => {
+  s = await serve(root, port, ai);
   b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   if (process.env.SHOTS) fs.mkdirSync(process.env.SHOTS, { recursive: true });
   return s;
@@ -54,7 +55,7 @@ const stop = async () => { await b?.close(); s?.stop(); };
 const as = async (who) => { const p = await open(), [name, value] = who.cookie.split('='); await p.context().addCookies([{ name, value, url: s.site }]); return p; };
 const sign = async (name, email, number) => {
   const u = person(s.site), n = s.mail().length;
-  await u.post('signup', { name, email, phone: number, password: pw });
+  await u.post('signup', { name, email, phone: number, password: pw, agree: true });
   await u.post('signup/code', { email, code: (await s.mailTo(email, 'is your Malete', n)).subject.replace(/\D/g, '') });
   return u;
 };

@@ -184,14 +184,12 @@ void main() {
   });
 
   buyer('a closed shop, and one that asks for money outside the app', member: true, (r) async {
-    await r.go('chat', ['home']);
-    r.has(['when they open at 9 am tomorrow']);
-    await r.tap('Can I collect it today?');
-    await reply(r);
-    expect('is closed now'.allMatches(r.text), hasLength(1));
-    await r.back();
     await r.go('chat', ['kike']);
     r.has(['Don’t pay outside the app', 'account number hidden']);
+    await r.tap('Can I collect it today?');
+    await reply(r);
+    r.has(['when they open at 10 am tomorrow']);
+    expect('is closed now'.allMatches(r.text), hasLength(1));
     await r.tap('Report this shop');
     expect(r.toast, contains('later'));
     await r.tap('More');

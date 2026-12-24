@@ -49,6 +49,8 @@ extension OrderLogic on Store {
 
   List<String> stagesOf(Order o) => o.delivery
       ? const ['Paid', 'Filmed', 'On the way', 'Delivered']
+      : o.large
+      ? const ['Paid', 'Filmed', 'Arrange it', 'Received']
       : const ['Paid', 'Filmed', 'Ready', 'Collected'];
 
   /// today, by 6 pm
@@ -70,6 +72,18 @@ extension OrderLogic on Store {
         '$total is going back to the account you paid from. '
             'It should be there by ${when(o.cancelledAt!.add(const Duration(days: 1)))}.',
       );
+    }
+    if (o.large) {
+      const agree = 'It’s too big for our bikes, so agree in your chat on who brings it.';
+      return switch (o.stage) {
+        0 => ('Agree on delivery', '$agree ${s.name} is getting it ready.'),
+        1 => ('Agree on delivery', '$agree ${s.name} has filmed it.'),
+        2 => (
+          'Ready for you',
+          'Agree in your chat on who brings it and when. If ${s.name} delivers it, pay them the delivery fee when it arrives.',
+        ),
+        _ => ('You got it ${whenShort(o.times[3])}', 'From ${s.name}.'),
+      };
     }
     if (!o.delivery) {
       return switch (o.stage) {
@@ -108,11 +122,16 @@ extension OrderLogic on Store {
     return [
       (t[0], 'You placed the order'),
       (t[0], 'Your transfer arrived. We’re keeping it safe.'),
+      if (o.large) (t[0], 'We asked ${s.name} if they can deliver it'),
       if (t.length > 1) (t[1], '${s.name} filmed it'),
       if (t.length > 2)
         (
           t[2],
-          o.delivery ? '${o.rider ?? 'The driver'} checked it at the shop and took it' : 'Ready to collect',
+          o.delivery
+              ? '${o.rider ?? 'The driver'} checked it at the shop and took it'
+              : o.large
+              ? 'Ready. Agree on delivery in your chat'
+              : 'Ready to collect',
         ),
       if (t.length > 3)
         (

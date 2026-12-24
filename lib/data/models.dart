@@ -64,6 +64,7 @@ class Product {
     this.sold = false,
     this.mixed = false,
     this.full = false,
+    this.large = false,
     this.about,
   });
 
@@ -79,7 +80,8 @@ class Product {
 
   /// [mixed] items come in several colours that cannot be chosen.
   /// [full] photos fill their tile edge to edge.
-  final bool sold, mixed, full;
+  /// [large] items are too big for a bike.
+  final bool sold, mixed, full, large;
   final String? about;
 
   bool get choosesColour => colours.length > 1 && !mixed;
@@ -173,7 +175,9 @@ class CartItem {
   );
 }
 
-enum Way { delivery, pickup }
+/// How an order gets to the buyer. With [seller], the item is too big for a bike,
+/// so the shop delivers it or the buyer picks it up, and they agree on that in their chat.
+enum Way { delivery, pickup, seller }
 
 /// Who an order is for and where it goes.
 class Contact {
@@ -231,7 +235,9 @@ class Order {
   /// Phone number of the account this belongs to, or empty for a guest order.
   String owner;
 
+  /// Brought by one of our drivers.
   bool get delivery => way == Way.delivery;
+  bool get large => way == Way.seller;
   bool get cancelled => cancelledAt != null;
   bool get open => !cancelled && stage < 3;
   bool get done => !cancelled && stage == 3;
@@ -386,11 +392,15 @@ class Message {
     this.photo,
     this.system = false,
     this.hidesAccount = false,
+    this.auto = false,
     this.status,
   });
   DateTime at;
   final String text;
   final bool mine, system;
+
+  /// Written by the app, not typed by the buyer.
+  final bool auto;
 
   /// The sender tried to share an account number. It is hidden and a warning shows.
   final bool hidesAccount;
@@ -407,6 +417,7 @@ class Message {
     'ph': photo,
     'sys': system,
     'warn': hidesAccount,
+    'au': auto,
     'st': status?.name,
   };
   static Message fromJson(Map<String, dynamic> j) {
@@ -418,6 +429,7 @@ class Message {
       photo: j['ph'],
       system: j['sys'],
       hidesAccount: j['warn'],
+      auto: j['au'] ?? false,
       // A message still sending when the app closed never left the phone.
       status: st == Sent.waiting ? Sent.failed : st,
     );

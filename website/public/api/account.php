@@ -6,7 +6,7 @@ defined('MALETE') or exit;
 function who(int $id): array {
     $u = one('SELECT * FROM users WHERE id=?', [$id]);
     return ['user' => ['name' => $u['name'], 'email' => $u['email'], 'phone' => phone_text($u['phone'])], 'team' => (bool) $u['team'],
-        'shop' => (bool) val('SELECT COUNT(*) FROM shops WHERE user_id=?', [$id]), 'driver' => val('SELECT status FROM drivers WHERE user_id=?', [$id]) ?: null];
+        'shop' => (bool) val('SELECT COUNT(*) FROM shops WHERE user_id=?', [$id]), 'driver' => val('SELECT status FROM drivers WHERE user_id=?', [$id]) ?: null, 'agreed' => $u['terms'] >= TERMS];
 }
 function email_of(): string { $e = mb_strtolower(text('email', 190)); return filter_var($e, FILTER_VALIDATE_EMAIL) ? $e : ''; }
 function password_wrong(string $pw, string $phone = ''): string|false {
@@ -38,22 +38,23 @@ function use_code(string $email, string $why): array {
 }
 function new_user(array $u, bool $emailOk, bool $team = false): int {
     try {
-        return insert('users', ['name' => $u['name'], 'email' => $u['email'], 'phone' => $u['phone'], 'pass' => $u['pass'], 'email_ok' => (int) $emailOk, 'team' => (int) $team, 'created' => now()]);
+        return insert('users', ['name' => $u['name'], 'email' => $u['email'], 'phone' => $u['phone'], 'pass' => $u['pass'], 'email_ok' => (int) $emailOk, 'team' => (int) $team, 'created' => now()] + (empty($u['terms']) ? [] : ['terms' => $u['terms'], 'terms_at' => now()]));
     } catch (PDOException $e) {
         if ($e->getCode() === '23000') fail('There’s already an account with this email or phone number. Log in instead.');
         throw $e;
     }
 }
-/** The boxes everyone fills in to join. */
-function joining(): array {
+/** The boxes everyone fills in to join. People on the team don't sell or deliver, so they agree to the terms only if they start to. */
+function joining(bool $team = false): array {
     $u = ['name' => text('name', 80), 'email' => email_of(), 'phone' => phone(text('phone', 30))];
     check([
         'name' => mb_strlen($u['name']) < 2 ? 'Enter your full name' : false,
         'email' => !$u['email'] ? 'Enter an email address like name@example.com' : (val('SELECT COUNT(*) FROM users WHERE email=?', [$u['email']]) ? 'There’s already an account with this email. Log in instead.' : false),
         'phone' => !$u['phone'] ? 'Enter an 11-digit number that starts with 070, 080, 081, 090 or 091' : (val('SELECT COUNT(*) FROM users WHERE phone=?', [$u['phone']]) ? 'There’s already an account with this number. Log in instead.' : false),
         'pw' => password_wrong(raw_password(), $u['phone']),
+        'agree' => !$team && !yes('agree') ? 'Tick this box to carry on' : false,
     ]);
-    return $u + ['pass' => password_hash(raw_password(), PASSWORD_DEFAULT)];
+    return $u + ['terms' => $team ? 0 : TERMS, 'pass' => password_hash(raw_password(), PASSWORD_DEFAULT)];
 }
 
 function account_routes(): array {
@@ -101,6 +102,12 @@ function account_routes(): array {
             start_session((int) $u['id'], true);
             return ['who' => who((int) $u['id'])];
         },
+        // For people who joined before the terms, or before they changed.
+        'POST agree' => function () {
+            $m = me();
+            q('UPDATE users SET terms=?, terms_at=? WHERE id=? AND terms<?', [TERMS, now(), $m['id'], TERMS]);
+            return ['who' => who((int) $m['id'])];
+        },
         'POST logout' => function () {
             if ($m = me(false)) q('DELETE FROM sessions WHERE token=?', [$m['token']]);
             session_cookie('', 1);
@@ -132,11 +139,12 @@ function bank_rules(): array {
     if (!$b = bank_sent()) return [];
     return ['bank' => mb_strlen($b['bank']) < 2 ? 'Enter the bank’s name' : false, 'number' => strlen($b['number']) !== 10 ? 'An account number has 10 digits' : false, 'holder' => mb_strlen($b['name']) < 2 ? 'Enter the name on the account' : false];
 }
-/** Lets the team know something is waiting, without an email for every single thing. */
-function tell_team(string $what): void {
+/** Lets the team know something is waiting, without an email for every single thing. When someone can't wait half an hour, $now always sends it. */
+function tell_team(string $what, bool $now = false): void {
     foreach (rows('SELECT id,email FROM users WHERE team=1 AND blocked=0') as $t) {
         alert((int) $t['id'], 'Something to check', $what, '/team');
         $k = 'teammail' . $t['id'];
+        if ($now) { email($t['email'], 'Please look at this now', "$what\n\nOpen the team page | /team"); continue; }
         if ((int) val('SELECT COUNT(*) FROM limits WHERE k=? AND until>?', [hash('sha256', $k), now()])) continue;
         limit($k, 1000, 30);
         email($t['email'], 'Something is waiting for you to check', "$what\n\nThere may be more by the time you look. We won’t email again for half an hour.\n\nOpen the team page | /team");

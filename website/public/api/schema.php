@@ -29,6 +29,12 @@ function changes(): array {
         "ALTER TABLE orders MODIFY hand_code CHAR(4) NOT NULL DEFAULT '', ADD video CHAR(32) NOT NULL DEFAULT '', ADD film_by BIGINT NOT NULL DEFAULT 0, ADD back VARCHAR(30) NOT NULL DEFAULT '', ADD report VARCHAR(300) NOT NULL DEFAULT '', ADD settled BIGINT NOT NULL DEFAULT 0, ADD refunded BIGINT NOT NULL DEFAULT 0, ADD KEY (video), ADD KEY (stage, done)",
         "UPDATE orders SET film_by=UNIX_TIMESTAMP()*1000+86400000 WHERE stage=0",
         "UPDATE orders SET driver_id=NULL, taken=0, stage=0, film_by=UNIX_TIMESTAMP()*1000+86400000 WHERE stage=1 AND cancelled=''",
+        // Large items that sellers deliver themselves, what the AI noticed, and who agreed to the terms.
+        'ALTER TABLE items ADD large TINYINT NOT NULL DEFAULT 0, ADD ai TEXT',
+        'ALTER TABLE orders ADD ai TEXT',
+        'ALTER TABLE messages ADD auto TINYINT NOT NULL DEFAULT 0',
+        'ALTER TABLE users ADD terms INT NOT NULL DEFAULT 0, ADD terms_at BIGINT NOT NULL DEFAULT 0',
+        "CREATE TABLE IF NOT EXISTS looks (k CHAR(64) PRIMARY KEY, said TEXT NOT NULL, created BIGINT NOT NULL)$end",
     ];
 }
 

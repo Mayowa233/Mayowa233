@@ -3,9 +3,9 @@ const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const zlib = require('node:zlib');
 
-exports.serve = async (root, port) => {
+exports.serve = async (root, port, ai = 'http://127.0.0.1:9') => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'malete-')), name = `malete_test_${port}`, site = `http://localhost:${port}`;
-  const env = { ...process.env, MALETE_CONFIG: path.join(__dirname, 'php/config.php'), MALETE_DIR: dir, MALETE_DB: name, MALETE_SITE: site, PHP_CLI_SERVER_WORKERS: '6' };
+  const env = { ...process.env, MALETE_CONFIG: path.join(__dirname, 'php/config.php'), MALETE_DIR: dir, MALETE_DB: name, MALETE_SITE: site, MALETE_AI: ai, PHP_CLI_SERVER_WORKERS: '6' };
   execFileSync('php', ['-r', `$d=new PDO('mysql:host=127.0.0.1;port='.(getenv('MALETE_DB_PORT')?:3307),'malete','malete');$d->exec('DROP DATABASE IF EXISTS ${name}');$d->exec('CREATE DATABASE ${name}');`]);
   const php = spawn('php', ['-S', `localhost:${port}`, '-t', root, '-d', 'upload_max_filesize=64M', '-d', 'post_max_size=64M', path.join(__dirname, 'php/router.php')], { env, stdio: 'ignore', detached: true });
   for (let i = 0; i < 50; i += 1) { try { await fetch(`${site}/api/me`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }

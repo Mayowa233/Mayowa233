@@ -13,13 +13,13 @@ test('the front page starts a shop, and every address opens', async () => {
   assert.equal(await p.locator('.preview').count(), 0);
   await tidy(p);
   await shot(p, 'home');
-  assert.deepEqual(await p.locator('footer a').allTextContents(), ['Open a shop', 'Log in', 'Deliver for us', 'Privacy']);
-  for (const [at, h1] of [['/privacy', 'What we keep about you, and why'], ['/drive', 'Deliver for shops in Malete'], ['/team', 'Malete team'], ['/today', 'Log in to your shop']]) {
+  assert.deepEqual(await p.locator('footer a').allTextContents(), ['Open a shop', 'Log in', 'Deliver for us', 'Terms', 'Privacy']);
+  for (const [at, h1] of [['/terms', 'What we all agree to'], ['/privacy', 'What we keep about you, and why'], ['/drive', 'Deliver for shops in Malete'], ['/team', 'Malete team'], ['/today', 'Log in to your shop']]) {
     await p.goto(s.site + at);
     await p.getByRole('heading', { level: 1, name: h1 }).waitFor();
     await tidy(p);
     await shot(p, `first${at.replace('/', '-')}`);
-    if (at === '/drive') await wide(p, 'first-drive');
+    if (['/drive', '/terms'].includes(at)) await wide(p, `first${at.replace('/', '-')}`);
   }
   await p.goto(s.site);
   await p.getByLabel('What is your shop called?').fill('Fola Gadgets');
@@ -31,7 +31,7 @@ test('the front page starts a shop, and every address opens', async () => {
 test('a seller joins with an emailed code and opens a shop', async () => {
   const p = seller;
   await button(p, 'Continue').click();
-  assert.equal(await p.locator('.error').count(), 4);
+  assert.equal(await p.locator('.error').count(), 5);
   await shot(p, 'join-errors');
   await join(p, 'Fola Adeyemi', 'fola@example.com', '08030000010');
   await p.getByRole('heading', { name: 'Set up your shop' }).waitFor();
@@ -55,14 +55,16 @@ test('an item is a photo, a name, a price and a few words', async () => {
   const p = seller;
   await p.getByRole('link', { name: 'Add an item' }).click();
   await button(p, 'Send for review').click();
-  assert.equal(await p.locator('.error').count(), 4);
+  assert.equal(await p.locator('.error').count(), 5);
   await tidy(p);
   await shot(p, 'item-new');
   await wide(p, 'item-new');
   await p.locator('.photos input').setInputFiles([img('headphones'), img('yellow-earbuds')]);
   await p.locator('.photos li img').nth(1).waitFor();
   await p.getByLabel('Name', { exact: true }).fill('Wireless headphones');
-  await p.getByLabel('Price', { exact: true }).fill('24000');
+  await p.getByLabel('Your price', { exact: true }).fill('24000');
+  assert.match(await p.locator('.split').textContent(), /₦24,000.*₦2,880.*₦26,880/, 'the new price shows before it’s sent');
+  await pill(p, 'New');
   await p.getByLabel('Description').fill('Over-ear headphones with a charging cable and a bag in the box.');
   await button(p, 'One more, this item').click();
   await p.getByText('More choices').click();

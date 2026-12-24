@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' hide Thumb;
 
+import 'data/terms.dart';
 import 'logic/cart.dart';
 import 'nav.dart';
 import 'pages/account.dart';
@@ -61,6 +62,8 @@ Widget pageFor(Entry e, {required bool isTab}) {
     'password' => const PasswordPage(),
     'phones' => const PhonesPage(),
     'delacc' => const DeleteAccountPage(),
+    'terms' => const WordsPage('What we all agree to', terms, 'terms'),
+    'privacy' => const WordsPage('What we keep about you', privacy, 'privacy'),
     'help' => const HelpPage(),
     'topic' => TopicPage(int.parse(a)),
     'answer' => AnswerPage((topic: int.parse(a), item: int.parse(b))),

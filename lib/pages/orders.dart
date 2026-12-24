@@ -182,7 +182,7 @@ class OpenOrderCard extends StatelessWidget {
           ),
           if (o.code.isNotEmpty && o.stage == 2)
             line(
-              o.delivery ? 'Check it, then give this code' : 'Code for the shop',
+              o.way == Way.pickup ? 'Code for the shop' : 'Check it, then give this code',
               CodeDoors(o.code, compact: true),
             ),
         ]),
@@ -215,7 +215,7 @@ class _PastRow extends StatelessWidget {
                   tx(
                     o.cancelled
                         ? 'Cancelled ${store.dayOf(o.cancelledAt!)}'
-                        : '${o.delivery ? 'Delivered' : 'Collected'} ${store.dayOf(o.times[3])}',
+                        : '${o.delivery ? 'Delivered' : o.large ? 'Received' : 'Collected'} ${store.dayOf(o.times[3])}',
                     16.5,
                     650,
                     null,
@@ -302,9 +302,9 @@ class _OrderPageState extends PageState<OrderPage> {
               tx(
                 o.stage < 2
                     ? 'Your code'
-                    : o.delivery
-                        ? 'Check your item first'
-                        : 'Check it at the shop first',
+                    : o.way == Way.pickup
+                        ? 'Check it at the shop first'
+                        : 'Check your item first',
                 17,
                 650,
               ),
@@ -371,6 +371,15 @@ class _OrderPageState extends PageState<OrderPage> {
               }),
             ]),
           ),
+        if (o.large && o.open)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+            child: Btn(
+              'Open your chat',
+              icon: 'msg',
+              onTap: () => nav.talkToShop(o.shop, About.order(o.key)),
+            ),
+          ),
         const Hd('What you ordered'),
         for (final i in o.items)
           Padding(
@@ -400,10 +409,18 @@ class _OrderPageState extends PageState<OrderPage> {
         for (final (i, (at, text)) in updates.indexed)
           _Update(text, cap(store.when(at)), first: i == 0, last: i == updates.length - 1),
         if (!o.cancelled) ...[
-          Hd(!o.delivery ? 'Collecting' : done ? 'Delivered to' : 'Delivering to'),
+          Hd(
+            o.way == Way.pickup
+                ? 'Collecting'
+                : o.large
+                    ? 'For'
+                    : done
+                        ? 'Delivered to'
+                        : 'Delivering to',
+          ),
           WhoBox(to.name, [
             to.phone,
-            if (o.delivery) ...[to.address, to.landmark] else '${s.name}, ${uncap(s.area)}',
+            if (o.way != Way.pickup) ...[to.address, to.landmark] else '${s.name}, ${uncap(s.area)}',
           ]),
         ],
         const Hd('Payment'),
@@ -415,7 +432,10 @@ class _OrderPageState extends PageState<OrderPage> {
                 'Items (${o.items.fold(0, (n, i) => n + i.quantity)})',
                 naira(store.itemsTotal(o)),
               ),
-              (o.delivery ? 'Delivery' : 'Pickup', o.delivery ? naira(deliveryFee) : 'Free'),
+              if (o.large)
+                ('Delivery', 'Agreed in your chat')
+              else
+                (o.delivery ? 'Delivery' : 'Pickup', o.delivery ? naira(deliveryFee) : 'Free'),
             ],
             o.cancelled
                 ? o.refundedAt != null

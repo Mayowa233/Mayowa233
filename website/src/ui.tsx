@@ -91,6 +91,11 @@ export const Pick = ({ label, name, options, value, onPick, error }: { label: st
     {error && <p class="error" role="alert">{error}</p>}
   </fieldset>
 );
+/** A box to tick, with a few words about what it means. */
+export const Tick = ({ on, onChange, label, children, error }: { on: boolean; onChange: (v: boolean) => void; label: ComponentChildren; children?: ComponentChildren; error?: string }) => (
+  <div class={`field ticked${error ? ' wrong' : ''}`}><label><input type="checkbox" checked={on} onChange={(e) => onChange(e.currentTarget.checked)} aria-invalid={error ? 'true' : undefined} /><span><b>{label}</b>{children && <small>{children}</small>}</span></label>
+    {error && <p class="error" role="alert">{error}</p>}</div>
+);
 export const Switch = ({ on, onChange, label, children }: { on: boolean; onChange: (v: boolean) => void; label: string; children?: ComponentChildren }) => (
   <label class="switch"><span><b>{label}</b>{children && <small>{children}</small>}</span><input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.currentTarget.checked)} /></label>
 );

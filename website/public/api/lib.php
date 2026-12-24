@@ -4,6 +4,13 @@ defined('MALETE') or exit;
 
 const KINDS = ['Shoes', 'Clothes', 'Bags', 'Gadgets', 'Drinks', 'Home', 'Accessories'];
 const DAY_MS = 86400000;
+/** Added to the seller's price, in percent. Buyers see the price with it, and it's what Malete keeps. */
+const FEE = 12;
+/** What a buyer pays for a bike to bring one order. */
+const DELIVERY = 1200;
+function with_fee(int $price): int { return $price + intdiv($price * FEE + 50, 100); }
+/** Goes up when the terms change in a way people have to agree to again. */
+const TERMS = 1;
 
 /** Settings and passwords live outside the public folder. */
 function config(string $key, mixed $or = null): mixed {
@@ -98,11 +105,15 @@ function naira(int $n): string { return '₦' . number_format($n); }
 function code4(): string { return str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT); }
 function first_name(string $n): string { return explode(' ', trim($n))[0]; }
 
-/** Stops guessing: at most $max tries for each name in $minutes. */
-function limit(string $name, int $max, int $minutes, string $say = 'That’s a lot of tries. Wait a few minutes, then try again.'): void {
+/** Counts how often something happened in the last $minutes. */
+function tally(string $name, int $minutes): int {
     $k = hash('sha256', $name);
     q('INSERT INTO limits (k,n,until) VALUES (?,1,?) ON DUPLICATE KEY UPDATE n=IF(until<?,1,n+1), until=IF(until<?,VALUES(until),until)', [$k, now() + $minutes * 60000, now(), now()]);
-    if ((int) val('SELECT n FROM limits WHERE k=?', [$k]) > $max) fail($say, 429);
+    return (int) val('SELECT n FROM limits WHERE k=?', [$k]);
+}
+/** Stops guessing: at most $max tries for each name in $minutes. */
+function limit(string $name, int $max, int $minutes, string $say = 'That’s a lot of tries. Wait a few minutes, then try again.'): void {
+    if (tally($name, $minutes) > $max) fail($say, 429);
 }
 function clear_limit(string $name): void { q('DELETE FROM limits WHERE k=?', [hash('sha256', $name)]); }
 function ip(): string { return $_SERVER['REMOTE_ADDR'] ?? ''; }
@@ -145,4 +156,6 @@ function my_driver(bool $approved = true): array {
     if ($approved && $d['status'] !== 'approved') fail('You can take deliveries once we approve you.', 403);
     return $d;
 }
+/** Selling and delivering need a yes to the terms. */
+function agreed(): void { if (me()['terms'] < TERMS) fail('Read our terms and agree to them first. Open this page again to see them.', 409); }
 function team(): array { $m = me(); return $m['team'] ? $m : fail('This page is for the Malete team.', 403); }

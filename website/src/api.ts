@@ -3,7 +3,7 @@ import { useRef, useState } from 'preact/hooks';
 import { redraw, toast } from './words';
 
 export interface User { name: string; email: string; phone: string }
-export interface Who { user: User; team: boolean; shop: boolean; driver: string | null }
+export interface Who { user: User; team: boolean; shop: boolean; driver: string | null; /** Said yes to the terms as they are now. */ agreed: boolean }
 
 export type Bad = Record<string, string>;
 export class Problem extends Error {

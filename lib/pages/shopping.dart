@@ -666,12 +666,21 @@ class _ProductPageState extends PageState<ProductPage> {
           ]),
         ),
         Facts([
-          (
-            'truck',
-            'Delivery in Malete from ${naira(deliveryFee)}',
-            '${naira(p.price + deliveryFee)} in total. Arrives today or tomorrow.',
-          ),
-          ('bag', 'Free pickup', '${s.area}, ready in 2 hours'),
+          if (p.large) ...[
+            (
+              'truck',
+              'Too big for our bikes',
+              'You don’t pay us for delivery. When you’ve bought it, we ask the shop in your chat if they can bring it.',
+            ),
+            ('bag', 'Or pick it up yourself', s.area),
+          ] else ...[
+            (
+              'truck',
+              'Delivery in Malete for ${naira(deliveryFee)}',
+              '${naira(p.price + deliveryFee)} in total. Arrives today or tomorrow.',
+            ),
+            ('bag', 'Free pickup', '${s.area}, ready in 2 hours'),
+          ],
           ('shield', 'We keep your money safe', 'The shop is paid 2 days after you get it'),
         ]),
         Padding(
