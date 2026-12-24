@@ -353,6 +353,25 @@ void main() {
       expect(r.store.food.single.quantity, 3);
     });
 
+    eater('only sides and drinks are suggested with a meal', (r) async {
+      List<String> beside(List<String> ids) {
+        r.store.food = [for (final d in ids) r.store.plain(dishes[d]!)];
+        return [for (final d in r.store.goesWith()) d.id];
+      }
+
+      expect(beside(['jollof']), ['zobo2', 'dodo']);
+      expect(beside(['egusi', 'dodo']), ['zobo2']);
+      expect(beside(['burger']), ['fries', 'crispy']);
+      expect(beside(['zobo']), isNot(contains('orange')), reason: 'it’s finished');
+      expect(beside(['jollof', 'dodo', 'zobo2']), isEmpty);
+      await r.go('plate');
+      r.hasNot(['Goes well with it']);
+      // Every open kitchen has something to go with its meals.
+      for (final d in dishes.values.where((d) => !d.small && kitchens[d.kitchen]!.open)) {
+        expect(beside([d.id]), isNotEmpty, reason: d.id);
+      }
+    });
+
     eater('taking the last one out can be undone', (r) async {
       fillPlate(r);
       await r.go('plate');

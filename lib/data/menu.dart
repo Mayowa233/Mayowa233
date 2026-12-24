@@ -63,6 +63,7 @@ class Dish {
     this.asks = const [],
     this.hot = false,
     this.gone = false,
+    this.small = false,
     this.big = .7,
     this.words = '',
   });
@@ -77,6 +78,9 @@ class Dish {
 
   /// [hot] dishes can have more or less pepper. [gone] ones are finished for today.
   final bool hot, gone;
+
+  /// A side, a snack or a drink, so it can be suggested next to a meal.
+  final bool small;
 
   /// How much of the plate it covers.
   final double big;
@@ -292,6 +296,7 @@ const _dishes = [
     kinds: ['Snacks'],
     about: 'Ripe plantain, fried until the edges go dark.',
     words: 'plantain',
+    small: true,
   ),
   Dish(
     id: 'zobo2',
@@ -303,6 +308,7 @@ const _dishes = [
     kinds: [],
     about: 'Hibiscus with ginger and clove.',
     big: .62,
+    small: true,
   ),
   Dish(
     id: 'suya',
@@ -319,6 +325,7 @@ const _dishes = [
     hot: true,
     big: .78,
     words: 'meat stick yaji',
+    small: true,
   ),
   Dish(
     id: 'fish',
@@ -406,6 +413,7 @@ const _dishes = [
     ],
     hot: true,
     words: 'fried wings strips',
+    small: true,
   ),
   Dish(
     id: 'fries',
@@ -417,6 +425,7 @@ const _dishes = [
     about: 'Cut thin and salted while they’re hot.',
     big: .76,
     words: 'fries potato',
+    small: true,
   ),
   Dish(
     id: 'akara',
@@ -431,6 +440,7 @@ const _dishes = [
     ],
     big: .84,
     words: 'bean cake koose ogi',
+    small: true,
   ),
   Dish(
     id: 'eggrice',
@@ -495,6 +505,7 @@ const _dishes = [
     asks: [
       Ask('How many?', [('10 pieces', 0), ('20 pieces', 450)], must: true),
     ],
+    small: true,
   ),
   Dish(
     id: 'zobo',
@@ -507,6 +518,7 @@ const _dishes = [
     asks: [_cup],
     big: .62,
     words: 'hibiscus sobo',
+    small: true,
   ),
   Dish(
     id: 'mango',
@@ -519,6 +531,7 @@ const _dishes = [
     asks: [_cup],
     big: .74,
     words: 'smoothie',
+    small: true,
   ),
   Dish(
     id: 'orange',
@@ -531,6 +544,7 @@ const _dishes = [
     asks: [_cup],
     big: .76,
     gone: true,
+    small: true,
   ),
   Dish(
     id: 'parfait',
@@ -542,6 +556,7 @@ const _dishes = [
     about: 'Yoghurt, strawberry and crunchy oats in layers.',
     big: .74,
     words: 'yogurt granola',
+    small: true,
   ),
   Dish(
     id: 'pizza',
@@ -567,6 +582,7 @@ const _dishes = [
     about: 'Beef and potato in a flaky crust.',
     big: .76,
     words: 'meatpie',
+    small: true,
   ),
   Dish(
     id: 'doughnut',
@@ -578,5 +594,6 @@ const _dishes = [
     about: 'Dark chocolate and sprinkles.',
     big: .8,
     words: 'donut',
+    small: true,
   ),
 ];

@@ -103,17 +103,14 @@ extension FoodLogic on Store {
     changed();
   }
 
-  /// Other things from the same kitchen. Something different comes first, then the cheapest.
+  /// Sides, snacks and drinks from the same kitchen that aren't in the order yet, cheapest first.
   List<Dish> goesWith() {
     final k = foodKitchen;
     if (k == null) return [];
     return [
       for (final d in dishes.values)
-        if (d.kitchen == k.id && canCook(d) && !food.any((l) => l.dish == d.id)) d,
-    ]..sort((a, b) {
-        int same(Dish d) => food.any((l) => dishes[l.dish]!.section == d.section) ? 1 : 0;
-        return same(a) != same(b) ? same(a) - same(b) : a.price - b.price;
-      });
+        if (d.small && d.kitchen == k.id && canCook(d) && !food.any((l) => l.dish == d.id)) d,
+    ]..sort((a, b) => a.price - b.price);
   }
 
   /// What still has to be filled in before a rider can find you.
