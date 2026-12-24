@@ -16,7 +16,7 @@ import '../widgets/cards.dart';
 import '../widgets/common.dart';
 import '../widgets/doors.dart';
 import '../widgets/fields.dart';
-import '../widgets/glass.dart';
+import '../widgets/board.dart';
 import '../widgets/icons.dart';
 import '../widgets/motion.dart';
 import 'login.dart';
@@ -138,7 +138,8 @@ class _Member extends StatelessWidget {
               const SizedBox(height: 9),
               Tap(
                 onTap: () => nav.go('edit'),
-                child: Glass(
+                child: Board(
+                  top: 20,
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 44),
                     padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -163,7 +164,7 @@ class _Member extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(14, 14, 18, 14),
                 decoration: BoxDecoration(
                   color: C.lilac,
-                  borderRadius: BorderRadius.circular(26),
+                  borderRadius: doorway(28),
                 ),
                 child: Row(spacing: 14, children: [
                   Thumb(o.items.first, w: 56, h: 62),
@@ -470,7 +471,7 @@ class _AddressCardState extends State<_AddressCard> {
     final card = Container(
       margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
-      decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(26)),
+      decoration: BoxDecoration(color: C.panel, borderRadius: doorway(28)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _DoorIcon(_placeIcon(a.label)),
         const SizedBox(width: 14),

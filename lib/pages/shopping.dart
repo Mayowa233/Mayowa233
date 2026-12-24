@@ -15,7 +15,7 @@ import '../widgets/cards.dart';
 import '../widgets/choices.dart';
 import '../widgets/common.dart';
 import '../widgets/doors.dart';
-import '../widgets/glass.dart';
+import '../widgets/board.dart';
 import '../widgets/icons.dart';
 import '../widgets/motion.dart';
 import '../widgets/pic.dart';
@@ -179,7 +179,6 @@ class _ListPageState extends PageState<ListPage> {
           child: Afloat(scrolls: false, [
             Pill(
               'Filter',
-              over: true,
               toggles: false,
               lead: const Ic('filt', size: 20),
               trail: _f.count > 0 ? CountDot(_f.count, size: 20) : null,
@@ -195,7 +194,6 @@ class _ListPageState extends PageState<ListPage> {
             ),
             Pill(
               _sort,
-              over: true,
               toggles: false,
               lead: const Ic('sort', size: 19),
               onTap: () => nav.sheet(
@@ -207,7 +205,7 @@ class _ListPageState extends PageState<ListPage> {
         SliverToBoxAdapter(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 20, 12),
+              padding: const EdgeInsets.fromLTRB(24, 12, 20, 12),
               child: Semantics(liveRegion: true, child: small(plural(items.length, 'item'))),
             ),
             if (chosen.isNotEmpty)
@@ -238,7 +236,7 @@ class _ListPageState extends PageState<ListPage> {
               Grid2([for (final p in items) ProductCard(p.id, key: ValueKey(p.id))]),
           ]),
         ),
-        const UnderGlass(),
+        const UnderBar(),
       ]),
     );
   }
@@ -328,8 +326,8 @@ class _SearchPageState extends PageState<SearchPage> {
                         width: 40,
                         height: 40,
                         alignment: Alignment.center,
-                        decoration: const BoxDecoration(color: C.violet, shape: BoxShape.circle),
-                        child: const Ic('se', size: 20, width: 2.3, color: C.on),
+                        decoration: BoxDecoration(color: C.lamp, borderRadius: doorway(18)),
+                        child: const Ic('se', size: 22, color: C.lampInk),
                       ),
                     ),
                   ),
@@ -360,10 +358,17 @@ class _SearchPageState extends PageState<SearchPage> {
               Expanded(child: _row(icon: 'clock', text: tx(r, 16.5), onTap: () => _search(r))),
               Padding(
                 padding: const EdgeInsets.only(right: 8),
-                child: Ib('x', 'Remove $r', size: 19, color: C.mute, onTap: () {
-                  store.recent = [...store.recent]..remove(r);
-                  store.changed();
-                }),
+                child: Tap(
+                  label: 'Remove $r',
+                  onTap: () {
+                    store.recent = [...store.recent]..remove(r);
+                    store.changed();
+                  },
+                  child: const SizedBox.square(
+                    dimension: 46,
+                    child: Center(child: Ic('x', size: 19, color: C.mute)),
+                  ),
+                ),
               ),
             ]),
         ],
@@ -471,7 +476,7 @@ class _SearchPageState extends PageState<SearchPage> {
   }
 }
 
-/// A real search box, with a violet outline while typing.
+/// A real search box, with an outline while typing.
 class SearchBox extends StatelessWidget {
   const SearchBox({super.key, required this.controller, required this.focus, required this.hint, required this.onChanged, required this.onSubmitted, this.trail, this.lead});
   final TextEditingController controller;
@@ -485,10 +490,10 @@ class SearchBox extends StatelessWidget {
         listenable: focus,
         builder: (_, child) => Container(
           constraints: const BoxConstraints(minHeight: 52),
-          padding: const EdgeInsets.only(left: 18),
+          padding: const EdgeInsets.only(left: 16),
           decoration: BoxDecoration(
             color: focus.hasFocus ? context.skin.card : context.skin.field,
-            borderRadius: BorderRadius.circular(100),
+            borderRadius: doorway(20),
             border: Border.all(
               color: focus.hasFocus ? context.skin.link : const Color(0x00000000),
               width: 2,
@@ -511,7 +516,7 @@ class SearchBox extends StatelessWidget {
               cursorColor: context.skin.link,
               decoration: InputDecoration(
                 hintText: hint,
-                hintStyle: ts(17, c: C.mute, lh: 1.25),
+                hintStyle: ts(17, c: context.skin.tint(C.mute), lh: 1.25),
                 hintMaxLines: 1,
                 border: InputBorder.none,
                 isCollapsed: true,
@@ -606,7 +611,6 @@ class _ProductPageState extends PageState<ProductPage> {
     final buyerPhotos = [for (final r in reviews) ...r.photos];
     if (_photo >= photos.length) _photo = 0;
     return Pg(
-      topColor: tileEdge,
       body: _floating(saved, Scroll([
         _gallery(photos),
         Padding(
@@ -702,7 +706,7 @@ class _ProductPageState extends PageState<ProductPage> {
           onTap: () => nav.talkToShop(p.shop, About.product(p.id)),
           child: const SizedBox.square(
             dimension: 56,
-            child: Glass(color: glassPatch, child: Center(child: Ic('msg', size: 24))),
+            child: Board(top: 24, child: Center(child: Ic('msg', size: 26))),
           ),
         ),
         Expanded(
@@ -724,8 +728,7 @@ class _ProductPageState extends PageState<ProductPage> {
           left: 14,
           right: 14,
           top: 8,
-          child: BackdropGroup(
-            child: Row(spacing: 9, children: [
+          child: Row(spacing: 9, children: [
               const BackBtn(over: true),
               const Spacer(),
               Ib(
@@ -738,7 +741,6 @@ class _ProductPageState extends PageState<ProductPage> {
               ),
               const CartBtn(over: true),
             ]),
-          ),
         ),
       ]);
 
@@ -747,10 +749,10 @@ class _ProductPageState extends PageState<ProductPage> {
 
   Widget _gallery(List<String> photos) => Container(
         height: _tall,
+        margin: const EdgeInsets.fromLTRB(20, 8, 20, 0),
         clipBehavior: Clip.antiAlias,
-        decoration: const BoxDecoration(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
-        ),
+        // A doorway as wide as the page. The buttons are in the corners beside its top.
+        decoration: const ShapeDecoration(gradient: tile, shape: DoorShape(16)),
         child: Stack(children: [
           PageView(
             controller: _photos,
@@ -760,8 +762,7 @@ class _ProductPageState extends PageState<ProductPage> {
                 Tap(
                   label: 'View larger photo',
                   onTap: () => showPhotos(nav, photos, _photo),
-                  child: DecoratedBox(
-                    decoration: const BoxDecoration(gradient: tile),
+                  child: SizedBox.expand(
                     child: p.full
                         ? Image.asset(
                             'assets/img/$n.webp',
@@ -770,13 +771,13 @@ class _ProductPageState extends PageState<ProductPage> {
                           )
                         : LayoutBuilder(
                             builder: (_, b) => Padding(
-                              padding: EdgeInsets.only(top: 40, bottom: _more ? 62 : 0),
+                              padding: EdgeInsets.only(top: 74, bottom: _more ? 72 : 16),
                               child: Center(
                                 child: Pic(
                                   n,
                                   maxW: b.maxWidth * (p.width > 60 ? .8 : .5),
-                                  maxH: _tall - 132,
-                                  shadow: .3,
+                                  maxH: _tall - 158,
+                                  shadow: .4,
                                   drop: 16,
                                   label: '${p.name}, photo ${i + 1}',
                                 ),
@@ -797,10 +798,9 @@ class _ProductPageState extends PageState<ProductPage> {
         ]),
       );
 
-  /// The other photos, on glass over the big one.
-  Widget _thumbs(List<String> photos) => Glass(
-        live: true,
-        radius: 24,
+  /// The other photos, on a board over the big one.
+  Widget _thumbs(List<String> photos) => Board(
+        over: true,
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.all(5),
@@ -821,8 +821,8 @@ class _ProductPageState extends PageState<ProductPage> {
                   height: 46,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: i == _photo ? const Color(0x38FFFFFF) : const Color(0x00000000),
-                      borderRadius: BorderRadius.circular(19),
+                      gradient: i == _photo ? tile : null,
+                      borderRadius: doorway(18),
                     ),
                     child: Center(child: Pic(n, maxW: 42, maxH: 34)),
                   ),
@@ -893,7 +893,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
   }
 }
 
-/// The parts of a page, on glass. A patch of light shows which one is open.
+/// The parts of a page, side by side on a board. A lighter one slides to the part that's open.
 class TabStrip extends StatelessWidget {
   const TabStrip(this.names, {super.key, required this.at, required this.onTap});
 
@@ -905,8 +905,7 @@ class TabStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-        child: Glass(
-          live: true,
+        child: Board(
           child: Places(
             at: names.indexWhere((n) => n.$1 == at),
             children: [
@@ -1020,7 +1019,7 @@ class _ShopPageState extends PageState<ShopPage> {
             },
           ),
         ),
-        const UnderGlass(),
+        const UnderBar(),
       ]),
     );
   }
@@ -1029,7 +1028,7 @@ class _ShopPageState extends PageState<ShopPage> {
         height: 214,
         margin: const EdgeInsets.fromLTRB(20, 6, 20, 0),
         padding: const EdgeInsets.symmetric(horizontal: 18),
-        decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(34)),
+        decoration: BoxDecoration(color: C.panel, borderRadius: doorway(34, 14)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, spacing: 9, children: [
           for (final (i, d) in s.display.indexed)
             Expanded(
@@ -1141,11 +1140,11 @@ class _ShopsPageState extends State<ShopsPage> {
         PinnedHeaderSliver(
           child: Afloat([
             for (final g in _groups.keys)
-              Pill(g, over: true, on: g == _show, onTap: () => setState(() => _show = g)),
+              Pill(g, on: g == _show, onTap: () => setState(() => _show = g)),
           ]),
         ),
         SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
           sliver: SliverList.list(children: [
             for (final s in list)
               Padding(
@@ -1158,7 +1157,7 @@ class _ShopsPageState extends State<ShopsPage> {
               ),
           ]),
         ),
-        const UnderGlass(),
+        const UnderBar(),
       ]),
     );
   }

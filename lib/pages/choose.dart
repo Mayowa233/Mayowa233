@@ -97,7 +97,9 @@ class _Circle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final food = side == Side.food, skin = food ? Skin.food : Skin.market;
+    final food = side == Side.food;
+    // Orange for Food and violet for the shops, like the button that switches between them.
+    final (color, on) = food ? (F.orange, F.on) : (C.violet, C.on);
     // On a small phone the second line would touch the edge. The picture says it anyway.
     final roomy = size >= 262;
     return PopIn(
@@ -116,7 +118,7 @@ class _Circle extends StatelessWidget {
         child: SizedBox.square(
           dimension: size,
           child: DecoratedBox(
-            decoration: BoxDecoration(color: skin.main, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             child: Stack(alignment: Alignment.topCenter, clipBehavior: Clip.none, children: [
               picture,
               Positioned(
@@ -129,9 +131,9 @@ class _Circle extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: Column(children: [
                       if (food)
-                        Text(title, style: fs(size * .118, c: skin.on, lh: 1.05))
+                        Text(title, style: fs(size * .118, c: on, lh: 1.05))
                       else
-                        tx(title, size * .105, 700, skin.on, -size * .003, 1.12),
+                        tx(title, size * .105, 700, on, -size * .003, 1.12),
                       if (roomy) ...[
                         const SizedBox(height: 3),
                         // The circle is narrower down here.
@@ -139,7 +141,7 @@ class _Circle extends StatelessWidget {
                           constraints: BoxConstraints(maxWidth: size * .53),
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: tx(text, math.max(14, size * .053), 550, skin.on, 0, 1.3),
+                            child: tx(text, math.max(14, size * .053), 550, on, 0, 1.3),
                           ),
                         ),
                       ],

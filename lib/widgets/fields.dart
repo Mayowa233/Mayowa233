@@ -5,6 +5,7 @@ import '../logic/account.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
+import 'board.dart';
 import 'common.dart';
 import 'icons.dart';
 
@@ -117,7 +118,7 @@ mixin Fields<T extends StatefulWidget> on PageState<T> {
     }
     final at = fieldOrder.indexOf(k), last = at == fieldOrder.length - 1;
     OutlineInputBorder border(Color color, double w) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: doorway(20),
           borderSide: BorderSide(color: color, width: w),
         );
     return Padding(
@@ -127,7 +128,8 @@ mixin Fields<T extends StatefulWidget> on PageState<T> {
         ExcludeSemantics(
           child: Text.rich(TextSpan(children: [
             TextSpan(text: label, style: ts(15.5, w: 600)),
-            if (tag != null) TextSpan(text: '  $tag', style: ts(14, c: C.mute)),
+            if (tag != null)
+              TextSpan(text: '  $tag', style: ts(14, c: context.skin.tint(C.mute))),
           ])),
         ),
         const SizedBox(height: 6),
@@ -135,7 +137,7 @@ mixin Fields<T extends StatefulWidget> on PageState<T> {
           label: [label, ?tag].join(', '),
           hint: error ?? hint,
           child: Stack(alignment: Alignment.centerRight, children: [
-            // Glass at the bottom covers a part of the page. A box being typed in stays clear of it.
+            // The board at the bottom covers a part of the page. A box being typed in stays clear of it.
             Builder(
               builder: (context) => TextField(
                 key: ValueKey('field-$k'),
@@ -188,7 +190,7 @@ mixin Fields<T extends StatefulWidget> on PageState<T> {
                   fillColor: context.skin.card,
                   hoverColor: context.skin.card,
                   hintText: placeholder,
-                  hintStyle: ts(17, c: C.mute, lh: 1.25),
+                  hintStyle: ts(17, c: context.skin.tint(C.mute), lh: 1.25),
                   counterText: '',
                   isDense: true,
                   contentPadding: EdgeInsets.fromLTRB(15, 15, secret ? 76 : 15, 15),

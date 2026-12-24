@@ -4,6 +4,7 @@ import 'package:malete_marketplace/data/catalog.dart';
 import 'package:malete_marketplace/data/models.dart';
 import 'package:malete_marketplace/logic/search.dart';
 import 'package:malete_marketplace/logic/store.dart';
+import 'package:malete_marketplace/pages/choose.dart';
 import 'package:malete_marketplace/pages/welcome.dart';
 import 'package:malete_marketplace/widgets/doors.dart';
 import 'package:flutter/services.dart';
@@ -13,7 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'robot.dart';
 
 void main() {
-  testWidgets('the welcome screen plays, then opens the shop once', (t) async {
+  testWidgets('the welcome screen plays, then opens the shop', (t) async {
     final r = await Robot.start(t, welcomed: false, motion: true);
     expect(find.byType(WelcomePage), findsOneWidget);
     // The whole opening, and several rounds of changing products.
@@ -26,6 +27,37 @@ void main() {
     expect(r.page, 'home');
     expect(r.store.welcomed, isTrue);
   });
+
+  for (final member in [false, true]) {
+    testWidgets('it’s there every time the app opens${member ? ', logged in' : ''}', (t) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final before = Store(startAt: morning, prefs: prefs)
+        ..started = true
+        ..welcomed = true
+        ..side = Side.food;
+      if (member) before.enter(sampleUser(phone, passwordHash: hashPassword(password)));
+      before.changed();
+      await t.pump();
+      before.dispose();
+
+      final r = await Robot.start(t, welcomed: false, side: null, prefs: prefs, motion: true);
+      expect(find.byType(WelcomePage), findsOneWidget);
+      expect(find.text('Welcome, Aisha'), member ? findsOneWidget : findsNothing);
+      expect(find.text('Log in'), member ? findsNothing : findsOneWidget);
+      // The logo is already there, so the button is up within two seconds.
+      for (var i = 0; i < 40; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      final button = find.text(member ? 'Continue' : 'Get started');
+      final seen = t.widget<Opacity>(find.ancestor(of: button, matching: find.byType(Opacity)).first);
+      expect(seen.opacity, 1);
+      await t.tap(button);
+      await r.settle(300);
+      expect(find.byType(WelcomePage), findsNothing);
+      expect(find.byType(ChoosePage), findsOneWidget);
+    });
+  }
 
   testWidgets('logging in from the welcome screen', (t) async {
     final r = await Robot.start(t, welcomed: false);

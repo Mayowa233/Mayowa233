@@ -14,7 +14,7 @@ import '../widgets/cards.dart';
 import '../widgets/common.dart';
 import '../widgets/doors.dart';
 import '../widgets/fields.dart';
-import '../widgets/glass.dart';
+import '../widgets/board.dart';
 import '../widgets/icons.dart';
 
 /// The total and the button that moves things on.
@@ -33,9 +33,11 @@ class PayBar extends StatelessWidget {
       return Padding(
         padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.paddingOf(context).bottom + 4),
         child: DecoratedBox(
-          decoration: const BoxDecoration(
-            borderRadius: BorderRadius.all(Radius.circular(100)),
-            boxShadow: [BoxShadow(color: Color(0x8C050408), blurRadius: 26, offset: Offset(0, 8))],
+          decoration: BoxDecoration(
+            borderRadius: doorway(24),
+            boxShadow: const [
+              BoxShadow(color: Color(0x80100820), blurRadius: 18, offset: Offset(0, 6)),
+            ],
           ),
           child: Btn('$label, $total', onTap: onTap),
         ),
@@ -264,7 +266,7 @@ class _RowShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final slim = MediaQuery.sizeOf(context).width <= 380;
     return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 14),
+      padding: const EdgeInsets.only(top: 4, bottom: 6),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Tap(
           onTap: () => context.nav.go('product', [item.id]),
@@ -298,7 +300,7 @@ class _CartRow extends StatelessWidget {
                 icon,
                 size: 20,
                 width: 2.2,
-                color: onTap == null ? const Color(0xFF77738A) : C.ink,
+                color: onTap == null ? C.outline : C.ink,
               ),
             ),
           ),
@@ -318,7 +320,8 @@ class _CartRow extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 12,
         children: [
-          Glass(
+          Board(
+            top: 20,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               step(
                 'minus',

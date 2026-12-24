@@ -139,7 +139,7 @@ const kitchens = <String, Kitchen>{
     id: 'suya',
     name: 'Suya Junction',
     kind: 'Suya, fish and chicken off the fire',
-    rim: Color(0xFFB23A2B),
+    rim: Color(0xFF1F7D78),
     rating: 4.7,
     count: 186,
     minutes: 30,

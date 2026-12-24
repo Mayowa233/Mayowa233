@@ -8,7 +8,7 @@ import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
 import 'common.dart';
-import 'glass.dart';
+import 'board.dart';
 import 'icons.dart';
 import 'motion.dart';
 import 'pic.dart';
@@ -88,7 +88,7 @@ class _Enamel extends CustomPainter {
         c + Offset(0, r * .09),
         r * .97,
         Paint()
-          ..color = const Color(0x8C070403)
+          ..color = const Color(0x80200608)
           ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .09),
       )
       ..drawCircle(
@@ -223,7 +223,8 @@ class HowMany extends StatelessWidget {
         child: Center(child: Ic(icon, size: 18, width: 2.4, color: go == null ? F.outline : F.ink)),
       ),
     );
-    return Glass(
+    return Board(
+      top: 20,
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         step('minus', 'One less', n <= least ? null : () => onStep(-1)),
         Semantics(
@@ -249,7 +250,8 @@ class PickOne extends StatelessWidget {
   final ValueChanged<int> onPick;
 
   @override
-  Widget build(BuildContext context) => Glass(
+  Widget build(BuildContext context) => Board(
+    top: 24,
     child: Stack(children: [
       Positioned.fill(
         child: Padding(
@@ -261,11 +263,8 @@ class PickOne extends StatelessWidget {
             child: FractionallySizedBox(
               widthFactor: 1 / names.length,
               heightFactor: 1,
-              child: const DecoratedBox(
-                decoration: BoxDecoration(
-                  color: F.orange,
-                  borderRadius: BorderRadius.all(Radius.circular(100)),
-                ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: F.orange, borderRadius: doorway(20)),
               ),
             ),
           ),
@@ -333,10 +332,12 @@ class PlateBar extends StatelessWidget {
       child: Container(
         height: height,
         padding: const EdgeInsets.fromLTRB(9, 0, 22, 0),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: F.orange,
-          borderRadius: BorderRadius.all(Radius.circular(100)),
-          boxShadow: [BoxShadow(color: Color(0x99050302), blurRadius: 26, offset: Offset(0, 8))],
+          borderRadius: doorway(28),
+          boxShadow: const [
+            BoxShadow(color: Color(0x80200608), blurRadius: 18, offset: Offset(0, 6)),
+          ],
         ),
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.15,

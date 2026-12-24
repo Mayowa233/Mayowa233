@@ -17,9 +17,9 @@ const tabs = [
   ('account', 'Account', 'me'),
 ];
 const foodTabs = [
-  ('fhome', 'Home', 'home'),
+  ('fhome', 'Home', 'pot'),
   ('fsearch', 'Search', 'se'),
-  ('forders', 'Orders', 'bag'),
+  ('forders', 'Orders', 'bill'),
   ('faccount', 'Account', 'me'),
 ];
 List<(String, String, String)> tabsOf(Side s) => s == Side.food ? foodTabs : tabs;
@@ -288,7 +288,7 @@ class Nav extends ChangeNotifier {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: skin.panel,
-      barrierColor: const Color(0x9E08070C),
+      barrierColor: const Color(0xA6140C30),
       clipBehavior: Clip.antiAlias,
       constraints: BoxConstraints(maxWidth: 560, maxHeight: MediaQuery.sizeOf(c).height * .93),
       shape: const RoundedRectangleBorder(

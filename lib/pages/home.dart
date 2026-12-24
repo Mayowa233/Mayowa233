@@ -6,9 +6,11 @@ import '../logic/search.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
+import '../widgets/board.dart';
 import '../widgets/cards.dart';
 import '../widgets/common.dart';
 import '../widgets/doors.dart';
+import '../widgets/icons.dart';
 import '../widgets/pic.dart';
 
 class HomePage extends StatefulWidget {
@@ -76,7 +78,7 @@ class _HomePageState extends PageState<HomePage> {
           PinnedHeaderSliver(
             child: Afloat([
               for (final c in ['All', for (final c in categories) c.name])
-                Pill(c, over: true, on: c == _show, onTap: () => _open(c)),
+                Pill(c, on: c == _show, onTap: () => _open(c)),
             ]),
           ),
           SliverToBoxAdapter(
@@ -85,7 +87,7 @@ class _HomePageState extends PageState<HomePage> {
               children: _show == 'All' ? _all() : _only(_show),
             ),
           ),
-          const UnderGlass(),
+          const UnderBar(),
         ]),
       );
 
@@ -128,61 +130,56 @@ class _HomePageState extends PageState<HomePage> {
   }
 }
 
-/// The one big thing at the top: shoes in a lit doorway.
+/// The one big thing at the top: a shop front with its cloth out and its lamp on.
 class _Feature extends StatelessWidget {
   const _Feature({required this.onTap});
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Tap(
-          onTap: onTap,
-          label: 'Bright shoes, just in. From ₦9,500 at Fola Wears',
-          child: Container(
-            height: (MediaQuery.sizeOf(context).height * .43).clamp(300, 356),
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(color: C.violet, borderRadius: BorderRadius.circular(36)),
-            child: MediaQuery.withClampedTextScaling(
-              maxScaleFactor: 1.15,
-              child: LayoutBuilder(builder: (_, b) {
-                final w = b.maxWidth;
-                return Stack(alignment: Alignment.topCenter, children: [
-                  Positioned(
-                    bottom: 0,
-                    child: Arch(
-                      width: w * .74,
-                      height: b.maxHeight * .66,
-                      bottom: 0,
-                      lower: 0,
-                      light: const RadialGradient(
-                        center: Alignment(0, -.1),
-                        radius: .8,
-                        colors: [Color(0xFF7A6BD6), Color(0xFF493D8F)],
-                      ),
-                      child: const SizedBox(),
-                    ),
+  Widget build(BuildContext context) => Tap(
+        onTap: onTap,
+        label: 'Bright shoes, just in. From ₦9,500 at Fola Wears',
+        child: Column(children: [
+          Container(
+            height: (MediaQuery.sizeOf(context).height * .29).clamp(196, 250),
+            clipBehavior: Clip.hardEdge,
+            decoration: const BoxDecoration(gradient: tile),
+            child: LayoutBuilder(
+              builder: (_, b) => Stack(clipBehavior: Clip.none, children: [
+                Positioned(
+                  right: -b.maxWidth * .05,
+                  bottom: 14,
+                  child: Pic(
+                    'slip-y3',
+                    maxW: b.maxWidth * .88,
+                    maxH: b.maxHeight - 34,
+                    shadow: .5,
+                    drop: 14,
                   ),
-                  Positioned(
-                    bottom: 26,
-                    child: Pic('slip-y3', maxW: w * .86, maxH: b.maxHeight * .54, shadow: .4, drop: 16),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 26, 24, 0),
-                    child: Column(children: [
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: tx('Bright shoes, just in', 29, 700, C.on, -1, 1.1),
-                      ),
-                      const SizedBox(height: 6),
-                      tx('From ₦9,500 at Fola Wears', 16, 450, C.on, 0, 1.3, TextAlign.center),
-                    ]),
-                  ),
-                ]);
-              }),
+                ),
+                const Positioned(left: -8, right: -8, top: 0, child: Awning()),
+              ]),
             ),
           ),
-        ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(20, 13, 16, 14),
+            color: C.panel,
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: tx('Bright shoes, just in', 25, 700, C.ink, -.8, 1.15),
+                  ),
+                  const SizedBox(height: 2),
+                  tx('From ₦9,500 at Fola Wears', 16, 450, C.soft, 0, 1.3),
+                ]),
+              ),
+              const SizedBox(width: 12),
+              const Ic('right', size: 24, color: C.lamp),
+            ]),
+          ),
+        ]),
       );
 }
 
@@ -195,7 +192,7 @@ class _Shelf extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.fromLTRB(20, 34, 20, 0),
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(36)),
+        decoration: BoxDecoration(color: C.panel, borderRadius: doorway(32, 14)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Hd('Under ₦5,000', top: 16, onTap: onTap),
           HRow(gap: 26, pad: const EdgeInsets.fromLTRB(22, 8, 22, 26), [

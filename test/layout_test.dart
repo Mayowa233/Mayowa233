@@ -237,9 +237,9 @@ void main() {
     }
   }
 
-  // The page runs behind the glass, so its end has to come out from under it.
+  // The page runs behind the bars at the bottom, so its end has to come out from under it.
   for (final e in {...pages, ...memberPages}.entries) {
-    testWidgets('the end of ${e.key} is not hidden by the glass', (t) async {
+    testWidgets('the end of ${e.key} is not hidden by the bars', (t) async {
       final r = await Robot.start(t, member: true);
       if (e.key == 'payment') fillForm(r);
       await e.value(r);
@@ -255,7 +255,7 @@ void main() {
           ...f.evaluate().map((e) => t.getRect(find.byElementPredicate((x) => x == e)).top),
       ];
       if (bars.isEmpty) return;
-      final glass = bars.reduce((a, b) => a < b ? a : b);
+      final edge = bars.reduce((a, b) => a < b ? a : b);
       for (final s in r.within(find.byType(Scrollable)).evaluate()) {
         final p = ((s as StatefulElement).state as ScrollableState).position;
         if (p.axis != Axis.vertical || p.viewportDimension < 300) continue;
@@ -268,14 +268,14 @@ void main() {
           matching: find.byType(RichText),
         ).evaluate()) {
           final b = w.renderObject! as RenderParagraph;
-          expect(b.localToGlobal(Offset(0, b.size.height)).dy, lessThanOrEqualTo(glass),
+          expect(b.localToGlobal(Offset(0, b.size.height)).dy, lessThanOrEqualTo(edge),
               reason: b.text.toPlainText());
         }
       }
     });
   }
 
-  testWidgets('a box being typed in is not under the glass', (t) async {
+  testWidgets('a box being typed in is not under the button', (t) async {
     final r = await Robot.start(t, size: const Size(360, 640), member: true);
     await r.open('account', 'edit');
     t.view.viewInsets = const FakeViewPadding(bottom: 280);
@@ -287,16 +287,5 @@ void main() {
       await r.settle(100);
     }
     expect(t.getRect(r.field('mail')).bottom, lessThan(t.getRect(r.within(find.byType(Foot))).top));
-  });
-
-  testWidgets('“Use less data” swaps the glass for a plain panel', (t) async {
-    final r = await Robot.start(t);
-    expect(find.byType(BackdropFilter), findsWidgets);
-    r.store.lite = true;
-    r.store.changed();
-    await r.settle();
-    expect(find.byType(BackdropFilter), findsNothing);
-    await r.tab('Cart');
-    expect(r.page, 'cart');
   });
 }

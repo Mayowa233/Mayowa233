@@ -13,7 +13,7 @@ import '../nav.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'doors.dart';
-import 'glass.dart';
+import 'board.dart';
 import 'icons.dart';
 import 'pic.dart';
 
@@ -43,13 +43,9 @@ class Arch extends StatelessWidget {
         padding: EdgeInsets.only(top: lower),
         alignment: align,
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          gradient: light,
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(top ?? (width ?? height) / 2),
-            bottom: Radius.circular(bottom),
-          ),
-        ),
+        decoration: top == null
+            ? ShapeDecoration(gradient: light, shape: DoorShape(bottom))
+            : BoxDecoration(gradient: light, borderRadius: doorway(top!, bottom)),
         child: child,
       );
 }
@@ -98,7 +94,7 @@ class Thumb extends StatelessWidget {
   }
 }
 
-/// The round heart on a product photo.
+/// The heart beside a product's name.
 class SaveBtn extends StatelessWidget {
   const SaveBtn(this.id, {super.key});
   final String id;
@@ -112,15 +108,7 @@ class SaveBtn extends StatelessWidget {
       selected: on,
       child: SizedBox.square(
         dimension: 44,
-        child: Center(
-          child: SizedBox.square(
-            dimension: 36,
-            child: Glass(
-              color: const Color(0xA31D1C22),
-              child: Center(child: Ic('heart', size: 19, color: on ? C.link : C.ink, fill: on)),
-            ),
-          ),
-        ),
+        child: Center(child: Ic('heart', size: 25, color: on ? C.lamp : C.mute, fill: on)),
       ),
     );
   }
@@ -128,7 +116,7 @@ class SaveBtn extends StatelessWidget {
 
 /// A product in a grid: its photo, name and price. Other photos can be swiped to.
 class ProductCard extends StatefulWidget {
-  const ProductCard(this.id, {super.key, this.height = 190, this.rating = true});
+  const ProductCard(this.id, {super.key, this.height = 196, this.rating = true});
   final String id;
   final double height;
   final bool rating;
@@ -156,8 +144,16 @@ class _ProductCardState extends State<ProductCard> {
             child: Image.asset('assets/img/$n.webp', fit: BoxFit.cover, excludeFromSemantics: true),
           )
         : LayoutBuilder(
-            builder: (_, b) => Center(
-              child: Pic(n, maxW: b.maxWidth * _share(p, n), maxH: widget.height * .8, shadow: .2),
+            // On the floor of the doorway, where it's widest.
+            builder: (_, b) => Align(
+              alignment: const Alignment(0, .62),
+              child: Pic(
+                n,
+                maxW: b.maxWidth * math.min(_share(p, n), .84),
+                maxH: widget.height * .7,
+                shadow: .34,
+                drop: 7,
+              ),
             ),
           );
     return Stack(children: [
@@ -168,7 +164,7 @@ class _ProductCardState extends State<ProductCard> {
           Container(
             height: widget.height,
             clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(gradient: tile, borderRadius: BorderRadius.circular(26)),
+            decoration: const ShapeDecoration(gradient: tile, shape: DoorShape()),
             child: Stack(fit: StackFit.expand, children: [
               if (photos.length == 1)
                 photo(photos.first)
@@ -189,7 +185,7 @@ class _ProductCardState extends State<ProductCard> {
                         width: 6,
                         height: 6,
                         decoration: BoxDecoration(
-                          color: i == _at ? C.ink : const Color(0x55ECEAF1),
+                          color: i == _at ? C.plateInk : const Color(0x552A1B4A),
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -198,12 +194,12 @@ class _ProductCardState extends State<ProductCard> {
             ]),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 11, 4, 0),
+            // The heart is on the right.
+            padding: const EdgeInsets.fromLTRB(4, 10, 40, 0),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               tx(p.name, 15.5, 450, C.soft, 0, 1.25),
               const SizedBox(height: 3),
               Wrap(
-                alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 8,
                 children: [
@@ -226,7 +222,7 @@ class _ProductCardState extends State<ProductCard> {
           ),
         ]),
       ),
-      Positioned(right: 5, top: 5, child: SaveBtn(p.id)),
+      Positioned(right: -6, top: widget.height + 4, child: SaveBtn(p.id)),
     ]);
   }
 }
@@ -248,7 +244,7 @@ class ShopCard extends StatelessWidget {
     final card = Container(
       width: width,
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(32)),
+      decoration: BoxDecoration(color: C.panel, borderRadius: doorway(32)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ExcludeSemantics(
           child: part(Row(spacing: 7, children: [
@@ -465,6 +461,7 @@ class SavedCard extends StatelessWidget {
             : p.left == 1
                 ? C.amber
                 : C.mute;
+    final tall = MediaQuery.sizeOf(context).width <= 350 ? 166.0 : 196.0;
     return Stack(clipBehavior: Clip.none, children: [
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
@@ -475,24 +472,29 @@ class SavedCard extends StatelessWidget {
               Opacity(
                 opacity: p.sold ? .5 : 1,
                 child: Arch(
-                  height: MediaQuery.sizeOf(context).width <= 350 ? 160 : 190,
-                  top: 26,
-                  bottom: 26,
+                  height: tall,
+                  bottom: 12,
                   lower: 0,
                   child: LayoutBuilder(
-                    builder: (_, b) => Center(
+                    builder: (_, b) => Align(
+                      alignment: const Alignment(0, .62),
                       child: Pic(
                         p.photos().first,
                         maxW: b.maxWidth * math.min(p.width * 1.05, 84) / 100,
-                        maxH: 118,
-                        shadow: .15,
+                        maxH: tall * .66,
+                        shadow: .34,
+                        drop: 7,
                       ),
                     ),
                   ),
                 ),
               ),
               const SizedBox(height: 10),
-              tx(p.name, 15.5, 450, p.sold ? C.mute : null, 0, 1.25),
+              Padding(
+                // The heart is on the right.
+                padding: const EdgeInsets.only(right: 38),
+                child: tx(p.name, 15.5, 450, p.sold ? C.mute : null, 0, 1.25),
+              ),
               const SizedBox(height: 2),
               Text.rich(TextSpan(children: [
                 TextSpan(
@@ -516,22 +518,14 @@ class SavedCard extends StatelessWidget {
         BuyBtn(id, height: 46, size: 15),
       ]),
       Positioned(
-        right: 5,
-        top: 5,
+        right: -6,
+        top: tall + 2,
         child: Tap(
           onTap: () => nav.unsave(id),
           label: 'Remove ${p.name} from saved',
           child: const SizedBox.square(
             dimension: 44,
-            child: Center(
-              child: SizedBox.square(
-                dimension: 36,
-                child: Glass(
-                  color: Color(0xA31D1C22),
-                  child: Center(child: Ic('heart', size: 19, color: C.link, fill: true)),
-                ),
-              ),
-            ),
+            child: Center(child: Ic('heart', size: 25, color: C.lamp, fill: true)),
           ),
         ),
       ),

@@ -118,9 +118,14 @@ class Store extends ChangeNotifier {
   late final DateTime opened;
   DateTime now() => clock.now().add(_shift);
 
+  /// Someone has been past the welcome page on this phone before.
   bool welcomed = false;
 
-  /// Marketplace or Food, whichever was open last. Null until the buyer has picked one.
+  /// Past the welcome page since the app was opened. This and [side] aren't kept, so opening the
+  /// app always starts with the welcome page and then the choice.
+  bool started = false;
+
+  /// Marketplace or Food. Null until the buyer has picked one.
   Side? side;
 
   // Shopping
@@ -252,7 +257,6 @@ class Store extends ChangeNotifier {
     ],
     'locked': lockedUntil?.millisecondsSinceEpoch,
     'wrong': wrongPasswords,
-    'side': side?.name,
     'food': [for (final l in food) l.toJson()],
     'foodBring': foodBring,
     'foodNote': foodNote,
@@ -298,7 +302,6 @@ class Store extends ChangeNotifier {
       ..retainWhere((o) => kitchens.containsKey(o.kitchen) && o.lines.every(onMenu));
 
     welcomed = j['welcomed'];
-    side = j['side'] == null ? null : Side.values.byName(j['side']);
     food = plates;
     foodBring = j['foodBring'] ?? true;
     foodNote = j['foodNote'] ?? '';

@@ -55,7 +55,7 @@ class Robot {
     addTearDown(t.view.reset);
     addTearDown(t.platformDispatcher.clearAllTestValues);
     final store = Store(startAt: at ?? morning, prefs: prefs);
-    if (welcomed) store.welcomed = true;
+    if (welcomed) store.started = store.welcomed = true;
     store.side ??= side;
     final r = Robot._(t, store);
     if (member) r.logIn();
@@ -140,7 +140,7 @@ class Robot {
   }
 
   Future<void> press(Finder f) async {
-    // In the middle, clear of the glass at the top and bottom.
+    // In the middle, clear of the bars at the top and bottom.
     await Scrollable.ensureVisible(t.element(f), alignment: .5);
     await t.pump();
     await t.tap(f);

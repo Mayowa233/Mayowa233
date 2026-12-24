@@ -17,8 +17,8 @@ You can look around, search and filter, save items, fill a cart, check out, foll
 message a shop, make an account and get help. What you do stays on your phone after you close
 the app.
 
-After the welcome screen you pick **Marketplace** or **Food**, and the app remembers. The round button
-at the top changes sides, and each side stays where you left it. In Food you choose how a dish is made,
+Each time the app opens there's a short welcome, and then you pick **Marketplace** or **Food**. The bright
+button at the top changes sides, and each side stays where you left it. In Food you choose how a dish is made,
 pay for it, and follow it from the kitchen to you, or collect it for free. One order is from one kitchen,
 and bringing it costs the same ₦1,200 as in the marketplace.
 
@@ -57,9 +57,10 @@ flutter test
 | `lib/pages` | Every screen. Food's are `food`, `dish`, `food_order` and `eating`, and `choose` has the two circles |
 | `lib/widgets` | Buttons, cards, doorways and other shared parts |
 | `lib/nav.dart`, `lib/shell.dart` | Moving between screens, and between the two sides |
-| `lib/theme.dart` | The colours. Grey surfaces, and violet only for the main button and for where you are. Food is warm black and orange with its own headings. Shared parts ask `context.skin` which side they're on |
+| `lib/theme.dart` | The colours. The marketplace is an evening street: violet, with lamp yellow for the main button and for where you are. Food is ground pepper and orange, with its own headings. Nothing is black, grey or see-through. Shared parts ask `context.skin` which side they're on |
 | `lib/widgets/plate.dart` | The plates every dish is served on, with a rim in its kitchen's colour, and Food's other shared parts |
-| `lib/widgets/glass.dart` | The frosted glass. It's for what floats over a page: the tabs, chips, round buttons and messages. Cards stay solid. "Use less data" turns it off, which also helps slow phones |
+| `lib/widgets/board.dart` | The shape everything shares: a doorway, round at the top and nearly square at the bottom. Also the striped cloth on the home page |
+| `lib/widgets/icons.dart` | Malete's own icons, drawn in two tones of one colour. To add one, write its layers on a 24 by 24 grid |
 | `test` | Tests that use the app the way a buyer does |
 
 ## The website

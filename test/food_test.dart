@@ -48,7 +48,7 @@ void main() {
   });
 
   group('choosing a side', () {
-    testWidgets('two circles after the welcome page, and the choice is kept', (t) async {
+    testWidgets('two circles after the welcome page, every time the app opens', (t) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final r = await Robot.start(t, welcomed: false, side: null, prefs: prefs);
@@ -62,7 +62,8 @@ void main() {
       expect(r.page, 'fhome');
       r.has(['What are you eating?']);
       await r.settle();
-      expect(Store(prefs: prefs).side, Side.food);
+      // Next time it asks again.
+      expect(Store(prefs: prefs).side, isNull);
     });
 
     testWidgets('Marketplace opens the shops', (t) async {
@@ -83,7 +84,7 @@ void main() {
       expect(find.byType(ChoosePage), findsOneWidget);
     });
 
-    testWidgets('someone who had the app before Food keeps everything, and is asked once', (t) async {
+    testWidgets('someone who had the app before Food keeps everything', (t) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final old = Store(startAt: morning, prefs: prefs)
@@ -92,7 +93,7 @@ void main() {
         ..changed();
       await t.pump();
       final j = jsonDecode(prefs.getString('malete.v1')!) as Map<String, dynamic>
-        ..removeWhere((k, _) => k == 'side' || k.startsWith('food'));
+        ..removeWhere((k, _) => k.startsWith('food'));
       await prefs.setString('malete.v1', jsonEncode(j));
       old.dispose();
       final r = await Robot.start(t, side: null, prefs: prefs);
@@ -502,7 +503,7 @@ void main() {
     });
   });
 
-  testWidgets('the plate, orders and side are still there next time', (t) async {
+  testWidgets('the plate and orders are still there next time', (t) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final r = await Robot.start(t, side: Side.food, prefs: prefs);
@@ -513,7 +514,6 @@ void main() {
       ..changed();
     await r.settle();
     final again = Store(startAt: morning, prefs: prefs);
-    expect(again.side, Side.food);
     expect([for (final l in again.food) again.priceOfLine(l)], [for (final l in r.store.food) r.store.priceOfLine(l)]);
     expect(again.foodBring, isFalse);
     expect(again.ownFood.single.stage, 2);

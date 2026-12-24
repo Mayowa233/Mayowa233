@@ -14,7 +14,7 @@ import '../sheets.dart';
 import '../theme.dart';
 import '../widgets/cards.dart';
 import '../widgets/common.dart';
-import '../widgets/glass.dart';
+import '../widgets/board.dart';
 import '../widgets/icons.dart';
 import '../widgets/motion.dart';
 import '../widgets/pic.dart';
@@ -56,7 +56,7 @@ class _SavedPageState extends PageState<SavedPage> {
             children: _tab == 'Items' ? _items(items) : _shops(following),
           ),
         ),
-        const UnderGlass(),
+        const UnderBar(),
       ]),
     );
   }
@@ -346,21 +346,22 @@ class _ChatPageState extends PageState<ChatPage> {
         explicitChildNodes: true,
         child: _messages(c),
       ),
-      bottom: Padding(
-        padding: EdgeInsets.only(bottom: underGlass(MediaQuery.paddingOf(context).bottom)),
-        child: BackdropGroup(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_text.text.trim().isEmpty && quick.isNotEmpty)
-                HRow(gap: 8, pad: const EdgeInsets.fromLTRB(16, 8, 16, 0), [
-                  for (final q in quick)
-                    Pill(q, over: true, toggles: false, onTap: () => _say(c, text: q)),
-                ]),
-              _composer(c),
-            ],
-          ),
+      bottom: Container(
+        decoration: const BoxDecoration(
+          color: C.bar,
+          border: Border(top: BorderSide(color: C.line, width: 2)),
+        ),
+        padding: EdgeInsets.only(bottom: floorGap(MediaQuery.paddingOf(context).bottom)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_text.text.trim().isEmpty && quick.isNotEmpty)
+              HRow(gap: 8, pad: const EdgeInsets.fromLTRB(16, 10, 16, 0), [
+                for (final q in quick) Pill(q, toggles: false, onTap: () => _say(c, text: q)),
+              ]),
+            _composer(c),
+          ],
         ),
       ),
     );
@@ -596,10 +597,9 @@ class _ChatPageState extends PageState<ChatPage> {
     final can = _text.text.trim().isNotEmpty;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: Glass(
-        live: true,
-        shadow: true,
-        radius: 30,
+      child: Board(
+        top: 26,
+        color: C.field,
         child: Padding(
           padding: const EdgeInsets.all(6),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -627,8 +627,7 @@ class _ChatPageState extends PageState<ChatPage> {
                   cursorColor: C.link,
                   decoration: InputDecoration(
                     hintText: 'Message',
-                    // As dark as words on glass can be.
-                    hintStyle: ts(17, c: const Color(0xFFD6D3DD), lh: 1.35),
+                    hintStyle: ts(17, c: C.mute, lh: 1.35),
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding: const EdgeInsets.fromLTRB(6, 13, 10, 13),
@@ -644,10 +643,10 @@ class _ChatPageState extends PageState<ChatPage> {
                 height: 48,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: can ? C.violet : glassPatch,
-                  shape: BoxShape.circle,
+                  color: can ? C.lamp : C.wash,
+                  borderRadius: doorway(20),
                 ),
-                child: Ic('send', size: 21, width: 2, color: can ? C.on : C.soft),
+                child: Ic('send', size: 24, color: can ? C.lampInk : C.soft),
               ),
             ),
           ]),

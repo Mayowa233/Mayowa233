@@ -7,12 +7,24 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/pic.dart';
 
-/// The first thing people see. The logo draws itself, its arches grow into two shop doors,
+/// The first thing people see, every time they open the app. The logo draws itself, its arches grow into two shop doors,
 /// products drop in, and then they keep changing. Times and sizes are from the design,
 /// drawn on a 390-wide board.
 class WelcomePage extends StatefulWidget {
-  const WelcomePage({super.key, required this.onStart, required this.onLogIn});
+  const WelcomePage({
+    super.key,
+    required this.onStart,
+    required this.onLogIn,
+    this.back = false,
+    this.name,
+  });
   final VoidCallback onStart, onLogIn;
+
+  /// They've been here before, so the logo is already there and the button comes sooner.
+  final bool back;
+
+  /// Who is logged in, if anyone.
+  final String? name;
 
   @override
   State<WelcomePage> createState() => _WelcomePageState();
@@ -21,7 +33,12 @@ class WelcomePage extends StatefulWidget {
 class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStateMixin {
   /// Seconds since the start.
   final _time = ValueNotifier<double>(0);
-  late final Ticker _ticker = createTicker((d) => _time.value = WelcomeScene.wrap(d.inMicroseconds / 1e6));
+  late final Ticker _ticker = createTicker(
+    (d) => _time.value = WelcomeScene.wrap((widget.back ? _drawn : 0) + d.inMicroseconds / 1e6),
+  );
+
+  /// The logo has just been drawn.
+  static const _drawn = 1.36;
 
   @override
   void didChangeDependencies() {
@@ -64,7 +81,9 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
       ClipRect(child: _rise(delay, .7, 50, tx(s, size, 700, null, -1.3 * size / 40, 1.15), fade: false));
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
+  Widget build(BuildContext context) {
+    final name = widget.name?.split(' ').first;
+    return ColoredBox(
         color: C.page,
         child: SafeArea(
           child: LayoutBuilder(builder: (context, box) {
@@ -94,10 +113,15 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
                         MergeSemantics(
                           child: Semantics(
                             header: true,
-                            child: Wrap(children: [
-                              _word('Malete ', 2.5, title),
-                              _word('Marketplace', 2.58, title),
-                            ]),
+                            child: name == null
+                                ? Wrap(children: [
+                                    _word('Malete ', 2.5, title),
+                                    _word('Marketplace', 2.58, title),
+                                  ])
+                                : FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: _word('Welcome, $name', 2.5, title),
+                                  ),
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -118,11 +142,11 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
                         2.84,
                         .65,
                         22,
-                        Btn('Get started', size: 18, onTap: widget.onStart),
+                        Btn(name == null ? 'Get started' : 'Continue', size: 18, onTap: widget.onStart),
                       ),
                     ),
                     const SizedBox(height: 6),
-                    _rise(
+                    if (name == null) _rise(
                       2.96,
                       .6,
                       14,
@@ -143,6 +167,7 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
           }),
         ),
       );
+  }
 }
 
 typedef _Item = ({String id, String photo, double x, double w, double base});
@@ -307,7 +332,7 @@ class _Shade extends CustomPainter {
   void paint(Canvas canvas, Size size) => canvas.drawOval(
         Offset.zero & size,
         Paint()
-          ..color = const Color(0xFF08070C).withValues(alpha: .42 * strength)
+          ..color = const Color(0xFF3A1D08).withValues(alpha: .42 * strength)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
       );
   @override

@@ -9,6 +9,7 @@ import '../logic/food.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
+import '../widgets/board.dart';
 import '../widgets/common.dart';
 import '../widgets/icons.dart';
 import '../widgets/motion.dart';
@@ -365,7 +366,7 @@ class FoodOrdersPage extends StatelessWidget {
               onTap: () => nav.go('track', [o.number]),
               child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 16, 18, 16),
-                decoration: BoxDecoration(color: F.chosen, borderRadius: BorderRadius.circular(36)),
+                decoration: BoxDecoration(color: F.chosen, borderRadius: doorway(34)),
                 child: Row(spacing: 16, children: [
                   Ring(o, size: 104),
                   Expanded(

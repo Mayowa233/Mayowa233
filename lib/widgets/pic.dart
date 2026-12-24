@@ -140,8 +140,15 @@ class Pic extends StatelessWidget {
       gaplessPlayback: true,
       semanticLabel: label,
       excludeFromSemantics: label == null,
+      // The shadow waits for the photo, so there's never a shadow of nothing.
+      frameBuilder: shadow == 0 || name == 'watch'
+          ? null
+          : (_, child, frame, now) => _shade(s, frame != null || now, child),
     );
-    if (shadow == 0 || name == 'watch') return photo;
+    return photo;
+  }
+
+  Widget _shade(Size s, bool ready, Widget photo) {
     final pad = s.width / 4;
     return SizedBox(
       width: s.width,
@@ -149,7 +156,7 @@ class Pic extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Positioned(
+          if (ready) Positioned(
             left: -pad,
             right: -pad,
             top: drop - pad,

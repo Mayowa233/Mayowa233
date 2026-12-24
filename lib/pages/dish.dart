@@ -9,6 +9,7 @@ import '../logic/text.dart';
 import '../data/models.dart';
 import '../nav.dart';
 import '../theme.dart';
+import '../widgets/board.dart';
 import '../widgets/common.dart';
 import '../widgets/icons.dart';
 import '../widgets/motion.dart';
@@ -108,7 +109,7 @@ class _KitchenPageState extends PageState<KitchenPage> {
           if (_sections.length > 1)
             PinnedHeaderSliver(
               child: Afloat([
-                for (final s in _sections.keys) Pill(s, over: true, on: s == _at, onTap: () => _open(s)),
+                for (final s in _sections.keys) Pill(s, on: s == _at, onTap: () => _open(s)),
               ]),
             ),
           SliverToBoxAdapter(
@@ -123,7 +124,7 @@ class _KitchenPageState extends PageState<KitchenPage> {
               ),
             ]),
           ),
-          const UnderGlass(),
+          const UnderBar(),
         ]),
       ),
     );
@@ -169,7 +170,7 @@ class _Front extends SliverPersistentHeaderDelegate {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0x8017120F), Color(0x0017120F), Color(0x0017120F), F.page],
+                colors: [Color(0x804B1A1E), Color(0x004B1A1E), Color(0x004B1A1E), F.page],
                 stops: [0, .32, .52, 1],
               ),
             ),
@@ -365,7 +366,7 @@ class _Picks extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.symmetric(horizontal: 20),
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-    decoration: BoxDecoration(color: F.panel, borderRadius: BorderRadius.circular(28)),
+    decoration: BoxDecoration(color: F.panel, borderRadius: doorway(28)),
     child: Column(children: [
       for (final (name, more) in ask.options)
         Tap(

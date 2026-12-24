@@ -6,7 +6,7 @@ import '../data/models.dart' show Side;
 import '../logic/cart.dart';
 import '../nav.dart';
 import '../theme.dart';
-import 'glass.dart';
+import 'board.dart';
 import 'icons.dart';
 import 'motion.dart';
 
@@ -20,13 +20,27 @@ Text tx(
   double? lh,
   TextAlign? align,
   int? max,
-]) => Text(
+]) => _Words(
   s,
   style: ts(size, w: w, c: c, ls: ls, lh: lh),
   textAlign: align,
   maxLines: max,
   overflow: max == null ? null : TextOverflow.ellipsis,
 );
+
+/// Text that takes on the colours of the side it's on.
+class _Words extends Text {
+  const _Words(super.data, {super.style, super.textAlign, super.maxLines, super.overflow});
+
+  @override
+  Widget build(BuildContext context) => Text(
+    data!,
+    style: style!.copyWith(color: context.skin.tint(style!.color!)),
+    textAlign: textAlign,
+    maxLines: maxLines,
+    overflow: overflow,
+  ).build(context);
+}
 
 /// Grey text for less important details.
 Text small(
@@ -198,7 +212,7 @@ class Btn extends StatelessWidget {
       _ when busy => (skin.main, skin.on),
       _ when onTap == null => (skin.line, C.offInk),
       BtnStyle.main => (skin.main, skin.on),
-      BtnStyle.soft || BtnStyle.white => (C.wash, C.ink),
+      BtnStyle.soft || BtnStyle.white => (context.skin.wash, C.ink),
       BtnStyle.danger => (C.danger, C.on),
       BtnStyle.done => (C.sage, C.green),
     };
@@ -211,7 +225,7 @@ class Btn extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(100),
+          borderRadius: doorway(math.min(24, height * .45)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -225,7 +239,7 @@ class Btn extends StatelessWidget {
                   icon!,
                   size: icon == 'chk' ? 18 : 21,
                   color: fg,
-                  width: icon == 'chk' ? 2.6 : 1.8,
+                  width: 2.8,
                 ),
               ),
             Flexible(child: tx(text, size, 650, fg, 0, 1.15, TextAlign.center)),
@@ -292,7 +306,7 @@ class Lk extends StatelessWidget {
   );
 }
 
-/// A round glass button with an icon, and a count if [badge] is above zero.
+/// A small door with an icon in it, and a count if [badge] is above zero.
 /// [over] is for one that floats on a picture.
 class Ib extends StatelessWidget {
   const Ib(
@@ -300,11 +314,11 @@ class Ib extends StatelessWidget {
     this.label, {
     super.key,
     required this.onTap,
-    this.size = 22,
+    this.size = 24,
     this.color,
     this.over = false,
     this.badge = 0,
-    this.width = 1.8,
+    this.width = 2.6,
     this.fill = false,
     this.selected,
   });
@@ -321,14 +335,15 @@ class Ib extends StatelessWidget {
     onTap: onTap,
     label: label,
     selected: selected,
-    child: SizedBox.square(
-      dimension: 46,
+    child: SizedBox(
+      width: 45,
+      height: 48,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
-            child: Glass(
-              live: over,
+            child: Board(
+              over: over,
               child: Center(child: Ic(icon, size: size, color: color, width: width, fill: fill)),
             ),
           ),
@@ -366,7 +381,7 @@ class BackBtn extends StatelessWidget {
   final bool over;
   @override
   Widget build(BuildContext context) =>
-      Ib('back', 'Back', onTap: () => context.nav.back(), width: 2, over: over);
+      Ib('back', 'Back', onTap: () => context.nav.back(), over: over);
 }
 
 class CartBtn extends StatelessWidget {
@@ -387,7 +402,6 @@ class SwitchBtn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nav = context.nav, food = nav.side == Side.food;
-    final to = food ? Skin.market : Skin.food;
     return Tap(
       label: food ? 'Switch to Marketplace' : 'Switch to Food',
       onTap: () {
@@ -395,11 +409,11 @@ class SwitchBtn extends StatelessWidget {
         nav.cross(food ? Side.market : Side.food, from: box.localToGlobal(box.size.center(Offset.zero)));
       },
       child: Container(
-        width: 46,
-        height: 46,
+        width: 45,
+        height: 48,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: to.main, shape: BoxShape.circle),
-        child: Ic(food ? 'door' : 'food', size: 25, color: to.on, width: 2),
+        decoration: BoxDecoration(color: food ? C.violet : F.orange, borderRadius: doorway()),
+        child: Ic(food ? 'door' : 'food', size: 27, color: food ? C.on : F.on),
       ),
     );
   }
@@ -510,13 +524,14 @@ class SearchLink extends StatelessWidget {
     padding: EdgeInsets.symmetric(horizontal: inset ? 20 : 0),
     child: Tap(
       onTap: onTap,
-      child: Glass(
+      child: Board(
+        top: 20,
         child: Container(
           height: height,
-          padding: const EdgeInsets.symmetric(horizontal: 18),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             children: [
-              Ic('se', size: 21, color: dark ? C.ink : C.mute),
+              Ic('se', size: 23, color: dark ? C.ink : C.mute),
               const SizedBox(width: 11),
               Expanded(
                 child: tx(text, dark ? 17 : 16, 400, dark ? C.ink : C.mute, 0, 1.2, null, 1),
@@ -529,7 +544,7 @@ class SearchLink extends StatelessWidget {
   );
 }
 
-/// A glass chip. The chosen one is lit.
+/// A chip in the shape of a small door. The chosen one is lit.
 class Pill extends StatelessWidget {
   const Pill(
     this.text, {
@@ -543,13 +558,11 @@ class Pill extends StatelessWidget {
     this.fill = false,
     this.label,
     this.toggles = true,
-    this.over = false,
   });
   final String text;
   final VoidCallback? onTap;
 
-  /// [over] is for one that stays put while the page moves behind it.
-  final bool on, crossed, fill, toggles, over;
+  final bool on, crossed, fill, toggles;
   final Widget? lead, trail;
   final double height;
   final String? label;
@@ -570,9 +583,9 @@ class Pill extends StatelessWidget {
               15.5,
               620,
               crossed
-                  ? const Color(0xFF8E8A9A)
+                  ? C.mute
                   : on
-                  ? context.skin.page
+                  ? context.skin.on
                   : C.ink,
               0,
               1.2,
@@ -590,13 +603,10 @@ class Pill extends StatelessWidget {
           ? CustomPaint(painter: const _Hatch(), child: body)
           : on
           ? DecoratedBox(
-              decoration: BoxDecoration(
-                color: context.skin == Skin.food ? F.soft : C.soft,
-                borderRadius: BorderRadius.circular(100),
-              ),
+              decoration: BoxDecoration(color: context.skin.main, borderRadius: doorway(20)),
               child: body,
             )
-          : Glass(live: over, child: body),
+          : Board(top: 20, child: body),
     );
   }
 }
@@ -606,7 +616,7 @@ class _Hatch extends CustomPainter {
   const _Hatch();
   @override
   void paint(Canvas canvas, Size size) {
-    final r = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(size.height / 2));
+    final r = doorway(20).toRRect(Offset.zero & size);
     final edge = Paint()
       ..color = C.raised
       ..style = PaintingStyle.stroke;
@@ -698,15 +708,15 @@ class Scroll extends StatelessWidget {
   Widget build(BuildContext context) => SingleChildScrollView(
     controller: controller,
     primary: false,
-    // The last things can be scrolled clear of the glass at the bottom.
+    // The last things can be scrolled clear of the board at the bottom.
     padding: pad + EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
   );
 }
 
-/// A page: something fixed on top, a scrolling body, and glass that floats over it at the bottom.
-/// The body runs behind the glass. It's told how much is covered as [MediaQueryData.padding].
+/// A page: something fixed on top, a scrolling body, and a board across the bottom.
+/// The body runs behind the board. It's told how much is covered as [MediaQueryData.padding].
 /// [topColor] fills the space behind the phone's status bar.
 class Pg extends StatelessWidget {
   const Pg({
@@ -797,26 +807,30 @@ class Fade extends StatelessWidget {
   }
 }
 
-/// At the end of a page with its own scrolling, so the last things can be moved clear of the glass.
-class UnderGlass extends StatelessWidget {
-  const UnderGlass({super.key});
+/// At the end of a page with its own scrolling, so the last things can be moved clear of the board.
+class UnderBar extends StatelessWidget {
+  const UnderBar({super.key});
 
   @override
   Widget build(BuildContext context) =>
       SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom));
 }
 
-/// Chips that stay under the title while the page moves behind them.
+/// Chips that stay under the title while the page moves behind them. They stand on a line, like
+/// doors on a street.
 class Afloat extends StatelessWidget {
   const Afloat(this.children, {super.key, this.scrolls = true});
   final List<Widget> children;
   final bool scrolls;
 
   @override
-  // They all share one blur, which is easier on the phone.
-  Widget build(BuildContext context) => BackdropGroup(
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: context.skin.page,
+      border: Border(bottom: BorderSide(color: context.skin.raised, width: 3)),
+    ),
     child: scrolls
-        ? HRow(gap: 8, pad: const EdgeInsets.fromLTRB(20, 12, 20, 12), children)
+        ? HRow(gap: 7, pad: const EdgeInsets.fromLTRB(20, 12, 20, 0), children)
         : Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
             child: Wrap(spacing: 8, runSpacing: 8, children: children),
@@ -824,26 +838,22 @@ class Afloat extends StatelessWidget {
   );
 }
 
-/// How far floating glass stays from the bottom of the screen.
-double underGlass(double safe) => safe > 0 ? safe + 4 : 12;
+/// How far the last thing on a page stays from the bottom of the screen.
+double floorGap(double safe) => safe > 0 ? safe + 4 : 12;
 
-/// The buttons at the bottom of a page, on glass that floats over it.
+/// The buttons at the bottom of a page, on a board of their own.
 class Foot extends StatelessWidget {
   const Foot(this.children, {super.key});
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(12, 8, 12, underGlass(MediaQuery.paddingOf(context).bottom)),
-    child: Glass(
-      live: true,
-      shadow: true,
-      radius: 36,
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Row(spacing: 8, children: children),
-      ),
+  Widget build(BuildContext context) => Container(
+    padding: EdgeInsets.fromLTRB(16, 10, 16, floorGap(MediaQuery.paddingOf(context).bottom)),
+    decoration: BoxDecoration(
+      color: context.skin.bar,
+      border: Border(top: BorderSide(color: context.skin.line, width: 2)),
     ),
+    child: Row(spacing: 10, children: children),
   );
 }
 
@@ -872,7 +882,7 @@ class Rate extends StatelessWidget {
           if (count.isNotEmpty)
             TextSpan(
               text: ' ($count)',
-              style: const TextStyle(color: C.mute),
+              style: TextStyle(color: context.skin.tint(C.mute)),
             ),
         ],
       ),
@@ -941,7 +951,7 @@ class Facts extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: margin,
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-    decoration: BoxDecoration(color: context.skin.panel, borderRadius: BorderRadius.circular(26)),
+    decoration: BoxDecoration(color: context.skin.panel, borderRadius: doorway(28)),
     child: Column(
       children: [
         for (final (i, (icon, title, text)) in rows.indexed)
@@ -994,7 +1004,7 @@ class Tip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: margin,
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-    decoration: BoxDecoration(color: context.skin.panel, borderRadius: BorderRadius.circular(22)),
+    decoration: BoxDecoration(color: context.skin.panel, borderRadius: doorway(22)),
     child: Row(
       children: [
         Ic(icon, size: size, color: iconColor),
@@ -1199,7 +1209,7 @@ class Toggle extends StatelessWidget {
                     height: 32,
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
-                      color: on ? context.skin.main : const Color(0xFF5E5A6C),
+                      color: on ? context.skin.main : context.skin.outline.withValues(alpha: .55),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: AnimatedAlign(
@@ -1293,7 +1303,7 @@ class Group extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: margin,
     padding: const EdgeInsets.symmetric(vertical: 6),
-    decoration: BoxDecoration(color: context.skin.panel, borderRadius: BorderRadius.circular(26)),
+    decoration: BoxDecoration(color: context.skin.panel, borderRadius: doorway(28)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
   );
 }
@@ -1319,7 +1329,7 @@ class Box extends StatelessWidget {
     padding: pad,
     decoration: BoxDecoration(
       color: color ?? context.skin.panel,
-      borderRadius: BorderRadius.circular(radius),
+      borderRadius: doorway(radius),
     ),
     child: child,
   );
@@ -1414,7 +1424,7 @@ class CopyBtn extends StatelessWidget {
     child: Container(
       height: 44,
       padding: const EdgeInsets.symmetric(horizontal: 19),
-      decoration: BoxDecoration(color: C.wash, borderRadius: BorderRadius.circular(100)),
+      decoration: BoxDecoration(color: context.skin.wash, borderRadius: doorway(20)),
       child: Center(widthFactor: 1, child: tx('Copy', 15, 650)),
     ),
   );

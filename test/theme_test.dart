@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:malete_marketplace/theme.dart';
-import 'package:malete_marketplace/widgets/glass.dart';
+import 'package:malete_marketplace/widgets/board.dart';
 import 'package:malete_marketplace/widgets/plate.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -112,34 +112,45 @@ void main() {
     expect(contrast(C.ink, C.page), inInclusiveRange(11, 15.5));
   });
 
-  test('words can be read on glass, whatever is behind it', () {
-    Color over(Color light, Color c) => Color.alphaBlend(light, c);
-    Color through(double r, double g, double b) {
-      double row(int i) =>
-          (frost[i * 5] * r + frost[i * 5 + 1] * g + frost[i * 5 + 2] * b).clamp(0, 1);
-      return over(glassWash, Color.from(alpha: 1, red: row(0), green: row(1), blue: row(2)));
-    }
-
-    const steps = [0.0, .25, .5, .75, 1.0];
-    for (final r in steps) {
-      for (final g in steps) {
-        for (final b in steps) {
-          final glass = through(r, g, b);
-          expect(contrast(C.ink, glass), greaterThan(4.5), reason: 'over $r $g $b');
-          expect(contrast(C.ink, over(glassPatch, glass)), greaterThan(4.5),
-              reason: 'the lit tab over $r $g $b');
+  test('words can be read on boards, chips and the tabs', () {
+    for (final (skin, words) in [
+      (Skin.market, [C.ink, C.soft, C.mute]),
+      (Skin.food, [F.ink, F.soft, F.mute]),
+    ]) {
+      final chip = Color.alphaBlend(skin.wash, skin.page);
+      for (final on in [
+        chip, Color.alphaBlend(skin.wash, skin.panel), Color.alphaBlend(skin.wash, skin.bar), //
+        skin.bar, skin.raised, skin.chosen,
+      ]) {
+        for (final c in words) {
+          expect(contrast(c, on), greaterThan(4.5), reason: '$c on $on');
         }
       }
+      expect(contrast(skin.on, skin.main), greaterThan(4.5));
+      expect(contrast(skin.main, skin.page), greaterThan(4.5), reason: 'the main button stands out');
+      // Too faint to see on the page would be no use.
+      expect(contrast(chip, skin.page), greaterThan(1.2));
     }
-    // Glass that would be too faint to see on the page would be no use either.
-    final onPage = through(C.page.r, C.page.g, C.page.b);
-    expect(contrast(onPage, C.page), greaterThan(1.2));
+  });
+
+  test('no part of it is black or grey', () {
+    // How far a colour is from grey.
+    double tint(Color c) {
+      final all = [c.r, c.g, c.b]..sort();
+      return all.last - all.first;
+    }
+
+    for (final skin in [Skin.market, Skin.food]) {
+      for (final c in [skin.page, skin.panel, skin.card, skin.line, skin.raised, skin.bar]) {
+        expect(tint(c), greaterThan(.14), reason: '$c');
+      }
+    }
   });
 
   // The colours words come in, on everything they're written on in Food.
   test('Food can be read', () {
     for (final on in [F.page, F.panel, F.card, F.field, F.chosen]) {
-      for (final c in [F.ink, F.soft, F.mute, F.link, C.mute, C.amber, C.red]) {
+      for (final c in [F.ink, F.soft, F.mute, F.link, C.amber, C.red]) {
         expect(contrast(c, on), greaterThan(4.5), reason: '$c on $on');
       }
     }

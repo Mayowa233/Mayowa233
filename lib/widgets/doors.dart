@@ -732,7 +732,14 @@ class MyStreet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         constraints: BoxConstraints(minHeight: centred ? 200 : 186),
-        color: C.dusk,
+        // The evening gets darker towards the road.
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [C.page, C.dusk],
+          ),
+        ),
         child: Stack(alignment: centred ? Alignment.bottomCenter : Alignment.topLeft, children: [
           const Positioned(left: 0, right: 0, bottom: 0, child: _Road(height: 26)),
           if (centred)

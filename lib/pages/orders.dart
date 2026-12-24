@@ -9,6 +9,7 @@ import '../logic/text.dart';
 import '../nav.dart';
 import '../sheets.dart';
 import '../theme.dart';
+import '../widgets/board.dart';
 import '../widgets/cards.dart';
 import '../widgets/common.dart';
 import '../widgets/doors.dart';
@@ -148,7 +149,7 @@ class OpenOrderCard extends StatelessWidget {
       onTap: () => context.nav.go('order', [o.key]),
       child: Container(
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(30)),
+        decoration: BoxDecoration(color: C.panel, borderRadius: doorway(30)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (riding) Trip(o, compact: true),
           Padding(
