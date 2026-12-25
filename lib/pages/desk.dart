@@ -149,8 +149,10 @@ class _Top extends StatelessWidget {
   Widget build(BuildContext context) {
     final nav = context.nav, store = context.store;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 10, 16, 8),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
       child: Row(children: [
+        const BackBtn(),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Semantics(

@@ -326,7 +326,7 @@ class _JobPageState extends PageState<JobPage> with Fields {
     final j = store.jobBy(widget.id)!, code = value('code').replaceAll(RegExp(r'\D'), '');
     if (!check({'code': code.length == 4 ? null : 'Enter the 4 digits'})) return;
     if (!await attempt(() => store.handToBuyer(j, code))) return;
-    nav.tab('rides');
+    nav.tab('rides', done: true);
     nav.toast(j.pay > 0 ? 'Delivered. You earned ${naira(j.pay)}.' : 'Delivered. Well done.');
   }
 
@@ -339,7 +339,7 @@ class _JobPageState extends PageState<JobPage> with Fields {
         body: Scroll([
           Empty(
             title: 'This delivery has moved on',
-            buttons: [Btn('See your deliveries', onTap: () => nav.tab('rides'))],
+            buttons: [Btn('See your deliveries', onTap: () => nav.tab('rides', done: true))],
           ),
         ]),
       );
@@ -399,7 +399,7 @@ class _JobPageState extends PageState<JobPage> with Fields {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Lk('I can’t do this one', color: C.red, onTap: () async {
-                if (await _do(() => store.dropJob(j), 'Given to another biker')) nav.tab('rides');
+                if (await _do(() => store.dropJob(j), 'Given to another biker')) nav.tab('rides', done: true);
               }),
             ),
           ),
@@ -479,7 +479,7 @@ class _JobPageState extends PageState<JobPage> with Fields {
           Btn('Yes, leave it', size: 16, onTap: () async {
             nav.close();
             if (await _do(() => big ? store.tooBig(j) : store.notTheSame(j), 'Thank you. Leave it at the shop.')) {
-              nav.tab('rides');
+              nav.tab('rides', done: true);
             }
           }),
         ],

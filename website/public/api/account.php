@@ -67,7 +67,7 @@ function joining(bool $team = false): array {
 
 function account_routes(): array {
     return [
-        'GET me' => fn () => ['who' => ($m = me(false)) ? who((int) $m['id']) : null, 'mail' => mail_on()],
+        'GET me' => fn () => ['who' => ($m = me(false)) ? who((int) $m['id']) : null, 'mail' => mail_on(), 'google' => setting('google_client')],
         'POST signup' => function () {
             limit('signup|' . ip(), 60, 60);
             $u = joining();

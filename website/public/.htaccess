@@ -3,6 +3,10 @@ DirectoryIndex index.html
 AddType application/manifest+json .webmanifest
 RewriteEngine On
 
+# One address for the website, so a log in works everywhere on it.
+RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+RewriteRule ^ https://%1%{REQUEST_URI} [R=301,L]
+
 # The server program answers /api, and gives out photos and private files.
 RewriteCond %{REQUEST_URI} !^/api/index\.php$
 RewriteRule ^(api|media|private)(/|$) /api/index.php [L]

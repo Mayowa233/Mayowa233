@@ -108,14 +108,6 @@ void main() {
     expect(at().pixels, 180);
   });
 
-  buyer('Back from another tab goes home first, then leaves the app', (r) async {
-    await r.tab('Categories');
-    expect(r.nav.atRoot, isFalse);
-    await r.back();
-    expect(r.page, 'home');
-    expect(r.nav.atRoot, isTrue);
-  });
-
   buyer('every animation runs from start to end', motion: true, member: true, (r) async {
     Future<void> watch() async {
       for (var i = 0; i < 60; i++) {

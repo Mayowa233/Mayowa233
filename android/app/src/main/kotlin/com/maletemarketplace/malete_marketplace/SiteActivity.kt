@@ -37,6 +37,17 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.window.OnBackInvokedDispatcher
+import androidx.credentials.CredentialManager
+import androidx.credentials.CredentialManagerCallback
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetCredentialResponse
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
+import org.json.JSONObject
 
 /**
  * A page of our website inside the app, for opening a shop and running it. Whoever is logged in to the app
@@ -78,17 +89,18 @@ class SiteActivity : Activity() {
         val ripple = TypedValue().also { theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, it, true) }
         val top = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), 0, dp(16), 0)
-            addView(
+            setPadding(dp(6), 0, dp(6), 0)
+            fun icon(what: Int, says: String, tap: () -> Unit) = addView(
                 ImageView(context).apply {
-                    setImageResource(R.drawable.back)
-                    contentDescription = "Back to the app"
+                    setImageResource(what)
+                    contentDescription = says
                     scaleType = ImageView.ScaleType.CENTER
                     setBackgroundResource(ripple.resourceId)
-                    setOnClickListener { finish() }
+                    setOnClickListener { tap() }
                 },
                 LinearLayout.LayoutParams(dp(52), dp(56)),
             )
+            icon(R.drawable.back, "Back") { back() }
             addView(
                 TextView(context).apply {
                     text = intent.getStringExtra("title") ?: "Malete Marketplace"
@@ -97,7 +109,9 @@ class SiteActivity : Activity() {
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     maxLines = 1
                 },
+                LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
             )
+            icon(R.drawable.close, "Close") { finish() }
         }
         root.addView(top, LinearLayout.LayoutParams(MATCH_PARENT, dp(56)))
         bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -127,7 +141,8 @@ class SiteActivity : Activity() {
             setBackgroundColor(page)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.userAgentString += " MaleteApp/1"
+            // From 2 on, the website may ask us for Google.
+            settings.userAgentString += " MaleteApp/2"
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             webViewClient = Pages()
@@ -184,9 +199,59 @@ class SiteActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onBackPressed() = back()
 
+    /** To the page before this one, or back to the app from the first. */
     private fun back() {
         val w = web
-        if (w != null && w.canGoBack() && lost.visibility == View.GONE) w.goBack() else finish()
+        val list = w?.copyBackForwardList()
+        val now = list?.currentItem?.url
+        if (w == null || now == null || lost.visibility == View.VISIBLE) return finish()
+        // Something is open over the page, and Back only closes that.
+        if (now.endsWith("#open") && w.canGoBack()) return w.goBack()
+        val inside = !GETTING_IN.matches(path(now))
+        val at = list.currentIndex
+        val to = (at - 1 downTo 0).firstOrNull { i ->
+            val url = list.getItemAtIndex(i).url
+            url.substringBefore('#') != now.substringBefore('#') && !(inside && GETTING_IN.matches(path(url)))
+        }
+        if (to == null) finish() else w.goBackOrForward(to - at)
+    }
+
+    private fun path(url: String) = Uri.parse(url).path.orEmpty()
+
+    /**
+     * Lets them choose a Google account that's on the phone, and gives the page Google's word on who they are.
+     * Google doesn't let web pages inside other apps ask this for themselves.
+     */
+    private fun google(client: String) {
+        val ask = GetCredentialRequest.Builder().addCredentialOption(GetSignInWithGoogleOption.Builder(client).build()).build()
+        CredentialManager.create(this).getCredentialAsync(
+            this,
+            ask,
+            null,
+            { runOnUiThread(it) },
+            object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
+                override fun onResult(result: GetCredentialResponse) {
+                    val c = result.credential
+                    val token = try {
+                        if (c is CustomCredential) GoogleIdTokenCredential.createFrom(c.data).idToken else null
+                    } catch (_: GoogleIdTokenParsingException) {
+                        null
+                    }
+                    tell(token, if (token == null) NO_GOOGLE else null)
+                }
+
+                // 16 is Google saying no, though it calls that changing your mind.
+                override fun onError(e: GetCredentialException) =
+                    tell(null, if (e is GetCredentialCancellationException && e.message?.contains("[16]") != true) null else NO_GOOGLE)
+            },
+        )
+    }
+
+    private fun tell(token: String?, wrong: String?) {
+        val w = web ?: return
+        if (Uri.parse(w.url ?: return).host != Uri.parse(SITE).host) return
+        fun js(s: String?) = if (s == null) "null" else JSONObject.quote(s)
+        w.evaluateJavascript("window.maleteGoogle && maleteGoogle(${js(token)}, ${js(wrong)})", null)
     }
 
     /** Whoever is logged in when this closes is logged in to the app. */
@@ -214,6 +279,10 @@ class SiteActivity : Activity() {
     private inner class Pages : WebViewClient() {
         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
             val u = r.url
+            if (u.scheme == "malete" && u.host == "google") {
+                google(u.getQueryParameter("client") ?: return true)
+                return true
+            }
             if (u.scheme == "malete") {
                 intent.putExtra("go", u.toString())
                 answer(u.toString())
@@ -335,5 +404,9 @@ class SiteActivity : Activity() {
     companion object {
         private const val FILES = 1
         private const val CAMERA = 2
+        private const val NO_GOOGLE = "Google couldn’t sign you in. Use your email."
+
+        /** Nobody goes back to these once they're in. */
+        private val GETTING_IN = Regex("/(signup|login|drive/join|drive/login)/?")
     }
 }

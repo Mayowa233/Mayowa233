@@ -512,7 +512,7 @@ class Bar extends StatelessWidget {
   );
 }
 
-/// The larger title on the Categories, Saved and Cart tabs.
+/// The larger title on every tab but Home.
 class TabBarTitle extends StatelessWidget {
   const TabBarTitle(this.title, {super.key, this.right});
   final String title;
@@ -522,14 +522,16 @@ class TabBarTitle extends StatelessWidget {
   Widget build(BuildContext context) => ConstrainedBox(
     constraints: const BoxConstraints(minHeight: 72),
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 10, 14, 10),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
       child: Row(
         children: [
+          const BackBtn(),
+          const SizedBox(width: 13),
           Expanded(
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: pageTitle(context, title, 32, -1.1),
+              child: pageTitle(context, title, 28, -.9),
             ),
           ),
           const SizedBox(width: 8),

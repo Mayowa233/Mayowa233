@@ -46,10 +46,21 @@ function PayBank() {
         <button class="btn soft" disabled={busy || same}>Save</button></form></section>
   );
 }
+const Copy = ({ children: t }: { children: string }) => <button type="button" class="copy" onClick={() => navigator.clipboard.writeText(t).then(() => toast('Copied'), () => toast('Press and hold it to copy'))}>{t}</button>;
+/** Google makes the two names itself, in the business's own Google account. */
+const GoogleSteps = () => (
+  <ol class="setup">
+    <li>Open <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Google Auth Platform</a> with the business’s Google account. Make a project, then press Get started. Audience is External.</li>
+    <li>Press Create client and choose Web application. Under Authorized JavaScript origins, add <Copy>https://maletemarketplace.tech</Copy></li>
+    <li>Press Create client again and choose Android. Package name <Copy>com.maletemarketplace.malete_marketplace</Copy> SHA-1 <Copy>47:B3:09:1B:2A:9D:3B:A7:B6:5C:7B:9C:E8:08:74:12:54:6C:C4:C3</Copy></li>
+    <li>Open Audience and press Publish app.</li>
+    <li>Copy the Client ID of the Web application, and paste it here.</li>
+  </ol>
+);
 function Google() {
   const is = now().google, [client, setClient] = useState(is), [bad, setBad] = useState<Bad>({}), [busy, run] = useBusy(setBad);
   return (
-    <section class="box"><h2>Log in with Google</h2><p class="how">{is ? 'Google login is on.' : 'Find the ID at console.cloud.google.com, under Clients, on the web client.'}</p>
+    <section class="box"><h2>Log in with Google</h2>{is ? <p class="how">Google login is on.</p> : <GoogleSteps />}
       <form noValidate onSubmit={(e) => { e.preventDefault(); run(async () => { await act('google', { client }); toast('Saved'); }); }}>
         <Field label="Web client ID" autocomplete="off" value={client} error={bad.client} onInput={(e) => { setClient(e.currentTarget.value.trim()); setBad({}); }} />
         <button class="btn soft" disabled={busy || client === is}>Save</button></form></section>

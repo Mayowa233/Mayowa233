@@ -148,8 +148,8 @@ class Store extends ChangeNotifier {
   /// Someone has been past the welcome page on this phone before.
   bool welcomed = false;
 
-  /// Past the welcome page since the app was opened. This isn't kept, so opening the app starts with
-  /// the welcome page and then the choice. People at work go straight to their orders.
+  /// Past the welcome page since the app was opened. This isn't kept, so the app always opens
+  /// with the welcome page, for people at work too.
   bool started = false;
 
   /// Marketplace, Food, a shop's own pages or a biker's. Null until one has been picked.
@@ -284,7 +284,6 @@ class Store extends ChangeNotifier {
 
   Map<String, dynamic> _toJson() => {
     'welcomed': welcomed,
-    'work': side?.buying ?? true ? null : side!.name,
     'cart': [
       for (final i in cart)
         if (i.undo == null) i.toJson(),
@@ -357,11 +356,6 @@ class Store extends ChangeNotifier {
     foodBring = j.map['foodBring'] ?? true;
     foodNote = j.s('foodNote');
     foodRecent = j.words('foodRecent');
-    final work = j.s('work');
-    if (who != null && work.isNotEmpty) {
-      side = Side.values.byName(work);
-      started = true;
-    }
     tidy();
   }
 

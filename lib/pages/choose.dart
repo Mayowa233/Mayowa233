@@ -21,8 +21,12 @@ class ChoosePage extends StatelessWidget {
     color: C.page,
     child: SafeArea(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(14, 8, 14, 0),
+          child: Align(alignment: Alignment.centerLeft, child: BackBtn()),
+        ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 26, 24, 0),
+          padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
           child: PopIn(from: 1, rise: 18, ms: 560, curve: slideCurve, child: heading('What do you need today?', 36, ls: -1.3, lh: 1.08)),
         ),
         Expanded(

@@ -86,8 +86,10 @@ class _Where extends StatelessWidget {
   Widget build(BuildContext context) {
     final to = context.store.form.address.trim();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 14, 8),
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
       child: Row(children: [
+        const BackBtn(),
+        const SizedBox(width: 12),
         Expanded(
           child: Tap(
             onTap: () => pickWhere(context),

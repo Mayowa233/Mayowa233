@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import '../data/models.dart' show Side;
+import '../data/models.dart' show Side, Who;
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/pic.dart';
@@ -17,7 +17,7 @@ class WelcomePage extends StatefulWidget {
     required this.onStart,
     required this.onWork,
     this.back = false,
-    this.name,
+    this.who,
   });
   final VoidCallback onStart;
 
@@ -28,7 +28,7 @@ class WelcomePage extends StatefulWidget {
   final bool back;
 
   /// Who is logged in, if anyone.
-  final String? name;
+  final Who? who;
 
   @override
   State<WelcomePage> createState() => _WelcomePageState();
@@ -86,7 +86,15 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
 
   @override
   Widget build(BuildContext context) {
-    final name = widget.name?.split(' ').first;
+    final who = widget.who, name = who?.name.split(' ').first;
+    // Someone at work gets there with the big button.
+    final ways = [
+      if (who?.shop ?? false) ('My shop', () => widget.onWork(Side.shop)),
+      if (who?.biker != null) ('My deliveries', () => widget.onWork(Side.ride)),
+      (who == null ? 'Get started' : who.shop || who.biker != null ? 'Go shopping' : 'Continue', widget.onStart),
+      if (!(who?.shop ?? false)) ('Sign in as a seller', () => widget.onWork(Side.shop)),
+      if (who?.biker == null) ('Sign in as a biker', () => widget.onWork(Side.ride)),
+    ];
     return ColoredBox(
         color: C.page,
         child: SafeArea(
@@ -146,7 +154,7 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
                         2.84,
                         .65,
                         22,
-                        Btn(name == null ? 'Get started' : 'Continue', size: 18, onTap: widget.onStart),
+                        Btn(ways.first.$1, size: 18, onTap: ways.first.$2),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -157,11 +165,8 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
                         .6,
                         14,
                         Two([
-                          for (final (side, text) in const [
-                            (Side.shop, 'Sign in as a seller'),
-                            (Side.ride, 'Sign in as a biker'),
-                          ])
-                            Btn(text, style: BtnStyle.soft, size: 15, height: 52, pad: 6, onTap: () => widget.onWork(side)),
+                          for (final (text, onTap) in ways.skip(1))
+                            Btn(text, style: BtnStyle.soft, size: 15, height: 52, pad: 6, onTap: onTap),
                         ]),
                       ),
                     ),

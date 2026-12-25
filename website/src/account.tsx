@@ -2,14 +2,23 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { mailOn, post, useBusy, type Bad, type Problem, type Who } from './api';
-import { Field, Password, Tick, toFirstError } from './ui';
-import { emailOk, phoneOk, phoneText, toast } from './words';
+import { phoneApp, Ways } from './google';
+import { useStep } from './router';
+import { Field, Ic, Password, Tick, toFirstError } from './ui';
+import { emailOk, phoneOk, phoneText, phoneWrong, toast } from './words';
 
+/** Our phone app has an arrow of its own above the page. */
+export const Up = () => (
+  <div class="up">
+    {!phoneApp && <a class="icon" href={/^\/drive\/(join|login)/.test(location.pathname) ? '/drive' : '/'} data-back aria-label="Back"><Ic name="back" /></a>}
+    <a class="brand" href="/"><img src="/mark.svg?2" alt="" width="36" height="36" />Malete Marketplace</a>
+  </div>
+);
 export const Enter = ({ scene, steps, at = 0, children }: { scene: ComponentChildren; steps?: string[]; at?: number; children: ComponentChildren }) => (
   <main class="enter">
     <aside>{scene}<div class="road" /></aside>
     <div class="side">
-      <a class="brand" href="/"><img src="/mark.svg?2" alt="" width="36" height="36" />Malete Marketplace</a>
+      <Up />
       {steps && <ol class="where" aria-label="Steps">{steps.map((s, i) => <li key={s} class={at >= i ? 'on' : ''} aria-current={at === i ? 'step' : undefined}>{s}</li>)}</ol>}
       {children}
     </div>
@@ -29,6 +38,7 @@ export function useBad(): [Bad, (rules: Record<string, string | false | undefine
 function Code({ email, onCode, onBack, onAgain }: { email: string; onCode: (code: string) => Promise<void>; onBack: () => void; onAgain: () => Promise<void> }) {
   const [code, setCode] = useState(''), [wrong, setWrong] = useState(''), [busy, setBusy] = useState(false), [asking, run] = useBusy();
   const box = useRef<HTMLInputElement>(null);
+  useStep(true, onBack);
   useLayoutEffect(() => box.current?.focus(), []);
   const type = async (v: string) => {
     let d = v.replace(/\D/g, '');
@@ -64,48 +74,52 @@ export function Join({ title, lead, login, onStep, onWho, at = 'signup', extra =
   const step = (c: boolean) => { setCode(c); onStep?.(c); scrollTo(0, 0); };
   const send = async () => { const r = await post(at, { ...f, agree, ...extra }); if (r.who) onWho(r.who); else step(true); };
   if (code) return <Code email={f.email.trim()} onBack={() => step(false)} onAgain={send} onCode={async (c) => onWho((await post('signup/code', { email: f.email, code: c })).who)} />;
-  return (
-    <form class="form" noValidate onSubmit={(e) => {
+  const form = (
+    <form noValidate onSubmit={(e) => {
       e.preventDefault();
       if (check({
         name: f.name.trim().length < 2 && 'Enter your full name',
         email: !emailOk(f.email) && 'Enter an email address like name@example.com',
-        phone: !phoneOk(f.phone) && 'Enter an 11-digit number that starts with 070, 080, 081, 090 or 091',
+        phone: !phoneOk(f.phone) && phoneWrong,
         pw: passwordBad(f.password, f.phone),
         agree: !team && !agree && 'Tick this box to carry on',
       })) run(send);
     }}>
-      <h1>{title}</h1>
-      {lead && <p class="lead">{lead}</p>}
       <Field label="Full name" autocomplete="name" value={f.name} onInput={(e) => set('name')(e.currentTarget.value)} error={bad.name} />
       <Field label="Email" type="email" autocomplete="email" value={f.email} onInput={(e) => set('email')(e.currentTarget.value)} error={bad.email} hint={!team && mailOn ? 'We’ll email you a code to check it’s yours.' : undefined} />
       <Field label="Phone number" type="tel" autocomplete="tel" value={f.phone} onInput={(e) => set('phone')(e.currentTarget.value)} onBlur={() => phoneOk(f.phone) && set('phone')(phoneText(f.phone))} error={bad.phone} />
       <Password label="Choose a password" auto="new-password" value={f.password} onInput={set('password', 'pw')} error={bad.pw} hint="At least 8 characters. A few words together are easy to remember." />
       {!team && <Tick on={agree} onChange={(v) => { setAgree(v); clear('agree'); }} error={bad.agree} label={<>I agree to the <a href="/terms" target="_blank" rel="noopener">terms</a> and have read the <a href="/privacy" target="_blank" rel="noopener">privacy page</a></>} />}
       <button class="btn" disabled={busy}>{busy ? 'One moment…' : 'Continue'}</button>
-      {login && <p class="other">Have an account already? <a href={login}>Log in</a></p>}
     </form>
+  );
+  return (
+    <div class="form">
+      <h1>{title}</h1>
+      {lead && <p class="lead">{lead}</p>}
+      {team ? form : <Ways onWho={onWho} started={!!f.email}>{form}</Ways>}
+      {login && <p class="other">Have an account already? <a href={login}>Log in</a></p>}
+    </div>
   );
 }
 
-export function LogIn({ title, onWho, children }: { title: string; onWho: (w: Who) => void; children?: ComponentChildren }) {
+export function LogIn({ title, onWho, google = true, children }: { title: string; onWho: (w: Who) => void; google?: boolean; children?: ComponentChildren }) {
   const [login, setLogin] = useState(''), [password, setPassword] = useState(''), [email, setEmail] = useState('');
   const [bad, check, clear, setBad] = useBad(), [busy, run] = useBusy(setBad);
   const sendCode = async (to: string) => { await post('login/send', { email: to }); setEmail(to); };
   if (email) return <Code email={email} onBack={() => setEmail('')} onAgain={() => sendCode(email)} onCode={async (code) => onWho((await post('login/code', { email, code })).who)} />;
-  return (
-    <form class="form" noValidate onSubmit={(e) => {
+  const form = (
+    <form noValidate onSubmit={(e) => {
       e.preventDefault();
       if (check({ login: !emailOk(login) && 'Enter an email address like name@example.com', pw: !password && 'Enter your password' })) run(async () => { const r = await post('login', { login, password }); if (r.sent) setEmail(r.email); else onWho(r.who); });
     }}>
-      <h1>{title}</h1>
       <Field label="Email" type="email" autocomplete="username" value={login} onInput={(e) => { setLogin(e.currentTarget.value); clear('login'); }} error={bad.login} />
       <Password label="Password" auto="current-password" value={password} onInput={(v) => { setPassword(v); clear('pw'); }} error={bad.pw} />
       <button class="btn" disabled={busy}>Log in</button>
       <button type="button" class="btn soft" disabled={busy} onClick={() => { if (check({ login: !emailOk(login) && 'Enter your email first, then we can send you a code' })) run(() => sendCode(login.trim().toLowerCase())); }}>Email me a code instead</button>
-      {children}
     </form>
   );
+  return <div class="form"><h1>{title}</h1>{google ? <Ways onWho={onWho} started={!!login}>{form}</Ways> : form}{children}</div>;
 }
 
 /** For people who joined before the terms. The points are the ones that cause arguments when nobody knows them. */

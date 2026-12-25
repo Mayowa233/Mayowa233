@@ -698,7 +698,9 @@ class _DeleteAccountPageState extends PageState<DeleteAccountPage> with Fields {
   @override
   Future<void> submit() async {
     if (!await attempt(store.deleteAccount)) return;
-    nav.tab('account');
+    nav
+      ..fresh()
+      ..tab('account');
     nav.toast('Your account is deleted');
   }
 

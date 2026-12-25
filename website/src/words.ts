@@ -4,6 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 export const digits = (t: string) => { const d = t.replace(/\D/g, ''); return d.startsWith('234') && d.length === 13 ? `0${d.slice(3)}` : d; };
 export const phoneText = (t: string) => { const d = digits(t).slice(0, 11); return [d.slice(0, 4), d.slice(4, 7), d.slice(7)].filter(Boolean).join(' '); };
 export const phoneOk = (t: string) => /^0[789]\d{9}$/.test(digits(t));
+export const phoneWrong = 'Enter an 11-digit number that starts with 070, 080, 081, 090 or 091';
 export const emailOk = (t: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(t.trim());
 export const naira = (n: number) => `₦${n.toLocaleString('en-NG')}`;
 /** The price buyers see: the seller's own price with our fee added. The server works it out the same way. */

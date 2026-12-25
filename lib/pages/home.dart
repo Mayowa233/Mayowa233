@@ -10,7 +10,6 @@ import '../nav.dart';
 import '../theme.dart';
 import '../widgets/cards.dart';
 import '../widgets/common.dart';
-import '../widgets/doors.dart';
 import '../widgets/pic.dart';
 
 class HomePage extends StatefulWidget {
@@ -31,8 +30,10 @@ class _HomePageState extends PageState<HomePage> {
       ..sort((a, b) => a.open == b.open ? b.rating.compareTo(a.rating) : a.open ? -1 : 1);
     return Pg(
         top: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 14, 10),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
           child: Row(children: [
+            const BackBtn(),
+            const SizedBox(width: 11),
             Expanded(
               child: Semantics(
                 label: 'Malete Marketplace',
@@ -41,11 +42,7 @@ class _HomePageState extends PageState<HomePage> {
                   alignment: Alignment.centerLeft,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Row(children: [
-                      const Logo(size: 29),
-                      const SizedBox(width: 9),
-                      heading('Malete', 29, ls: -1, lh: 1.1),
-                    ]),
+                    child: heading('Malete', 28, ls: -.9, lh: 1.1),
                   ),
                 ),
               ),

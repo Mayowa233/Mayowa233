@@ -10,12 +10,13 @@ import { OrderPage, Orders } from './pages/orders';
 import { MyShop, Sales, Settings, Verify } from './pages/shop';
 import { Today } from './pages/today';
 import { AppFrame, startApp } from './frame';
-import { go, setInside, usePath } from './router';
+import { go, setFits, setInside, usePath } from './router';
 import { isFood, live, now, toStart, unread, useShared } from './store';
 import { Badge, Empty, Head, Waiting } from './ui';
 
 const tabs: [string, string, IconName][] = [['/today', 'Today', 'home'], ['/orders', 'Orders', 'bag'], ['/items', 'Items', 'tag'], ['/messages', 'Messages', 'msg'], ['/sales', 'Sales', 'sales'], ['/shop', 'My shop', 'shop']];
 setInside((p) => p !== '/' && !/^\/(vis-ghf1|drive|privacy|terms|media|private|api)(\/|$)/.test(p));
+setFits((p) => (live.value ? !/^\/(signup|login)$/.test(p) : live.who ? p === '/signup' : /^\/(signup|login)$/.test(p)));
 
 function page(path: string) {
   const [, first, id] = path.split('/').map(decodeURIComponent);

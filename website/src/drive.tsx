@@ -8,9 +8,9 @@ import { Live, post, useBusy, type Bad, type User, type Who } from './api';
 import { useDraft } from './draft';
 import { AppFrame, startApp } from './frame';
 import type { IconName } from './icons';
-import { go, setInside, usePath } from './router';
+import { go, setFits, setInside, usePath } from './router';
 import { Draw, Empty, Field, Head, Ic, InApp, Paper, Pick, Switch, toFirstError, Waiting } from './ui';
-import { count, first, lower, naira, phoneOk, phoneText, small, toast, useShared, when } from './words';
+import { count, first, lower, naira, phoneOk, phoneText, phoneWrong, small, toast, useShared, when } from './words';
 
 interface Me { status: 'waiting' | 'fix' | 'approved' | 'declined' | 'paused'; note: string; duty: boolean; byEmail: boolean; vehicle: string; plate: string; area: string; idKind: string; backer: string; backerPhone: string; face: string; paper: string; licence: string; ride: string; bank: { bank: string; number: string; name: string } | null }
 interface State { user: User; driver: Me | null; mine: { id: string }[]; past: { id: string; shop: string; place: string; at: number; pay: number; test: boolean; back: boolean }[]; pay: number }
@@ -19,6 +19,7 @@ const live = new Live<State>('driver/state', () => true, 30000);
 const act = (at: string, body?: object) => live.post(`driver/${at}`, body);
 const now = () => live.value!, driver = () => now().driver!;
 setInside((p) => /^\/drive(\/|$)/.test(p));
+setFits((p) => (!live.who ? /^\/drive(\/join|\/login)?$/.test(p) : !live.value?.driver ? p === '/drive/apply' : !/^\/drive\/(join|login|apply)$/.test(p)));
 const Road = () => <div class="stretch"><Draw what="rider" /></div>;
 
 // ——— Before joining
@@ -46,7 +47,7 @@ async function welcome(w: Who) { live.who = w; await live.pull(); go('/drive', {
 
 const vehicles = ['Motorbike', 'Tricycle', 'Car', 'Van', 'Bicycle'], ids = ['National ID (NIN)', 'Voter’s card', 'Driver’s licence', 'International passport'];
 function Apply({ old }: { old: Me | null }) {
-  const [d, setD] = useState({ vehicle: old?.vehicle ?? '', plate: old?.plate ?? '', area: old?.area ?? '', idKind: old?.idKind ?? '', backer: old?.backer ?? '', backerPhone: old?.backerPhone ?? '', face: old?.face ?? '', paper: old?.paper ?? '', licence: old?.licence ?? '', ride: old?.ride ?? '' });
+  const [d, setD] = useState({ vehicle: old?.vehicle ?? '', plate: old?.plate ?? '', area: old?.area ?? '', idKind: old?.idKind ?? '', backer: old?.backer ?? '', backerPhone: old?.backerPhone ?? '', face: old?.face ?? '', paper: old?.paper ?? '', licence: old?.licence ?? '', ride: old?.ride ?? '', phone: '' }), noPhone = !live.who!.user.phone;
   const [bad, setBad] = useState<Bad>({}), show = (b: Bad) => { setBad(b); toFirstError(); }, [busy, run] = useBusy(show);
   const set = (k: keyof typeof d) => (v: string) => { setD((o) => ({ ...o, [k]: v })); setBad(({ [k]: _, ...r }) => r); };
   const motor = d.vehicle !== 'Bicycle', it = d.vehicle ? lower(d.vehicle) : 'vehicle';
@@ -54,7 +55,7 @@ function Apply({ old }: { old: Me | null }) {
     e.preventDefault();
     const b = Object.fromEntries(Object.entries({
       vehicle: !d.vehicle && 'Choose what you’ll deliver with', plate: motor && d.plate.trim().length < 5 && 'Enter the plate number', ride: !d.ride && `Add a photo of your ${it}`, licence: motor && !d.licence && 'Add a photo of your licence',
-      area: d.area.trim().length < 3 && 'Tell us where you’ll be working', face: !d.face && 'Add a clear photo of your face', idKind: !d.idKind && 'Choose the ID you’re sending', paper: !d.paper && 'Add a photo of your ID',
+      area: d.area.trim().length < 3 && 'Tell us where you’ll be working', face: !d.face && 'Add a clear photo of your face', phone: noPhone && !phoneOk(d.phone) && phoneWrong, idKind: !d.idKind && 'Choose the ID you’re sending', paper: !d.paper && 'Add a photo of your ID',
       backer: d.backer.trim().length < 2 && 'Enter their full name', backerPhone: !phoneOk(d.backerPhone) && 'Enter an 11-digit number',
     }).filter(([, v]) => v)) as Bad;
     if (Object.keys(b).length) return show(b);
@@ -71,6 +72,7 @@ function Apply({ old }: { old: Me | null }) {
       <Field label="Where will you be working?" value={d.area} onInput={(e) => set('area')(e.currentTarget.value)} error={bad.area} hint="Like “Malete town and the campus”." />
       <h2>You</h2>
       <Paper label="Your face" hint="Sellers see this photo, so they know who to expect" icon="me" kind="photo" camera="user" value={d.face} onValue={set('face')} error={bad.face} />
+      {noPhone && <Field label="Your phone number" type="tel" autocomplete="tel" value={d.phone} onInput={(e) => set('phone')(e.currentTarget.value)} onBlur={() => phoneOk(d.phone) && set('phone')(phoneText(d.phone))} error={bad.phone} hint="Sellers and buyers call you on this." />}
       <Pick label="Which ID are you sending?" name="idKind" options={ids} value={d.idKind} onPick={set('idKind')} error={bad.idKind} />
       <Paper label="Your ID" hint="All four corners, easy to read" icon="cardi" kind="private" value={d.paper} onValue={set('paper')} error={bad.paper} />
       <h2>Someone who can speak for you</h2>

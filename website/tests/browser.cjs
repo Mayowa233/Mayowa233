@@ -38,7 +38,7 @@ const tidy = async (p) => {
 };
 const button = (p, name) => p.getByRole('button', { name, exact: true });
 const pill = (p, name) => p.locator('.pill', { hasText: new RegExp(`^${name}$`) }).click();
-const join = async (p, name, email, number) => {
+const join = async (p, name, email, number, { code = true } = {}) => {
   const n = s.mail().length;
   await p.getByLabel('Full name').fill(name);
   await p.getByLabel('Email').fill(email);
@@ -47,7 +47,7 @@ const join = async (p, name, email, number) => {
   await p.getByLabel(/I agree to the terms/).check();
   await button(p, 'Continue').click();
   await p.getByRole('heading', { name: 'Enter the code' }).waitFor();
-  await p.locator('#code').fill((await s.mailTo(email, 'is your Malete', n)).subject.replace(/\D/g, ''));
+  if (code) await p.locator('#code').fill((await s.mailTo(email, 'is your Malete', n)).subject.replace(/\D/g, ''));
 };
 const paper = async (p, label, name) => { await p.locator('.paper', { hasText: label }).locator('input').setInputFiles(img(name)); await p.locator('.paper', { hasText: label }).locator('.hole img').waitFor(); };
 

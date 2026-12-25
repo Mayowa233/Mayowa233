@@ -21,6 +21,8 @@ async function ask(method: string, at: string, body?: BodyInit, headers: Record<
 }
 /** Whether the website can send emails yet. Without them, nobody is asked for a code. */
 export let mailOn = true;
+/** The name Google knows our website by. Empty until the team adds it. */
+export let googleId = '';
 export const get = (at: string) => ask('GET', at);
 export const post = (at: string, body: object = {}) => ask('POST', at, JSON.stringify(body), { 'Content-Type': 'application/json' });
 
@@ -49,6 +51,7 @@ export class Live<S> {
       const me = await get('me');
       this.who = me.who;
       mailOn = me.mail;
+      googleId = me.google ?? '';
       if (this.who && this.has(this.who)) await this.pull();
       this.phase = 'ready';
     } catch (e) { this.stop(e); }

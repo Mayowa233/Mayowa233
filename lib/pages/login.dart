@@ -73,9 +73,13 @@ mixin _GettingIn<T extends StatefulWidget> on Fields<T> {
   Future<void> _google() async {
     if (_asking) return;
     setState(() => _asking = true);
-    final token = await askGoogle(store.google!);
     var ok = false;
-    if (token != null && mounted) ok = await nav.attempt(() => store.googleIn(token));
+    await nav.attempt(() async {
+      final token = await askGoogle(store.google!);
+      if (token == null) return;
+      await store.googleIn(token);
+      ok = true;
+    });
     if (!mounted) return;
     setState(() => _asking = false);
     if (ok) enter();

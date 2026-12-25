@@ -11,6 +11,7 @@ html body { background: var(--panel); }
 .pills .pill { min-height: 44px; }
 .how, .counted, .loading { color: var(--mute); font-size: 15.5px; } .counted { margin-bottom: 8px; } .loading { padding: 60px 0; text-align: center; }
 .how + .btn { margin-top: 14px; }
+.setup { padding-left: 22px; list-style: decimal; } .setup li { margin-bottom: 12px; padding-left: 4px; } .setup .copy { display: block; margin-top: 4px; text-align: left; word-break: break-all; }
 .dim { opacity: .55; transition: opacity .2s; }
 
 .box { border: 1px solid var(--line); border-radius: 20px; background: var(--card); padding: 22px 24px; }

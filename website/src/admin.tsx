@@ -14,11 +14,12 @@ import { DriverPage, Drivers, Items, OnSale, Review, ShopPage, Shops } from './a
 import { post, useBusy, type Who } from './api';
 import { AppFrame, startApp, type Tab } from './frame';
 import type { IconName } from './icons';
-import { go, setInside, usePath } from './router';
+import { go, setFits, setInside, usePath } from './router';
 import { ShopFront, Waiting } from './ui';
 import { toast, useShared } from './words';
 
 setInside((p) => p === HOME || p.startsWith(`${HOME}/`));
+setFits((p) => !!live.value || p === HOME || p === `${HOME}/join`);
 
 // ——— Getting in
 
@@ -53,7 +54,7 @@ function App() {
   const path = usePath(), { phase, value } = live, join = path === `${HOME}/join`;
   useEffect(() => { if (phase === 'ready' && !value && !join && path !== HOME) go(HOME, { replace: true, force: true }); }, [phase, path, !!value]);
   if (phase !== 'ready') return <Waiting phase={phase} why={live.why} retry={() => live.start()} />;
-  if (!value) return <AppFrame><Enter scene={<ShopFront name="Malete" />}>{join ? <Invited /> : <LogIn title="Malete admin" onWho={welcome} />}</Enter></AppFrame>;
+  if (!value) return <AppFrame><Enter scene={<ShopFront name="Malete" />}>{join ? <Invited /> : <LogIn title="Malete admin" google={false} onWho={welcome} />}</Enter></AppFrame>;
   const mine = pages.filter((p) => boss() || !p.money), [, , asked = '', id] = path.split('/').map(decodeURIComponent), sub = asked === 'ai' && !boss() ? 'settings' : asked || (boss() ? '' : 'items');
   const shut = !mine.some((p) => p.at === sub || p.also?.includes(sub)) && sub !== 'more', at = shut ? mine[0].at : sub;
   const one = id && !shut ? id : '';

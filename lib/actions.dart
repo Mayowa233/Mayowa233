@@ -126,6 +126,7 @@ extension Actions on Nav {
     final buying = store.side?.buying ?? true;
     Phone.duty(Duty.none);
     await store.logOut();
+    fresh();
     if (!buying) return;
     tab('account');
     toast('You’re logged out');

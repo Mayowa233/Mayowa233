@@ -6,6 +6,7 @@ import 'data/models.dart';
 import 'logic/cart.dart';
 import 'logic/orders.dart';
 import 'logic/phone.dart';
+import 'logic/server.dart';
 import 'logic/store.dart';
 import 'theme.dart';
 
@@ -73,6 +74,9 @@ const _withoutTabs = {
   'kitchen', 'dish', 'plate', 'fwhere', 'sale', 'record', 'job',
 };
 
+/// Pages for doing one thing. Once it's done, Back doesn't return to them.
+const _once = {...authPages, 'details', 'payment', 'transfer', 'record', 'delacc'};
+
 /// Can be read half way through joining.
 const wordPages = {'terms', 'privacy'};
 
@@ -94,6 +98,9 @@ class Entry {
 
   /// Opened without a connection. It shows when there is one.
   bool waits = false;
+
+  /// The side it was opened from, if that was another one. Back goes there.
+  Side? from;
 
   /// Set by pages with a form, so Back can ask before losing changes.
   bool Function()? dirty;
@@ -119,6 +126,9 @@ class Crossing {
   final double radius;
 }
 
+/// Where they were before: a tab with the pages over it, or the two circles if there was no side yet.
+typedef _Place = ({Side? side, List<Entry> pages});
+
 /// Which pages are open, plus sheets and short messages.
 class Nav extends ChangeNotifier {
   Nav(this.store) {
@@ -130,7 +140,14 @@ class Nav extends ChangeNotifier {
   final root = GlobalKey<NavigatorState>();
 
   /// Each side keeps its own pages, so switching back returns to the same spot.
-  final _stacks = {for (final s in Side.values) s: [Entry(tabsOf(s).first.$1, const [])]};
+  final _stacks = {for (final s in Side.values) s: _first(s)};
+  static List<Entry> _first(Side s) => [Entry(tabsOf(s).first.$1, const [])];
+
+  /// Where Back goes when there's nothing under this page, newest last. Each tab is in it once.
+  final _past = <_Place>[];
+
+  /// They came straight from the welcome, so the two circles were never on screen.
+  bool _unseen = false;
   final _visited = <Side>{};
   Side get side => store.side ?? Side.market;
   List<Entry> get stack => stackOf(side);
@@ -164,8 +181,6 @@ class Nav extends ChangeNotifier {
   String tabOf(Side s) => stackOf(s).first.name;
   static bool hasTabs(Entry e) => !_withoutTabs.contains(e.name);
   bool get showsTabs => hasTabs(top);
-  bool get atRoot => stack.length == 1 && top.name == _here('home');
-
   /// The bar with the food order so far belongs on this page.
   bool showsPlate(Entry e) => _withPlate.contains(e.name) && store.food.isNotEmpty;
 
@@ -184,9 +199,66 @@ class Nav extends ChangeNotifier {
   }
 
   void _settle(Side to) {
+    final was = store.side;
     store.side = to;
     _visited.add(to);
     store.keep();
+    // What a shop or a biker sees is asked for separately from what a buyer sees.
+    if (!to.buying || !(was?.buying ?? true)) store.pull().ignore();
+  }
+
+  /// Notes where they are, so Back can return to it.
+  void _remember() {
+    if (_unseen) {
+      _unseen = false;
+      if (store.side == null) return;
+    }
+    var pages = [for (final e in stack) if (!e.leaving && !e.replaced) e];
+    final at = pages.indexWhere((e) => _once.contains(e.name));
+    if (at >= 0) {
+      pages = pages.sublist(0, at);
+      // What was in it has been bought.
+      while (pages.isNotEmpty && (pages.last.name == 'cart' && store.live.isEmpty || pages.last.name == 'plate' && store.food.isEmpty)) {
+        pages.removeLast();
+      }
+    }
+    if (pages.isEmpty) return;
+    _forget(store.side, pages.first.name);
+    _past.add((side: store.side, pages: pages));
+  }
+
+  /// Work is closed to someone who has been logged out.
+  bool _open(Side? s) => (s?.buying ?? true) || store.who != null;
+
+  void _forget(Side? side, String tab) => _past.removeWhere((p) => p.side == side && p.pages.first.name == tab);
+
+  /// Starts again with nothing to go back to, such as after logging out.
+  void fresh() {
+    _past.clear();
+    for (final s in Side.values) {
+      _stacks[s] = _first(s);
+    }
+  }
+
+  /// Leaves the welcome: for the two circles, or for someone's work.
+  void begin([Side? work]) {
+    fresh();
+    _unseen = work != null;
+    store
+      ..side = null
+      ..started = store.welcomed = true
+      ..changed();
+    if (work != null) this.work(work);
+  }
+
+  /// The first page there is. Back from here leaves the app.
+  void _welcome() {
+    fresh();
+    store
+      ..side = null
+      ..started = false
+      ..changed();
+    notifyListeners();
   }
 
   /// Switches sides, with a circle growing from [from]. [radius] is how big it is already.
@@ -196,7 +268,9 @@ class Nav extends ChangeNotifier {
     _unfocus();
     hideToast();
     final before = store.side, c = root.currentContext;
+    _remember();
     _settle(to);
+    _forget(to, tabOf(to));
     crossing = from == null || c == null || calm(c) ? null : Crossing(before, from, radius);
     notifyListeners();
   }
@@ -206,13 +280,16 @@ class Nav extends ChangeNotifier {
     notifyListeners();
   }
 
-  void go(String name, [List<String> args = const []]) {
+  void go(String name, [List<String> args = const []]) => _go(name, args, store.side);
+
+  void _go(String name, List<String> args, Side? from) {
     close();
     _unfocus();
     name = _here(name);
     _sideFor(name);
     stack.removeWhere((e) => e.leaving);
     final e = Entry(name, args, slide: true), what = '$name ${args.join(' ')}';
+    if (from != store.side) e.from = from;
     if (!store.offline) _had.add(what);
     e.waits = store.offline && _fetched.contains(name) && !_had.contains(what);
     stack.add(e);
@@ -222,16 +299,19 @@ class Nav extends ChangeNotifier {
   /// Pages that were open while there was a connection.
   final _had = <String>{};
 
-  /// Opens a tab, with nothing over it.
-  void tab(String name) {
+  /// Opens a tab, with nothing over it. When the page on top is [done] with, Back doesn't return to it.
+  void tab(String name, {bool done = false}) {
     close();
     _unfocus();
+    if (done && stack.length > 1) stack.remove(top);
     name = _here(name);
+    if (stack.length > 1 || top.name != name) {
+      _forget(Side.values.firstWhere((s) => tabsOf(s).any((t) => t.$1 == name), orElse: () => side), name);
+      _remember();
+    }
     _sideFor(name);
     if (stack.any((e) => e.name == 'cart')) store.tidyCart();
-    stack
-      ..clear()
-      ..add(Entry(name, const []));
+    _stacks[side] = [Entry(name, const [])];
     notifyListeners();
   }
 
@@ -240,6 +320,7 @@ class Nav extends ChangeNotifier {
     final old = top;
     go(name, args);
     old.replaced = true;
+    top.from ??= old.from;
   }
 
   void back({bool drop = false}) {
@@ -249,13 +330,34 @@ class Nav extends ChangeNotifier {
     }
     close();
     _unfocus();
-    if (stack.where((e) => !e.leaving).length < 2) return tab('home');
-    if (top.name == 'cart') store.tidyCart();
-    top.leaving = true;
+    _leaveTop();
+    // They gave up on logging in, so what it was for doesn't happen later.
     if (!authPages.contains(top.name) && !wordPages.contains(top.name)) next = null;
-    if (const {'payment', 'details'}.contains(top.name) && store.live.isEmpty) return tab('cart');
-    if (top.name == 'plate' && store.food.isEmpty) return tab('fhome');
     notifyListeners();
+  }
+
+  void _leaveTop() {
+    final e = top, paying = const {'payment', 'details'}.contains(e.name) && store.live.isEmpty;
+    if (e.name == 'cart') store.tidyCart();
+    if (e.from != null && e.from != store.side && _open(e.from)) {
+      if (stack.length > 1) stack.remove(e);
+      return _settle(e.from!);
+    }
+    if (under == null) {
+      _past.removeWhere((p) => !_open(p.side));
+      if (_past.isEmpty) return _welcome();
+      final p = _past.removeLast();
+      p.side == null ? store.side = null : _settle(p.side!);
+      // The pages of a side that was only left are still there, as they were.
+      if (stack.first != p.pages.first || stack.length != p.pages.length) _stacks[side] = p.pages;
+      return;
+    }
+    e.leaving = true;
+    // There's nothing left to pay for, so the cart says so.
+    if (paying) {
+      final cart = stack.indexWhere((x) => x.name == 'cart');
+      cart < 0 ? stack.removeWhere((x) => x.name == 'details') : stack.removeRange(cart + 1, stack.length);
+    }
   }
 
   /// Shows the "Save your changes?" sheet. Set by the app, which knows how to draw it.
@@ -274,11 +376,11 @@ class Nav extends ChangeNotifier {
     while (stack.isNotEmpty && authPages.contains(stack.last.name)) {
       stack.removeLast();
     }
-    if (stack.isEmpty || stack.last.name == _here('account')) {
-      final to = _here(stack.isEmpty ? 'home' : 'account');
-      stack
-        ..clear()
-        ..add(Entry(to, const []));
+    if (stack.isEmpty) {
+      stack.add(Entry(_here('home'), const []));
+    } else if (stack.last.name == _here('account')) {
+      // Drawn again, now that it's theirs.
+      stack.last = Entry(stack.last.name, const []);
     }
     notifyListeners();
     if (message != null) toast(message);
@@ -289,13 +391,18 @@ class Nav extends ChangeNotifier {
 
   /// Opens someone's shop or their deliveries, or the page that gets them there.
   void work(Side s) {
-    final w = store.who;
-    if (w == null) return go('login', [s.name]);
-    if (s == Side.shop ? !w.shop : w.biker == null) return go('apply', [s.name]);
+    final w = store.who, page = w == null ? 'login' : (s == Side.shop ? !w.shop : w.biker == null) ? 'apply' : null;
+    if (page != null) {
+      if (!_unseen || store.side != null) return go(page, [s.name]);
+      // Nothing under it, so Back goes to the welcome they came from.
+      _stacks[side] = [Entry(page, [s.name])];
+      return notifyListeners();
+    }
     // The page for logging in shouldn't be waiting on the side they came from.
     stack.removeWhere((e) => authPages.contains(e.name));
     if (stack.isEmpty) stack.add(Entry(_here('home'), const []));
-    _stacks[s] = [Entry(tabsOf(s).first.$1, const [])];
+    if (store.side == s) return tab('home');
+    _stacks[s] = _first(s);
     store.started = store.welcomed = true;
     cross(s);
     Phone.askAlerts().ignore();
@@ -331,16 +438,17 @@ class Nav extends ChangeNotifier {
       case 'my' || 'chat' || 'wallet':
         _begin(() {
           if (what == 'my' && id != null) return openOrder(id);
-          if (!(store.side?.buying ?? false)) _settle(Side.market);
-          go(what, [?id]);
+          final was = store.side;
+          if (!(was?.buying ?? false)) _settle(Side.market);
+          _go(what, [?id], was);
         });
     }
   }
 
   void _begin(VoidCallback then) {
     if (!store.started) {
-      store.started = store.welcomed = true;
-      store.changed();
+      begin();
+      _unseen = true;
     }
     then();
   }
@@ -350,9 +458,9 @@ class Nav extends ChangeNotifier {
 
   /// Opens an order on the side it was made on.
   void openOrder(String id) {
-    final o = store.orderBy(id), to = (o?.food ?? false) ? Side.food : Side.market;
-    if (store.side != to) _settle(to);
-    go('order', [id]);
+    final o = store.orderBy(id), to = (o?.food ?? false) ? Side.food : Side.market, was = store.side;
+    if (was != to) _settle(to);
+    _go('order', [id], was);
   }
 
   /// A page finished sliding in or out.

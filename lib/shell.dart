@@ -133,19 +133,8 @@ class Shell extends StatelessWidget {
       return const _Frame(child: NoInternetPage());
     }
     if (!store.started) {
-      void start([Side? work]) {
-        store.started = store.welcomed = true;
-        store.changed();
-        if (work != null) nav.work(work);
-      }
-
       return _Frame(
-        child: WelcomePage(
-          onStart: start,
-          onWork: start,
-          back: store.welcomed,
-          name: store.who?.name,
-        ),
+        child: WelcomePage(onStart: nav.begin, onWork: nav.begin, back: store.welcomed, who: store.who),
       );
     }
     // For what hangs over the pages. The pages themselves get their own.
@@ -154,7 +143,8 @@ class Shell extends StatelessWidget {
     final keyboard = mq.viewInsets.bottom, floor = floorGap(mq.padding.bottom);
     final top = nav.top;
     return PopScope(
-      canPop: choosing || nav.atRoot,
+      // Only the welcome, which was drawn above, leaves the app.
+      canPop: false,
       onPopInvokedWithResult: (popped, _) => popped ? null : nav.back(),
       child: _Frame(
         dark: banded || !choosing && now == Side.food,

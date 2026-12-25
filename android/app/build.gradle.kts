@@ -79,3 +79,10 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// Google's sign in for the website's pages inside the app. The same versions as the google_sign_in plugin.
+dependencies {
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.2.0")
+}
