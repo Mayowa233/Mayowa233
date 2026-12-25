@@ -82,12 +82,12 @@ function account_routes(): array {
         },
         'POST login' => function () {
             $login = mb_strtolower(text('login', 190)); $phone = phone($login);
-            check(['login' => $login === '' ? 'Enter your email or phone number' : false, 'pw' => raw_password() === '' ? 'Enter your password' : false]);
+            check(['login' => $login === '' ? 'Enter your email' : false, 'pw' => raw_password() === '' ? 'Enter your password' : false]);
             limit("login|$login", 10, 15); limit('logins|' . ip(), 120, 15);
             $u = $phone ? one('SELECT * FROM users WHERE phone=?', [$phone]) : one('SELECT * FROM users WHERE email=?', [$login]);
             // The same work is done when nobody has this email, so the time taken gives nothing away.
             $ok = password_verify(raw_password(), $u['pass'] ?? '$2y$10$CzBUPbsLH.N6xPX8UJ4ZQuxeeUVx0hX/b9e7/Ydi6jWa2rgI/zU5K');
-            if (!$u || !$ok) check(['pw' => 'The email, number or password is wrong. Try again, or ask for a code.']);
+            if (!$u || !$ok) check(['pw' => 'That email or password is wrong. Try again, or ask for a code.']);
             if ($u['blocked']) fail('This account is paused. Reply to our last email so we can sort it out.', 403);
             clear_limit("login|$login");
             if (!$u['email_ok'] && mail_on()) { send_code($u['email'], 'login'); return ['sent' => true, 'email' => $u['email']]; }

@@ -96,13 +96,13 @@ export function LogIn({ title, onWho, children }: { title: string; onWho: (w: Wh
   return (
     <form class="form" noValidate onSubmit={(e) => {
       e.preventDefault();
-      if (check({ login: !login.trim() && 'Enter your email or phone number', pw: !password && 'Enter your password' })) run(async () => { const r = await post('login', { login, password }); if (r.sent) setEmail(r.email); else onWho(r.who); });
+      if (check({ login: !emailOk(login) && 'Enter an email address like name@example.com', pw: !password && 'Enter your password' })) run(async () => { const r = await post('login', { login, password }); if (r.sent) setEmail(r.email); else onWho(r.who); });
     }}>
       <h1>{title}</h1>
-      <Field label="Email or phone number" autocomplete="username" value={login} onInput={(e) => { setLogin(e.currentTarget.value); clear('login'); }} error={bad.login} />
+      <Field label="Email" type="email" autocomplete="username" value={login} onInput={(e) => { setLogin(e.currentTarget.value); clear('login'); }} error={bad.login} />
       <Password label="Password" auto="current-password" value={password} onInput={(v) => { setPassword(v); clear('pw'); }} error={bad.pw} />
       <button class="btn" disabled={busy}>Log in</button>
-      <button type="button" class="btn soft" disabled={busy} onClick={() => { if (check({ login: !emailOk(login) && 'Enter your email address first, then we can send you a code' })) run(() => sendCode(login.trim().toLowerCase())); }}>Email me a code instead</button>
+      <button type="button" class="btn soft" disabled={busy} onClick={() => { if (check({ login: !emailOk(login) && 'Enter your email first, then we can send you a code' })) run(() => sendCode(login.trim().toLowerCase())); }}>Email me a code instead</button>
       {children}
     </form>
   );

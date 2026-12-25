@@ -193,12 +193,12 @@ test('settings are saved, leaving unsaved changes asks first, and logging out wo
   await p.goto(`${s.site}/settings`);
   await button(p, 'Log out').click();
   await p.getByRole('heading', { name: 'Log in to your shop' }).waitFor();
-  await p.getByLabel('Email or phone number').fill('08030000010');
+  await p.getByLabel('Email').fill('fola@example.com');
   await p.getByLabel('Password', { exact: true }).fill('wrong password');
   await button(p, 'Log in').click();
   await p.locator('.error').waitFor();
   const n = s.mail().length;
-  await p.getByLabel('Email or phone number').fill('fola@example.com');
+  await p.getByLabel('Email').fill('fola@example.com');
   await button(p, 'Email me a code instead').click();
   await p.locator('#code').fill((await s.mailTo('fola@example.com', 'is your Malete', n)).subject.replace(/\D/g, ''));
   await p.getByRole('heading', { name: 'Nothing to do right now' }).waitFor();
