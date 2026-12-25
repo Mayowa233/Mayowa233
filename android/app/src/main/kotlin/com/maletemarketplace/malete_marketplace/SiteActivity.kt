@@ -11,10 +11,12 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
+import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.util.TypedValue
+import android.view.Choreographer
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -22,6 +24,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -40,9 +43,10 @@ import android.window.OnBackInvokedDispatcher
  * is logged in here, and the other way round.
  */
 class SiteActivity : Activity() {
-    private lateinit var web: WebView
+    private var web: WebView? = null
     private lateinit var bar: ProgressBar
     private lateinit var lost: View
+    private lateinit var why: TextView
     private var files: ValueCallback<Array<Uri>>? = null
     private var asked: WebChromeClient.FileChooserParams? = null
     private var photo: Uri? = null
@@ -50,7 +54,6 @@ class SiteActivity : Activity() {
 
     private fun dp(n: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, n.toFloat(), resources.displayMetrics).toInt()
 
-    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         val page = getColor(R.color.page)
@@ -104,7 +107,23 @@ class SiteActivity : Activity() {
 
         val stack = FrameLayout(this)
         root.addView(stack, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-        web = WebView(this).apply {
+        lost = offline(page, ink)
+        stack.addView(lost, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        setContentView(root)
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
+        }
+
+        // The phone needs a moment to get ready for the first website, so this page is shown before that.
+        Choreographer.getInstance().postFrameCallback {
+            stack.post { if (!isFinishing && !isDestroyed) open(stack, page) }
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun open(stack: FrameLayout, page: Int) {
+        val web = WebView(this).apply {
             setBackgroundColor(page)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -114,15 +133,8 @@ class SiteActivity : Activity() {
             webViewClient = Pages()
             webChromeClient = Asks()
         }
-        stack.addView(web, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        lost = offline(page, ink)
-        stack.addView(lost, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        setContentView(root)
-
-        if (Build.VERSION.SDK_INT >= 33) {
-            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
-        }
-
+        this.web = web
+        stack.addView(web, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         cookies.setAcceptCookie(true)
         // Starts clean, so someone who logged out in the app is logged out here.
         cookies.removeAllCookies {
@@ -137,15 +149,14 @@ class SiteActivity : Activity() {
         gravity = Gravity.CENTER
         setBackgroundColor(page)
         visibility = View.GONE
-        addView(
-            TextView(context).apply {
-                text = "You’re not connected"
-                textSize = 22f
-                setTextColor(ink)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                gravity = Gravity.CENTER
-            },
-        )
+        why = TextView(context).apply {
+            textSize = 22f
+            setTextColor(ink)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            gravity = Gravity.CENTER
+            setPadding(dp(28), 0, dp(28), 0)
+        }
+        addView(why)
         addView(
             TextView(context).apply {
                 text = "Try again"
@@ -162,7 +173,7 @@ class SiteActivity : Activity() {
                 setPadding(dp(34), 0, dp(34), 0)
                 setOnClickListener {
                     lost.visibility = View.GONE
-                    web.reload()
+                    web?.reload()
                 }
             },
             LinearLayout.LayoutParams(WRAP_CONTENT, dp(56)).apply { topMargin = dp(18) },
@@ -173,7 +184,10 @@ class SiteActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onBackPressed() = back()
 
-    private fun back() = if (web.canGoBack() && lost.visibility == View.GONE) web.goBack() else finish()
+    private fun back() {
+        val w = web
+        if (w != null && w.canGoBack() && lost.visibility == View.GONE) w.goBack() else finish()
+    }
 
     /** Whoever is logged in when this closes is logged in to the app. */
     private fun answer(go: String? = null) {
@@ -182,15 +196,18 @@ class SiteActivity : Activity() {
     }
 
     override fun finish() {
-        if (intent.getStringExtra("go") == null) answer()
+        if (web != null && intent.getStringExtra("go") == null) answer()
         super.finish()
     }
 
     override fun onDestroy() {
         files?.onReceiveValue(null)
         files = null
-        web.destroy()
-        cookies.removeAllCookies(null)
+        web?.let {
+            it.destroy()
+            cookies.removeAllCookies(null)
+        }
+        web = null
         super.onDestroy()
     }
 
@@ -222,7 +239,20 @@ class SiteActivity : Activity() {
         }
 
         override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) {
-            if (r.isForMainFrame) lost.visibility = View.VISIBLE
+            if (r.isForMainFrame) stop("You’re not connected")
+        }
+
+        /** Mostly a phone with the wrong date, or a Wi-Fi that wants a log in first. */
+        override fun onReceivedSslError(v: WebView, h: SslErrorHandler, e: SslError) {
+            h.cancel()
+            if (Uri.parse(e.url).host != Uri.parse(SITE).host) return
+            val date = e.hasError(SslError.SSL_NOTYETVALID) || e.hasError(SslError.SSL_EXPIRED) || e.hasError(SslError.SSL_DATE_INVALID)
+            stop(if (date) "Check the date on your phone" else "This connection isn’t safe. Try another network.")
+        }
+
+        private fun stop(text: String) {
+            why.text = text
+            lost.visibility = View.VISIBLE
         }
 
         override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean {

@@ -289,7 +289,7 @@ class _Hold extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
             if (r.status == 'fix' || r.status.isEmpty)
-              Btn(r.status == 'fix' ? 'Fix it' : 'Apply', onTap: () => nav.openSite('/drive/apply')),
+              Btn(r.status == 'fix' ? 'Fix it' : 'Apply', onTap: () => nav.openSite('/drive/apply', title: 'Apply to deliver')),
             if (r.status != 'waiting')
               Btn('Email us', style: BtnStyle.soft, onTap: () => nav.writeToUs('Biker account')),
           ]),

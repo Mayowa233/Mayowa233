@@ -88,6 +88,19 @@ void main() {
     expect(r.server.asked.where((a) => a == 'upload/video'), hasLength(1), reason: 'It isn’t sent twice');
   });
 
+  testWidgets('a shop with nothing in it starts with adding something', (t) async {
+    final s = Server()
+      ..makeSeller()
+      ..empty = true;
+    final r = await Robot.start(t, server: s, side: Side.shop);
+    r.answers['site'] = {'pass': null, 'go': null};
+    await r.tap('Add your first item');
+    expect((r.asked.lastWhere((a) => a.$1 == 'site').$2! as Map)['path'], '/items/new');
+
+    final (r2, _) = await shop(t);
+    r2.hasNot(['Add your first item']);
+  });
+
   testWidgets('no camera allowed', (t) async {
     final (r, o) = await shop(t);
     r.server.accept(o);

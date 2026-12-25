@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- While the app starts. The welcome screen begins on the same colour. -->
-    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+    <style name="LaunchTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/page</item>
+        <item name="android:statusBarColor">@color/page</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
     <!-- Behind the app once it is running. -->
-    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
+    <style name="NormalTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/page</item>
+        <item name="android:statusBarColor">@color/page</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
     <!-- A page of the website inside the app. Its menus and dialogs are the phone's own. -->

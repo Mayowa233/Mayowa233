@@ -76,6 +76,15 @@ class _TodayPageState extends PageState<TodayPage> {
           for (final o in fresh) _NewSale(o, key: ValueKey(o.id)),
           const SizedBox(height: 6),
         ],
+        if (d.items.isEmpty) ...[
+          _SiteCard(
+            '/items/new',
+            icon: 'plus',
+            title: d.food ? 'Add your first dish' : 'Add your first item',
+            sub: 'A photo, a price and a few words',
+          ),
+          const SizedBox(height: 14),
+        ],
         _Sold(d),
         const SizedBox(height: 14),
         Padding(
@@ -320,19 +329,33 @@ class ManageBusiness extends StatelessWidget {
   const ManageBusiness({super.key});
 
   @override
+  Widget build(BuildContext context) => const _SiteCard(
+        '/items',
+        icon: 'shop',
+        title: 'Manage business',
+        sub: 'Items, prices, opening hours and bank account',
+      );
+}
+
+/// Opens a page of the website.
+class _SiteCard extends StatelessWidget {
+  const _SiteCard(this.path, {required this.icon, required this.title, required this.sub});
+  final String path, icon, title, sub;
+
+  @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Tap(
-          onTap: () => context.nav.openSite('/today', title: 'Manage business'),
+          onTap: () => context.nav.openSite(path, title: title),
           child: Container(
             padding: const EdgeInsets.fromLTRB(18, 16, 16, 16),
             decoration: BoxDecoration(color: context.skin.chosen, borderRadius: rounded(20)),
             child: Row(spacing: 14, children: [
-              const Ic('shop', size: 28, color: C.link),
+              Ic(icon, size: 28, color: C.link),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  tx('Manage business', 17.5, 700, null, -.3, 1.25),
-                  small('Items, prices, opening hours and bank account'),
+                  tx(title, 17.5, 700, null, -.3, 1.25),
+                  small(sub),
                 ]),
               ),
               const Ic('right', size: 20, color: C.mute),
@@ -655,21 +678,19 @@ class _SalePageState extends PageState<SalePage> with Fields {
         ),
         if (!o.food) ...[
           pad(tx(o.waitDay == null ? 'Or how many days do you need?' : 'How many more days do you need?', 17, 650), 24),
+          // Always one row. A tap between two of them counts too, so they're easy to hit on a small phone.
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-            child: LayoutBuilder(builder: (context, box) {
-              // All in one row, or in two where they'd be too small to tap.
-              final row = (box.maxWidth - 6 * (most - 1)) / most < 44 ? (most / 2).ceil() : most;
-              final w = (box.maxWidth - 6 * (row - 1)) / row;
-              return Wrap(spacing: 6, runSpacing: 6, children: [
-                for (var n = 1; n <= most; n++)
-                  Tap(
+            padding: EdgeInsets.fromLTRB(_edge(context), 10, _edge(context), 0),
+            child: Row(children: [
+              for (var n = 1; n <= most; n++)
+                Expanded(
+                  child: Tap(
                     onTap: () => setState(() => _days = _days == n ? 0 : n),
                     label: plural(n, 'day'),
                     selected: _days == n,
                     child: Container(
-                      width: w - .01,
                       height: 52,
+                      margin: const EdgeInsets.symmetric(horizontal: 2.5),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: _days == n ? context.skin.pick : context.skin.panel,
@@ -678,8 +699,8 @@ class _SalePageState extends PageState<SalePage> with Fields {
                       child: Text('$n', style: ts(20, w: 700, c: _days == n ? context.skin.onPick : C.ink)),
                     ),
                   ),
-              ]);
-            }),
+                ),
+            ]),
           ),
           if (_days > 0) ...[
             note(_dayName(_days)),
@@ -746,6 +767,8 @@ class _SalePageState extends PageState<SalePage> with Fields {
       ],
     ];
   }
+
+  double _edge(BuildContext context) => MediaQuery.sizeOf(context).width < 344 ? 6 : 17.5;
 
   String _dayName(int n) {
     final d = midnight(store.now()).add(Duration(days: n, hours: 2));

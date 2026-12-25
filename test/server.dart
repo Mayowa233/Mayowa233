@@ -129,6 +129,8 @@ class Server extends Api {
   /// Logs in without the pages for it.
   void enter() => pass = 'let-me-in';
 
+  /// The shop has nothing in it yet.
+  bool empty = false;
   void makeSeller({int id = 1}) => shop = shops.firstWhere((s) => s['id'] == id);
   void makeBiker({String status = 'approved', bool duty = true, String note = ''}) => biker = {
         'status': status, 'note': note, 'duty': duty, 'byEmail': false, 'vehicle': 'Motorcycle', 'plate': 'KWL 214 QA', //
@@ -281,7 +283,7 @@ class Server extends Api {
     return {
       'state': {
         'user': user, 'shop': own, 'orders': [for (final o in mine) _toSeller(o)], //
-        'items': [for (final i in items) if (i['shop'] == own['id']) {...i, 'status': 'live'}],
+        'items': [for (final i in items) if (!empty && i['shop'] == own['id']) {...i, 'status': 'live'}],
         'chats': [for (final c in chats) if (c['theirs'] == true) c], 'days': sold, 'most': 7, 'bells': bells,
         'bank': {'bank': 'GTBank', 'number': '0123456789', 'name': 'AISHA BELLO'},
       },

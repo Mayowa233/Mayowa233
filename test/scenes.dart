@@ -359,6 +359,7 @@ final scenes = <Scene>[
     }),
   for (final p in const ['today', 'sales', 'desk']) Scene('kitchen, $p', (r) => r.open(p), side: Side.shop, before: (s) => _busyShop(s, shop: 4)),
   for (final p in const ['today', 'sales', 'messages']) Scene('a new shop, $p', (r) => r.open(p), side: Side.shop),
+  Scene('a shop with nothing in it, today', (r) => r.open('today'), side: Side.shop, before: (s) => s.empty = true),
   Scene('shop, chat', (r) => r.go('chat', ['1']), side: Side.shop, before: (s) {
     s.makeSeller();
     _chats(s, theirs: true);

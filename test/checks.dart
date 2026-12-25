@@ -52,6 +52,14 @@ List<String> problems(Robot r) {
       bad.add('cut off: ${p.text.toPlainText()}');
     }
   }
+  // So do the days a seller can pick from.
+  final days = {
+    for (final e in r.within(find.byType(Tap)).evaluate())
+      if (RegExp(r'^\d days?$').hasMatch((e.widget as Tap).label ?? ''))
+        (e.renderObject! as RenderBox).localToGlobal(Offset.zero).dy.round(),
+  };
+  if (days.length > 1) bad.add('the days are in ${days.length} rows');
+
   // The steps of an order stay on one row, and each one's name on one line.
   for (final e in r.within(find.byType(Steps)).evaluate()) {
     final rows = <double>{};

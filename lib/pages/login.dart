@@ -188,8 +188,8 @@ class _LogInPageState extends PageState<LogInPage> with Fields, _GettingIn {
   }
 
   void _signUp() => switch (role) {
-        'shop' => nav.openSite('/signup'),
-        'ride' => nav.openSite('/drive/join'),
+        'shop' => nav.openSite('/signup', title: 'Open a shop'),
+        'ride' => nav.openSite('/drive/join', title: 'Become a biker'),
         _ => nav.swap('signup'),
       };
 
