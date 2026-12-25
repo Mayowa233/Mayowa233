@@ -10,7 +10,7 @@
   --ink: #35211e; --soft: #523c38; --mute: #6c534d; --link: #9c3d14;
   --main: #8a2a30; --main-deep: #741f26; --on: #fffbf6; --off: #eadfd7; --off-ink: #6c534d; --soft-btn: #f6e3d7; --soft-btn-deep: #f0d6c6;
   /* The street a shop stands on. */
-  --dusk: #fce8da; --far: #f6d8c4; --road: #e9cfbf; --dash: #fffefc; --window: #f2b690; --door: #7a2229; --knob: #ffc24b;
+  --dusk: #fce6d4; --far: #f6d8c4; --road: #e9cfbf; --curb: #d8b7a4; --dash: #fffefc; --window: #f2b690; --door: #7a2229; --knob: #ffc24b;
   --plate: #fffefc; --plate-ink: #35211e;
   --room: linear-gradient(#fffcf4, #ffebcf 55%, #f7c795);
   /* Quiet backgrounds for words, */
@@ -28,7 +28,7 @@
   --page: #4b1a1e; --panel: #60262a; --card: #682b2f; --field: #682b2f; --line: #773539; --outline: #cb938a; --raised: #82393c;
   --ink: #fff4e6; --soft: #f3dbcf; --mute: #e5c0b4; --link: #ffc593;
   --main: #ff8f45; --main-deep: #ffa566; --on: #2b1307; --off: #6f3539; --off-ink: #e5c0b4; --soft-btn: #702c30; --soft-btn-deep: #82393c;
-  --dusk: #5c2327; --far: #6f3034; --road: #371115; --dash: #82393c; --window: #b5532c; --door: #371115; --knob: #ffc24b;
+  --dusk: #5b2126; --far: #6f3034; --road: #371115; --curb: #6b2f30; --dash: #82393c; --window: #b5532c; --door: #371115; --knob: #ffc24b;
   --plate: #fff4e6; --plate-ink: #35211e;
   --room: linear-gradient(#ffe9c7, #f7c081 55%, #d98a4e);
   --peach: #702c24; --sand: #6b3a22; --sage: #2c4f3a; --sky: #60262a; --blush: #7a2a35;
@@ -39,7 +39,7 @@
 }
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 88px; }
-body { margin: 0; background: var(--page); color: var(--ink); font: 400 16.5px/1.5 Figtree, Naira, system-ui, sans-serif; overflow-x: hidden; overflow-x: clip; }
+body { margin: 0; transition: background .25s; background: var(--page); color: var(--ink); font: 400 16.5px/1.5 Figtree, Naira, system-ui, sans-serif; overflow-x: hidden; overflow-x: clip; }
 h1, h2, h3, p, ul, ol, dl, dd, figure, fieldset { margin: 0; padding: 0; border: 0; }
 h1, h2, h3 { line-height: 1.12; letter-spacing: -.02em; font-weight: 700; text-wrap: balance; }
 ul, ol { list-style: none; }
@@ -73,8 +73,14 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 .front { position: relative; display: block; width: 100%; overflow: hidden; border-radius: 22px; background: var(--dusk); }
 .front::before { content: ''; display: block; padding-top: 62.5%; }
 .front > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
-.front .sign { position: absolute; left: 27.5%; top: 21.33%; display: flex; align-items: center; justify-content: center; width: 45%; height: 12.8%; padding: 0 2%; overflow: hidden; color: #8a2a30; font-weight: 750; letter-spacing: -.02em; line-height: 1; white-space: nowrap; }
-.front .shutnote { position: absolute; left: 12px; bottom: 12px; padding: 6px 13px; border-radius: 10px; background: #35211e; color: #fffbf6; font-weight: 650; font-size: 15px; }
+.front.shut > img { filter: brightness(.62) saturate(.7); }
+.front .sign { position: absolute; left: 27.5%; top: 21.33%; display: flex; align-items: center; justify-content: center; width: 45%; height: 12.8%; overflow: hidden; color: #8a2a30; font-weight: 750; letter-spacing: -.02em; line-height: 1; white-space: nowrap; }
+.front .sign > span { display: inline-flex; align-items: center; } .front .sign svg { width: .95em; height: .95em; margin-left: .22em; } .front .sign svg path:first-child { fill: #8a2a30; } .front .sign svg path + path { stroke: #fffbf6; }
+.front .shutnote { position: absolute; left: 14px; bottom: 14px; padding: 6px 13px; border-radius: 10px; background: #35211e; color: #fffbf6; font-weight: 650; font-size: 15px; }
+
+:root[data-side=food] img[src='/mark.svg'] { content: url(/mark-light.svg); }
+/* The browser's own dark boxes are hard to see on red. */
+:root[data-side=food] :is([type=checkbox]:not([role=switch]), [type=radio]) { color-scheme: light; }
 
 .road { position: relative; height: 34px; background: var(--road); }
 .road::before { content: ''; position: absolute; left: 0; right: 0; top: 15px; height: 4px; background: repeating-linear-gradient(90deg, var(--dash) 0, var(--dash) 30px, transparent 30px, transparent 58px); }

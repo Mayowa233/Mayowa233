@@ -2,7 +2,7 @@
 declare(strict_types=1);
 defined('MALETE') or exit;
 
-const TIMES = ['7 am', '8 am', '9 am', '10 am', '11 am', '12 pm', '1 pm', '2 pm', '3 pm', '4 pm', '5 pm', '6 pm', '7 pm', '8 pm', '9 pm', '10 pm'];
+const TIMES = ['5 am', '6 am', '7 am', '8 am', '9 am', '10 am', '11 am', '12 pm', '1 pm', '2 pm', '3 pm', '4 pm', '5 pm', '6 pm', '7 pm', '8 pm', '9 pm', '10 pm', '11 pm'];
 const IDS = ['National ID (NIN)', 'Voter’s card', 'Driver’s licence', 'International passport'];
 
 function item_out(array $i, bool $team = false): array {

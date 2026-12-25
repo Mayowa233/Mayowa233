@@ -5,12 +5,13 @@ import { Ic, Sheet } from './ui';
 
 /** Seconds for each thing in the order. The camera stops by itself. */
 const EACH = 10, MOST = 30;
-export interface Thing { name: string; sealed: boolean }
+export interface Thing { name: string; sealed: boolean; food?: boolean }
 const phone = () => matchMedia('(pointer: coarse)').matches;
 
 /** What to show, and from which second. */
 const steps = (things: Thing[], long: number): [number, string][] => things.flatMap((t, i): [number, string][] => {
   const each = long / things.length, at = i * each, one = things.length > 1 ? `${t.name}: s` : 'S';
+  if (t.food) return [[at, `${one}how all of it, with the pack open`], [at + each * .4, 'Get close, so we can see what’s in it'], [at + each * .75, 'Now close the pack']];
   return [[at, `${one}how the front`], [at + each * .3, t.sealed ? 'Turn it. Don’t open it.' : 'Turn it slowly to show every side'], [at + each * .7, t.sealed ? 'Get close to the seal and the label' : 'Get close to the size or label']];
 });
 

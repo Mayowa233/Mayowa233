@@ -16,7 +16,7 @@ before(async () => {
   const q = (await t.get('team/state')).state.items[0];
   await t.post('team/item', { id: q.id, sent: q.sent, do: 'approve' });
   [seller, team] = [await as(u), await as(t)];
-  await team.goto(`${s.site}/team`);
+  await team.goto(`${s.site}/vis-ghf1`);
 });
 after(stop);
 
@@ -51,10 +51,11 @@ test('drivers apply, and the team approves them', async () => {
   await second.getByRole('heading', { name: 'We’re checking your application' }).waitFor();
   const t = team;
   await t.reload();
-  await t.getByRole('link', { name: /Drivers/ }).click();
+  await t.goto(`${s.site}/vis-ghf1/drivers`);
+  await t.getByRole('heading', { level: 1, name: 'Drivers' }).waitFor();
   await shot(t, 'team-drivers');
   for (const n of ['Ada', 'Bayo']) {
-    await t.getByRole('link', { name: new RegExp(`${n} .*check their papers`) }).click();
+    await t.locator('.opens', { hasText: n }).filter({ hasText: 'Check papers' }).getByRole('link').click();
     if (n === 'Ada') { await tidy(t); await shot(t, 'team-driver'); }
     await button(t, `Approve ${n}`).click();
     await t.locator('.toast', { hasText: `${n} can start` }).waitFor();
@@ -84,12 +85,15 @@ const film = async (p, pictures) => {
 
 test('a test order goes from the shop, through a driver, to the buyer', async () => {
   const t = team, p = seller, d = driver;
-  await t.getByRole('link', { name: 'Team', exact: true }).click();
-  await t.getByLabel('For each delivery').fill('400');
-  await button(t, 'Save').click();
+  await t.getByRole('link', { name: /^More/ }).click();
+  await t.getByRole('link', { name: 'Settings' }).click();
+  const price = t.locator('.box', { has: t.getByRole('heading', { name: 'Prices' }) });
+  await price.getByLabel('What a driver earns').fill('400');
+  await price.getByText('We keep ₦800 of each delivery').waitFor();
+  await button(price, 'Save').click();
   await t.locator('.toast', { hasText: 'Saved' }).waitFor();
   await tidy(t);
-  await shot(t, 'team-people');
+  await shot(t, 'admin-settings');
   await t.getByRole('link', { name: /^Orders/ }).click();
   await button(t, 'Make a test order').first().click();
   await shot(t, 'team-test', false);
@@ -171,7 +175,7 @@ test('a test order goes from the shop, through a driver, to the buyer', async ()
 test('a buyer refuses one at the door, another reports a problem, and the team sends the money', async () => {
   const t = team, p = seller, d = driver, real = () => s.sql('UPDATE orders SET test=0');
   const make = async () => {
-    await t.goto(`${s.site}/team/orders`);
+    await t.goto(`${s.site}/vis-ghf1/orders`);
     await button(t, 'Make a test order').first().click();
     await button(t, 'Make the order').click();
     await t.locator('.toast').waitFor();
@@ -207,8 +211,8 @@ test('a buyer refuses one at the door, another reports a problem, and the team s
   await p.reload();
   await p.getByText('in case the buyer reports a problem').waitFor();
   await shot(p, 'order-money');
-  await t.goto(`${s.site}/team/orders`);
-  await t.locator('.group .row').first().click();
+  await t.goto(`${s.site}/vis-ghf1/orders`);
+  await t.locator('.opens').first().getByRole('link').click();
   await button(t, 'The buyer says something is wrong').click();
   await t.locator('.sheet .pill', { hasText: 'stopped working' }).click();
   await button(t, 'Hold the money').click();
@@ -227,12 +231,13 @@ test('a buyer refuses one at the door, another reports a problem, and the team s
   await p.getByText('On its way to you').waitFor();
   await tidy(p);
   await shot(p, 'sales');
-  await t.goto(`${s.site}/team/orders`);
-  await t.getByRole('link', { name: /Money to send/ }).click();
+  await t.goto(`${s.site}/vis-ghf1/money`);
   await t.getByText('to Fola Gadgets').waitFor();
+  await t.getByText('to Ada Musa').waitFor();
   await tidy(t);
   await shot(t, 'team-money');
-  for (let i = 0; i < 2; i += 1) { await button(t, 'I’ve sent it').first().click(); await button(t, 'Yes, I’ve sent it').click(); await t.locator('.sheet').waitFor({ state: 'detached' }); }
+  s.sql(`UPDATE drivers SET bank='{"bank":"Some Bank","number":"0123456789","name":"Ada Musa"}' WHERE id=1`); await t.reload();
+  for (let i = 0; i < 3; i += 1) { await button(t, 'I’ve sent it').first().click(); await button(t, 'Yes, I’ve sent it').click(); await t.locator('.sheet').waitFor({ state: 'detached' }); }
   await t.getByText('Nothing to send').waitFor();
   await p.goto(`${s.site}/orders`);
   await p.getByRole('tab', { name: 'Finished' }).click();

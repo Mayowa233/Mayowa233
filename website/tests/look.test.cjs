@@ -23,8 +23,8 @@ after(async () => { await stop(); ai?.stop(); });
 
 test('the team adds the key', async () => {
   const p = team;
-  await p.goto(`${s.site}/team/people`);
-  await p.getByRole('link', { name: /AI checks/ }).click();
+  await p.goto(`${s.site}/vis-ghf1/settings`);
+  await p.getByRole('link', { name: 'Set it up' }).click();
   await p.getByRole('heading', { name: 'Turn it on' }).waitFor();
   await tidy(p); await shot(p, 'ai-off');
   ai.says = { status: 401 };
@@ -61,7 +61,7 @@ test('the AI asks about the size and the photos, and the seller decides', async 
   await button(p, 'Send for review').click();
   await button(p, 'It’s right, send it').click();
   await p.locator('.toast', { hasText: 'We’ll email you' }).waitFor();
-  await team.goto(`${s.site}/team`);
+  await team.goto(`${s.site}/vis-ghf1/items`);
   await shot(team, 'team-noticed');
   await team.getByRole('link', { name: /Three-seat sofa/ }).click();
   await team.getByText('Our check noticed this').waitFor();
@@ -74,7 +74,7 @@ const film = async (p) => { await button(p, 'Film it').click(); await button(p, 
 
 test('buying a large item opens the chat, and the seller hands it over with the code', async () => {
   ai.says = { seen: 'A brown leather sofa with a scratch on one arm.' };
-  await team.goto(`${s.site}/team/orders`);
+  await team.goto(`${s.site}/vis-ghf1/orders`);
   await button(team, 'Make a test order').first().click();
   await team.getByText('It’s too big for a bike').waitFor();
   await button(team, 'Make the order').click();
@@ -131,7 +131,7 @@ test('a video that doesn’t match is caught, sent anyway, and checked by the dr
   await button(d, 'It’s too big for my bike').click();
   await shot(d, 'drive-big', false);
   await button(d, 'I can carry it').click();
-  await team.goto(`${s.site}/team/orders`);
+  await team.goto(`${s.site}/vis-ghf1/orders`);
   await shot(team, 'team-orders-ai');
   await team.getByRole('link', { name: /The video may not match/ }).click();
   await team.getByText('Our AI saw: A green screen').waitFor();

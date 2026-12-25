@@ -1,42 +1,38 @@
 import './old';
-import { goods, rider } from './art';
+import { drawing, rider, wear, type Side } from './art';
 import { badgePath } from './icons';
+import { fitSign } from './sign';
 
 const $ = <T extends Element>(q: string) => document.querySelector<T>(q)!;
-const name = $<HTMLInputElement>('#shop-name'), sign = $<HTMLElement>('#sign'), shop = $('#shop');
+const name = $<HTMLInputElement>('#shop-name'), sign = $<HTMLElement>('#sign'), front = $<HTMLImageElement>('#front');
+let side: Side = 'market';
 
 $('#ride').innerHTML = rider;
 $('#badge-shape').setAttribute('d', badgePath);
 
-/** Long names get smaller letters, so they always fit on the board. */
 function paint() {
-  const text = name.value.trim() || 'Your shop';
+  const text = name.value.trim() || (side === 'food' ? 'Your kitchen' : 'Your shop');
   sign.textContent = text;
-  sign.style.fontSize = '';
-  const board = sign.parentElement!, room = board.clientWidth - parseFloat(getComputedStyle(board).paddingLeft) * 2;
-  const wide = sign.scrollWidth;
-  if (wide > room) sign.style.fontSize = `${(room / wide) * .98}em`;
+  fitSign(sign.parentElement!);
   $('.badge .name span').textContent = text;
+}
+/** The whole page turns to that side's colours, so it's clear what they're opening. */
+function choose() {
+  side = $<HTMLInputElement>('#sides input:checked').value as Side;
+  const food = side === 'food';
+  document.querySelectorAll('.side').forEach((l) => l.classList.toggle('on', !!l.querySelector<HTMLInputElement>('input')!.checked));
+  front.src = drawing[side];
+  $('#ask').textContent = food ? 'What is your kitchen called?' : 'What is your shop called?';
+  name.placeholder = food ? 'Your kitchen name' : 'Your shop name';
+  $('#open').textContent = food ? 'Open my kitchen' : 'Open my shop';
+  wear(side);
+  paint();
 }
 name.addEventListener('input', paint);
 document.fonts?.ready.then(paint);
 document.fonts?.addEventListener('loadingdone', paint);
 addEventListener('resize', paint);
-paint();
-
-$('#kinds').addEventListener('change', (e) => {
-  const picked = e.target as HTMLInputElement, pictures = goods[picked.value];
-  document.querySelectorAll('#kinds .pill').forEach((p) => p.classList.toggle('on', p.contains(picked)));
-  ['.d', '.w1', '.w2'].forEach((q, i) => {
-    const img = $<HTMLImageElement>(`#shop ${q}`);
-    img.classList.remove('swap');
-    img.src = `/img/${pictures[i]}.webp`;
-    img.decode().catch(() => {}).then(() => {
-      void img.offsetWidth;
-      img.classList.add('swap');
-    });
-  });
-});
-
-// The door opens as the rider pulls up.
-setTimeout(() => shop.classList.add('open'), 900);
+$('#sides').addEventListener('change', choose);
+// Coming back to this page can bring an earlier choice with it.
+addEventListener('pageshow', choose);
+choose();

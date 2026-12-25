@@ -1,6 +1,7 @@
 import type { ComponentChildren, TargetedEvent } from 'preact';
 import { useLayoutEffect, useId, useRef, useState } from 'preact/hooks';
-import { goods, packedBag, rider } from './art';
+import { drawing, packedBag, rider, type Side } from './art';
+import { fitSign } from './sign';
 import { sendPhoto, useBusy } from './api';
 import { badgePath, icons, type IconName } from './icons';
 import { hideToast, small, toastNow } from './words';
@@ -13,47 +14,42 @@ export const Badge = ({ size = 22 }: { size?: number }) => (
 );
 export const Draw = ({ what }: { what: 'rider' | 'bag' }) => <div class={`draw ${what}`} dangerouslySetInnerHTML={{ __html: what === 'rider' ? rider : packedBag }} />;
 
-/** An item's photo, standing in a small doorway. */
+/** An item's photo. */
 export const Thumb = ({ src, size = 64, tone = 'peach', shut = false }: { src?: string; size?: number; tone?: string; shut?: boolean }) => (
   <span class={`thumb${shut ? ' shut' : ''}`} style={{ '--s': `${size}px`, background: `var(--t-${tone})` }}>
     {src ? <img src={small(src)} class="full" alt="" loading="lazy" /> : <Ic name="photo" />}
   </span>
 );
-const tones: Record<string, string> = { Shoes: 'peach', Clothes: 'sage', Bags: 'sky', Gadgets: 'sand', Drinks: 'blush', Home: 'sand', Accessories: 'sky' };
+const tones: Record<string, string> = { Shoes: 'peach', Clothes: 'sage', Bags: 'sky', Gadgets: 'sand', Drinks: 'blush', Home: 'sand', Accessories: 'sky', Rice: 'sand', Swallow: 'sage', Grills: 'blush', Snacks: 'peach', Breakfast: 'sand' };
 export const toneOf = (kind?: string) => tones[kind ?? ''] ?? 'peach';
 
-/** The seller's shop, drawn like the logo. The door is open when the shop is. */
-export function ShopFront({ name, kind, open, badge }: { name: string; kind: string; open: boolean; badge?: boolean }) {
-  const g = goods[kind] ?? goods.Clothes, sign = useRef<HTMLDivElement>(null);
-  // Before it's first shown, and again when the letters change size because the font has arrived.
+/** A shop as buyers see it: its own picture, or our drawing with its name on the sign. */
+export function ShopFront({ name, side = 'market', photo, open = true, badge, children }: { name: string; side?: Side; photo?: string; open?: boolean; badge?: boolean; children?: ComponentChildren }) {
+  const sign = useRef<HTMLSpanElement>(null);
+  // Long names get smaller letters: before it's first shown, and again when the picture or the font changes size.
   useLayoutEffect(() => {
-    const fit = () => {
-      const board = sign.current;
-      if (!board) return;
-      const text = board.firstElementChild as HTMLElement;
-      board.style.fontSize = '';
-      const size = parseFloat(getComputedStyle(board).fontSize);
-      const room = board.clientWidth - parseFloat(getComputedStyle(board).paddingLeft) * 2 - (badge ? size * 1.1 : 0);
-      if (text.scrollWidth > room) board.style.fontSize = `calc(33 * var(--u) * ${(room / text.scrollWidth) * .97})`;
-    };
+    const board = sign.current;
+    if (!board) return;
+    const fit = () => fitSign(board);
     fit();
-    if (!('ResizeObserver' in window)) return; // Phones from before 2019.
-    const watch = new ResizeObserver(fit);
-    watch.observe(sign.current!.parentElement!);
-    watch.observe(sign.current!.firstElementChild!);
-    return () => watch.disconnect();
-  }, [name, badge]);
+    addEventListener('resize', fit);
+    const watch = 'ResizeObserver' in window ? new ResizeObserver(fit) : null; // Not in phones from before 2019.
+    watch?.observe(board);
+    watch?.observe(board.firstElementChild!);
+    return () => { removeEventListener('resize', fit); watch?.disconnect(); };
+  }, [name, badge, photo, side]);
   return (
-    <div class={`shop${open ? ' open' : ''}`} aria-hidden="true">
-      <div class="arch window"><img class="good w1" src={`/img/${g[1]}.webp`} alt="" /></div>
-      <div class="arch front"><img class="good d" src={`/img/${g[0]}.webp`} alt="" /><div class="leaf">{!open && <div class="plate">Closed</div>}</div></div>
-      <div class="sign" ref={sign}><span>{name || 'Your shop'}</span>{badge && <Badge />}</div>
+    <div class={`front${open ? '' : ' shut'}`}>
+      <img src={photo || drawing[side]} alt="" width="1200" height="750" />
+      {!photo && <span class="sign" ref={sign} aria-hidden="true"><span>{name || (side === 'food' ? 'Your kitchen' : 'Your shop')}{badge && <Badge />}</span></span>}
+      {!open && <b class="shutnote">Closed</b>}
+      {children}
     </div>
   );
 }
 
-export const Empty = ({ title, children, action }: { title: string; children: ComponentChildren; action?: ComponentChildren }) => (
-  <div class="empty"><span class="arches"><i /><i /></span><h2>{title}</h2><p>{children}</p>{action}</div>
+export const Empty = ({ title, icon = 'bag', children, action }: { title: string; icon?: IconName; children: ComponentChildren; action?: ComponentChildren }) => (
+  <div class="empty"><span class="blob"><Ic name={icon} size={34} /></span><h2>{title}</h2><p>{children}</p>{action}</div>
 );
 
 export const Head = ({ title, back, children, as: H = 'h1' }: { title: string; back?: string; as?: 'h1' | 'h2'; children?: ComponentChildren }) => (

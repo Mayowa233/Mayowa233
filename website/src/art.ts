@@ -32,14 +32,17 @@ export const packedBag =
   `<svg viewBox="0 0 56 64" fill="none" aria-hidden="true"><path d="M19 20v-6a9 9 0 0 1 18 0v6" stroke="#A98B5B" stroke-width="3"/>` +
   `<path d="M5 18h46l3 46H2z" fill="#F0E0C0"/><path d="M43 18h8l3 46h-8z" fill="#DCC697"/>${logo(11.5, 27, .26, RED, '#35211E')}</svg>`;
 
-/** What stands in the doorway for each kind of shop: the door, then the window. */
-export const goods: Record<string, [string, string, string]> = {
-  Shoes: ['slip-y3', 'runner', 'navy'],
-  Clothes: ['hood-o', 'redtee', 'tealtee'],
-  Bags: ['backpack', 'pink-purse', 'shoulderbag'],
-  Gadgets: ['headphones', 'yellow-earbuds', 'game-controller'],
-  Drinks: ['orange', 'carrot', 'greens'],
-  Home: ['cushion', 'mug', 'cushion-w'],
-  Accessories: ['hat', 'sunglasses', 'watch'],
+/** A shop is on one of the app's two sides, and each has its own kinds. lib.php has the same lists. */
+export type Side = 'market' | 'food';
+export const kinds: Record<Side, string[]> = {
+  market: ['Shoes', 'Clothes', 'Bags', 'Gadgets', 'Drinks', 'Home', 'Accessories'],
+  food: ['Rice', 'Swallow', 'Grills', 'Snacks', 'Breakfast', 'Drinks'],
 };
-export const kinds = Object.keys(goods);
+export const drawing: Record<Side, string> = { market: '/img/shop.svg', food: '/img/kitchen.svg' };
+/** Food is dark, like it is in the app. Everything on the page follows. */
+export function wear(side: Side) {
+  const root = document.documentElement;
+  if ((root.dataset.side ?? 'market') === side) return;
+  if (side === 'food') root.dataset.side = side; else delete root.dataset.side;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--page').trim());
+}

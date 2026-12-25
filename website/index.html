@@ -26,37 +26,28 @@
 
 <main>
   <section class="hero">
-    <div class="pitch">
-      <h1>Open your shop in Malete</h1>
-      <p class="lead">Put your items in the Malete Marketplace app. Buyers around you pay, and we send a driver to collect.</p>
-    </div>
-    <form class="begin" action="/signup">
-      <label for="shop-name">What is your shop called?</label>
-      <input class="input" id="shop-name" name="shop" maxlength="24" autocomplete="organization" placeholder="Your shop name">
-      <fieldset>
-        <legend>What do you sell?</legend>
-        <div class="kinds" id="kinds">
-          <label class="pill on"><input type="radio" name="kind" value="Shoes" checked>Shoes</label>
-          <label class="pill"><input type="radio" name="kind" value="Clothes">Clothes</label>
-          <label class="pill"><input type="radio" name="kind" value="Bags">Bags</label>
-          <label class="pill"><input type="radio" name="kind" value="Gadgets">Gadgets</label>
-          <label class="pill"><input type="radio" name="kind" value="Drinks">Drinks</label>
-          <label class="pill"><input type="radio" name="kind" value="Home">Home</label>
-          <label class="pill"><input type="radio" name="kind" value="Accessories">Accessories</label>
-        </div>
-      </fieldset>
-      <button class="btn">Open my shop</button>
-    </form>
-    <div class="street" aria-hidden="true">
-      <i class="far" style="left:3%;--h:190px"></i><i class="far" style="left:14%;--h:250px"></i><i class="far" style="left:27%;--h:205px"></i><i class="far" style="left:41%;--h:260px"></i>
-      <div class="shop" id="shop">
-        <div class="arch window"><img class="good w1" alt="" src="/img/runner.webp"><img class="good w2" alt="" src="/img/navy.webp"><i class="shelf"></i></div>
-        <div class="arch front"><img class="good d" alt="" src="/img/slip-y3.webp"><div class="leaf"></div></div>
-        <div class="sign"><span id="sign">Your shop</span></div>
+    <div class="wide">
+      <div class="pitch">
+        <h1>Open your shop in Malete</h1>
+        <p class="lead">Sell in the Marketplace, or cook for Food. Buyers around you pay in our app, and we send a driver to collect.</p>
       </div>
-      <div class="ride" id="ride"></div>
+      <form class="begin" action="/signup">
+        <fieldset>
+          <legend>Where will you sell?</legend>
+          <div class="sides" id="sides">
+            <label class="side on"><input type="radio" name="side" value="market" checked><b>Marketplace</b><small>Clothes, shoes, gadgets and more</small></label>
+            <label class="side"><input type="radio" name="side" value="food"><b>Food</b><small>Meals, snacks and drinks</small></label>
+          </div>
+        </fieldset>
+        <label for="shop-name" id="ask">What is your shop called?</label>
+        <input class="input" id="shop-name" name="shop" maxlength="24" autocomplete="organization" placeholder="Your shop name">
+        <button class="btn" id="open">Open my shop</button>
+      </form>
+      <div class="street" aria-hidden="true">
+        <div class="front"><img id="front" src="/img/shop.svg" alt="" width="1200" height="750"><span class="sign"><span id="sign">Your shop</span></span></div>
+        <div class="ride" id="ride"></div>
+      </div>
     </div>
-    <div class="road" aria-hidden="true"></div>
   </section>
 
   <section class="checks" id="checks">
@@ -104,7 +95,7 @@
       <div>
         <h2>Get verified, and buyers know you’re real</h2>
         <p>You can sell without the badge. When you want it, ask for it from your shop page, and we’ll come and see you.</p>
-        <div class="name"><span>Your shop</span><svg viewBox="0 0 24 24" aria-label="Verified"><path id="badge-shape" fill="#6f60b5"/><path d="M8 12.200l2.700 2.700L16 9.500" fill="none" stroke="#faf8ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="name"><span>Your shop</span><svg viewBox="0 0 24 24" aria-label="Verified"><path id="badge-shape" fill="#8a2a30"/><path d="M8 12.200l2.700 2.700L16 9.500" fill="none" stroke="#fffbf6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       </div>
       <ol class="steps">
         <li><b>Send your details</b>Photos of your shop, an ID, and your business papers if you have them.</li>
@@ -120,13 +111,14 @@
       <h2>Before you open</h2>
       <div>
         <details><summary>What do I need to start?</summary><p>Your name, an email address, a phone number, and where buyers can find your shop. You can add items as soon as your account is made.</p></details>
+        <details><summary>I cook. How does Food work?</summary><p>Choose Food when you open, and your kitchen goes in the Food side of our app. You add your dishes and how many you can serve. When someone pays, you cook it, film it for 10 seconds before you close the pack, and a driver comes for it.</p></details>
         <details><summary>What does it cost me?</summary><p>Nothing comes out of your price. We add 12% on top, and buyers see one price with it included. If you ask for ₦10,000, buyers pay ₦11,200 and you get ₦10,000.</p></details>
         <details><summary>Who brings the order to the buyer?</summary><p>The buyer chooses when they pay. Either a driver collects it from you, for ₦1,200 that the buyer pays, or they come to your shop with a code.</p></details>
         <details><summary>What if it’s too big for a bike?</summary><p>Tick a box when you add it. Buyers then pay us no delivery fee. When one of them buys it, your chat opens and asks if you can deliver it. You agree on the fee together, or they pick it up.</p></details>
         <details><summary>When do I get my money?</summary><p>The buyer pays us first, so you know the money is there before you send anything. We keep it for 2 days after they get the item, in case something is wrong with it, then send it to your bank account.</p></details>
         <details><summary>Why do I film an item after it’s paid for?</summary><p>So the driver knows it’s the right one, and nobody can say you sent something else. You press one button and the camera stops by itself after 10 seconds. If it’s sealed in a box, don’t open it.</p></details>
         <details><summary>Does a computer decide what I can sell?</summary><p>No. Our AI looks at your photos and videos and tells you if something seems wrong, like the wrong colour or a photo that’s too dark. You can carry on if you’re sure. A person on our team makes the decision.</p></details>
-        <details><summary>What if I don’t film it?</summary><p>We remind you. After 24 hours we cancel the order and return the buyer’s money.</p></details>
+        <details><summary>What if I don’t film it?</summary><p>We remind you. After 24 hours, or 2 hours for food, we cancel the order and return the buyer’s money.</p></details>
         <details><summary>Can buyers pay into my own account?</summary><p>No. Buyers pay in the app. Account numbers sent in messages are hidden, which protects you both.</p></details>
         <details><summary>Can I change an item after it’s live?</summary><p>Yes. New prices and stock show straight away. New photos, names and descriptions are checked first.</p></details>
       </div>
@@ -134,7 +126,7 @@
   </section>
 
   <section class="close">
-    <div class="wide"><h2>There’s a door here with your name on it</h2><a class="btn" href="/signup">Open my shop</a></div>
+    <div class="wide"><h2>Your shop is ready when you are</h2><a class="btn" href="/signup">Open my shop</a></div>
     <div class="road" aria-hidden="true"></div>
   </section>
 </main>

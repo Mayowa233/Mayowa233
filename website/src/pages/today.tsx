@@ -1,6 +1,7 @@
 import { Alerts } from '../alerts';
 import { useBusy } from '../api';
-import { count, itemBy, left, naira, lower, now, setOpen, toFilm, unread, until } from '../store';
+import { PictureButton } from '../picture';
+import { count, isFood, itemBy, left, naira, lower, now, setOpen, thing, things, toFilm, unread, until } from '../store';
 import { Badge, Draw, Ic, ShopFront, Switch, Thumb } from '../ui';
 
 const day = (back: number, how: 'short' | 'long') => new Date(Date.now() - back * 864e5).toLocaleDateString('en-GB', { weekday: how });
@@ -26,13 +27,13 @@ interface Job { key: string; href: string; title: string; sub: string; button: s
 function jobs(): Job[] {
   const { orders, items, chats } = now(), what = (o: { lines: { name: string }[] }) => o.lines.map((l) => l.name).join(', '), open = orders.filter((o) => !o.cancelled);
   return [
-    ...toFilm().map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `Film ${o.buyer}’s order`, sub: `${what(o)}. Film it before ${until(o.filmBy)}.`, button: 'Film it now', photo: o.lines[0].photo, tone: 'peach' })),
+    ...toFilm().map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `${isFood() ? 'Cook' : 'Film'} ${o.buyer}’s order`, sub: `${what(o)}. Film it before ${until(o.filmBy)}.`, button: isFood() ? 'See the order' : 'Film it now', photo: o.lines[0].photo, tone: 'peach' })),
     ...open.filter((o) => o.back && o.stage === 2).map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `${o.buyer}’s order is coming back`, sub: 'Tell us when you have it', button: 'See the order', photo: o.lines[0].photo, tone: 'blush' })),
     ...open.filter((o) => o.stage === 2 && o.way === 'pickup').map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `${o.buyer} is coming to collect`, sub: what(o), button: 'Hand it over', photo: o.lines[0].photo, tone: 'sky' })),
     ...open.filter((o) => o.stage === 2 && o.way === 'seller').map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `Get ${what(o)} to ${o.buyer}`, sub: 'Agree in your chat, then ask for their code when they have it', button: 'See the order', photo: o.lines[0].photo, tone: 'sky' })),
     ...chats.filter((c) => c.unread).map((c) => ({ key: `c${c.id}`, href: `/messages/${c.id}`, title: `Answer ${c.buyer}`, sub: c.messages.at(-1)?.text ?? '', button: 'Read the message', photo: itemBy(c.item)?.photos[0] ?? orders.find((o) => o.id === c.order)?.lines[0].photo, tone: 'sage' })),
     ...items.filter((i) => i.status === 'fix').map((i) => ({ key: `i${i.id}`, href: `/items/${i.id}`, title: `Fix ${i.name}`, sub: i.note ?? '', button: 'Fix it', photo: i.photos[0], tone: 'sand' })),
-    ...items.filter((i) => i.status === 'live' && left(i) === 0).map((i) => ({ key: `i${i.id}`, href: `/items/${i.id}`, title: `${i.name} is sold out`, sub: 'Add more, or hide it until you have it again', button: 'Change the stock', photo: i.photos[0], tone: 'blush' })),
+    ...items.filter((i) => i.status === 'live' && left(i) === 0).map((i) => ({ key: `i${i.id}`, href: `/items/${i.id}`, title: `${i.name} is sold out`, sub: isFood() ? 'Cook more, or hide it until you do' : 'Add more, or hide it until you have it again', button: 'Change the stock', photo: i.photos[0], tone: 'blush' })),
   ];
 }
 
@@ -40,19 +41,18 @@ export function Today() {
   const { shop, check, orders, items, days } = now(), [, run] = useBusy(), [next, ...rest] = jobs();
   const riders = orders.filter((o) => !o.cancelled && o.way === 'delivery' && (o.stage === 1 || o.stage === 2));
   const checking = items.filter((i) => i.status === 'checking').length;
-  const review = checking > 0 && `${count(checking, 'item')} in review. We’ll tell you when buyers can see ${checking === 1 ? 'it' : 'them'}.`;
+  const review = checking > 0 && `${count(checking, thing(), things())} in review. We’ll tell you when buyers can see ${checking === 1 ? 'it' : 'them'}.`;
 
   return (
     <>
-      <section class={`facade ${shop.open ? '' : 'closed'}`}>
-        <ShopFront name={shop.name} kind={shop.kind} open={shop.open} badge={check.stage === 3} />
-        {riders.length > 0 && <Draw what="rider" />}
+      <section class="facade">
+        <div class="view"><ShopFront name={shop.name} side={shop.side} photo={shop.photo} open={shop.open} badge={check.stage === 3}>{riders.length > 0 && !shop.photo && <Draw what="rider" />}<PictureButton class="over" /></ShopFront></div>
         <div class="says">
-          <h1>{next?.title ?? (items.length ? 'Nothing to do right now' : 'Add your first item')}</h1>
+          <p class="whose">{shop.name}{check.stage === 3 && <Badge size={20} />}</p>
+          <h1>{next?.title ?? (items.length ? 'Nothing to do right now' : `Add your first ${thing()}`)}</h1>
           <p>{next?.sub ?? (items.length ? review || 'We’ll tell you when someone buys something.' : 'A photo, a price and a few words are enough.')}</p>
-          <a class="btn go" href={next?.href ?? '/items/new'}>{next?.button ?? 'Add an item'}</a>
+          <a class="btn go" href={next?.href ?? '/items/new'}>{next?.button ?? (isFood() ? 'Add a dish' : 'Add an item')}</a>
         </div>
-        <div class="road" aria-hidden="true" />
       </section>
 
       <div class="page two">
@@ -60,12 +60,12 @@ export function Today() {
           {rest.length > 0 && <section><h2>After that</h2><ul class="rows">{rest.map((j) => <li key={j.key}><a class="row" href={j.href}><Thumb src={j.photo} tone={j.tone} /><span><b>{j.title}</b><small>{j.sub}</small></span><Ic name="right" size={20} /></a></li>)}</ul></section>}
           {next && review && <p class="aside"><Ic name="clock" size={20} />{review}</p>}
           {!items.length && <Later />}
-          <Switch on={shop.open} label={shop.open ? 'Your shop is open' : 'Your shop is closed'} onChange={(v) => run(() => setOpen(v))}>{shop.open ? 'Buyers can order now' : 'Buyers can look, but not order'}</Switch>
+          <Switch on={shop.open} label={`Your ${isFood() ? 'kitchen' : 'shop'} is ${shop.open ? 'open' : 'closed'}`} onChange={(v) => run(() => setOpen(v))}>{shop.open ? 'Buyers can order now' : 'Buyers can look, but not order'}</Switch>
         </div>
         <aside>
           {items.length > 0 && <Alerts title="Hear about orders straight away" url="/today" quiet>Your phone tells you when someone pays, even when this page is closed.</Alerts>}
           {days.some(Boolean) && <section class="sold"><div><h2>{naira(days.reduce((a, b) => a + b, 0))}</h2><p>sold in the last 7 days</p></div><Week days={days} /><a href="/sales">See your sales</a></section>}
-          {check.stage < 3 && items.length > 0 && <section class="ask"><Badge size={40} /><div><h2>{check.stage ? 'Your badge is on its way' : 'Show buyers you’re real'}</h2><p>{check.stage ? (check.stage === 1 ? 'We’re reading the details you sent.' : `We’re visiting on ${check.day}, ${lower(check.time)}.`) : 'Ask for a verified badge. We’ll visit your shop to check it.'}</p><a href="/verify">{check.stage ? 'See where it is' : 'Get verified'}</a></div></section>}
+          {check.stage < 3 && items.length > 0 && <section class="ask"><Badge size={40} /><div><h2>{check.stage ? 'Your badge is on its way' : 'Show buyers you’re real'}</h2><p>{check.stage ? (check.stage === 1 ? 'We’re reading the details you sent.' : `We’re visiting on ${check.day}, ${lower(check.time)}.`) : 'Ask for a verified badge. We’ll visit you to check it.'}</p><a href="/verify">{check.stage ? 'See where it is' : 'Get verified'}</a></div></section>}
         </aside>
       </div>
       {unread() > 0 && <span class="sr" role="status">{count(unread(), 'new message')}</span>}
@@ -79,7 +79,7 @@ const Later = () => (
     <h2>When you have time</h2>
     <ul class="rows">
       <li><a class="row" href="/settings"><span class="blob"><Ic name="bank" /></span><span><b>Say where to send your money</b><small>Add the bank account for your sales</small></span><Ic name="right" size={20} /></a></li>
-      <li><a class="row" href="/shop"><span class="blob"><Ic name="shop" /></span><span><b>Tell buyers about your shop</b><small>Opening hours, and what you’re good at</small></span><Ic name="right" size={20} /></a></li>
+      <li><a class="row" href="/shop"><span class="blob"><Ic name="shop" /></span><span><b>Tell buyers about your {isFood() ? 'kitchen' : 'shop'}</b><small>Opening hours, and what you’re good at</small></span><Ic name="right" size={20} /></a></li>
       <li><a class="row" href="/verify"><span class="blob"><Ic name="shield" /></span><span><b>Get verified</b><small>Only if you want the badge. You can sell without it.</small></span><Ic name="right" size={20} /></a></li>
     </ul>
   </section>

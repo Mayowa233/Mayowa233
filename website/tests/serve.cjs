@@ -44,7 +44,7 @@ exports.person = (site) => {
 const crc = (b) => { const o = Buffer.alloc(4); o.writeUInt32BE(zlib.crc32(b)); return o; };
 const chunk = (t, d) => { const n = Buffer.alloc(4), b = Buffer.concat([Buffer.from(t), d]); n.writeUInt32BE(d.length); return Buffer.concat([n, b, crc(b)]); };
 /** A small picture in one colour. */
-exports.png = (w = 60, h = 40, rgb = [89, 76, 153]) => {
+exports.png = (w = 60, h = 40, rgb = [138, 42, 48]) => {
   const head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 2;
   const row = Buffer.concat([Buffer.from([0]), ...Array(w).fill(Buffer.from(rgb))]);
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(Buffer.concat(Array(h).fill(row)))), chunk('IEND', Buffer.alloc(0))]);

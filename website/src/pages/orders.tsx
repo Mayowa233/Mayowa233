@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { go } from '../router';
 import { useBusy } from '../api';
 import { Film } from '../film';
-import { buyerPaid, cancelOrder, chatFor, count, filmOrder, first, gotBack, handOver, isOpen, itemBy, lower, naira, now, orderSays, small, stages, toast, total, until, untaken, when, type Order } from '../store';
+import { buyerPaid, cancelOrder, chatFor, count, filmOrder, first, gotBack, handOver, isFood, isOpen, itemBy, lower, naira, now, orderSays, small, stages, toast, total, until, untaken, when, type Order } from '../store';
 import { Draw, Empty, Field, Head, Ic, Sheet, Thumb } from '../ui';
 
 const tone = (o: Order) => (o.cancelled ? 'field' : o.stage === 3 ? 'sage' : o.stage === 0 ? 'sand' : o.way === 'delivery' ? 'peach' : 'sky');
@@ -19,7 +19,7 @@ export function Orders() {
           <button role="tab" aria-selected={tab === 'open'} onClick={() => setTab('open')}>To do{open.length > 0 && ` (${open.length})`}</button>
           <button role="tab" aria-selected={tab === 'done'} onClick={() => setTab('done')}>Finished</button>
         </div>
-        {!list.length ? <Empty title={tab === 'open' ? 'No orders right now' : 'Nothing finished yet'} action={tab === 'open' && !now().items.length ? <a class="btn" href="/items/new">Add an item</a> : undefined}>{tab === 'open' ? 'When a buyer pays for something, it shows up here and we tell you.' : 'Orders move here once the buyer has them.'}</Empty> : (
+        {!list.length ? <Empty title={tab === 'open' ? 'No orders right now' : 'Nothing finished yet'} action={tab === 'open' && !now().items.length ? <a class="btn" href="/items/new">{isFood() ? 'Add a dish' : 'Add an item'}</a> : undefined}>{tab === 'open' ? 'When a buyer pays for something, it shows up here and we tell you.' : 'Orders move here once the buyer has them.'}</Empty> : (
           <ul class="orders">
             {list.map((o) => (
               <li key={o.id}><a href={`/orders/${o.id}`}>
@@ -57,14 +57,14 @@ export function OrderPage({ id }: { id: string }) {
   };
   const hand = (e: Event) => { e.preventDefault(); run(async () => { await handOver(o.id, code); setCode(''); toast('Handed over. This order is done.'); }); };
   const chat = () => run(async () => go(`/messages/${await chatFor(o)}`)), paid = buyerPaid(o);
-  const title = o.cancelled ? 'This order was cancelled' : o.back ? 'It’s coming back to you' : [`${o.buyer} has paid. Film it now.`, who ? `${who} is coming to collect it` : 'We’re finding a driver', rider ? `${who ?? 'The driver'} is taking it to ${o.buyer}` : own ? `Agree with ${o.buyer} on delivery` : `Waiting for ${o.buyer}`, o.way === 'pickup' ? `${o.buyer} collected it` : `${o.buyer} has it`][o.stage];
+  const title = o.cancelled ? 'This order was cancelled' : o.back ? 'It’s coming back to you' : [`${o.buyer} has paid. ${isFood() ? 'Start cooking' : 'Film it now'}.`, who ? `${who} is coming to collect it` : 'We’re finding a driver', rider ? `${who ?? 'The driver'} is taking it to ${o.buyer}` : own ? `Agree with ${o.buyer} on delivery` : `Waiting for ${o.buyer}`, o.way === 'pickup' ? `${o.buyer} collected it` : `${o.buyer} has it`][o.stage];
   return (
     <>
       <Head title={o.id} back="/orders"><button class="btn soft small" disabled={busy} onClick={chat}><Ic name="msg" size={20} />Message<span class="wideword"> {o.buyer}</span></button></Head>
       <div class={`scene ${tone(o)}`} aria-hidden="true">
-        <div class="mini ink">{o.stage < 2 && !o.cancelled && <img src={small(o.lines[0].photo)} alt="" />}{o.stage === 2 && !rider && !o.cancelled && <Draw what="bag" />}</div>
+        <div class="mini">{o.stage < 2 && !o.cancelled && <img src={small(o.lines[0].photo)} alt="" />}{o.stage === 2 && !rider && !o.cancelled && <Draw what="bag" />}</div>
         {((o.stage === 1 && who) || (o.stage === 2 && rider)) && !o.cancelled && <Draw what="rider" />}
-        <div class="mini main">{o.stage === 3 ? <img src={small(o.lines[0].photo)} alt="" /> : <i>{first(o.buyer)}</i>}</div>
+        <div class="mini">{o.stage === 3 ? <img src={small(o.lines[0].photo)} alt="" /> : <i><Ic name={o.way === 'pickup' ? 'people' : 'home'} size={34} />{first(o.buyer)}</i>}</div>
         <div class="road" />
       </div>
       <div class="page two order">
@@ -79,8 +79,8 @@ export function OrderPage({ id }: { id: string }) {
         <aside class="action">
           {open && o.stage === 0 && (
             <>
-              <p>{o.lines.length > 1 ? `${10 * Math.min(3, o.lines.length)} seconds for everything they bought.` : '10 seconds is enough.'} {rider ? 'The driver checks the item against your video before taking it.' : 'It protects you if the buyer says it was different.'}</p>
-              <Film things={o.lines.map((l) => ({ name: l.name, sealed: !!itemBy(l.item)?.sealed }))} label="Film it" ai={now().ai} onSend={film} />
+              <p>{isFood() && 'When it’s ready, film it before you close the pack. '}{o.lines.length > 1 ? `${10 * Math.min(3, o.lines.length)} seconds for everything they bought.` : '10 seconds is enough.'} {rider ? 'The driver checks it against your video before taking it.' : 'It protects you if the buyer says it was different.'}</p>
+              <Film things={o.lines.map((l) => ({ name: l.name, sealed: !!itemBy(l.item)?.sealed, food: isFood() }))} label="Film it" ai={now().ai} onSend={film} />
               <p class="by"><Ic name="clock" size={18} />Film it before {until(o.filmBy)}, or we’ll cancel it and return the money.</p>
               {own && <button class="btn soft" disabled={busy} onClick={chat}><Ic name="msg" size={20} />Agree on delivery in the chat</button>}
             </>
@@ -127,7 +127,7 @@ export function OrderPage({ id }: { id: string }) {
 const noDeal = 'We couldn’t agree on delivery';
 /** Ending an order: the seller can't send it, or the buyer didn't take it. */
 function Stop({ o, untook, onClose }: { o: Order; untook: boolean; onClose: () => void }) {
-  const why = [...(untook ? ['It’s the wrong item', 'It’s damaged', 'They changed their mind', 'They never came for it'] : ['It’s sold out', 'It’s damaged', 'The shop is closed']), ...(o.way === 'seller' ? [noDeal] : [])];
+  const why = [...(untook ? ['It’s the wrong item', 'It’s damaged', 'They changed their mind', 'They never came for it'] : ['It’s sold out', ...(isFood() ? [] : ['It’s damaged']), 'The shop is closed']), ...(o.way === 'seller' ? [noDeal] : [])];
   const [pick, setPick] = useState(''), [busy, run] = useBusy();
   return (
     <Sheet title={untook ? `Why didn’t ${o.buyer} take it?` : 'Why can’t you send it?'} onClose={onClose}>

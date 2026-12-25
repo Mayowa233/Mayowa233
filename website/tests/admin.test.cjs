@@ -84,6 +84,11 @@ test('sellers choose their shop’s picture, or have ours back', async () => {
   assert.equal((await shop.post('seller/photo', { photo: mine })).state.shop.photo, mine);
   assert.equal((await state(boss)).shops.find((x) => x.shop === 'Fola Wears').photo, mine);
   assert.equal((await person(s.site).call('GET', mine.slice(1))).status, 200);
+  assert.equal((await boss.post('team/shop-picture', { id: 1, note: '' })).status, 422, 'the team has to say why');
+  await boss.post('team/shop-picture', { id: 1, note: 'It shows someone else’s shop.' });
+  assert.equal((await state(shop)).shop.photo, '');
+  assert.match((await s.mailTo('fola@example.com', 'We took down the picture')).words, /someone else’s shop/);
+  await shop.post('seller/photo', { photo: mine });
   assert.equal((await shop.post('seller/photo', { photo: '' })).state.shop.photo, '');
 });
 
@@ -109,12 +114,13 @@ test('every naira is accounted for', async () => {
   assert.equal(n.trips, 400);
   assert.equal(n.kept, 2000 + 1100 + 1200 + 800);
   assert.equal(n.fee + n.delivery - n.drivers + n.trips, n.kept, 'our fee and the deliveries, less the drivers');
-  assert.equal(n.sales, 12400 + 4000 + 11200);
+  assert.equal(n.sales, 11200 + 2800 + 11200, 'what was bought, without the deliveries');
   assert.deepEqual([n.market, n.food], [22400, 2800]);
   assert.equal(t.by, 'day'); assert.equal(t.bars.length, 30);
   assert.equal(t.bars.reduce((a, b) => a + b.sales, 0), n.sales);
   assert.equal(t.bars.reduce((a, b) => a + b.kept, 0), n.kept);
-  assert.deepEqual([t.before.orders, t.before.sales], [1, 12400], 'the 30 days before');
+  assert.ok(t.bars.every((b) => b.sales === b.market + b.food));
+  assert.deepEqual([t.before.orders, t.before.sales], [1, 11200], 'the 30 days before');
   assert.deepEqual(t.topShops.map((x) => [x.name, x.sum, x.count]), [['Fola Wears', 22400, 2], ['Mama Bisi Kitchen', 2800, 1]]);
   assert.equal(t.topItems[0].name, 'Canvas backpack');
   assert.equal((await sums(7)).now.sales, n.sales); assert.equal((await sums(1)).now.orders, 0);

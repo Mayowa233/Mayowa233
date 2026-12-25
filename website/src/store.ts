@@ -1,5 +1,6 @@
 /** What the seller app knows, and everything a seller can do. The server decides; this keeps a copy to draw. */
 import { get, Live, post, type User } from './api';
+import type { Side } from './art';
 import { first, toast, total } from './words';
 export * from './words';
 
@@ -24,11 +25,11 @@ export interface Order {
 export interface Message { me: boolean; text: string; auto: boolean; at: number }
 export interface Chat { id: string; buyer: string; item: string | null; order: string | null; unread: number; messages: Message[] }
 export interface Hours { days: string; opens: string; closes: string }
-export interface Shop { name: string; kind: string; area: string; about: string; hours: Hours; open: boolean; pickup: boolean }
+export interface Shop { name: string; side: Side; /** Their own picture, or nothing for our drawing. */ photo: string; kind: string; area: string; about: string; hours: Hours; open: boolean; pickup: boolean }
 export interface Bank { bank: string; number: string; name: string }
 /** 0 not asked, 1 sent, 2 details fine and visit booked, 3 verified. */
 export interface Check { stage: 0 | 1 | 2 | 3; note: string; address: string; landmark: string; id: string; day: string; time: string }
-export interface State { user: User; shop: Shop; items: Item[]; orders: Order[]; chats: Chat[]; days: number[]; /** Percent added to each price. */ fee: number; ai: boolean; check: Check; bank: Bank | null }
+export interface State { user: User; shop: Shop; items: Item[]; orders: Order[]; chats: Chat[]; days: number[]; /** Percent added to each price. */ fee: number; /** How long there is to film an order. */ filmHours: number; ai: boolean; check: Check; bank: Bank | null }
 
 // ——— Stock is typed quickly, so it shows at once and is sent when the tapping stops
 const typing = new Map<string, { stock: Stock[]; timer: number }>();
@@ -39,8 +40,14 @@ export const live = new Live<State>('seller/state', (w) => w.shop, 20000, keepTy
 export const now = () => live.value!;
 const act = (at: string, body?: object) => live.post(`seller/${at}`, body);
 
-export async function openShop(shop: { name: string; kind: string; area: string }) { await act('shop', shop); live.who!.shop = true; }
+/** Kitchens cook dishes, and shops sell items. */
+export const isFood = () => now().shop.side === 'food';
+export const thing = () => (isFood() ? 'dish' : 'item');
+export const things = () => (isFood() ? 'dishes' : 'items');
+
+export async function openShop(shop: { name: string; side: Side; kind: string; area: string }) { await act('shop', shop); live.who!.shop = true; }
 export const saveShop = (s: Shop) => act('shop', { ...s, ...s.hours });
+export const setPicture = (photo: string) => act('photo', { photo });
 export const setOpen = (open: boolean) => { live.edit((s) => { s.shop.open = open; }); return act('open', { open }); };
 
 // ——— Items
@@ -74,7 +81,7 @@ export const stages = (o: Order) => ['Paid', 'Filmed', ...{ pickup: ['Ready', 'C
 /** What an order is waiting for, in the seller's words. */
 export function orderSays(o: Order): string {
   if (o.cancelled) return 'Cancelled';
-  if (o.stage === 0) return 'Film it now';
+  if (o.stage === 0) return isFood() ? 'Cook it, then film it' : 'Film it now';
   if (o.stage === 1) return o.driver ? `${first(o.driver.name)} is coming` : 'Finding a driver';
   if (o.back) return 'Coming back to you';
   return { pickup: ['Ready to collect', 'Collected'], seller: ['Agree on delivery', 'With the buyer'], delivery: ['With the driver', 'Delivered'] }[o.way][o.stage - 2];

@@ -113,6 +113,16 @@ function team_routes(): array {
             did(($block ? 'Paused ' : 'Reopened ') . $s['name']);
             return team_state();
         },
+        // A shop's picture that shouldn't be there. Ours takes its place.
+        'POST team/shop-picture' => function () {
+            team();
+            $s = one('SELECT s.*, u.email FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [number('id')]) ?? fail('We can’t find that shop.', 404); $note = reason();
+            if ($s['photo'] === '') fail('This shop has our drawing already.', 409);
+            update('shops', (int) $s['id'], ['photo' => '']);
+            email($s['email'], "We took down the picture of $s[name]", "Buyers see our drawing of a shop for now.\n\n$note\n\nYou can add another picture.\n\nChange the picture | /shop");
+            did("Took down the picture of $s[name]");
+            return team_state();
+        },
         'POST team/driver' => function () {
             team();
             $d = one('SELECT d.*, u.id uid, u.name, u.email FROM drivers d JOIN users u ON u.id=d.user_id WHERE d.id=?', [number('id')]) ?? fail('We can’t find that driver.', 404);

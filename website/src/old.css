@@ -1,6 +1,6 @@
 /* Only for older phones. src/old.ts turns these on. */
 @supports not (aspect-ratio: 1) {
-  .stand::before { content: ''; padding-top: 108%; }
+  .stand::before { content: ''; padding-top: 100%; }
   .photos li::before { content: ''; display: block; padding-top: 100%; } .photos li > img, .photos .add label { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   .shots img { height: 160px; }
 }

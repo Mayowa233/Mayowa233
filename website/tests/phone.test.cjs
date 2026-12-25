@@ -1,5 +1,5 @@
 /** Every page on small and large phones, upright and on its side: does it fit, can it be tapped,
-    can the words be read on the dark theme, and will older phones open it? Run "npm run build" first. */
+    can the words be read on the light and the dark pages, and will older phones open it? Run "npm run build" first. */
 const { after, before, test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
@@ -8,7 +8,7 @@ const { mp4, person, png, serve } = require('./serve.cjs');
 
 const root = path.join(__dirname, '../dist'), img = (n) => path.join(root, 'img', `${n}.webp`), pw = 'plenty good words';
 const phones = [['small', 320, 568], ['android', 360, 640], ['large', 412, 915], ['sideways', 740, 360], ['computer', 1280, 800]];
-let s, b, boss, seller, driver, fresh;
+let s, b, boss, seller, driver, fresh, cook;
 const pages = [];
 
 before(async () => {
@@ -44,14 +44,20 @@ before(async () => {
   for (const k of ['done', 'mine']) await driver.post('driver/take', { id: orders[k].id });
   await driver.post('driver/collect', { id: orders.done.id });
   await driver.post('driver/done', { id: orders.done.id, code: orders.done.code });
+  cook = await sign('Bisi Alade', 'bisi@example.com', '08030000060');
+  await cook.post('seller/shop', { name: 'Mama Bisi’s Home Kitchen', side: 'food', kind: 'Rice', area: 'Second gate, beside the school' });
+  await cook.post('seller/item', { name: 'Jollof rice and chicken', kind: 'Rice', about: 'A big plate of smoky jollof rice with a piece of fried chicken.', price: 2500, was: 0, photos: [(await cook.photo('photo', png(400, 300))).url], stock: [{ label: '', left: 12 }] });
+  const dish = (await boss.get('team/state')).state.items.find((i) => i.side === 'food'); await boss.post('team/item', { id: dish.id, sent: dish.sent, do: 'approve' });
+  const meal = await made(dish, 'delivery');
   const chats = (await seller.get('seller/state')).state.chats, st = (await boss.get('team/state')).state;
   if (process.env.SEE) console.log(JSON.stringify({ orders: st.orders.map((o) => [o.id, o.ref, o.stage, o.way]), chats: chats.map((c) => c.id) }));
   pages.push(
-    [null, ['/', '/terms', '/privacy', '/signup', '/login', '/drive', '/drive/join', '/drive/login', '/team']],
+    [null, ['/', '/terms', '/privacy', '/signup', '/login', '/drive', '/drive/join', '/drive/login', '/vis-ghf1', '/signup?side=food']],
     [seller, ['/today', '/orders', ...['done', 'free', 'pickup', 'large', 'new'].map((k) => `/orders/${orders[k].ref ?? orders[k].id}`), '/items', '/items/new', `/items/${items[0].id}`, `/items/${bad.id}`, '/messages', ...chats.slice(0, 1).map((c) => `/messages/${c.id}`), '/sales', '/shop', '/verify', '/settings', '/nowhere']],
-    [fresh, ['/signup', '/drive/apply']],
+    [cook, ['/today', '/items', '/items/new', '/shop', '/orders', `/orders/${meal.id}`, '/messages', '/sales', '/settings']],
+    [fresh, ['/signup?side=market', '/drive/apply']],
     [driver, ['/drive', '/drive/done', '/drive/me']],
-    [boss, ['/team', `/team/items/${st.items[0]?.id}`, '/team/shops', `/team/shops/${st.shops[0]?.id}`, '/team/drivers', `/team/drivers/${st.drivers[0]?.id}`, '/team/orders', `/team/orders/${orders.done.id}`, `/team/orders/${orders.new.id}`, '/team/money', '/team/people', '/team/ai']],
+    [boss, ['/vis-ghf1', '/vis-ghf1/items', '/vis-ghf1/live', `/vis-ghf1/items/${st.items[0]?.id}`, '/vis-ghf1/shops', `/vis-ghf1/shops/${st.shops[0]?.id}`, '/vis-ghf1/drivers', `/vis-ghf1/drivers/${st.drivers[0]?.id}`, '/vis-ghf1/orders', `/vis-ghf1/orders/${orders.done.id}`, `/vis-ghf1/orders/${orders.new.id}`, '/vis-ghf1/money', '/vis-ghf1/people', `/vis-ghf1/people/${st.team[0].id}`, '/vis-ghf1/emails', '/vis-ghf1/team', '/vis-ghf1/settings', '/vis-ghf1/more', '/vis-ghf1/ai']],
   );
 });
 after(async () => { await b?.close(); s?.stop(); });
@@ -70,11 +76,11 @@ const troubles = () => {
     if (c.fontSize === '0px') return 0;
     const layers = []; let faded = 1;
     for (let a = e; a; a = a.parentElement) { const s = getComputedStyle(a), b = rgb(s.backgroundColor); faded *= +s.opacity; if (b[3]) layers.push(b); if (b[3] === 1) break; if (s.backgroundImage !== 'none') return 0; }
-    const back = layers.reverse().reduce((under, b) => over(b, under), [28, 26, 36, 1]), front = rgb(c.color); front[3] *= faded;
+    const back = layers.reverse().reduce((under, b) => over(b, under), [255, 251, 248, 1]), front = rgb(c.color); front[3] *= faded;
     const [x, y] = [light(over(front, back)), light(back)].sort((p, q) => q - p), n = (x + .05) / (y + .05), big = parseFloat(c.fontSize) >= 24 || (parseFloat(c.fontSize) >= 18.6 && +c.fontWeight >= 700);
     return n < (big ? 3 : 4.5) ? n.toFixed(1) : 0;
   };
-  for (const e of document.querySelectorAll('body *')) { const r = e.getBoundingClientRect(), b = rgb(getComputedStyle(e).backgroundColor); if (b[3] === 1 && r.width * r.height > 2500 && light(b) > .8 && seen(e)) out.add(`glaring: ${name(e)}`); }
+  for (const e of document.querySelectorAll('body *')) { const r = e.getBoundingClientRect(), b = rgb(getComputedStyle(e).backgroundColor); if (b[3] === 1 && r.width * r.height > 2500 && light(b) > .8 && seen(e) && document.documentElement.dataset.side === 'food' && !e.closest('.sign')) out.add(`glaring: ${name(e)}`); }
   const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (words.nextNode()) {
     const t = words.currentNode, e = t.parentElement; if (!t.data.trim() || !e || !seen(e) || e.closest('script, style, option')) continue;
@@ -82,7 +88,7 @@ const troubles = () => {
     if (!slides(e)) for (const r of g.getClientRects()) if (r.width && (r.right > w + 1 || r.left < -1)) out.add(`off the side: ${name(e)}`);
     const c = getComputedStyle(e); if (parseFloat(c.fontSize) < 13 && c.fontSize !== '0px') out.add(`tiny words (${c.fontSize}): ${name(e)}`);
     const faint = contrast(e, c); if (faint) out.add(`hard to read (${faint}): ${name(e)}`);
-    for (let a = e; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a); if (s.overflowX === 'hidden' && s.textOverflow !== 'ellipsis' && a.scrollWidth > a.clientWidth + 2 && !a.closest('.scene, .facade, .hero, .opening, .shop')) out.add(`cut off: ${name(a)}`); }
+    for (let a = e; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a); if (s.overflowX === 'hidden' && s.textOverflow !== 'ellipsis' && a.scrollWidth > a.clientWidth + 2 && !a.closest('.scene, .facade, .hero, .opening, .front, .tablebox')) out.add(`cut off: ${name(a)}`); }
   }
   for (const e of document.querySelectorAll('a[href], button, select, summary, input:not([type=file], [type=radio], [type=checkbox]), textarea')) {
     if (!seen(e)) continue; const r = e.getBoundingClientRect(), c = getComputedStyle(e);
@@ -120,7 +126,7 @@ test('a long shop name stays on the sign from the first moment', { timeout: 4000
     await p.addInitScript(() => {
       window.seen = [];
       const look = () => {
-        const text = document.querySelector('.shop .sign span');
+        const text = document.querySelector('.front .sign > span');
         if (text) { const [a, b] = [text, text.parentElement].map((e) => e.getBoundingClientRect()); window.seen.push(Math.round(Math.max(b.left - a.left, a.right - b.right))); }
         setTimeout(() => requestAnimationFrame(look));
       };

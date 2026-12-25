@@ -14,18 +14,24 @@ test('the front page starts a shop, and every address opens', async () => {
   await tidy(p);
   await shot(p, 'home');
   assert.deepEqual(await p.locator('footer a').allTextContents(), ['Open a shop', 'Log in', 'Deliver for us', 'Terms', 'Privacy']);
-  for (const [at, h1] of [['/terms', 'What we all agree to'], ['/privacy', 'What we keep about you, and why'], ['/drive', 'Deliver for shops in Malete'], ['/team', 'Malete team'], ['/today', 'Log in to your shop']]) {
+  for (const [at, h1] of [['/terms', 'What we all agree to'], ['/privacy', 'What we keep about you, and why'], ['/drive', 'Deliver for shops in Malete'], ['/vis-ghf1', 'Malete admin'], ['/team', 'Log in to your shop'], ['/signup', 'What are you opening?'], ['/signup?side=food', 'Open a kitchen in Food'], ['/today', 'Log in to your shop']]) {
     await p.goto(s.site + at);
     await p.getByRole('heading', { level: 1, name: h1 }).waitFor();
     await tidy(p);
     await shot(p, `first${at.replace('/', '-')}`);
-    if (['/drive', '/terms'].includes(at)) await wide(p, `first${at.replace('/', '-')}`);
+    if (['/drive', '/terms', '/signup'].includes(at)) await wide(p, `first${at.replace('/', '-')}`);
   }
   await p.goto(s.site);
-  await p.getByLabel('What is your shop called?').fill('Fola Gadgets');
-  await p.locator('.pill', { hasText: 'Gadgets' }).click();
+  await p.getByRole('radio', { name: /^Food/ }).check();
+  await p.getByLabel('What is your kitchen called?').fill('Fola Gadgets');
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.side), 'food', 'the page turns dark for food');
+  await tidy(p); await shot(p, 'home-food');
+  await p.getByRole('radio', { name: /^Marketplace/ }).check();
+  await p.getByLabel('What is your shop called?').waitFor();
+  assert.equal(await p.locator('#sign').textContent(), 'Fola Gadgets');
   await p.getByRole('button', { name: 'Open my shop' }).click();
-  await p.waitForURL(/signup/);
+  await p.waitForURL(/signup\?side=market&shop=Fola/);
+  await p.getByRole('heading', { level: 1, name: 'Open a shop in the Marketplace' }).waitFor();
 });
 
 test('a seller joins with an emailed code and opens a shop', async () => {
@@ -84,14 +90,16 @@ test('an item is a photo, a name, a price and a few words', async () => {
 
 test('the team joins with the setup link and sends the item back, then approves it', async () => {
   const p = (team = await open());
-  await p.goto(`${s.site}/team/join?key=first-key`);
+  await p.goto(`${s.site}/vis-ghf1/join?key=first-key`);
   await p.getByLabel('Full name').fill('Team Lead');
   await p.getByLabel('Email').fill('team@example.com');
   await p.getByLabel('Phone number').fill('08030000020');
   await p.getByLabel('Choose a password').fill(pw);
   await shot(p, 'team-join');
   await button(p, 'Continue').click();
-  await p.getByRole('heading', { name: 'Items to check' }).waitFor();
+  await p.getByRole('heading', { level: 1, name: 'Overview' }).waitFor();
+  await p.getByRole('link', { name: '1 item to check' }).click();
+  await p.getByRole('heading', { level: 1, name: 'Items' }).waitFor();
   await tidy(p);
   await shot(p, 'team-items');
   await p.getByRole('link', { name: /Wireless headphones/ }).click();
@@ -104,7 +112,7 @@ test('the team joins with the setup link and sends the item back, then approves 
   await p.locator('.sheet .pill', { hasText: 'too dark' }).click();
   await shot(p, 'team-why', false);
   await button(p, 'Send it back').click();
-  await p.getByRole('heading', { name: 'Items to check' }).waitFor();
+  await p.getByText('Nothing to check').waitFor();
   await s.mailTo('fola@example.com', 'too dark');
   const q = seller;
   await q.reload();
@@ -155,10 +163,10 @@ test('the badge: asked for, visited, shown', async () => {
   await shot(p, 'verify');
   await button(p, 'Send for checking').click();
   await p.getByRole('heading', { name: 'We’re reading your details' }).waitFor();
-  await t.goto(`${s.site}/team/shops`);
+  await t.goto(`${s.site}/vis-ghf1/shops`);
   await tidy(t);
   await shot(t, 'team-shops');
-  await t.getByRole('link', { name: /Read their details/ }).click();
+  await t.locator('.opens', { hasText: 'Wants the badge' }).getByRole('link').click();
   await shot(t, 'team-shop');
   await button(t, 'Book the visit').click();
   await button(t, 'We went, and it matches').click();

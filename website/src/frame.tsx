@@ -6,7 +6,7 @@ import type { IconName } from './icons';
 import { onLink, setAsk } from './router';
 import { Ic, Sheet, Toasts } from './ui';
 
-export interface Tab { href: string; label: string; icon: IconName; dot: number; on: boolean; wide?: boolean }
+export interface Tab { href: string; label: string; icon: IconName; dot: number; on: boolean; /** Only in the side menu, or only at the bottom of a phone. */ wide?: boolean; phone?: boolean }
 interface Props { children: ComponentChildren; tabs?: Tab[]; name?: string; home?: string; brand?: ComponentChildren; title?: string; path?: string; deep?: boolean }
 
 export function AppFrame({ children, tabs, name, home, brand, title, path, deep }: Props) {
@@ -26,7 +26,7 @@ export function AppFrame({ children, tabs, name, home, brand, title, path, deep 
         <>
           <nav class="menu" aria-label={name}>
             <a class="brand" href={home}><img src="/mark.svg" alt="Malete Marketplace" width="38" height="38" /><span>{brand}</span></a>
-            {tabs.map((t) => <a key={t.href} href={t.href} class={`tab${t.wide ? ' wideonly' : ''}`} aria-current={t.on ? 'page' : undefined}><span class="i"><Ic name={t.icon} />{t.dot > 0 && <b>{t.dot}</b>}</span>{t.label}{t.dot > 0 && <span class="sr">, {t.dot} waiting</span>}</a>)}
+            {tabs.map((t) => <a key={t.href} href={t.href} class={`tab${t.wide ? ' wideonly' : t.phone ? ' phoneonly' : ''}`} aria-current={t.on ? 'page' : undefined}><span class="i"><Ic name={t.icon} />{t.dot > 0 && <b>{t.dot}</b>}</span>{t.label}{t.dot > 0 && <span class="sr">, {t.dot} waiting</span>}</a>)}
           </nav>
           <main ref={main} tabIndex={-1}>{children}</main>
         </>

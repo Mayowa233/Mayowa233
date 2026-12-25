@@ -23,7 +23,7 @@ function sums(array $orders): array {
             continue;
         }
         $gets = order_gets($o); $t[(int) $o['stage'] === 3 ? 'done' : 'going']++;
-        $t['sellers'] += $gets; $t['fee'] += $total - $gets; $t['sales'] += $total + ($o['way'] === 'delivery' ? (int) $o['fee'] : 0); $t[$o['side']] += $total;
+        $t['sellers'] += $gets; $t['fee'] += $total - $gets; $t['sales'] += $total; $t[$o['side']] += $total;
         // A large item goes without our bike, so that fee is given back.
         if ($o['way'] === 'delivery') $t['delivery'] += (int) $o['fee']; else $t['back'] += (int) $o['fee'];
     }
@@ -58,7 +58,7 @@ function sums_out(int $days): array {
             $items[$l['item']]['sum'] += $l['price'] * $l['qty']; $items[$l['item']]['count'] += $l['qty'];
         }
     }
-    foreach ($in as $i => $some) { $t = sums($some); $bars[$i] += ['sales' => $t['sales'], 'orders' => $t['orders'] - $t['cancelled'], 'kept' => $t['kept']]; }
+    foreach ($in as $i => $some) { $t = sums($some); $bars[$i] += ['sales' => $t['sales'], 'market' => $t['market'], 'food' => $t['food'], 'orders' => $t['orders'] - $t['cancelled'], 'kept' => $t['kept']]; }
     $new = fn (string $table, int $a, int $b) => (int) val("SELECT COUNT(*) FROM $table WHERE created>=? AND created<?", [$a, $b]);
     // The same number of days before, up to the same time of day, so today isn't compared with a whole day.
     $was = $from - $days * DAY_MS; $then = now() - $days * DAY_MS;

@@ -56,7 +56,7 @@ function Code({ email, onCode, onBack, onAgain }: { email: string; onCode: (code
 }
 
 /** Name, email, number and password, then the emailed code. `at` changes where they are sent, for people joining the team. */
-export function Join({ title, lead, login, onStep, onWho, at = 'signup', extra = {} }: { title: string; lead?: string; login?: string; onStep?: (code: boolean) => void; onWho: (w: Who) => void; at?: string; extra?: object }) {
+export function Join({ title, lead, login, onStep, onWho, at = 'signup', extra = {} }: { title: string; lead?: ComponentChildren; login?: string; onStep?: (code: boolean) => void; onWho: (w: Who) => void; at?: string; extra?: object }) {
   const [f, setF] = useState({ name: '', email: '', phone: '', password: '' }), [agree, setAgree] = useState(false), [code, setCode] = useState(false);
   const [bad, check, clear, setBad] = useBad(), [busy, run] = useBusy(setBad);
   const set = (k: keyof typeof f, err: string = k) => (v: string) => { setF((o) => ({ ...o, [k]: v })); clear(err); };

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { kinds } from '../art';
 import { go, setDirty } from '../router';
 import { sendPhoto, useBusy, type Bad, type Problem } from '../api';
-import { itemBy, left, naira, now, removeItem, saveItem, setStock, showItem, small, toast, withFee, type Ask, type Item, type Stock } from '../store';
+import { isFood, itemBy, left, thing, things, naira, now, removeItem, saveItem, setStock, showItem, small, toast, withFee, type Ask, type Item, type Stock } from '../store';
 import { Empty, Field, Head, Ic, Pick, Sheet, Switch, Tick, toFirstError, toneOf } from '../ui';
 
 export const itemSays = (i: Item) => (i.status === 'checking' ? 'In review' : i.status === 'fix' ? 'Needs a fix' : i.status === 'refused' ? 'Not accepted' : i.status === 'hidden' ? 'Hidden' : left(i) ? 'Live' : 'Sold out');
@@ -15,15 +15,15 @@ export function Items() {
   const list = now().items.filter((i) => (shown === 'All' || itemSays(i) === shown) && `${i.name} ${i.kind}`.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <>
-      <Head title="Items">{now().items.length > 0 && <a class="btn small" href="/items/new"><Ic name="plus" size={20} />Add an item</a>}</Head>
+      <Head title={isFood() ? 'Menu' : 'Items'}>{now().items.length > 0 && <a class="btn small" href="/items/new"><Ic name="plus" size={20} />{isFood() ? 'Add a dish' : 'Add an item'}</a>}</Head>
       <div class="page">
-        {!now().items.length ? <Empty title="Nothing on the shelf yet" action={<a class="btn" href="/items/new">Add your first item</a>}>Add a photo, a price and a few words. We’ll check it, and then buyers can order it.</Empty> : (
+        {!now().items.length ? <Empty title={isFood() ? 'Your menu is empty' : 'Nothing on the shelf yet'} icon="tag" action={<a class="btn" href="/items/new">Add your first {thing()}</a>}>Add a photo, a price and a few words. We’ll check it, and then buyers can order it.</Empty> : (
           <>
             <div class="tools">
               <div class="pills scroll" role="group" aria-label="Show">{there.map((f) => <button key={f} class="pill" aria-pressed={shown === f} onClick={() => setShow(f)}>{f}{f !== 'All' && <small>{now().items.filter((i) => itemSays(i) === f).length}</small>}</button>)}</div>
-              <label class="find"><Ic name="se" size={20} /><span class="sr">Search your items</span><input type="search" placeholder="Search your items" value={q} onInput={(e) => setQ(e.currentTarget.value)} /></label>
+              <label class="find"><Ic name="se" size={20} /><span class="sr">Search your {things()}</span><input type="search" placeholder={`Search your ${things()}`} value={q} onInput={(e) => setQ(e.currentTarget.value)} /></label>
             </div>
-            {!list.length && <Empty title={`Nothing for “${q}”`} action={<button class="btn soft" onClick={() => { setQ(''); setShow('All'); }}>Show everything</button>}>Check the spelling, or look through all your items.</Empty>}
+            {!list.length && <Empty title={`Nothing for “${q}”`} icon="se" action={<button class="btn soft" onClick={() => { setQ(''); setShow('All'); }}>Show everything</button>}>Check the spelling, or look through all your {things()}.</Empty>}
             <ul class="shelf-list">
               {list.map((i) => {
                 const says = itemSays(i), shut = i.status !== 'live';
@@ -62,8 +62,8 @@ type Draft = Omit<Item, 'id' | 'price' | 'was' | 'status' | 'note' | 'passed' | 
 const words = ['name', 'kind', 'about', 'used', 'sealed'] as const;
 
 export function ItemPage({ id }: { id?: string }) {
-  const old = id ? itemBy(id) : undefined;
-  const [d, setD] = useState<Draft>(() => structuredClone(old ? { name: old.name, kind: old.kind, about: old.about, used: old.used, sealed: old.sealed, large: old.large, photos: old.photos, stock: old.stock } : { name: '', kind: now().shop.kind, about: '', used: null, sealed: false, large: false, photos: [], stock: [{ label: '', left: 1 }] }));
+  const old = id ? itemBy(id) : undefined, food = isFood(), list = kinds[now().shop.side];
+  const [d, setD] = useState<Draft>(() => structuredClone(old ? { name: old.name, kind: old.kind, about: old.about, used: old.used, sealed: old.sealed, large: old.large, photos: old.photos, stock: old.stock } : { name: '', kind: now().shop.kind, about: '', used: isFood() ? false : null, sealed: false, large: false, photos: [], stock: [{ label: '', left: isFood() ? 10 : 1 }] }));
   const [price, setPrice] = useState(old ? String(old.price) : ''), [was, setWas] = useState(old?.was ? String(old.was) : '');
   const [ask, setAsk] = useState<Ask | null>(null), sure = useRef({}), [bad, setBad] = useState<Bad>({}), [asking, setAsking] = useState(false), [adding, setAdding] = useState(0);
   const showBad = (b: Bad) => { setBad(b); toFirstError(); };
@@ -73,9 +73,9 @@ export function ItemPage({ id }: { id?: string }) {
   typed.current = JSON.stringify([d, price, was]);
   const [start] = useState(typed.current);
   useEffect(() => { setDirty(() => typed.current !== start); return () => setDirty(null); }, []);
-  if (id && !old) return <><Head title="Item" back="/items" /><div class="page"><Empty title="We can’t find that item" action={<a class="btn" href="/items">See your items</a>}>It may have been deleted.</Empty></div></>;
+  if (id && !old) return <><Head title={food ? 'Dish' : 'Item'} back="/items" /><div class="page"><Empty title={`We can’t find that ${thing()}`} icon="se" action={<a class="btn" href="/items">See your {things()}</a>}>It may have been deleted.</Empty></div></>;
   if (old?.status === 'refused') return (
-    <><Head title={old.name} back="/items" /><div class="page narrow"><div class="fix"><Ic name="x" /><div><b>We can’t list this item</b><p>{old.note}</p></div></div>
+    <><Head title={old.name} back="/items" /><div class="page narrow"><div class="fix"><Ic name="x" /><div><b>We can’t list this {thing()}</b><p>{old.note}</p></div></div>
       <button class="btn soft" disabled={busy} onClick={() => run(async () => { await removeItem(old); go('/items', { force: true }); })}>Delete it</button></div></>
   );
 
@@ -90,11 +90,11 @@ export function ItemPage({ id }: { id?: string }) {
     }
     file.current!.value = '';
   };
-  const sizes = sizeSets[d.kind], sized = d.stock[0]?.label !== '';
+  const sizes = food ? undefined : sizeSets[d.kind], sized = d.stock[0]?.label !== '';
   const kindTo = (kind: string) => set({ kind, stock: sizeSets[kind] ? (d.stock.some((s) => sizeSets[kind].includes(s.label)) ? d.stock.filter((s) => sizeSets[kind].includes(s.label)) : [{ label: '', left: 1 }]) : [{ label: '', left: d.stock[0]?.left ?? 1 }] });
   const toggle = (label: string) => {
     const has = d.stock.some((s) => s.label === label);
-    const next: Stock[] = has ? d.stock.filter((s) => s.label !== label) : [...d.stock.filter((s) => s.label), { label, left: 1 }].sort((a, b) => sizes.indexOf(a.label) - sizes.indexOf(b.label));
+    const next: Stock[] = has ? d.stock.filter((s) => s.label !== label) : [...d.stock.filter((s) => s.label), { label, left: 1 }].sort((a, b) => sizes!.indexOf(a.label) - sizes!.indexOf(b.label));
     set({ stock: next.length ? next : [{ label: '', left: 1 }] });
   };
   const recheck = !old?.passed || words.some((k) => old[k] !== draft[k]) || old.photos.join() !== d.photos.join() || (old.large && !d.large);
@@ -127,7 +127,7 @@ export function ItemPage({ id }: { id?: string }) {
 
   return (
     <>
-      <Head title={old ? 'Edit item' : 'Add an item'} back="/items" />
+      <Head title={old ? `Edit ${thing()}` : food ? 'Add a dish' : 'Add an item'} back="/items" />
       <form class="page edit" noValidate onSubmit={save}>
         <div>
           {old?.status === 'fix' && <div class="fix"><Ic name="pen" /><div><b>We need something fixed</b><p>{old.note}</p></div></div>}
@@ -139,31 +139,32 @@ export function ItemPage({ id }: { id?: string }) {
               ))}
               {d.photos.length < 6 && <li class="add"><label><input ref={file} type="file" accept="image/*" multiple disabled={adding > 0} onChange={(e) => add(e.currentTarget.files)} /><Ic name="cam" size={30} />{adding ? 'Adding…' : d.photos.length ? 'Add more' : 'Add photos'}</label></li>}
             </ul>
-            {bad.photos ? <p class="error" role="alert">{bad.photos}</p> : <p class="hint">Use your own photos of the one you’re selling. Up to 6.</p>}
+            {bad.photos ? <p class="error" role="alert">{bad.photos}</p> : <p class="hint">{food ? 'Use your own photos of the food you serve. Up to 6.' : 'Use your own photos of the one you’re selling. Up to 6.'}</p>}
           </fieldset>
-          <Field label="Name" maxLength={48} value={d.name} onInput={(e) => set({ name: e.currentTarget.value })} error={bad.name} hint="Like “Canvas backpack”" />
+          <Field label="Name" maxLength={48} value={d.name} onInput={(e) => set({ name: e.currentTarget.value })} error={bad.name} hint={food ? 'Like “Jollof rice and chicken”' : 'Like “Canvas backpack”'} />
           <Field label="Your price" error={bad.price} hint={draft.price ? undefined : `What you want to get for it. We add our ${fee}% fee on top, and show you the new price here.`}>{(p) => <span class="money"><b>₦</b><input class="input" inputMode="numeric" value={price && Number(price).toLocaleString('en-NG')} onInput={(e) => { setPrice(money(e.currentTarget.value)); setBad(({ price: _, ...r }) => r); }} {...p} /></span>}</Field>
           {draft.price > 0 && <dl class="facts split" aria-live="polite"><div><dt>You get</dt><dd>{naira(draft.price)}</dd></div><div><dt>Malete’s {fee}% fee, added on top</dt><dd>{naira(buyers - draft.price)}</dd></div><div class="sum"><dt>Buyers pay</dt><dd>{naira(buyers)}</dd></div></dl>}
-          <Field label="Description" error={bad.about} hint="What it is, and anything wrong with it.">{(p) => <textarea class="input" rows={3} maxLength={600} value={d.about} onInput={(e) => set({ about: e.currentTarget.value })} {...p} />}</Field>
-          <Pick label="Kind" name="kind" options={kinds} value={d.kind} onPick={kindTo} />
-          <fieldset class="field"><legend>{sizes ? 'Sizes and stock' : 'Stock'}</legend>
+          <Field label="Description" error={bad.about} hint={food ? 'What’s in it, how much there is, and how hot it is.' : 'What it is, and anything wrong with it.'}>{(p) => <textarea class="input" rows={3} maxLength={600} value={d.about} onInput={(e) => set({ about: e.currentTarget.value })} {...p} />}</Field>
+          <Pick label={food ? 'Where it goes on your menu' : 'Kind'} name="kind" options={list} value={d.kind} onPick={kindTo} />
+          <fieldset class="field"><legend>{food ? 'How many you can serve' : sizes ? 'Sizes and stock' : 'Stock'}</legend>
             {sizes && <div class="pills">{sizes.map((s) => <button type="button" class="pill size" key={s} aria-pressed={d.stock.some((x) => x.label === s)} aria-label={`Size ${s}`} onClick={() => toggle(s)}>{s}</button>)}</div>}
             {sizes && !sized && <p class="hint">Pick the sizes you have, or leave them if it only comes in one.</p>}
-            <ul class="counts">{d.stock.map((s, at) => <li key={s.label}><b>{s.label ? `Size ${s.label}` : 'How many you have'}</b><Count n={s.left} label={s.label ? `size ${s.label}` : 'this item'} onChange={(n) => set({ stock: d.stock.map((x, i) => (i === at ? { ...x, left: n } : x)) })} /></li>)}</ul>
+            <ul class="counts">{d.stock.map((s, at) => <li key={s.label}><b>{s.label ? `Size ${s.label}` : food ? 'Plates or packs' : 'How many you have'}</b><Count n={s.left} label={s.label ? `size ${s.label}` : `this ${thing()}`} onChange={(n) => set({ stock: d.stock.map((x, i) => (i === at ? { ...x, left: n } : x)) })} /></li>)}</ul>
+            {food && <p class="hint">Buyers can’t order more than this. Change it whenever you cook more.</p>}
           </fieldset>
-          <Pick label="Is it new or used?" name="used" options={['New', 'Fairly used']} value={state} onPick={(v) => set({ used: v === 'Fairly used', sealed: false })} error={bad.used} />
-          <Tick on={d.large} onChange={(large) => set({ large })} label="It’s too big for a bike">Tick this for things like a fridge, a bed or a sofa. Buyers pay us no delivery fee. You deliver it, or they pick it up, and you agree on that in your chat.</Tick>
+          {!food && <><Pick label="Is it new or used?" name="used" options={['New', 'Fairly used']} value={state} onPick={(v) => set({ used: v === 'Fairly used', sealed: false })} error={bad.used} />
+          <Tick on={d.large} onChange={(large) => set({ large })} label="It’s too big for a bike">Tick this for things like a fridge, a bed or a sofa. Buyers pay us no delivery fee. You deliver it, or they pick it up, and you agree on that in your chat.</Tick></>}
           <details class="more" open={d.sealed || !!was}><summary>More choices</summary>
-            {!d.used && <Pick label="Is it still sealed in its box or carton?" name="sealed" options={['No, it’s open', 'Yes, it’s sealed']} value={d.sealed ? 'Yes, it’s sealed' : 'No, it’s open'} onPick={(v) => set({ sealed: v.startsWith('Yes') })} />}
+            {!food && !d.used && <Pick label="Is it still sealed in its box or carton?" name="sealed" options={['No, it’s open', 'Yes, it’s sealed']} value={d.sealed ? 'Yes, it’s sealed' : 'No, it’s open'} onPick={(v) => set({ sealed: v.startsWith('Yes') })} />}
             <Field label="Old price" optional error={bad.was} hint={`Shown crossed out${draft.was > draft.price ? `, as ${naira(withFee(draft.was, fee))}` : ''}`}>{(p) => <span class="money"><b>₦</b><input class="input" inputMode="numeric" value={was && Number(was).toLocaleString('en-NG')} onInput={(e) => { setWas(money(e.currentTarget.value)); setBad(({ was: _, ...r }) => r); }} {...p} /></span>}</Field>
           </details>
           {old?.passed && old.status !== 'checking' && <Switch on={old.status !== 'hidden'} label="Show in the app" onChange={(v) => run(async () => { await showItem(old.id, v); toast(v ? 'Buyers can see it again' : 'Hidden from buyers'); })}>Hiding it keeps everything for later</Switch>}
-          {old && <button type="button" class="link red" onClick={() => setAsking(true)}>Delete this item</button>}
+          {old && <button type="button" class="link red" onClick={() => setAsking(true)}>Delete this {thing()}</button>}
           <div class="savebar"><p>{recheck ? 'Buyers see it once we’ve checked it.' : 'Price and stock changes show straight away.'}</p><button class="btn" disabled={busy || adding > 0}>{busy ? (recheck && ai ? 'Checking it…' : 'Sending…') : recheck ? 'Send for review' : 'Save'}</button></div>
         </div>
         <aside class="asbuyer"><h2>How buyers will see it</h2>
           <div class="card"><span class={`stand ${toneOf(d.kind)}`}><span class="in">{d.photos[0] ? <img src={small(d.photos[0])} class="full" alt="" /> : <Ic name="photo" size={34} />}</span></span>
-            <span>{draft.name || 'Your item’s name'}</span><b>{naira(buyers)}{draft.was > draft.price && <s>{naira(withFee(draft.was, fee))}</s>}</b><small>{now().shop.name}{d.used !== null && `, ${d.used ? 'fairly used' : 'new'}`}</small>{d.large && <small>Delivered by the seller, or picked up</small>}
+            <span>{draft.name || `Your ${thing()}’s name`}</span><b>{naira(buyers)}{draft.was > draft.price && <s>{naira(withFee(draft.was, fee))}</s>}</b><small>{now().shop.name}{!food && d.used !== null && `, ${d.used ? 'fairly used' : 'new'}`}</small>{d.large && <small>Delivered by the seller, or picked up</small>}
             {left(draft) === 0 ? <em>Sold out</em> : left(draft) <= 3 && <em>Only {left(draft)} left</em>}</div>
         </aside>
       </form>
