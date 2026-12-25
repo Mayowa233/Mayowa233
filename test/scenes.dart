@@ -355,6 +355,11 @@ final scenes = <Scene>[
   Scene('member, alerts', (r) => r.go('alerts'), member: true),
 
   // Food
+  Scene('food, wallet', (r) => r.go('wallet'), side: Side.food, member: true, before: (s) {
+    s
+      ..give(16200, 'Money back for MM-20031')
+      ..give(-4000, 'Paid for MM-20077');
+  }),
   for (final p in const ['fhome', 'fsearch', 'forders', 'faccount']) Scene(p, (r) => r.open(p), side: Side.food),
   for (final (name, args) in const <(String, List<String>)>[
     ('kitchen', ['4']),
@@ -364,7 +369,6 @@ final scenes = <Scene>[
     ('dish', ['24']),
     ('plate', []),
     ('login', []),
-    ('wallet', []),
     ('settings', []),
   ])
     Scene('food, $name ${args.join(' ')}'.trim(), (r) => r.go(name, args), side: Side.food),
