@@ -171,7 +171,7 @@ function admin_routes(): array {
             $row(['Order', 'Date', 'Shop', 'Side', 'Buyer', 'What', 'How', 'Where it is', 'Buyer paid', 'Given back', 'Seller gets', 'Our fee', 'Delivery', 'Biker gets', 'We keep']);
             foreach ($orders as $o) {
                 $t = sums([$o]);
-                $row([order_ref($o), date('Y-m-d H:i', intdiv((int) $o['created'], 1000)), $o['shop'], $o['side'] === 'food' ? 'Food' : 'Marketplace', $o['buyer'], order_what($o), ['delivery' => 'Our driver', 'pickup' => 'Collected', 'seller' => 'Large item'][$o['way']], $o['cancelled'] !== '' ? 'Cancelled' : ['Paid', 'Ready', 'On its way', 'Finished'][(int) $o['stage']], $t['paid'], $t['back'], $t['sellers'], $t['fee'], $t['delivery'], $t['drivers'], $t['kept']]);
+                $row([order_ref($o), date('Y-m-d H:i', intdiv((int) $o['created'], 1000)), $o['shop'], $o['side'] === 'food' ? 'Food' : 'Marketplace', $o['buyer'], order_what($o), ['delivery' => 'Our biker', 'pickup' => 'Collected', 'seller' => 'Large item'][$o['way']], $o['cancelled'] !== '' ? 'Cancelled' : ['Paid', 'Ready', 'On its way', 'Finished'][(int) $o['stage']], $t['paid'], $t['back'], $t['sellers'], $t['fee'], $t['delivery'], $t['drivers'], $t['kept']]);
             }
             fclose($f); exit;
         },

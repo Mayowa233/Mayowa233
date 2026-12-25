@@ -177,7 +177,7 @@ test('a paid order is filmed, collected, checked by the buyer and delivered', as
   await boss.post('team/pay', { pay: 400 });
   const o = await order(), n = s.mail().length;
   assert.ok(o.test);
-  assert.match((await s.mailTo('fola@example.com', 'New order')).words, /Answer within 1 hour in the Malete app/);
+  assert.match((await s.mailTo('fola@example.com', 'New order')).words, /Accept it within 1 hour/);
   assert.equal((await find(o.id)).accepted, 0);
   await seller.post('seller/order/accept', { id: o.id });
   const mine = await find(o.id);

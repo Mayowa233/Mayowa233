@@ -153,12 +153,12 @@ export function ItemPage({ id }: { id?: string }) {
             {food && <p class="hint">Buyers can’t order more than this. Change it whenever you cook more.</p>}
           </fieldset>
           {!food && <><Pick label="Is it new or used?" name="used" options={['New', 'Fairly used']} value={state} onPick={(v) => set({ used: v === 'Fairly used', sealed: false })} error={bad.used} />
-          <Tick on={d.large} onChange={(large) => set({ large })} label="It’s too big for a bike">Tick this for things like a fridge, a bed or a sofa. Buyers pay us no delivery fee. You deliver it, or they pick it up, and you agree on that in your chat.</Tick></>}
+          <Tick on={d.large} onChange={(large) => set({ large })} label="It’s too big for a bike">Like a fridge, a bed or a sofa. You deliver it yourself, or the buyer picks it up.</Tick></>}
           <details class="more" open={d.sealed || !!was}><summary>More choices</summary>
             {!food && !d.used && <Pick label="Is it still sealed in its box or carton?" name="sealed" options={['No, it’s open', 'Yes, it’s sealed']} value={d.sealed ? 'Yes, it’s sealed' : 'No, it’s open'} onPick={(v) => set({ sealed: v.startsWith('Yes') })} />}
             <Field label="Old price" optional error={bad.was} hint={`Shown crossed out${draft.was > draft.price ? `, as ${naira(withFee(draft.was, fee))}` : ''}`}>{(p) => <span class="money"><b>₦</b><input class="input" inputMode="numeric" value={was && Number(was).toLocaleString('en-NG')} onInput={(e) => { setWas(money(e.currentTarget.value)); setBad(({ was: _, ...r }) => r); }} {...p} /></span>}</Field>
           </details>
-          {old?.passed && old.status !== 'checking' && <Switch on={old.status !== 'hidden'} label="Show in the app" onChange={(v) => run(async () => { await showItem(old.id, v); toast(v ? 'Buyers can see it again' : 'Hidden from buyers'); })}>Hiding it keeps everything for later</Switch>}
+          {old?.passed && old.status !== 'checking' && <Switch on={old.status !== 'hidden'} label="Show to buyers" onChange={(v) => run(async () => { await showItem(old.id, v); toast(v ? 'Buyers can see it again' : 'Hidden from buyers'); })}>Hiding it keeps everything for later</Switch>}
           {old && <button type="button" class="link red" onClick={() => setAsking(true)}>Delete this {thing()}</button>}
           <div class="savebar"><p>{recheck ? 'Buyers see it once we’ve checked it.' : 'Price and stock changes show straight away.'}</p><button class="btn" disabled={busy || adding > 0}>{busy ? (recheck && ai ? 'Checking it…' : 'Sending…') : recheck ? 'Send for review' : 'Save'}</button></div>
         </div>
@@ -169,7 +169,7 @@ export function ItemPage({ id }: { id?: string }) {
         </aside>
       </form>
       {ask && <Question ask={ask} busy={busy} onClose={() => setAsk(null)} onLarge={(large) => { set({ large }); submit({ large }); }} onSure={(more) => { sure.current = { ...sure.current, ...more }; submit(); }} />}
-      {asking && old && <Sheet title={`Delete ${old.name}?`} onClose={() => setAsking(false)}><p>It disappears from the app. Orders already made for it stay.</p><div class="both"><button class="btn soft" onClick={() => setAsking(false)}>Keep it</button><button class="btn red" disabled={busy} onClick={() => run(async () => { await removeItem(old); go('/items', { force: true }); })}>Delete</button></div></Sheet>}
+      {asking && old && <Sheet title={`Delete ${old.name}?`} onClose={() => setAsking(false)}><p>Buyers won’t see it any more. Orders you already have stay.</p><div class="both"><button class="btn soft" onClick={() => setAsking(false)}>Keep it</button><button class="btn red" disabled={busy} onClick={() => run(async () => { await removeItem(old); go('/items', { force: true }); })}>Delete</button></div></Sheet>}
     </>
   );
 }

@@ -33,9 +33,9 @@ export function MyShop() {
       <Head title={isFood() ? 'My kitchen' : 'My shop'}><a class="btn soft small" href="/settings"><Ic name="gear" size={20} />Settings</a></Head>
       <div class="page edit">
         <form noValidate onSubmit={save}>
-          <section class="mypicture"><ShopFront name={d.name} side={d.side} photo={shop.photo} badge={v === 3} /><p>{shop.photo ? 'This is the picture buyers see first.' : 'We drew this one for you. A photo of your own place tells buyers more.'}</p><div><PictureButton /><DrawingButton /></div></section>
+          <section class="mypicture"><ShopFront name={d.name} side={d.side} photo={shop.photo} badge={v === 3} /><p>{shop.photo ? 'Buyers see this picture first.' : 'Buyers trust a shop more when they can see it.'}</p><div><PictureButton /><DrawingButton /></div></section>
           <a class="row boxed" href="/verify">{v === 3 ? <Badge size={34} /> : <span class="blob"><Ic name="shield" /></span>}<span><b>{['Get the verified badge', 'We’re reading your details', 'Your visit is booked', 'You’re verified'][v]}</b><small>{['Show buyers someone has seen your shop', 'We’ll email you when we’re done', `${now().check.day}, ${lower(now().check.time)}`, 'Buyers see the badge beside your name'][v]}</small></span><Ic name="right" size={20} /></a>
-          {!items.length && <Pick label="Where are you in the app?" name="side" options={['Marketplace', 'Food']} value={food ? 'Food' : 'Marketplace'} onPick={(p) => { const side: Side = p === 'Food' ? 'food' : 'market'; set({ side, kind: kinds[side].includes(d.kind) ? d.kind : kinds[side][0] }); }} />}
+          {!items.length && <Pick label="Where do you sell?" name="side" options={['Marketplace', 'Food']} value={food ? 'Food' : 'Marketplace'} onPick={(p) => { const side: Side = p === 'Food' ? 'food' : 'market'; set({ side, kind: kinds[side].includes(d.kind) ? d.kind : kinds[side][0] }); }} />}
           <Field label={food ? 'Kitchen name' : 'Shop name'} maxLength={24} value={d.name} onInput={(e) => set({ name: e.currentTarget.value })} error={bad.name} hint={v === 3 ? 'If you change it, we’ll need to check your badge again.' : undefined} />
           <Pick label={food ? 'What do you mostly cook?' : 'What do you mostly sell?'} name="kind" options={kinds[d.side]} value={d.kind} onPick={(kind) => set({ kind })} />
           <Field label="Where is it?" value={d.area} onInput={(e) => set({ area: e.currentTarget.value })} error={bad.area} />
@@ -61,7 +61,7 @@ export function Verify() {
   const [d, setD] = useState({ id: c.id, address: c.address || shop.area, landmark: c.landmark, day: '', time: c.time, front: '', inside: '', paper: '', cac: '' });
   const [bad, setBad] = useState<Bad>({}), [days] = useState(nextDays), [busy, run] = useBusy((b) => { setBad(b); toFirstError(); });
   const set = (k: keyof typeof d, err: string = k) => (v: string) => { setD((o) => ({ ...o, [k]: v })); setBad(({ [err]: _, ...r }) => r); };
-  const steps = [['Details sent', 'We read them and look at your photos.'], ['Visit booked', c.stage ? `${c.day}, ${lower(c.time)}, at your shop: ${c.address}. They’ll call before they arrive.` : ''], ['Badge on your shop', 'It shows beside your name everywhere in the app.']];
+  const steps = [['Details sent', 'We read them and look at your photos.'], ['Visit booked', c.stage ? `${c.day}, ${lower(c.time)}, at your shop: ${c.address}. They’ll call before they arrive.` : ''], ['Badge on your shop', 'Buyers see it beside your name.']];
   if (c.stage) return (
     <>
       <Head title="Verified badge" back="/shop" />
@@ -166,7 +166,7 @@ export function Settings() {
           <Field label="Name on the account" value={d.holder} onInput={(e) => set({ holder: e.currentTarget.value })} error={bad.holder} hint="It should match your name or your shop’s name." />
           <div class="savebar"><button class="btn" disabled={!changed || busy}>Save changes</button></div>
         </form>
-        <Alerts title="Alerts on this phone" url="/today">Your phone tells you when someone orders, even when this page is closed.</Alerts>
+        <Alerts title="Alerts on this phone" url="/today">Know as soon as someone buys from you.</Alerts>
         <NewPassword />
         <p class="legal"><a href="/terms" target="_blank" rel="noopener">Terms</a><a href="/privacy" target="_blank" rel="noopener">Privacy</a></p>
         <button class="link red" disabled={busy} onClick={() => run(async () => { await forgetPhone(); await live.logOut(); go('/login', { force: true }); })}><Ic name="out" size={20} />Log out</button>

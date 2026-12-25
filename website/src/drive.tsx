@@ -9,7 +9,7 @@ import { useDraft } from './draft';
 import { AppFrame, startApp } from './frame';
 import type { IconName } from './icons';
 import { go, setInside, usePath } from './router';
-import { Draw, Empty, Field, Head, Ic, Paper, Pick, Switch, toFirstError, Waiting } from './ui';
+import { Draw, Empty, Field, Head, Ic, InApp, Paper, Pick, Switch, toFirstError, Waiting } from './ui';
 import { count, first, lower, naira, phoneOk, phoneText, small, toast, useShared, when } from './words';
 
 interface Me { status: 'waiting' | 'fix' | 'approved' | 'declined' | 'paused'; note: string; duty: boolean; byEmail: boolean; vehicle: string; plate: string; area: string; idKind: string; backer: string; backerPhone: string; face: string; paper: string; licence: string; ride: string; bank: { bank: string; number: string; name: string } | null }
@@ -27,15 +27,15 @@ const Landing = () => (
   <>
     <header class="top"><a class="brand" href="/"><img src="/mark.svg?2" alt="" width="40" height="40" />Malete Marketplace</a><nav aria-label="Main"><a href="/drive/login">Log in</a></nav></header>
     <main class="landing">
-      <section class="opening"><div><h1>Deliver for shops in Malete</h1><p class="lead">Buyers order in the app. You collect it from the shop and take it to them. You choose when you work.</p><a class="btn" href="/drive/join">Apply to deliver</a></div><div class="stretch"><Draw what="rider" /></div><div class="road" /></section>
+      <section class="opening"><div><h1>Deliver for shops in Malete</h1><p class="lead">Collect from shops, deliver to buyers, and work when it suits you.</p><a class="btn" href="/drive/join">Apply to deliver</a></div><div class="stretch"><Draw what="rider" /></div><div class="road" /></section>
       <section class="walk"><h2>What happens on a delivery</h2>
         <ol>
-          <li><b>Your phone rings</b>Our app calls every biker who’s working when something is ready. The first to accept gets it.</li>
-          <li><b>You collect it</b>For items from a shop, watch the seller’s short video in the app and check it’s the same one. Food is ready to go.</li>
-          <li><b>You take it to the buyer</b>They check it and give you a 4-digit code. Type it in, and the delivery is done.</li>
+          <li><b>Accept a delivery</b>Your phone rings when an order is ready. The first biker to accept gets it.</li>
+          <li><b>Collect it</b>Check the item against the seller’s video, then take it with you.</li>
+          <li><b>Hand it over</b>The buyer checks it and gives you a 4-digit code. Enter the code, and you’re done.</li>
         </ol></section>
       <section class="need"><h2>What you’ll need</h2>
-        <ul>{([['phone', 'An Android phone with internet and the Malete app'], ['truck', 'A motorbike, tricycle, car, van or bicycle'], ['cardi', 'Your ID, and a rider’s or driver’s licence unless you ride a bicycle'], ['me', 'Someone who can speak for you, and their phone number']] as [IconName, string][]).map(([i, t]) => <li key={t}><span class="blob"><Ic name={i} /></span>{t}</li>)}</ul>
+        <ul>{([['phone', 'An Android phone with internet'], ['truck', 'A motorbike, tricycle, car, van or bicycle'], ['cardi', 'Your ID, and a rider’s or driver’s licence unless you ride a bicycle'], ['me', 'Someone who can speak for you, and their phone number']] as [IconName, string][]).map(([i, t]) => <li key={t}><span class="blob"><Ic name={i} /></span>{t}</li>)}</ul>
         <p class="lead">We check every application before anyone starts. Your papers are only seen by the Malete team.</p><a class="btn" href="/drive/join">Apply to deliver</a></section>
     </main>
     <footer class="base"><a href="/">Sell on Malete</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></footer>
@@ -86,10 +86,10 @@ function Apply({ old }: { old: Me | null }) {
 const leaveNow = async () => { await forgetPhone(); await live.logOut(); go('/drive', { force: true }); };
 /** Sent, declined or paused: nothing to do but wait or read why. */
 function Hold({ me }: { me: Me }) {
-  const [t, say] = { waiting: ['We’re checking your application', 'We look at your papers and call the person you named. We’ll email you as soon as we’re done.'], declined: ['We can’t take you on', me.note], paused: ['Your biker account is paused', me.note], fix: ['', ''], approved: ['', ''] }[me.status];
+  const [t, say] = { waiting: ['We’re checking your application', 'We’ll read your papers, call the person you named, and email you when we’re done.'], declined: ['We can’t take you on', me.note], paused: ['Your biker account is paused', me.note], fix: ['', ''], approved: ['', ''] }[me.status];
   return (
     <div class="form hold"><h1>{t}</h1><p class="lead">{say}</p>
-      {me.status === 'waiting' && <Alerts title="Know when you’re approved" url="/drive">Your phone tells you as soon as we’ve checked your papers.</Alerts>}
+      {me.status === 'waiting' && <Alerts title="Know when you’re approved" url="/drive">Get an alert when we’ve checked your papers.</Alerts>}
       {me.status === 'paused' && <p>Reply to our email if you think this is a mistake.</p>}
       <button class="link" onClick={leaveNow}><Ic name="out" size={20} />Log out</button></div>
   );
@@ -97,21 +97,18 @@ function Hold({ me }: { me: Me }) {
 
 // ——— Working
 
-/** Deliveries themselves are in the app: the alert, the video, the way there and the code. */
+/** Deliveries themselves are in the phone app: the alert, the video, the way there and the code. */
 function Work() {
   const { mine, user, pay, past } = now(), me = driver();
   return (
     <>
       <section class={`facade drive${me.duty ? '' : ' closed'}`}>
-        <div class="says"><h1>{mine.length ? (mine.length === 1 ? 'You have a delivery' : `You have ${mine.length} deliveries`) : `You can deliver, ${first(user.name)}`}</h1><p>{mine.length ? 'Open the Malete app to carry on with it.' : 'Your deliveries come in the Malete app.'}</p></div>
+        <div class="says"><h1>{mine.length ? (mine.length === 1 ? 'You have a delivery' : `You have ${mine.length} deliveries`) : `Ready when you are, ${first(user.name)}`}</h1><InApp to="drive" class="btn go">{mine.length ? 'Carry on' : 'Find deliveries'}</InApp></div>
         <Draw what="rider" /><div class="road" aria-hidden="true" />
       </section>
-      <div class="page two">
-        <section><h2>Start in the app</h2>
-          <ol class="path"><li class="on"><b>Open the Malete app</b><p>On the first page, tap “Sign in as a biker”. If you came here from the app, just go back to it.</p></li><li class="on"><b>Turn on “Ready for deliveries”</b><p>Your phone rings when something is ready, even when it’s on silent. The first biker to accept gets it.</p></li><li class="on"><b>Collect it and take it there</b><p>The app shows you the video to check, the way there, and where to type the buyer’s code.</p></li></ol></section>
-        <aside>
+      <div class="page narrow">
           <a class="row boxed" href="/drive/done"><span class="blob"><Ic name="chk" /></span><span><b>{count(past.filter((p) => !p.test).length, 'delivery', 'deliveries')} done</b><small>{pay > 0 ? `${naira(past.reduce((n, p) => n + (p.test ? 0 : p.pay), 0))} earned` : 'See where you’ve been'}</small></span><Ic name="right" size={20} /></a>
-        </aside>
+          <a class="row boxed" href="/drive/me"><span class="blob"><Ic name="me" /></span><span><b>My details</b><small>{me.vehicle}{me.plate && `, ${me.plate}`}</small></span><Ic name="right" size={20} /></a>
       </div>
     </>
   );
@@ -121,7 +118,7 @@ function Done() {
   const { past, pay } = now(), real = past.filter((p) => !p.test), week = real.filter((p) => p.at > Date.now() - 7 * 864e5), sum = (l: typeof past) => l.reduce((n, p) => n + p.pay, 0);
   return (
     <><Head title="Deliveries done" /><div class="page">
-      {!past.length ? <Empty title="No deliveries yet" >Each one you finish is kept here.</Empty> : (
+      {!past.length ? <Empty title="No deliveries yet" >Deliveries you finish show up here.</Empty> : (
         <>
           <p class="lead">{count(week.length, 'delivery', 'deliveries')} in the last 7 days, {real.length} altogether.{(pay > 0 || sum(real) > 0) && <> You earned <b>{naira(sum(week))}</b> this week and <b>{naira(sum(real))}</b> altogether.</>}</p>
           <ul class="orders past">{past.map((p) => <li key={p.id}><div><span class="what"><b>{p.shop} to {p.place}</b><small>{p.id}, {lower(when(p.at))}{p.back && ', taken back to the shop'}{p.test && ', a test'}</small></span>{p.pay > 0 && !p.test && <span class="price">{naira(p.pay)}</span>}</div></li>)}</ul>
@@ -169,7 +166,7 @@ function App() {
   if (!who || !value) return <AppFrame>{path === '/drive/join' ? <Enter scene={<Road />} steps={steps} at={at}><Join title="Apply to deliver" login="/drive/login" onStep={setCoding} onWho={welcome} /></Enter>
     : path === '/drive/login' ? <Enter scene={<Road />}><LogIn title="Log in to deliver" onWho={welcome}><p class="other">New here? <a href="/drive/join">Apply to deliver</a></p></LogIn></Enter> : <Landing />}</AppFrame>;
   if (!who.agreed) return <AppFrame><Enter scene={<Road />}><Agree onYes={() => live.post('agree')} onOut={leaveNow} points={[
-    'Compare each item with the seller’s video before you take it. If it’s different, leave it at the shop. Food has no video, so just check that the pack is closed.', 'Let the buyer check it, then ask for their code. Never ask for the code first.', 'If they don’t want it, take it back to the shop.',
+    'Compare each item with the seller’s video before you take it. If it’s different, leave it at the shop.', 'Let the buyer check it, then ask for their code. Never ask for the code first.', 'If they don’t want it, take it back to the shop.',
     'You see what a delivery pays before you accept it.', 'Look after each item until you hand it over, and tell us straight away if something goes wrong.', 'Keep people’s addresses and numbers private.']} /></Enter></AppFrame>;
   if (!me || me.status !== 'approved') return <AppFrame><Enter scene={<Road />} steps={me && me.status !== 'waiting' && me.status !== 'fix' ? undefined : steps} at={at}>{!me || me.status === 'fix' ? <Apply key={me ? 'fix' : 'new'} old={me ?? null} /> : <Hold me={me} />}</Enter></AppFrame>;
   const [, , sub] = path.split('/');

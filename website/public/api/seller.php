@@ -179,7 +179,7 @@ function seller_routes(): array {
             limit("hand$o[id]", 8, 60, 'Too many wrong codes. Call the Malete team before you hand anything over.');
             if ($o['cancelled'] || $o['way'] === 'delivery' || (int) $o['stage'] !== 2) fail('This order has already moved on. Open it again to see where it is.');
             $code = preg_replace('/\D/', '', text('code'));
-            check(['code' => $code === '' ? 'Ask the buyer for their 4-digit code' : (!hash_equals($o['code'], $code) ? 'That’s not the code for this order. Ask the buyer to open it in the app.' : false)]);
+            check(['code' => $code === '' ? 'Ask the buyer for their 4-digit code' : (!hash_equals($o['code'], $code) ? 'That’s not the code for this order. Ask the buyer to check it.' : false)]);
             finish_order((int) $o['id']);
             clear_limit("hand$o[id]");
             return seller_state();

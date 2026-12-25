@@ -40,7 +40,7 @@ function PayBank() {
   const b = now().payBank, [d, setD] = useState({ bank: b?.bank ?? '', number: b?.number ?? '', holder: b?.name ?? '' }), [bad, setBad] = useState<Bad>({}), [busy, run] = useBusy(setBad), same = d.bank === (b?.bank ?? '') && d.number === (b?.number ?? '') && d.holder === (b?.name ?? '');
   const box = (k: keyof typeof d) => ({ value: d[k], error: bad[k], onInput: (e: { currentTarget: HTMLInputElement }) => { setD({ ...d, [k]: e.currentTarget.value }); setBad({}); } });
   return (
-    <section class="box"><h2>Where buyers pay</h2><p class="how">{b ? 'The app shows this account to everyone who pays by transfer.' : 'Buyers can’t pay by transfer until you add the account. Use the company’s own account.'}</p>
+    <section class="box"><h2>Where buyers pay</h2><p class="how">{b ? 'Buyers send their transfers to this account.' : 'Buyers can’t pay by transfer until you add the account. Use the company’s own account.'}</p>
       <form noValidate onSubmit={(e) => { e.preventDefault(); run(async () => { await act('pay-bank', d); toast(d.number ? 'Saved. Buyers see it now.' : 'Removed'); }); }}>
         <Field label="Bank" {...box('bank')} /><Field label="Account number" inputMode="numeric" maxLength={12} autocomplete="off" {...box('number')} /><Field label="Name on the account" {...box('holder')} />
         <button class="btn soft" disabled={busy || same}>Save</button></form></section>
@@ -49,7 +49,7 @@ function PayBank() {
 function Google() {
   const is = now().google, [client, setClient] = useState(is), [bad, setBad] = useState<Bad>({}), [busy, run] = useBusy(setBad);
   return (
-    <section class="box"><h2>Log in with Google</h2><p class="how">{is ? 'On. The app shows the Google button.' : 'The app shows the Google button once this is filled in. It comes from console.cloud.google.com, under “Clients”, as the ID of the web client.'}</p>
+    <section class="box"><h2>Log in with Google</h2><p class="how">{is ? 'Google login is on.' : 'Find the ID at console.cloud.google.com, under Clients, on the web client.'}</p>
       <form noValidate onSubmit={(e) => { e.preventDefault(); run(async () => { await act('google', { client }); toast('Saved'); }); }}>
         <Field label="Web client ID" autocomplete="off" value={client} error={bad.client} onInput={(e) => { setClient(e.currentTarget.value.trim()); setBad({}); }} />
         <button class="btn soft" disabled={busy || client === is}>Save</button></form></section>
@@ -60,7 +60,7 @@ function Shares() {
   const [list, setList] = useState(start), [bad, setBad] = useState<Bad>({}), [busy, run] = useBusy(setBad), all = +list.reduce((a, s) => a + (Number(s.part) || 0), 0).toFixed(2);
   const change = (i: number, s: Partial<(typeof list)[0]>) => { setList(list.map((x, k) => (k === i ? { ...x, ...s } : x))); setBad({}); };
   return (
-    <section class="box"><h2>Who shares the profit</h2><p class="how">The overview uses this to work out each person’s amount. Only managers see it.</p>
+    <section class="box"><h2>Who shares the profit</h2><p class="how">Only managers see this.</p>
       <form noValidate onSubmit={(e) => { e.preventDefault(); run(async () => { const r = await act('shares', { list: list.map((s) => ({ name: s.name, part: Number(s.part) || 0 })) }); if (!r.state.shares.length) setList([{ name: '', part: '' }]); toast('Saved'); }); }}>
         <ul class="parts">{list.map((s, i) => <li key={i}><input class="input" aria-label={`Name ${i + 1}`} placeholder="Name" maxLength={40} value={s.name} onInput={(e) => change(i, { name: e.currentTarget.value })} /><span class="percent"><input class="input" aria-label={`Share of ${s.name || `person ${i + 1}`}, in percent`} inputMode="decimal" placeholder="0" value={s.part} onInput={(e) => change(i, { part: e.currentTarget.value.replace(/[^\d.]/g, '').slice(0, 5) })} /><b>%</b></span><button type="button" class="icon" aria-label={`Remove ${s.name || `person ${i + 1}`}`} onClick={() => { setList(list.filter((_, k) => k !== i)); setBad({}); }}><Ic name="x" size={20} /></button></li>)}</ul>
         <p class={`adds${all > 100 ? ' over' : ''}`}><button type="button" class="link" onClick={() => setList([...list, { name: '', part: '' }])}><Ic name="plus" size={20} />Add a person</button><span>{all}% shared{all < 100 && `, ${+(100 - all).toFixed(2)}% left`}{all > 100 && `, ${+(all - 100).toFixed(2)}% too much`}</span></p>
@@ -113,7 +113,7 @@ export function AIPage() {
   const { ai } = now(), [key, setKey] = useState(''), [most, setMost] = useState(String(ai.most)), [bad, setBad] = useState<Bad>({}), [said, setSaid] = useState(''), [change, setChange] = useState(false), [busy, run] = useBusy(setBad);
   return (
     <><Head title="AI checks" back={`${HOME}/settings`} /><div class="page narrow">
-      <p class="lead">Claude, an AI made by Anthropic, looks at new items and at sellers’ videos. It tells sellers what looks wrong, and tells you when they carry on anyway. It never stops anyone.</p>
+      <p class="lead">Claude looks at new items and sellers’ videos, and points out anything that seems wrong.</p>
       {ai.trouble && <div class="fix"><Ic name="ask" /><div><b>The last check didn’t work</b><p>{ai.trouble.say} That was {lower(when(ai.trouble.at))}. Sellers can still sell and record as usual.</p></div></div>}
       {said && <div class="aside"><Ic name="chk" size={20} /><div><b>It works.</b> We showed it a photo of slippers listed as a fridge, and it said: “{said}”</div></div>}
       {ai.key && (

@@ -107,7 +107,7 @@ function Sheets({ s, dim, show, onShow, todo }: { s: Answer['sums']; dim: boolea
         <div class="pile"><section class="box"><h2>Who gets what we keep</h2>
           {!shares.length ? <><p class="how">Add everyone who shares the profit and how much of it they get. We’ll work out each person’s amount for any days you choose.</p><a class="btn soft small" href={`${HOME}/settings`}>Set it up</a></>
             : <><table class="ledger"><tbody>{shares.map((x, i) => <tr key={i}><th scope="row">{x.name}<small>{x.part}%</small></th><td>{n.kept > 0 ? cash(part(x.part)) : '₦0'}</td></tr>)}{shared < 100 && <tr><th scope="row">Not shared<small>{+(100 - shared).toFixed(2)}%</small></th><td>{n.kept > 0 ? cash(n.kept - shares.reduce((a, x) => a + part(x.part), 0)) : '₦0'}</td></tr>}</tbody></table>
-              <p class="how">{n.kept > 0 ? 'Before anything else you spend, like hosting, adverts or tax.' : 'There’s nothing to share for these days.'} <a href={`${HOME}/settings`}>Change it</a></p></>}
+              <p class="how">{n.kept > 0 ? 'Before your other costs.' : 'There’s nothing to share for these days.'} <a href={`${HOME}/settings`}>Change it</a></p></>}
         </section>
         <section class="box"><h2>What sold most</h2><Best list={s.topItems.map((x) => ({ key: x.id, photo: x.photo, name: x.name, sum: x.sum, note: `${x.count} sold, ${x.shop}` }))} /></section></div>
       </div>

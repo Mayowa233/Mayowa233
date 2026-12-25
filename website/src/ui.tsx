@@ -4,7 +4,7 @@ import { drawing, packedBag, rider, type Side } from './art';
 import { fitSign } from './sign';
 import { sendPhoto, useBusy } from './api';
 import { badgePath, icons, type IconName } from './icons';
-import { hideToast, small, toastNow } from './words';
+import { hideToast, small, toast, toastNow } from './words';
 
 export const Ic = ({ name, size = 24 }: { name: IconName; size?: number }) => (
   <svg class="ic" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icons[name]} /></svg>
@@ -103,6 +103,11 @@ export const toFirstError = () => requestAnimationFrame(() => requestAnimationFr
   el?.focus({ preventScroll: true });
   el?.closest('.field')?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }));
+
+/** Opens the phone app at one of its pages. A computer has no such app, so there it says where to look. */
+export const InApp = ({ to, class: c, children }: { to: string; class: string; children: ComponentChildren }) => (
+  <a class={c} href={`malete://${to}`} onClick={() => { setTimeout(() => { if (document.visibilityState === 'visible' && document.hasFocus()) toast('Open Malete on your phone to do this'); }, 1500); }}>{children}</a>
+);
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }) {
   const box = useRef<HTMLDialogElement>(null), id = useId();

@@ -87,7 +87,7 @@ export const stages = (o: Order): { names: string[]; at: number } => ({
 /** What an order is waiting for, in the seller's words. */
 export function orderSays(o: Order): string {
   if (o.cancelled) return 'Cancelled';
-  if (!o.stage) return o.accepted ? (isFood() ? 'Cook it' : 'Record it in the app') : o.waitDay ? `You’ll have it ${dayOf(o.waitDay)}` : 'Accept it';
+  if (!o.stage) return o.accepted ? (isFood() ? 'Cook it' : 'Record it') : o.waitDay ? `You’ll have it ${dayOf(o.waitDay)}` : 'Accept it';
   if (o.stage === 1) return o.driver ? `${first(o.driver.name)} is coming` : 'Finding a biker';
   if (o.back) return 'Coming back to you';
   return { pickup: ['Ready to collect', 'Collected'], seller: ['Agree on delivery', 'With the buyer'], delivery: ['With the biker', 'Delivered'] }[o.way][o.stage - 2];

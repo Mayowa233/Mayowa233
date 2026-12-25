@@ -91,7 +91,7 @@ test('buying a large item opens the chat, and the seller hands it over with the 
   await p.goto(`${s.site}/today`);
   await p.getByRole('link', { name: 'Answer it' }).click();
   await button(p, 'Accept it now').click();
-  await p.getByRole('heading', { name: 'Record it in the app' }).waitFor();
+  await p.getByRole('heading', { name: 'Record the item' }).waitFor();
   await tidy(p); await shot(p, 'large-record');
   assert.equal((await film()).status, 200); await p.reload();
   await p.getByLabel(/4-digit code/).waitFor();

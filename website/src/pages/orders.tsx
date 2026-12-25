@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { go } from '../router';
 import { useBusy } from '../api';
 import { accept, buyerPaid, cancelOrder, chatFor, count, dayOf, first, foodReady, gotBack, handOver, haveItIn, isFood, isOpen, lower, naira, now, orderSays, small, stages, toast, total, until, untaken, when, type Order } from '../store';
-import { Draw, Empty, Field, Head, Ic, Sheet, Thumb } from '../ui';
+import { Draw, Empty, Field, Head, Ic, InApp, Sheet, Thumb } from '../ui';
 
 const tone = (o: Order) => (o.cancelled ? 'field' : o.stage === 3 ? 'sage' : o.stage === 0 ? 'sand' : o.way === 'delivery' ? 'peach' : 'sky');
 
@@ -18,7 +18,7 @@ export function Orders() {
           <button role="tab" aria-selected={tab === 'open'} onClick={() => setTab('open')}>To do{open.length > 0 && ` (${open.length})`}</button>
           <button role="tab" aria-selected={tab === 'done'} onClick={() => setTab('done')}>Finished</button>
         </div>
-        {!list.length ? <Empty title={tab === 'open' ? 'No orders right now' : 'Nothing finished yet'} action={tab === 'open' && !now().items.length ? <a class="btn" href="/items/new">{isFood() ? 'Add a dish' : 'Add an item'}</a> : undefined}>{tab === 'open' ? 'When a buyer pays for something, it shows up here and we tell you.' : 'Orders move here once the buyer has them.'}</Empty> : (
+        {!list.length ? <Empty title={tab === 'open' ? 'No orders right now' : 'Nothing finished yet'} action={tab === 'open' && !now().items.length ? <a class="btn" href="/items/new">{isFood() ? 'Add a dish' : 'Add an item'}</a> : undefined}>{tab === 'open' ? 'New orders show up here.' : 'Orders you’ve finished show up here.'}</Empty> : (
           <ul class="orders">
             {list.map((o) => (
               <li key={o.id}><a href={`/orders/${o.id}`}>
@@ -38,18 +38,18 @@ export function Orders() {
 /** Yes, or the day they'll have it. A kitchen can only say yes. */
 function Answer({ o }: { o: Order }) {
   const [days, setDays] = useState(0), [busy, run] = useBusy(), food = isFood();
-  const yes = () => run(async () => { await accept(o.id); toast(food ? (o.way === 'delivery' ? 'Accepted. We’re telling the bikers now.' : 'Accepted. Tap “It’s ready” when it is.') : 'Accepted. Record it in the Malete app next.'); });
+  const yes = () => run(async () => { await accept(o.id); toast(food ? (o.way === 'delivery' ? 'Accepted. We’re finding a biker.' : 'Accepted') : 'Accepted. Record the item next.'); });
   return (
     <>
-      {o.waitDay > 0 && <p class="aside"><Ic name="clock" size={20} />{`You said you’ll have it ${dayOf(o.waitDay)}. ${o.waitOk ? `${o.buyer} is happy to wait.` : `We asked ${o.buyer} if that’s fine. They can still cancel.`}`}</p>}
+      {o.waitDay > 0 && <p class="aside"><Ic name="clock" size={20} />{`You said you’ll have it ${dayOf(o.waitDay)}. ${o.waitOk ? `${o.buyer} is happy to wait.` : `${o.buyer} hasn’t answered yet.`}`}</p>}
       <button class="btn go" disabled={busy} onClick={yes}>{food ? 'Accept and start cooking' : o.waitDay ? 'I have it now' : 'Accept it now'}</button>
       {!food && (
-        <fieldset class="days"><legend>{o.waitDay ? 'Need a different day?' : 'Don’t have it yet? Say when you will.'}</legend>
+        <fieldset class="days"><legend>{o.waitDay ? 'I need more time' : 'I’ll have it in'}</legend>
           <div class="pills">{Array.from({ length: now().most }, (_, i) => i + 1).map((n) => <button type="button" class="pill" key={n} aria-pressed={days === n} onClick={() => setDays(days === n ? 0 : n)}>{count(n, 'day')}</button>)}</div>
-          {days > 0 && <button class="btn soft" disabled={busy} onClick={() => run(async () => { await haveItIn(o.id, days); setDays(0); toast(`We’ve asked ${o.buyer} to wait. You can accept it sooner.`); })}>Ask {o.buyer} to wait {count(days, 'day')}</button>}
+          {days > 0 && <button class="btn soft" disabled={busy} onClick={() => run(async () => { await haveItIn(o.id, days); setDays(0); toast(`We’ve asked ${o.buyer} to wait`); })}>Ask {o.buyer} to wait {count(days, 'day')}</button>}
         </fieldset>
       )}
-      <p class="by"><Ic name="clock" size={18} />Answer before {o.waitDay ? `the end of the day ${dayOf(o.waitDay)}` : until(o.answerBy)}, or we’ll cancel it and return the money.</p>
+      <p class="by"><Ic name="clock" size={18} />Answer before {o.waitDay ? `the end of the day ${dayOf(o.waitDay)}` : until(o.answerBy)}, or the order is cancelled.</p>
     </>
   );
 }
@@ -58,7 +58,7 @@ function Answer({ o }: { o: Order }) {
 function Money({ o }: { o: Order }) {
   if (o.test) return null;
   if (o.settledAt) return <p class="aside"><Ic name="chk" size={20} />We sent you {naira(total(o))}, {lower(when(o.settledAt))}.</p>;
-  if (o.report) return <div class="fix"><Ic name="ask" /><div><b>The buyer reported a problem</b><p>{o.report} We’re keeping the money while we sort it out, and we’ll call you.</p></div></div>;
+  if (o.report) return <div class="fix"><Ic name="ask" /><div><b>The buyer reported a problem</b><p>{o.report} We’ll call you to sort it out. The money stays with us until then.</p></div></div>;
   return <p class="aside"><Ic name="bank" size={20} /><span>{o.dueAt > Date.now() ? `We keep the ${naira(total(o))} until ${until(o.dueAt)}, in case the buyer reports a problem. Then we send it to you.` : `We’re sending you ${naira(total(o))}.`}{!now().bank && <> <a href="/settings">Add your bank account</a></>}</span></p>;
 }
 
@@ -70,7 +70,7 @@ export function OrderPage({ id }: { id: string }) {
   const { names, at } = stages(o), food = isFood(), rider = o.way === 'delivery', own = o.way === 'seller', who = o.driver && first(o.driver.name), open = isOpen(o);
   const hand = (e: Event) => { e.preventDefault(); run(async () => { await handOver(o.id, code); setCode(''); toast('Handed over. This order is done.'); }); };
   const chat = () => run(async () => go(`/messages/${await chatFor(o)}`)), paid = buyerPaid(o);
-  const title = o.cancelled ? 'This order was cancelled' : o.back ? 'It’s coming back to you' : [!o.accepted ? (o.waitDay ? `You’ll have it ${dayOf(o.waitDay)}` : `${o.buyer} has paid. Do you have it?`) : food ? 'Start cooking' : 'Record it in the app', who ? `${who} is coming to collect it` : 'We’re finding a biker', rider ? `${who ?? 'The biker'} is taking it to ${o.buyer}` : own ? `Agree with ${o.buyer} on delivery` : `Waiting for ${o.buyer}`, o.way === 'pickup' ? `${o.buyer} collected it` : `${o.buyer} has it`][o.stage];
+  const title = o.cancelled ? 'This order was cancelled' : o.back ? 'It’s coming back to you' : [!o.accepted ? (o.waitDay ? `You’ll have it ${dayOf(o.waitDay)}` : `New order from ${o.buyer}`) : food ? 'Start cooking' : 'Record the item', who ? `${who} is coming to collect it` : 'We’re finding a biker', rider ? `${who ?? 'The biker'} is taking it to ${o.buyer}` : own ? `Agree with ${o.buyer} on delivery` : `Waiting for ${o.buyer}`, o.way === 'pickup' ? `${o.buyer} collected it` : `${o.buyer} has it`][o.stage];
   return (
     <>
       <Head title={o.id} back="/orders"><button class="btn soft small" disabled={busy} onClick={chat}><Ic name="msg" size={20} />Message<span class="wideword"> {o.buyer}</span></button></Head>
@@ -86,40 +86,41 @@ export function OrderPage({ id }: { id: string }) {
           {o.cancelled ? <p class="lead">{o.cancelled} {o.paid && !o.test && 'They have their money back.'}</p> : !o.back && (
             <ol class="stages" aria-label="Progress">{names.map((n, i) => <li key={n} class={i <= at ? 'on' : ''} aria-current={i === at ? 'step' : undefined}>{n}</li>)}</ol>
           )}
-          {o.problem && o.stage === 0 && !o.cancelled && <div class="fix"><Ic name="ask" /><div><b>Record it again</b><p>{o.problem} {rider && 'Record the right item, and we’ll send a biker.'}</p></div></div>}
-          {own && open && <p class="lead">It’s too big for our bikes, so you deliver it or {o.buyer} picks it up. We’ve asked the first question in your chat.</p>}
+          {o.problem && o.stage === 0 && !o.cancelled && <div class="fix"><Ic name="ask" /><div><b>Record it again</b><p>{o.problem} </p></div></div>}
+          {own && open && <p class="lead">This is too big for a bike. Deliver it yourself, or let {o.buyer} pick it up.</p>}
         </div>
         <aside class="action">
           {open && !o.stage && !o.accepted && <Answer o={o} />}
           {open && !o.stage && !!o.accepted && food && <><p>Pack it well, then tell {o.buyer} it’s ready.</p><button class="btn go" disabled={busy} onClick={() => run(async () => { await foodReady(o.id); toast(`We’ve told ${o.buyer}.`); })}>It’s ready</button></>}
           {open && !o.stage && !!o.accepted && !food && (
             <>
-              <div class="inapp"><span class="blob"><Ic name="phone" /></span><p><b>Open the Malete app on your phone</b>Open this order there and record the item for {10 * Math.min(3, o.lines.length)} seconds. {rider ? 'The biker checks it against your video before taking it.' : 'It protects you if the buyer says it was different.'}</p></div>
-              <p class="by"><Ic name="clock" size={18} />Record it before {until(o.filmBy)}, or we’ll cancel it and return the money.</p>
+              <p>Take a {10 * Math.min(3, o.lines.length)}-second video of what you’re sending.</p>
+              <InApp to={`orders/${o.id}`} class="btn go"><Ic name="cam" size={22} />Record the item</InApp>
+              <p class="by"><Ic name="clock" size={18} />Record it before {until(o.filmBy)}, or the order is cancelled.</p>
               {own && <button class="btn soft" disabled={busy} onClick={chat}><Ic name="msg" size={20} />Agree on delivery in the chat</button>}
             </>
           )}
           {open && o.driver && (
             <div class="who">{o.driver.face && <img src={small(o.driver.face)} alt={o.driver.name} />}<div><b>{o.driver.name}</b><span>{o.driver.vehicle}{o.driver.plate && `, ${o.driver.plate}`}</span><a href={`tel:${o.driver.phone.replace(/ /g, '')}`}><Ic name="call" size={18} />{o.driver.phone}</a></div></div>
           )}
-          {open && o.stage === 1 && !o.driver && <p>We’ve told the bikers who are working now. We’ll let you know who is coming.</p>}
-          {open && o.stage === 1 && o.driver && <p>Check that it’s the person in this photo. {food ? 'Close the pack so it can’t spill or open on the way.' : 'Leave the bag open so they can compare the item with your video.'}</p>}
+          {open && o.stage === 1 && !o.driver && <p>We’ll tell you who’s coming as soon as a biker accepts.</p>}
+          {open && o.stage === 1 && o.driver && <p>Check their photo before you hand it over.</p>}
           {open && o.stage === 2 && !rider && (
             <form onSubmit={hand} noValidate>
-              {own && <><p>If you deliver it, {o.buyer} pays you the delivery fee you agreed when it arrives. It isn’t part of this order.</p>{o.phone && <p><a class="link" href={`tel:${o.phone.replace(/ /g, '')}`}><Ic name="call" size={18} />Call {o.buyer}, {o.phone}</a></p>}<button type="button" class="btn soft" disabled={busy} onClick={chat}><Ic name="msg" size={20} />Open your chat</button></>}
-              <p>When {o.buyer} has it, let them check it first. Then ask for their code.</p>
-              <Field label={`${o.buyer}’s 4-digit code`} error={wrong} hint="It’s on the order in their app.">{(p) => <input class="input codebox" inputMode="numeric" maxLength={4} autocomplete="off" value={code} onInput={(e) => { setCode(e.currentTarget.value); setWrong(''); }} {...p} />}</Field>
+              {own && <><p>If you deliver it, {o.buyer} pays you the delivery fee when it arrives.</p>{o.phone && <p><a class="link" href={`tel:${o.phone.replace(/ /g, '')}`}><Ic name="call" size={18} />Call {o.buyer}, {o.phone}</a></p>}<button type="button" class="btn soft" disabled={busy} onClick={chat}><Ic name="msg" size={20} />Open your chat</button></>}
+              <p>Let {o.buyer} check it first, then ask for their code.</p>
+              <Field label={`${o.buyer}’s 4-digit code`} error={wrong} hint="It’s on their order.">{(p) => <input class="input codebox" inputMode="numeric" maxLength={4} autocomplete="off" value={code} onInput={(e) => { setCode(e.currentTarget.value); setWrong(''); }} {...p} />}</Field>
               <button class="btn" disabled={busy}>Hand it over</button>
               <button type="button" class="link red" onClick={() => setStopping('untaken')}>They didn’t take it</button>
             </form>
           )}
           {open && o.stage === 2 && rider && (o.back
             ? <><p>{{ 'It’s the wrong item': `${o.buyer} said it’s the wrong item.`, 'It’s damaged': `${o.buyer} said it’s damaged.`, 'Nobody answered': `Nobody answered at ${o.buyer}’s address.` }[o.back] ?? `${o.buyer} changed their mind.`} {who} is bringing it to you.</p><button class="btn" disabled={busy} onClick={() => run(async () => { await gotBack(o.id); toast('Thank you. This order is closed.'); })}>I have it back</button></>
-            : <p>{o.buyer} checks it, then gives {who ?? 'the biker'} a code. There’s nothing left for you to do.</p>)}
+            : <p>{o.buyer} checks it, then gives {who ?? 'the biker'} a code.</p>)}
           {o.stage === 3 && !o.cancelled && <Money o={o} />}
         </aside>
         <div>
-          {o.test && <p class="aside"><Ic name="ask" size={20} />This is a test order from the Malete team. Nobody is waiting for it, and it doesn’t change your sales or stock.</p>}
+          {o.test && <p class="aside"><Ic name="ask" size={20} />This is a test order from the Malete team.</p>}
           {o.note && open && <p class="aside"><Ic name="msg" size={20} />“{o.note}”</p>}
           <h3>What they bought</h3>
           <ul class="lines">{o.lines.map((l, i) => <li key={i}><Thumb src={l.photo} size={76} tone={tone(o)} /><span><b>{l.name}</b><small>{l.option}</small></span><span class="qty">{l.qty > 1 && <b>{l.qty} of them</b>}{naira(l.gets * l.qty)}</span></li>)}</ul>
@@ -145,7 +146,7 @@ function Stop({ o, untook, onClose }: { o: Order; untook: boolean; onClose: () =
   const [pick, setPick] = useState(''), [busy, run] = useBusy();
   return (
     <Sheet title={untook ? `Why didn’t ${o.buyer} take it?` : 'Why can’t you send it?'} onClose={onClose}>
-      <p>We’ll cancel the order, tell {o.buyer} why{o.paid ? ' and put the money back in their wallet' : ''}.</p>
+      <p>{o.buyer} gets their money back and sees your reason.</p>
       <div class="choices">{why.map((w) => <label key={w}><input type="radio" name="why" checked={pick === w} onChange={() => setPick(w)} />{w}{w === 'It’s sold out' && <small>We’ll also set it to 0 in your stock</small>}</label>)}</div>
       <div class="both"><button class="btn soft" onClick={onClose}>Keep the order</button><button class="btn red" disabled={!pick || busy} onClick={() => run(async () => { await (untook ? untaken : cancelOrder)(o.id, pick); onClose(); toast('Order cancelled'); })}>Cancel the order</button></div>
     </Sheet>

@@ -66,7 +66,7 @@ function order_paid(int $id): void {
     update('orders', $id, ['paid' => 1, 'answer_by' => now() + ANSWER]);
     if ($o['way'] === 'seller') ask_to_deliver($o);
     tell_seller($o, ($o['test'] ? 'Test order: ' : '') . ($food ? 'New food order' : 'New order'), "$o[buyer] paid for " . order_what($o) . '. You get ' . naira(order_gets($o)),
-        ($food ? "\n\nAccept it within 1 hour" : "\n\nAnswer within 1 hour in the Malete app. Accept it and record it for 10 seconds, or say how many days until you have it") . ". If you don’t answer, we cancel the order and give the buyer their money back.\n\nSee the order", $food ? 'food' : 'market');
+        ($food ? "\n\nAccept it within 1 hour" : "\n\nAccept it within 1 hour, or choose how many days you need") . ". After that, the order is cancelled.\n\nSee the order", $food ? 'food' : 'market');
 }
 /** Said to an order that has gone on without the person. */
 const MOVED = 'This order has already moved on. Open it again to see where it is.';
@@ -120,7 +120,7 @@ function tell_seller(array $o, string $title, string $words, string $more = "\n\
 function tell_buyer(array $o, string $title, string $words, string $kind = 'order', bool $email = false): void {
     if (!$o['buyer_id'] || !$u = one('SELECT id,email FROM users WHERE id=?', [$o['buyer_id']])) return;
     alert((int) $u['id'], $title, $words, '/my/' . order_ref($o), $kind, (int) $o['id']);
-    if ($email && !$o['test']) email($u['email'], $title, "$words\n\nOpen the Malete Marketplace app to see your order.");
+    if ($email && !$o['test']) email($u['email'], $title, $words);
 }
 /** When the seller can be paid for an order. */
 function due_at(array $o): int { return (int) $o['done'] + HOLD; }

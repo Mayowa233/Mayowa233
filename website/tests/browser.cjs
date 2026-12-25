@@ -24,6 +24,13 @@ const tidy = async (p) => {
     const out = [];
     if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`page is ${document.documentElement.scrollWidth} wide`);
     for (const e of document.querySelectorAll('button, .btn, .pill, input:not([type=file], [type=radio], [type=checkbox])')) { const r = e.getBoundingClientRect(); if (r.width && r.height < 32) out.push(`${e.className || e.tagName} is ${Math.round(r.height)} tall`); }
+    // The steps of an order stay on one line, on the narrowest phone too.
+    for (const l of document.querySelectorAll('.stages, .where')) for (const w of [0, 280]) {
+      const was = l.style.width; if (w) l.style.width = `${w}px`;
+      const li = [...l.children], tops = new Set(li.map((x) => Math.round(x.getBoundingClientRect().top))), high = Math.max(...li.map((x) => x.getBoundingClientRect().height));
+      if (tops.size > 1 || high > 40 || li.some((x) => x.scrollWidth > x.clientWidth + 1) || l.scrollWidth > l.clientWidth + 1) out.push(`the steps “${l.innerText.replace(/\n+/g, ', ')}” don’t fit on one line${w ? ` when it’s ${w} wide` : ''}`);
+      l.style.width = was;
+    }
     if (document.querySelectorAll('h1').length !== 1) out.push(`${document.querySelectorAll('h1').length} h1`);
     return out;
   });

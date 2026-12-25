@@ -19,7 +19,6 @@ const Sides = ({ query }: { query: URLSearchParams }) => (
     <a class="brand" href="/"><img src="/mark.svg?2" alt="" width="36" height="36" />Malete Marketplace</a>
     <div>
       <h1>What are you opening?</h1>
-      <p class="lead">Buyers find shops in the Marketplace and kitchens in Food.</p>
       <ul>{sides.map(([side, name, say]) => {
         const to = new URLSearchParams(query);
         to.set('side', side);
@@ -64,8 +63,8 @@ export function SignUp() {
 export const Terms = () => (
   <Enter scene={<ShopFront name="How we work" />}>
     <Agree onYes={() => live.post('agree')} onOut={() => live.logOut()} points={[
-      'You set your price and get all of it. We add 12% on top, and that’s our fee.', 'Answer each order within 1 hour, or we cancel it and return the money. For Marketplace items, you can ask the buyer to wait up to 7 days.', 'Record each Marketplace item in the Malete app before it leaves. Food isn’t recorded.', 'Send exactly what you listed. If it’s wrong or damaged, you pay for the trip back.',
-      'We send your money 2 days after the buyer has the item, unless they report a problem.', 'If an item is too big for a bike, you and the buyer agree on delivery in your chat.', 'Take payment only in the app.']} />
+      'You set your price and get all of it. We add 12% on top, and that’s our fee.', 'Answer each order within 1 hour, or we cancel it and return the money. For Marketplace items, you can ask the buyer to wait up to 7 days.', 'Record a short video of each Marketplace item before it leaves.', 'Send exactly what you listed. If it’s wrong or damaged, you pay for the trip back.',
+      'We send your money 2 days after the buyer has the item, unless they report a problem.', 'If an item is too big for a bike, you and the buyer agree on delivery in your chat.', 'Take payment only through Malete.']} />
   </Enter>
 );
 

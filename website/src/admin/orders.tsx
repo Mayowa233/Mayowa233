@@ -24,7 +24,7 @@ export function Orders() {
   const from = sent ? found.value?.orders ?? [] : orders, list = from.filter(match[show]).filter((o) => side === 'both' || o.side === side), n = (k: Show) => orders.filter(match[k]).length;
   return (
     <><Head title="Orders">{items.length > 0 && <button class="btn soft small" onClick={() => setTesting(true)}>Make a test order</button>}</Head><div class="page board">
-      {!orders.length ? <Empty title="No orders yet" action={items.length ? <button class="btn" onClick={() => setTesting(true)}>Make a test order</button> : undefined}>Real orders come once buyers can order in the app. {items.length ? 'A test order lets you try every step now.' : 'Approve an item, and you can make a test order to try every step.'}</Empty> : <>
+      {!orders.length ? <Empty title="No orders yet" action={items.length ? <button class="btn" onClick={() => setTesting(true)}>Make a test order</button> : undefined}>{items.length ? 'Make a test order to try every step.' : 'Approve an item first, then make a test order.'}</Empty> : <>
         <div class="tools-row"><Find value={q} onValue={setQ} label="Search a number, name, phone or item" />
           <Filter label="Marketplace or Food" options={[['both', 'Both'], ['market', 'Marketplace'], ['food', 'Food']]} value={side} onPick={setSide} /></div>
         <Filter label="Which orders" options={[['all', 'All'], ['going', 'Happening now', n('going')], ['look', 'Look at these', n('look')], ['done', 'Finished'], ['cancelled', 'Cancelled']]} value={show} onPick={setShow} />
@@ -43,7 +43,7 @@ function Test({ onClose }: { onClose: () => void }) {
     <Sheet title="Make a test order" onClose={onClose}><p>The seller, and bikers if you choose delivery, see it as a test. It doesn’t change sales or stock.</p>
       <Field label="Item">{(p) => <select class="input" value={item} onChange={(e) => setItem(e.currentTarget.value)} {...p}>{items.map((i) => <option key={i.id} value={i.id}>{i.name}, {i.shop}</option>)}</select>}</Field>
       {large ? <p>It’s too big for a bike, so the chat will ask the seller to deliver it.</p> : <Pick label="How does it get to the buyer?" name="way" options={['A biker delivers it', 'They collect it']} value={way} onPick={setWay} />}
-      <button class="btn" disabled={busy} onClick={() => run(async () => { await act('test-order', { item: Number(item), way: way.startsWith('A') ? 'delivery' : 'pickup' }); onClose(); toast('Test order made. The seller can accept it now, and you’ll see it in the app as the buyer.'); })}>Make the order</button></Sheet>
+      <button class="btn" disabled={busy} onClick={() => run(async () => { await act('test-order', { item: Number(item), way: way.startsWith('A') ? 'delivery' : 'pickup' }); onClose(); toast('Test order made'); })}>Make the order</button></Sheet>
   );
 }
 export function OrderPage({ id }: { id: string }) {

@@ -133,7 +133,7 @@ select.input { appearance: none; padding-right: 40px; background: var(--card) ur
 .enter .form > .lead { margin: -10px 0 18px; }
 .other a, .sold > a, .ask a { display: inline-block; padding: 8px 2px; }
 .other { margin-top: 10px; text-align: center; color: var(--mute); }
-.where { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 6px; margin-top: 26px; font-size: 14.500px; line-height: 1.25; color: var(--mute); }
+.where { display: grid; grid-auto-columns: minmax(min-content, 1fr); grid-auto-flow: column; gap: 6px; margin-top: 26px; font-size: 14.500px; line-height: 1.25; color: var(--mute); }
 .where li, .stages li { padding-top: 8px; border-top: 5px solid var(--line); font-weight: 600; }
 .where .on, .stages .on { border-color: var(--link); } .where [aria-current], .stages [aria-current] { color: var(--link); }
 .code { position: relative; }
@@ -162,7 +162,8 @@ select.input { appearance: none; padding-right: 40px; background: var(--card) ur
 .mini i { display: grid; justify-items: center; gap: 4px; max-width: 100%; padding: 0 8px; font: 650 15px/1.2 Figtree, sans-serif; } .mini i .ic { color: var(--link); }
 .scene > .rider { z-index: 2; position: absolute; left: 50%; bottom: 12px; margin-left: -59px; animation: pull 1.500s cubic-bezier(.2, .7, .25, 1) backwards; }
 .scene + .page { padding-top: 26px; }
-.stages { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 20px 0; font-size: 15px; color: var(--mute); } .stages .on { color: var(--ink); }
+/* However many steps there are, they stay side by side. */
+.stages { display: grid; grid-auto-columns: minmax(min-content, 1fr); grid-auto-flow: column; gap: 6px; margin: 20px 0; font-size: 14.500px; line-height: 1.25; color: var(--mute); } .stages li, .where li { white-space: nowrap; } .stages .on { color: var(--ink); }
 .page h3 { margin: 30px 0 4px; font-size: 20px; }
 .lines li { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .lines li > span:nth-child(2) { flex: 1; } .lines b { display: block; font-weight: 650; } .lines small { color: var(--mute); font-size: 15.5px; }
@@ -261,8 +262,8 @@ input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; } .a
 .review video, .inline { display: block; width: 100%; max-height: 420px; border-radius: 18px; background: var(--road); }
 .right { margin: 0 0 12px; }
 .by { display: flex; gap: 8px; color: var(--amber); font-size: 15.5px; } .by .ic { flex: none; margin-top: 3px; }
+.choose h1 { margin-bottom: 22px; } .facade.drive .says .btn { margin-top: 20px; }
 .days { margin: 20px 0 16px; padding: 0; border: 0; } .days legend { margin-bottom: 10px; padding: 0; font-weight: 600; } .days .btn { width: 100%; margin-top: 14px; }
-.inapp { display: flex; gap: 14px; align-items: flex-start; margin: 4px 0 16px; } .inapp p { margin: 0; } .inapp b { display: block; margin-bottom: 4px; font-size: 18px; } .inapp .blob { flex: none; }
 .choices + .btn { width: 100%; margin-top: 18px; } .more { margin: 6px 0 18px; } .more > summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); font-weight: 600; cursor: pointer; } .more[open] > summary { margin-bottom: 8px; }
 
 /* ——— Packing and handing over ——— */

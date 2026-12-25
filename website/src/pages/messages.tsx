@@ -36,7 +36,7 @@ function Thread({ chat }: { chat: Chat }) {
   useEffect(() => { read(chat.id); }, [chat.unread]);
   useEffect(() => { const b = end.current!.parentElement!; b.scrollTop = b.scrollHeight; }, [chat.messages.length]);
   const say = (t: string) => {
-    if (t.trim()) run(async () => { if (await send(chat.id, t.trim())) toast('We hid the account number. Buyers pay in the app.'); if (t === text) setText(''); });
+    if (t.trim()) run(async () => { if (await send(chat.id, t.trim())) toast('We hid the account number. Buyers pay through Malete.'); if (t === text) setText(''); });
   };
   const h = now().shop.hours;
   return (
@@ -44,8 +44,8 @@ function Thread({ chat }: { chat: Chat }) {
       <Head title={chat.buyer} back="/messages" />
       {a && <a class="topic" href={a.href}><Thumb src={a.photo} size={44} tone={a.tone} /><span><b>{a.name}</b><small>{a.more}</small></span><Ic name="right" size={20} /></a>}
       <div class="bubbles" role="log" tabIndex={0} aria-label="Messages">
-        <p class="safe"><Ic name="shield" size={20} />Keep payment in the app. We hide account numbers in messages.</p>
-        {own && !own.cancelled && own.stage < 3 && <p class="safe deal"><Ic name="truck" size={20} />Agree here on who brings it and what delivery costs. {chat.buyer} pays you for delivery when it arrives, not in the app.</p>}
+        <p class="safe"><Ic name="shield" size={20} />Account numbers are hidden, to protect you both.</p>
+        {own && !own.cancelled && own.stage < 3 && <p class="safe deal"><Ic name="truck" size={20} />Agree here on who brings it and what delivery costs. {chat.buyer} pays you for delivery when it arrives.</p>}
         {chat.messages.map((m, i) => <div key={i} class={m.me ? 'me' : ''}><p>{m.text}</p>{(i === chat.messages.length - 1 || chat.messages[i + 1].me !== m.me || m.auto) && <small>{m.auto && 'Sent automatically, '}{m.auto ? ago(m.at).replace(/^Just now$/, 'just now') : ago(m.at)}</small>}</div>)}
         <div ref={end} />
       </div>

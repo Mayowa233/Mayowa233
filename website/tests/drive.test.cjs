@@ -62,8 +62,8 @@ test('drivers apply, and the team approves them', async () => {
   }
   await s.mailTo('ada@example.com', 'You can start delivering');
   await p.reload();
-  await p.getByRole('heading', { name: 'You can deliver, Ada' }).waitFor();
-  await p.getByText('Sign in as a biker').waitFor();
+  await p.getByRole('heading', { name: 'Ready when you are, Ada' }).waitFor();
+  await p.getByRole('link', { name: 'Find deliveries' }).waitFor();
   await tidy(p);
   await shot(p, 'drive-ready'); await wide(p, 'drive-ready');
   // The app and the website are the same account.
@@ -88,7 +88,7 @@ test('a test order goes from the shop, through a biker, to the buyer', async () 
   await button(pays, 'Save').click(); await pays.locator('.error').first().waitFor();
   await pays.getByLabel('Account number').fill('1234567890'); await pays.getByLabel('Name on the account').fill('Malete Marketplace');
   await button(pays, 'Save').click();
-  await pays.getByText('The app shows this account').waitFor();
+  await pays.getByText('Buyers send their transfers').waitFor();
   await tidy(t);
   await shot(t, 'admin-settings'); await wide(t, 'admin-settings');
   await t.getByRole('link', { name: /^Orders/ }).click();
@@ -102,7 +102,7 @@ test('a test order goes from the shop, through a biker, to the buyer', async () 
   await shot(p, 'today');
   await wide(p, 'today');
   await p.getByRole('link', { name: 'Answer it' }).click();
-  await p.getByRole('heading', { name: 'Test buyer has paid. Do you have it?' }).waitFor();
+  await p.getByRole('heading', { name: 'New order from Test buyer' }).waitFor();
   assert.equal(await p.locator('.days .pill').count(), 7);
   await p.locator('.days .pill', { hasText: '3 days' }).click();
   await tidy(p); await shot(p, 'order-answer'); await wide(p, 'order-answer');
@@ -111,7 +111,7 @@ test('a test order goes from the shop, through a biker, to the buyer', async () 
   await tidy(p); await shot(p, 'order-wait');
   await p.goto(`${s.site}/today`); await p.getByRole('link', { name: 'See the order' }).click();
   await button(p, 'I have it now').click();
-  await p.getByRole('heading', { name: 'Record it in the app' }).waitFor();
+  await p.getByRole('heading', { name: 'Record the item' }).waitFor();
   assert.equal(await p.locator('video, input[type=file]').count(), 0, 'the website has no camera');
   await tidy(p); await shot(p, 'order-record'); await wide(p, 'order-record');
   const { id } = await last();

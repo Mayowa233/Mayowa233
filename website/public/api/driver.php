@@ -115,7 +115,7 @@ function driver_routes(): array {
             if ($o['back'] !== '') fail('This one is going back to the shop.');
             limit("done$o[id]", 8, 60, 'Too many wrong codes. Use “I can’t deliver this” to tell us what’s happening.');
             $code = preg_replace('/\D/', '', text('code'));
-            check(['code' => $code === '' ? 'Ask the buyer for their 4-digit code' : (!hash_equals($o['code'], $code) ? 'That’s not the code for this order. Ask the buyer to open it in the app.' : false)]);
+            check(['code' => $code === '' ? 'Ask the buyer for their 4-digit code' : (!hash_equals($o['code'], $code) ? 'That’s not the code for this order. Ask the buyer to check it.' : false)]);
             finish_order((int) $o['id']);
             $s = one('SELECT u.id FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [$o['shop_id']]);
             alert((int) $s['id'], order_ref($o) . ' was delivered', "$o[buyer] has it.", '/orders/' . order_ref($o));

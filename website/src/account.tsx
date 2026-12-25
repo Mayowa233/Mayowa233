@@ -113,8 +113,8 @@ export function Agree({ points, onYes, onOut }: { points: string[]; onYes: () =>
   const [on, setOn] = useState(false), [bad, setBad] = useState(''), [busy, run] = useBusy();
   return (
     <form class="form agree" noValidate onSubmit={(e) => { e.preventDefault(); if (!on) return setBad('Tick this box to carry on'); run(onYes); }}>
-      <h1>We’ve written down how we work</h1>
-      <p class="lead">Read this once, so nobody has to argue about it later.</p>
+      <h1>How it works</h1>
+      <p class="lead">Read this before you start.</p>
       <ul class="must">{points.map((p) => <li key={p}>{p}</li>)}</ul>
       <Tick on={on} onChange={(v) => { setOn(v); setBad(''); }} error={bad} label={<>I agree to the <a href="/terms" target="_blank" rel="noopener">terms</a> and have read the <a href="/privacy" target="_blank" rel="noopener">privacy page</a></>} />
       <button class="btn" disabled={busy}>Carry on</button>
