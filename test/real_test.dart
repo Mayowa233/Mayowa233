@@ -1,0 +1,180 @@
+// Asks the real website, on this computer: REAL=settings.json flutter test test/real_test.dart
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:malete_marketplace/data/catalog.dart';
+import 'package:malete_marketplace/data/models.dart';
+import 'package:malete_marketplace/logic/api.dart';
+import 'package:malete_marketplace/logic/cart.dart';
+import 'package:malete_marketplace/logic/chats.dart';
+import 'package:malete_marketplace/logic/desk.dart';
+import 'package:malete_marketplace/logic/food.dart';
+import 'package:malete_marketplace/logic/orders.dart';
+import 'package:malete_marketplace/logic/server.dart';
+import 'package:malete_marketplace/logic/store.dart';
+
+void main() {
+  final at = Platform.environment['REAL'];
+  if (at == null) return test('only with the website running', () {}, skip: true);
+  final real = J.of(jsonDecode(File(at).readAsStringSync())), pw = real.s('pw'), site = real.s('site');
+  final boss = HttpApi(at: site)..pass = Uri.decodeComponent(real.s('boss'));
+  TestWidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = null;
+  final stores = <Store>[];
+  Store open(Side side) => (stores..add(Store(api: HttpApi(at: site))..side = side)).last;
+  tearDownAll(() => [for (final s in stores) s.dispose()]);
+
+  /// The code in the last email to somebody.
+  Future<String> code(String to) async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    final all = [for (final l in File('${real.s('dir')}/mail.txt').readAsLinesSync()) J.of(jsonDecode(l))];
+    return all.lastWhere((m) => m.s('to') == to).s('subject').replaceAll(RegExp(r'\D'), '');
+  }
+
+  // All at once, since each one starts by filling the shelves they share.
+  final zee = open(Side.market), wrong = open(Side.market);
+  final fola = open(Side.shop), bisi = open(Side.shop), ada = open(Side.ride);
+  Order mine(String id) => zee.orderBy(id)!;
+  void form(Store s) => s.form
+    ..name = 'Zainab Musa'
+    ..phone = '0803 000 0077'
+    ..address = 'Room 12, Unity Hostel'
+    ..ready = true;
+
+  Future<Order> buy(String name, {String size = '', bool food = false}) async {
+    await zee.pullFront();
+    late final Bought b;
+    if (food) {
+      zee.food = [FoodLine(dish: dishes.values.firstWhere((d) => d.name == name).id)];
+      b = await zee.orderFood(wallet: true);
+    } else {
+      zee.cart = [CartItem(id: products.values.firstWhere((p) => p.name == name).id, size: size.isEmpty ? null : size)];
+      b = await zee.buyCart(wallet: true);
+    }
+    if (b.sum > 0) await boss.post('team/payment', {'id': b.id, 'do': 'here'});
+    await zee.pull();
+    return zee.paidWith(b.id).single;
+  }
+
+  test('everyone gets in', () async {
+    await zee.refresh();
+    expect(products.values.any((p) => p.sample), isFalse);
+    expect(products.values.map((p) => p.name), containsAll(['Running shoes', 'Armchair']));
+    expect(dishes.values.single.name, 'Smoky jollof rice');
+    expect(await zee.signUp('Zainab Musa', 'zee@example.com', pw), isFalse);
+    await expectLater(zee.useCode('000000', newAccount: true), throwsA(isA<Problem>()));
+    await zee.useCode(await code('zee@example.com'), newAccount: true);
+    expect(zee.who!.name, 'Zainab Musa');
+    expect(zee.who!.shop, isFalse);
+    form(zee);
+    for (final (s, mail) in [(fola, 'fola'), (bisi, 'bisi'), (ada, 'ada')]) {
+      expect(await s.logIn('$mail@example.com', pw), isTrue);
+      await s.refresh();
+    }
+    expect((fola.desk!.name, bisi.desk!.food, ada.ride!.status), ('Fola Footwear', true, 'approved'));
+    await expectLater(
+      wrong.logIn('zee@example.com', 'not this one'),
+      throwsA(isA<Problem>().having((p) => p.message.isNotEmpty, 'says why', isTrue)),
+    );
+  });
+
+  test('marketplace: accept, record, pickup, deliver, rate', () async {
+    final o = await buy('Running shoes', size: '41');
+    expect((o.paid, o.accepted, o.canCancel), (true, null, true));
+    await fola.pull();
+    final sale = fola.saleBy(o.id)!;
+    expect((sale.lines.single.label, sale.stage), ('41', 0));
+    await fola.acceptSale(sale);
+    await zee.pull();
+    expect(mine(o.id).canCancel, isFalse);
+    await expectLater(zee.cancelOrder(mine(o.id)), throwsA(isA<Problem>().having((p) => p.status, 'status', 409)));
+
+    // A recording, in pieces, as the camera makes it.
+    final clip = File('${File(at).parent.path}/clip.mp4').readAsBytesSync();
+    var told = 0.0;
+    final id = await fola.uploadRecording(clip, (d) => told = d);
+    expect(told, 1);
+    expect(await fola.sendRecording(fola.saleBy(o.id)!, id, const []), isEmpty);
+    expect(fola.saleBy(o.id)!.stage, 1);
+
+    await ada.goOnDuty(true);
+    final job = ada.ride!.free.single;
+    expect(job.id, o.id);
+    await ada.takeJob(job);
+    final got = ada.jobBy(o.id)!;
+    expect(got.buyer, 'Zainab Musa');
+    expect((await ada.api.file(got.video)).length, clip.length);
+    await zee.pull();
+    expect(mine(o.id).biker!.name, 'Ada Rider');
+    await ada.atShop(got);
+    await ada.collect(ada.jobBy(o.id)!);
+    await ada.atDoor(ada.jobBy(o.id)!);
+    await zee.pull();
+    expect(mine(o.id).stage, 2);
+    await expectLater(ada.handToBuyer(ada.jobBy(o.id)!, '0000'), throwsA(isA<Problem>()));
+    await ada.handToBuyer(ada.jobBy(o.id)!, mine(o.id).code);
+    expect(ada.ride!.past.single.id, o.id);
+    await zee.pull();
+    expect(mine(o.id).done, isTrue);
+    await zee.rate(mine(o.id), 5, 'Lovely shoes');
+    await zee.pullFront();
+    expect(products.values.firstWhere((p) => p.name == 'Running shoes').rating, 5);
+  });
+
+  test('days, waiting, and a cancelled order in the wallet', () async {
+    final o = await buy('Running shoes', size: '42');
+    await fola.pull();
+    await fola.haveItIn(fola.saleBy(o.id)!, 3);
+    await zee.pull();
+    expect((mine(o.id).waitOk, mine(o.id).canCancel), (false, true));
+    expect(mine(o.id).waitDay!.difference(DateTime.now()).inHours, inInclusiveRange(48, 72));
+    await zee.waitFor(mine(o.id));
+    expect(mine(o.id).waitOk, isTrue);
+    expect(zee.waiting, isFalse);
+    await zee.cancelOrder(mine(o.id));
+    expect(mine(o.id).cancelled, isTrue);
+    expect(zee.mine!.wallet, o.total);
+    await zee.cashOut(1000, 'GTBank', '0123456789', 'Zainab Musa');
+    expect(zee.mine!.wallet, o.total - 1000);
+    // The rest pays for part of the next one.
+    final next = await buy('Running shoes', size: '42');
+    expect(next.paid, isTrue);
+    expect(zee.mine!.wallet, 0);
+  });
+
+  test('food: nothing to record, and a biker is called at once', () async {
+    final o = await buy('Smoky jollof rice', food: true);
+    await bisi.pull();
+    await bisi.acceptSale(bisi.saleBy(o.id)!);
+    expect(bisi.saleBy(o.id)!.stage, 1);
+    await ada.pull();
+    expect(ada.ride!.free.map((j) => j.id), contains(o.id));
+    await ada.takeJob(ada.ride!.free.firstWhere((j) => j.id == o.id));
+    await ada.collect(ada.jobBy(o.id)!);
+    await zee.pull();
+    await ada.handToBuyer(ada.jobBy(o.id)!, mine(o.id).code);
+    await zee.pull();
+    expect(mine(o.id).done, isTrue);
+  });
+
+  test('a shop and a buyer talk', () async {
+    final chat = await zee.startChat(shops.values.firstWhere((s) => s.name == 'Fola Footwear').id);
+    await zee.pull();
+    Chat talk(List<Chat> all) => all.firstWhere((c) => c.id == chat);
+    await zee.sendMessage(talk(zee.mine!.chats), 'Do you have size 43?');
+    await fola.pull();
+    final c = talk(fola.desk!.chats);
+    expect(c.messages.last.text, 'Do you have size 43?');
+    await fola.sendMessage(c, 'Tomorrow');
+    await zee.pull();
+    expect(talk(zee.mine!.chats).messages.last.text, 'Tomorrow');
+    expect(zee.unreadBells, greaterThan(0));
+  });
+
+  test('logged out', () async {
+    await zee.logOut();
+    expect(zee.who, isNull);
+    await expectLater(zee.api.get('buyer/state'), throwsA(isA<Problem>().having((p) => p.status, 'status', 401)));
+  });
+}

@@ -11,25 +11,21 @@ kitchens nearby. Built with Flutter.
 
 It works on Android 7 and newer.
 
-## What works today
+## What it does
 
-You can look around, search and filter, save items, fill a cart, check out, follow an order,
-message a shop, make an account and get help. What you do stays on your phone after you close
-the app.
+**Buyers** look around without an account, then log in with an email (or Google, once it's set up) to buy. They pay by
+bank transfer or from their wallet, follow the order, message the shop, and give the biker their 4-digit code. An order
+can be cancelled until the shop accepts it, and the money goes to their wallet. In Food, dishes come from kitchens.
 
-Each time the app opens there's a short welcome, and then you pick **Marketplace** or **Food**. The bright
-button at the top changes sides, and each side stays where you left it. In Food you choose how a dish is made,
-pay for it, and follow it from the kitchen to you, or collect it for free. One order is from one kitchen,
-and bringing it costs the same ₦1,200 as in the marketplace.
+**Sellers** sign in from the welcome screen. They see sales and new orders, accept an order or say how many days it will take
+(1 to 7), record a marketplace item before it leaves, and chat. *Manage business* opens the website, already logged in.
 
-There is no server behind it yet, so:
+**Bikers** sign in from the welcome screen too. Every biker on duty is rung for a pickup and the first to accept gets it. They
+compare the item with the seller's recording, collect it, and finish with the buyer's code.
 
-- The shops, items, kitchens, dishes, prices, reviews, orders and replies are samples.
-- A food order moves on when you tap **Show the next step**.
-- No text messages are sent. The code is always **482 915**.
-- No real money moves. Don't send anything to the account number shown at checkout.
-- Accounts exist only on the phone they were made on.
-- Writing a review, reporting a shop and sharing haven't been designed. Their buttons say so.
+New orders, pickups and a biker at the door ring even when the phone is on silent.
+
+While a side has no real shops yet, it shows samples marked *Sample*, which can't be bought.
 
 ## Updating the app
 
@@ -52,9 +48,9 @@ flutter test
 
 | Folder | What is in it |
 | --- | --- |
-| `lib/data` | The shops, items, help answers and the short terms. Kitchens and dishes are in `menu.dart` |
-| `lib/logic` | The cart, orders, chats and accounts, and saving them. Food's own rules are in `food.dart` |
-| `lib/pages` | Every screen. Food's are `food`, `dish`, `food_order` and `eating`, and `choose` has the two circles |
+| `lib/data` | What a shop, item, order and message is, help answers and the short terms. Kitchens and dishes are in `menu.dart`, the samples and what the server sent are put together in `stock.dart` |
+| `lib/logic` | Talking to the server (`api`, `server`), the cart, orders and chats, selling and delivering (`desk`), and listening for alerts (`live`, `phone`). Food's own rules are in `food.dart` |
+| `lib/pages` | Every screen. Food's are `food`, `dish`, `food_order` and `eating`, sellers' are `desk` and `record`, bikers' are `ride`, and `choose` has the two circles |
 | `lib/widgets` | Buttons, cards, tiles and other shared parts |
 | `lib/nav.dart`, `lib/shell.dart` | Moving between screens, and between the two sides |
 | `lib/theme.dart` | The colours. The marketplace is light and Food is dark, in one family of colours: deep pepper red, orange and warm near-white. Food has its own headings. Shared parts ask `context.skin` which side they're on |
@@ -62,11 +58,12 @@ flutter test
 | `lib/widgets/plate.dart` | The plates every dish is served on, with a rim in its kitchen's colour, and Food's other shared parts |
 | `lib/widgets/board.dart` | The flat surface under chips, small buttons and trays |
 | `lib/widgets/icons.dart` | Malete's own icons, drawn in two tones of one colour. To add one, write its layers on a 24 by 24 grid |
-| `test` | Tests that use the app the way a buyer does |
+| `android/app/src/main/kotlin` | The ringing (`Alerts`), listening while the app is closed (`Listening`) and the website inside the app (`SiteActivity`) |
+| `test` | Tests that use the app the way buyers, sellers and bikers do, against a pretend server. `REAL=… flutter test test/real_test.dart` runs whole orders against the real one on your computer |
 
 ## The website
 
-`website/` is https://maletemarketplace.tech. Sellers open a shop there, drivers apply and deliver at
+`website/` is https://maletemarketplace.tech. Sellers open a shop and add items there, bikers apply at
 `/drive`, and the Malete team runs everything from the admin pages at `/vis-ghf1`. A shop is in the
 Marketplace (light pages) or a kitchen in Food (dark pages), and is asked which when it opens. The pages are Preact and
 TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
@@ -77,26 +74,30 @@ TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
 | `src/drive.tsx` | The drivers' pages |
 | `src/admin.tsx`, `src/admin` | The admin pages: sales and sums, orders, items, shops, customers, drivers, payments, emails, the team and settings. Managers see everything. Helpers only see orders, items, shops and drivers |
 | `src/art.ts`, `src/picture.tsx` | The picture a shop starts with, and changing it |
-| `src/film.tsx` | Filming an item once it's paid for |
 | `terms.html`, `privacy.html` | What everyone agrees to. `lib/data/terms.dart` has the buyers' short version, so change both. When a change matters, raise `TERMS` in `lib.php` and everyone is asked to agree again |
 | `public/api/index.php` | Every address the server answers |
-| `public/api/orders.php` | Orders and their money, from the shop to the buyer. The app will use it too |
+| `public/api/orders.php` | Orders and their money, from the shop to the buyer |
+| `public/api/buyer.php` | What the app needs for buyers: the shops, buying, the wallet, chats and reviews |
 | `public/api/ai.php` | The AI checks: what Claude is shown, what it's asked, and what comes back |
 | `public/api/schema.php` | The database tables. They make themselves; only add to the end of the list |
-| `public/sw.js`, `public/api/push.php` | Alerts on phones |
+| `public/sw.js`, `public/api/push.php` | Alerts: what rings, for whom, and when it stops |
 
 ### How an order works
 
 1. The buyer sees the seller's price plus Malete's 12% fee, and pays ₦1,200 for a bike to each shop's
-   order. There's no other fee. They pay by bank transfer, and Malete keeps the money. The app isn't connected yet, so for now
-   the team makes test orders at `/vis-ghf1/orders`.
-2. The seller films the item within 24 hours (2 hours for food), or the order is cancelled and refunded. Drivers are told
-   only when the seller has checked the video and sent it.
-3. A driver accepts it, compares the item with the video, and collects it.
-4. The buyer checks it, then gives the driver their 4-digit code.
-5. The seller is paid their full price after 2 days. A problem reported before then holds the money until the team decides.
+   order. There's no other fee. They pay by bank transfer to the account set in the admin settings, or from their wallet. A
+   manager confirms each transfer, and Malete keeps the money.
+2. The shop has 1 hour to answer, or the order is cancelled. A marketplace seller can also say it will take 1 to 7 days. The buyer
+   waits or cancels, and on the day the seller accepts or asks for more time. Kitchens only accept.
+3. A marketplace seller records the item within 24 hours of accepting. Then every biker on duty is rung. For food they're rung as soon
+   as the kitchen accepts.
+4. The first biker to accept collects it. For marketplace items they compare it with the recording first.
+5. The buyer checks it, then gives the biker their 4-digit code.
+6. The seller is paid their full price after 2 days. A problem reported before then holds the money until the team decides.
 
-`/vis-ghf1/money` lists what to send to sellers and back to buyers. Sending it is done by hand until a
+Money from any cancelled order goes to the buyer's wallet. They can spend it, or ask for it in their bank.
+
+`/vis-ghf1/money` lists what to send to sellers, bikers and buyers. Sending it is done by hand until a
 payment company is chosen.
 
 Items the seller marked as too big for a bike have no delivery fee and no driver. Once one is paid for,
