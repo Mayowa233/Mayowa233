@@ -15,9 +15,9 @@ const jwt = (say) => {
 };
 before(async () => {
   keys = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
-  certs = http.createServer((_, r) => { r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify({ k1: keys.publicKey })); }).listen(8196);
-  process.env.MALETE_GOOGLE = 'http://127.0.0.1:8196';
-  s = await start(8195);
+  certs = http.createServer((_, r) => { r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify({ k1: keys.publicKey })); }).listen(8189);
+  process.env.MALETE_GOOGLE = 'http://127.0.0.1:8189';
+  s = await start(8190);
   boss = person(s.site);
   await boss.post('team/join', { key: 'first-key', name: 'Team Lead', email: 'team@example.com', phone: '08030000020', password: pw });
   await boss.post('team/google', { client: CLIENT });
