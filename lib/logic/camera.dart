@@ -5,10 +5,19 @@ import 'package:camera/camera.dart';
 import 'package:flutter/widgets.dart';
 import 'package:video_player/video_player.dart';
 
+enum Opened {
+  yes,
+
+  /// The person said no, or the phone doesn't let apps use the camera.
+  refused,
+
+  /// Another app has it, or it didn't start.
+  failed,
+}
+
 /// Records an item before it's sent. Tests replace [openCamera], because they don't have one.
 abstract class Recorder {
-  /// False if the phone won't let us use the camera, or doesn't have one.
-  Future<bool> open();
+  Future<Opened> open();
   Widget preview();
   Future<void> start();
 
@@ -23,20 +32,22 @@ Recorder Function() openCamera = _Camera.new;
 
 class _Camera extends Recorder {
   CameraController? _c;
+  Future<void> _closed = Future.value();
 
   @override
-  Future<bool> open() async {
+  Future<Opened> open() async {
     try {
+      await close();
       final all = await availableCameras();
-      if (all.isEmpty) return false;
+      if (all.isEmpty) return Opened.failed;
       final back = all.where((c) => c.lensDirection == CameraLensDirection.back).firstOrNull ?? all.first;
       // Clear enough to read a label, and small enough to send on a slow connection.
       final c = _c = CameraController(back, ResolutionPreset.high, enableAudio: false, videoBitrate: 2200000);
       await c.initialize();
-      return true;
-    } on CameraException {
+      return Opened.yes;
+    } catch (e) {
       await close();
-      return false;
+      return e is CameraException && e.code.startsWith('CameraAccess') ? Opened.refused : Opened.failed;
     }
   }
 
@@ -63,9 +74,10 @@ class _Camera extends Recorder {
   Future<String> stop() async => (await _c!.stopVideoRecording()).path;
 
   @override
-  Future<void> close() async {
+  Future<void> close() {
     final c = _c;
     _c = null;
-    await c?.dispose();
+    // One at a time, and it doesn't matter if it was already gone.
+    return _closed = _closed.then((_) => c?.dispose()).catchError((_) {});
   }
 }

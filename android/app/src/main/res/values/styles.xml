@@ -10,4 +10,11 @@
         <item name="android:windowBackground">@color/page</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+    <!-- A page of the website inside the app. Its menus and dialogs are the phone's own. -->
+    <style name="SiteTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/page</item>
+        <item name="android:statusBarColor">@color/page</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">@color/icon</item>
+    </style>
 </resources>

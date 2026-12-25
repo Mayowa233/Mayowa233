@@ -30,9 +30,32 @@ class Scene {
 
 /// Takes pictures of nothing.
 class NoCamera extends Recorder {
-  static bool allowed = true;
+  static bool allowed = true, broken = false;
+
+  /// How long it takes to open, and how often it was opened.
+  static Duration slow = Duration.zero;
+  static int opened = 0, _open = 0;
+  static void reset() {
+    allowed = true;
+    broken = false;
+    slow = Duration.zero;
+    opened = _open = 0;
+  }
+
+  /// Like a real one, it can't be opened twice at once.
   @override
-  Future<bool> open() async => allowed;
+  Future<Opened> open() async {
+    opened++;
+    if (++_open > 1) return Opened.failed;
+    if (slow > Duration.zero) await Future<void>.delayed(slow);
+    if (!allowed || broken) _open = 0;
+    return !allowed
+        ? Opened.refused
+        : broken
+            ? Opened.failed
+            : Opened.yes;
+  }
+
   @override
   Widget preview() => const ColoredBox(color: Color(0xFF6B5A50));
   @override
@@ -40,7 +63,7 @@ class NoCamera extends Recorder {
   @override
   Future<String> stop() async => 'recording.mp4';
   @override
-  Future<void> close() async {}
+  Future<void> close() async => _open = 0;
   @override
   Future<Uint8List> read(String path) async => Uint8List(4000);
   @override

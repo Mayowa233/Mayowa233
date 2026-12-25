@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:malete_marketplace/logic/camera.dart';
 
 import 'robot.dart';
@@ -6,7 +7,7 @@ import 'scenes.dart';
 /// Someone's shop, with one new order in it.
 Future<(Robot, Sale)> shop(WidgetTester t, {int id = 1, List<(int, String, int)> what = const [(11, '41', 1)], String way = 'delivery'}) async {
   openCamera = NoCamera.new;
-  NoCamera.allowed = true;
+  NoCamera.reset();
   final s = Server()..makeSeller(id: id);
   final o = s.sell(shop: id, what: what, way: way);
   final r = await Robot.start(t, server: s, side: Side.shop);
@@ -17,7 +18,7 @@ void main() {
   testWidgets('today: a new order, what was sold, and the way to the website', (t) async {
     final (r, o) = await shop(t);
     expect(r.page, 'today');
-    r.has(['Fola Footwear', 'New order', 'Running shoes', 'For Musa Ibrahim', 'Answer within', 'Sold today', 'Your money']);
+    r.has(['Fola Footwear', 'New order', 'Running shoes', 'For Musa Ibrahim', 'Answer in', 'Sold today', 'Your money']);
     for (final what in ['New, 1', 'To record, 0', 'Waiting, 0', 'On the way, 0']) {
       expect(r.shows(what), isTrue, reason: what);
     }
@@ -92,10 +93,69 @@ void main() {
     r.server.accept(o);
     await r.news();
     NoCamera.allowed = false;
-    addTearDown(() => NoCamera.allowed = true);
+    addTearDown(NoCamera.reset);
     await r.go('record', [o.ref]);
+    // The phone asked, and the answer was no. It isn't asked again and again.
+    t.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await r.settle();
     r.has(['Let Malete use your camera']);
     expect(r.shows('Open settings'), isTrue);
+    expect(NoCamera.opened, 1);
+
+    // Allowed in the phone's settings, and back.
+    NoCamera.allowed = true;
+    t.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.paused)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await r.settle();
+    expect(r.shows('Start recording'), isTrue);
+  });
+
+  testWidgets('the phone’s question about the camera takes the app away for a moment', (t) async {
+    final (r, o) = await shop(t);
+    r.server.accept(o);
+    await r.news();
+    NoCamera.slow = const Duration(seconds: 2);
+    addTearDown(NoCamera.reset);
+    await r.go('record', [o.ref]);
+    t.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pump(const Duration(seconds: 3));
+    await r.settle();
+    r.hasNot(['Let Malete use your camera', 'The camera didn’t open']);
+    expect(r.shows('Start recording'), isTrue);
+    expect(NoCamera.opened, 1);
+  });
+
+  testWidgets('the camera is given back while the app is away, and opened again after', (t) async {
+    final (r, o) = await shop(t);
+    r.server.accept(o);
+    await r.news();
+    addTearDown(NoCamera.reset);
+    await r.go('record', [o.ref]);
+    await r.tap('Start recording');
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await t.pump(const Duration(seconds: 20));
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await r.settle();
+    expect(r.shows('Start recording'), isTrue);
+    expect(NoCamera.opened, 2);
+  });
+
+  testWidgets('another app has the camera', (t) async {
+    final (r, o) = await shop(t);
+    r.server.accept(o);
+    await r.news();
+    NoCamera.broken = true;
+    addTearDown(NoCamera.reset);
+    await r.go('record', [o.ref]);
+    r.has(['The camera didn’t open']);
+    NoCamera.broken = false;
+    await r.tap('Try again');
+    expect(r.shows('Start recording'), isTrue);
   });
 
   testWidgets('it isn’t in the shop yet: pick a day, postpone, or accept sooner', (t) async {

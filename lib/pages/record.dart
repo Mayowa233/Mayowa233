@@ -16,7 +16,7 @@ import '../widgets/fetching.dart';
 import '../widgets/icons.dart';
 import '../widgets/video.dart';
 
-enum _At { opening, blocked, ready, recording, watching, sending, checking }
+enum _At { opening, blocked, broken, ready, recording, watching, sending, checking }
 
 /// Recording an item before it's sent: ten seconds for each one, a look at it, and off it goes.
 class RecordPage extends StatefulWidget {
@@ -32,6 +32,8 @@ class _RecordPageState extends PageState<RecordPage> with WidgetsBindingObserver
   _At _at = _At.opening;
   String? _path;
   double _sent = 0;
+  Future<void>? _opening;
+  bool _away = false, _starting = false, _saving = false;
 
   /// What it's called on the server, once it's there.
   String? _video;
@@ -59,20 +61,38 @@ class _RecordPageState extends PageState<RecordPage> with WidgetsBindingObserver
   /// The camera has to be given back while the app is away.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final live = _at == _At.ready || _at == _At.recording;
-    if (state == AppLifecycleState.paused && live) {
+    if (state == AppLifecycleState.paused) {
+      _away = true;
+      if (_at != _At.ready && _at != _At.recording) return;
       _clock.stop();
       _camera.close();
       setState(() => _at = _At.opening);
-    } else if (state == AppLifecycleState.resumed && (_at == _At.opening || _at == _At.blocked)) {
+    } else if (state == AppLifecycleState.resumed && _away) {
+      // Only if it was really away. The phone's own question about the camera also ends here, and opening it
+      // again then would ask the same question for ever.
+      _away = false;
+      if (_saving || _at.index > _At.broken.index) return;
       _open();
     }
   }
 
-  Future<void> _open() async {
+  /// Opens the camera, and only once however often it's asked for.
+  Future<void> _open() => _opening ??= _openNow().whenComplete(() => _opening = null);
+
+  Future<void> _openNow() async {
     setState(() => _at = _At.opening);
-    final ok = await _camera.open();
-    if (mounted) setState(() => _at = ok ? _At.ready : _At.blocked);
+    final how = await _camera.open();
+    if (!mounted || _away) {
+      await _camera.close();
+      // Back already, while it was closing.
+      if (!mounted || _away) return;
+      return _openNow();
+    }
+    setState(() => _at = switch (how) {
+          Opened.yes => _At.ready,
+          Opened.refused => _At.blocked,
+          Opened.failed => _At.broken,
+        });
   }
 
   void _tick() {
@@ -81,8 +101,24 @@ class _RecordPageState extends PageState<RecordPage> with WidgetsBindingObserver
     if (_clock.elapsed.inSeconds >= _length) _stop();
   }
 
+  /// The camera stopped working. Another app may have taken it.
+  Future<void> _broke() async {
+    _clock.stop();
+    await _camera.close();
+    if (mounted && !_away) setState(() => _at = _At.broken);
+  }
+
   Future<void> _start() async {
-    await _camera.start();
+    if (_starting) return;
+    _starting = true;
+    try {
+      await _camera.start();
+    } catch (_) {
+      return _broke();
+    } finally {
+      _starting = false;
+    }
+    if (_at != _At.ready) return;
     _clock
       ..reset()
       ..start();
@@ -91,8 +127,16 @@ class _RecordPageState extends PageState<RecordPage> with WidgetsBindingObserver
 
   Future<void> _stop() async {
     _clock.stop();
+    _saving = true;
     setState(() => _at = _At.opening);
-    final path = await _camera.stop();
+    final String path;
+    try {
+      path = await _camera.stop();
+    } catch (_) {
+      return _broke();
+    } finally {
+      _saving = false;
+    }
     await _camera.close();
     if (!mounted) return;
     setState(() {
@@ -196,6 +240,15 @@ class _RecordPageState extends PageState<RecordPage> with WidgetsBindingObserver
               const Btn('Open settings', onTap: Phone.openSettings),
             ]),
           ),
+        _At.broken => Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Ic('cam', size: 54, color: C.link),
+              const SizedBox(height: 16),
+              heading('The camera didn’t open', 24, ls: -.7, align: TextAlign.center),
+              const SizedBox(height: 18),
+              Btn('Try again', onTap: _open),
+            ]),
+          ),
         _At.watching => Center(child: Clip2(key: ValueKey(_path), height: 900, () => _camera.player(_path!))),
         _At.sending || _At.checking => Center(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -246,7 +299,7 @@ class _RecordPageState extends PageState<RecordPage> with WidgetsBindingObserver
           Btn('Record again', style: BtnStyle.soft, size: 16, onTap: _open),
           Btn('Send it', onTap: _send),
         ]);
-      case _At.blocked || _At.sending || _At.checking:
+      case _At.blocked || _At.broken || _At.sending || _At.checking:
         return const SizedBox();
       default:
         final on = _at == _At.recording, left = _length - _clock.elapsed.inSeconds;

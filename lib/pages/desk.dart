@@ -370,7 +370,7 @@ class _NewSale extends StatelessWidget {
                   tx(_what(o), 17, 650, null, -.2, 1.25),
                   small('For ${o.name}'),
                   if (left != null)
-                    tx('Answer within ${timeLeft(left)}', 14.5, 650, left.inMinutes < 15 ? C.red : C.amber),
+                    tx('Answer in ${timeLeft(left)}', 14.5, 650, left.inMinutes < 15 ? C.red : C.amber),
                 ]),
               ),
               tx(naira(o.gets), 18, 750),
@@ -654,7 +654,7 @@ class _SalePageState extends PageState<SalePage> with Fields {
           14,
         ),
         if (!o.food) ...[
-          pad(tx(o.waitDay == null ? 'Or say when you’ll have it' : 'I need more time', 17, 650), 24),
+          pad(tx(o.waitDay == null ? 'Or how many days do you need?' : 'How many more days do you need?', 17, 650), 24),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
             child: LayoutBuilder(builder: (context, box) {
@@ -681,8 +681,8 @@ class _SalePageState extends PageState<SalePage> with Fields {
               ]);
             }),
           ),
-          note(_days == 0 ? 'days from now' : _dayName(_days)),
-          if (_days > 0)
+          if (_days > 0) ...[
+            note(_dayName(_days)),
             pad(
               Btn(
                 'Tell ${o.name}: ${plural(_days, 'day')}',
@@ -692,6 +692,7 @@ class _SalePageState extends PageState<SalePage> with Fields {
               ),
               12,
             ),
+          ],
         ],
       ];
     }
