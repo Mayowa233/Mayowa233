@@ -5,7 +5,7 @@
     <color name="ink">#22202B</color>
     <color name="violet">#594C99</color>
     <!-- The app itself, as in lib/theme.dart. -->
-    <color name="page">#302563</color>
-    <color name="logo_front">#8B7CD0</color>
-    <color name="logo_back">#D9D4E8</color>
+    <color name="page">#F9FAFE</color>
+    <color name="logo_front">#3C68F3</color>
+    <color name="logo_back">#1B2440</color>
 </resources>

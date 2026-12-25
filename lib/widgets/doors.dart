@@ -12,7 +12,7 @@ import 'icons.dart';
 import 'motion.dart';
 import 'pic.dart';
 
-/// Fills a doorway with lamp light.
+/// Fills a doorway with light.
 void _lit(Canvas canvas, String path) {
   final p = svgPath(path);
   canvas.drawPath(p, Paint()..shader = room.createShader(p.getBounds()));
@@ -25,7 +25,7 @@ Paint _line(Color c, double w, {bool round = false}) => Paint()
   ..strokeCap = round ? StrokeCap.round : StrokeCap.butt
   ..strokeJoin = StrokeJoin.round;
 
-// Door shapes on a 256 by 206 grid: the violet one on the left, the grey one behind it.
+// Door shapes on a 256 by 206 grid: the blue one on the left, the pale one behind it.
 const _leftRoom = 'M24 206V77a46 46 0 0 1 92 0v129z';
 const _rightRoom = 'M144 206V77a44 44 0 0 1 88 0v129z';
 const _leftFrame = 'M12.500 206V75.500a57.500 57.500 0 0 1 115 0V206';
@@ -82,11 +82,11 @@ class Logo extends StatelessWidget {
     c.translate(-5, -8);
     const arch = 'V86H74.500V39.125a8.125 8.125 0 0 0 -16.250 0V86H41.750Z';
     _outside(c, 'M6.400 97.600V39.125a27.225 27.225 0 0 1 54.450 0V97.600Z', () {
-      c.drawPath(svgPath('M41.750 39.125a24.625 24.625 0 0 1 49.250 0$arch'), Paint()..color = const Color(0xFFD9D4E8));
+      c.drawPath(svgPath('M41.750 39.125a24.625 24.625 0 0 1 49.250 0$arch'), Paint()..color = const Color(0xFF1B2440));
     });
     c.drawPath(
       svgPath('M9 39.125a24.625 24.625 0 0 1 49.250 0V86H41.750V39.125a8.125 8.125 0 0 0 -16.250 0V86H9Z'),
-      Paint()..color = const Color(0xFF8B7CD0),
+      Paint()..color = const Color(0xFF3C68F3),
     );
   }
 
@@ -105,7 +105,7 @@ class EmptyDoors extends StatelessWidget {
         child: Center(
           child: Drawing(const Size(150, 112), (c) {
             c.drawPath(svgPath('M75 112V48a30 30 0 0 1 60 0v64'), _line(C.window, 15));
-            c.drawPath(svgPath('M15 112V48a30 30 0 0 1 60 0v64'), _line(C.violet, 15));
+            c.drawPath(svgPath('M15 112V48a30 30 0 0 1 60 0v64'), _line(C.main, 15));
             c.drawPath(
               svgPath('M23 112V48a22 22 0 0 1 44 0v64zM83 112V48a22 22 0 0 1 44 0v64z'),
               Paint()..color = C.panel,
@@ -162,7 +162,7 @@ class PlacedDoors extends StatelessWidget {
                 final a = ease.transform((t * 1050 / 700).clamp(0, 1));
                 final b = ease.transform(((t * 1050 - 350) / 700).clamp(0, 1));
                 _outside(c, _gap, () => drawPart(c, _rightFrame, b, _line(C.window, 25)));
-                drawPart(c, _leftFrame, a, _line(C.violet, 25));
+                drawPart(c, _leftFrame, a, _line(C.main, 25));
               }),
             ),
             spot(24, 750, ItemPic(first, maxW: 84, maxH: 92, shadow: .18, drop: 6)),
@@ -244,7 +244,7 @@ class DoorLeaf extends StatelessWidget {
                   width: em * .5,
                   height: em * .95,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2C2555),
+                    color: const Color(0xFF1D2949),
                     borderRadius: BorderRadius.circular(em * .25),
                   ),
                 ),
@@ -266,13 +266,13 @@ class DoorLeaf extends StatelessWidget {
   }
 }
 
-/// A row of doors above the log in pages. The violet one is the buyer's, the grey one is a shop.
+/// A row of doors above the log in pages. The blue one is the buyer's, the pale one is a shop.
 class Street extends StatelessWidget {
   const Street({
     super.key,
     this.plate,
     this.k = .84,
-    this.color = C.dusk,
+    this.color,
     this.items = const ['pack', 'buds'],
     this.side = const ['hat', 'mug'],
     this.open = false,
@@ -281,7 +281,7 @@ class Street extends StatelessWidget {
   /// The name on the door. Without one, the door has a letter slot.
   final String? plate;
   final double k;
-  final Color color;
+  final Color? color;
   final List<String> items, side;
 
   /// Swings the door open.
@@ -306,7 +306,7 @@ class Street extends StatelessWidget {
           padding: EdgeInsets.only(bottom: 8 * z),
           alignment: Alignment.bottomCenter,
           decoration: BoxDecoration(
-            color: C.far,
+            color: context.skin.far,
             borderRadius: BorderRadius.vertical(top: Radius.circular(46 * z)),
           ),
           child: item(id, w, h),
@@ -315,7 +315,7 @@ class Street extends StatelessWidget {
       child: AnimatedContainer(
         duration: Duration(milliseconds: calm(context) ? 0 : 200),
         height: tight ? 56 : 212 * z,
-        color: color,
+        color: color ?? context.skin.street,
         clipBehavior: Clip.hardEdge,
         child: tight
             ? null
@@ -377,7 +377,7 @@ class Street extends StatelessWidget {
                               : DoorLeaf(k: z, plate: plate),
                         ),
                         Drawing(const Size(256, 206), width: 256 * z, (c) {
-                          c.drawPath(svgPath(_leftFrame), _line(C.violet, 25));
+                          c.drawPath(svgPath(_leftFrame), _line(C.main, 25));
                         }),
                       ]),
                     ),
@@ -490,7 +490,7 @@ class PackedBag extends StatelessWidget {
           );
           c.drawPath(svgPath('M5 18h46l3 46H2z'), Paint()..color = const Color(0xFFF0E0C0));
           c.drawPath(svgPath('M43 18h8l3 46h-8z'), Paint()..color = const Color(0xFFDCC697));
-          _miniLogo(c, 11.5, 27, .26, C.violet, const Color(0xFF3A3550));
+          _miniLogo(c, 11.5, 27, .26, C.main, const Color(0xFF27324E));
         }),
       );
 }
@@ -509,7 +509,7 @@ class Rider extends StatelessWidget {
         }),
       );
 
-  static const _tyre = Color(0xFF5D5775), _metal = Color(0xFF8A85A0);
+  static const _tyre = Color(0xFF566487), _metal = Color(0xFF8593B8);
 
   static void _draw(Canvas c, double wheel, double bob) {
     // The headlamp is on.
@@ -524,7 +524,7 @@ class Rider extends StatelessWidget {
       c.save();
       c.translate(x, 86);
       c.rotate(wheel);
-      c.drawCircle(Offset.zero, 14, Paint()..color = const Color(0xFF211E2C));
+      c.drawCircle(Offset.zero, 14, Paint()..color = const Color(0xFF141B2E));
       c.drawCircle(Offset.zero, 14, _line(_tyre, 6));
       c.drawPath(svgPath('M0 -9v18M-9 0h18'), _line(_metal, 2, round: true));
       c.restore();
@@ -536,17 +536,17 @@ class Rider extends StatelessWidget {
     s('M97 86L85 50', _metal, 5);
     s('M25 86l17-13h22l14-16', _metal, 5);
     s('M44 80h24', _tyre, 9);
-    f('M58 61c4-9 22-11 28-4l3 8c-8 1-14 8-22 9H46l-6-9z', const Color(0xFF8F81D2));
+    f('M58 61c4-9 22-11 28-4l3 8c-8 1-14 8-22 9H46l-6-9z', const Color(0xFF7D9BFF));
     s('M34 62h26', _tyre, 8);
     s('M85 50l-8-3', _tyre, 5);
     c.drawCircle(const Offset(90, 50), 4.5, Paint()..color = const Color(0xFFF7DFA6));
     c.drawRRect(
       RRect.fromRectAndRadius(const Rect.fromLTWH(3, 24, 35, 36), const Radius.circular(5)),
-      Paint()..color = C.violet,
+      Paint()..color = C.main,
     );
-    s('M3 33h35', const Color(0xFF5546A0), 2.5);
-    _miniLogo(c, 10.5, 36, .2, const Color(0xFFEAE4FB), const Color(0xFFEAE4FB));
-    s('M51 60l15 6-3 15h7', const Color(0xFF4B4569), 8);
+    s('M3 33h35', const Color(0xFF2745B4), 2.5);
+    _miniLogo(c, 10.5, 36, .2, const Color(0xFFE6ECFF), const Color(0xFFE6ECFF));
+    s('M51 60l15 6-3 15h7', const Color(0xFF3D4A70), 8);
     s('M50 57l6-24', const Color(0xFFCF9A42), 17);
     s('M58 35l8 13 11 0', const Color(0xFFB98431), 7);
     c.drawCircle(const Offset(78, 48), 3.6, Paint()..color = const Color(0xFF8A5636));
@@ -558,9 +558,9 @@ class Rider extends StatelessWidget {
     c.drawPath(svgPath('M62 21c0 5-3 7-7 7'), _line(const Color(0xFF8A5636), neck, round: true));
     c.drawPath(
       svgPath('M49 19a11.500 11.500 0 0 1 23-1l-1 5H56c-4 0-7-1-7-4z'),
-      Paint()..color = const Color(0xFFDCD6EC),
+      Paint()..color = const Color(0xFFD8E0F4),
     );
-    c.drawPath(svgPath('M62 15h9.500l.500 5.500h-9z'), Paint()..color = const Color(0xFF5546A0));
+    c.drawPath(svgPath('M62 15h9.500l.500 5.500h-9z'), Paint()..color = const Color(0xFF2745B4));
   }
 }
 
@@ -655,7 +655,7 @@ class Trip extends StatelessWidget {
               bottom: road,
               child: _Door(
                 k: k,
-                frame: C.violet,
+                frame: C.main,
                 leaf: home
                     ? Play(
                         ms: 900,
@@ -719,7 +719,7 @@ class MyDoor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      _Door(k: k, frame: C.violet, leaf: DoorLeaf(k: k, plate: plateName(name)));
+      _Door(k: k, frame: C.main, leaf: DoorLeaf(k: k, plate: plateName(name)));
 }
 
 /// The band behind [MyDoor] on the account and edit profile pages.

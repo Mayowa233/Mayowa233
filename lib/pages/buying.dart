@@ -34,9 +34,9 @@ class PayBar extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.paddingOf(context).bottom + 4),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: doorway(24),
+            borderRadius: rounded(16),
             boxShadow: const [
-              BoxShadow(color: Color(0x80100820), blurRadius: 18, offset: Offset(0, 6)),
+              BoxShadow(color: Color(0x33101830), blurRadius: 18, offset: Offset(0, 6)),
             ],
           ),
           child: Btn('$label, $total', onTap: onTap),
@@ -150,7 +150,7 @@ class CartPage extends StatelessWidget {
               for (final id in savedIds)
                 SizedBox(
                   width: 164,
-                  child: ProductCard(id, key: ValueKey(id), height: 164, rating: false),
+                  child: ProductCard(id, key: ValueKey(id), height: 158, under: Under.nothing),
                 ),
             ]),
           ];
@@ -309,7 +309,7 @@ class _CartRow extends StatelessWidget {
       tx(p.name, 16, 550, null, 0, 1.25),
       small(choice.isEmpty ? p.condition : choice),
       const SizedBox(height: 2),
-      Text.rich(TextSpan(children: [
+      Says(TextSpan(children: [
         TextSpan(text: naira(store.priceOf(item)), style: ts(18, w: 700, ls: -.3)),
         if (item.quantity > 1)
           TextSpan(text: '  ${naira(p.price)} each', style: ts(14, w: 450, c: C.mute)),
@@ -321,7 +321,6 @@ class _CartRow extends StatelessWidget {
         spacing: 12,
         children: [
           Board(
-            top: 20,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               step(
                 'minus',
@@ -957,7 +956,7 @@ class StatusBox extends StatelessWidget {
           margin: const EdgeInsets.fromLTRB(20, 4, 20, 22),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: warn ? C.sand : context.skin.panel,
+            color: warn ? context.skin.warn : context.skin.panel,
             borderRadius: BorderRadius.circular(26),
           ),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1066,7 +1065,7 @@ class PlacedPage extends StatelessWidget {
                 margin: const EdgeInsets.only(top: 2, bottom: 12),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                 decoration:
-                    BoxDecoration(color: C.lilac, borderRadius: BorderRadius.circular(20)),
+                    BoxDecoration(color: C.deep, borderRadius: BorderRadius.circular(20)),
                 child: Row(children: [
                   Expanded(child: tx('Your code for the shop', 15, 400, C.soft)),
                   tx(p.code, 24, 700, C.link, 3),

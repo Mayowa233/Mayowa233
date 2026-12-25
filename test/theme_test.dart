@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -5,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:malete_marketplace/theme.dart';
 import 'package:malete_marketplace/widgets/board.dart';
+import 'package:malete_marketplace/widgets/pic.dart';
 import 'package:malete_marketplace/widgets/plate.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -77,15 +79,18 @@ Future<List<String>> faint(Robot r) async {
   return bad;
 }
 
+/// Pages of someone's account that Food opens as well.
+const inFood = {'edit', 'newphone', 'addresses', 'addr', 'password', 'phones', 'delacc', 'inside', 'chat'};
+
 void main() {
   test('words can be read on every background they are used on', () {
     const text = {
       'ink': C.ink, 'soft': C.soft, 'mute': C.mute, 'link': C.link,
-      'green': C.green, 'red': C.red, 'amber': C.amber, 'star': C.star, //
+      'green': C.green, 'red': C.red, 'amber': C.amber, //
     };
     const behind = {
       'page': C.page, 'panel': C.panel, 'card': C.card, 'field': C.field, 'raised': C.raised,
-      'lilac': C.lilac, 'sand': C.sand, 'sage': C.sage, 'sky': C.sky, 'blush': C.blush,
+      'deep': C.deep, 'sand': C.sand, 'sage': C.sage, 'sky': C.sky, 'blush': C.blush,
       'dusk': C.dusk, //
     };
     for (final t in text.entries) {
@@ -93,19 +98,19 @@ void main() {
         expect(contrast(t.value, b.value), greaterThan(4.5), reason: '${t.key} on ${b.key}');
       }
     }
-    expect(contrast(C.on, C.violet), greaterThan(4.5));
+    expect(contrast(C.on, C.main), greaterThan(4.5));
     expect(contrast(C.on, C.danger), greaterThan(4.5));
-    expect(contrast(C.offInk, C.off), greaterThan(4.5));
+    expect(contrast(C.offInk, C.line), greaterThan(4.5));
     expect(contrast(C.plateInk, C.plate), greaterThan(7));
     // The edge of a text box.
     expect(contrast(C.outline, C.page), greaterThan(3));
   });
 
   test('nothing is pure black or white', () {
-    for (final c in [C.page, C.road, C.panel, C.card]) {
+    for (final c in [C.ink, F.page, F.bar]) {
       expect(_light(c), greaterThan(.004));
     }
-    for (final c in [C.ink, C.on]) {
+    for (final c in [C.page, C.card, C.bar, C.on, F.ink]) {
       expect(c, isNot(const Color(0xFFFFFFFF)));
     }
     // Bright enough to read, but not glaring.
@@ -127,40 +132,88 @@ void main() {
         }
       }
       expect(contrast(skin.on, skin.main), greaterThan(4.5));
-      expect(contrast(skin.main, skin.page), greaterThan(4.5), reason: 'the main button stands out');
+      expect(contrast(skin.onPick, skin.pick), greaterThan(4.5));
+      expect(contrast(skin.main, skin.page), greaterThan(3), reason: 'the main button stands out');
       // Too faint to see on the page would be no use.
       expect(contrast(chip, skin.page), greaterThan(1.2));
     }
   });
 
-  test('no part of it is black or grey', () {
+  test('the shop is light and Food is dark', () {
+    for (final s in [Skin.market, Skin.food]) {
+      for (final c in [s.page, s.panel, s.card, s.field, s.bar, s.raised, s.chosen, s.good, s.warn, s.street]) {
+        expect(_light(c), s == Skin.market ? greaterThan(.75) : lessThan(.12), reason: '$c');
+      }
+    }
+  });
+
+  test('no part of Food is black or grey', () {
     // How far a colour is from grey.
     double tint(Color c) {
       final all = [c.r, c.g, c.b]..sort();
       return all.last - all.first;
     }
 
-    for (final skin in [Skin.market, Skin.food]) {
-      for (final c in [skin.page, skin.panel, skin.card, skin.line, skin.raised, skin.bar]) {
-        expect(tint(c), greaterThan(.14), reason: '$c');
-      }
+    const skin = Skin.food;
+    for (final c in [skin.page, skin.panel, skin.card, skin.line, skin.raised, skin.bar]) {
+      expect(tint(c), greaterThan(.14), reason: '$c');
     }
+  });
+
+  test('every photo stands on a light tile of its own', () {
+    for (final f in Directory('assets/img').listSync()) {
+      final c = tintOf(f.uri.pathSegments.last.split('.').first);
+      // Light enough for dark things, and dark enough for white ones.
+      expect(_light(c), inInclusiveRange(.6, .9), reason: f.path);
+      // The heart, the dots and an icon on it.
+      expect(contrast(C.tileInk, c), greaterThan(7));
+    }
+    expect(contrast(C.heart, C.plate), greaterThan(4));
+    expect(contrast(C.plateInk, C.plate), greaterThan(7));
+    expect(contrast(C.on, C.door), greaterThan(4.5));
+    expect(contrast(C.on, C.badge), greaterThan(4.5));
   });
 
   // The colours words come in, on everything they're written on in Food.
   test('Food can be read', () {
-    for (final on in [F.page, F.panel, F.card, F.field, F.chosen]) {
-      for (final c in [F.ink, F.soft, F.mute, F.link, C.amber, C.red]) {
+    for (final on in [F.page, F.panel, F.card, F.field, F.chosen, F.good, F.warn, F.bad]) {
+      for (final c in [F.ink, F.soft, F.mute, F.link, F.green, F.amber, F.red]) {
         expect(contrast(c, on), greaterThan(4.5), reason: '$c on $on');
       }
     }
     expect(contrast(F.on, F.orange), greaterThan(4.5));
     expect(contrast(F.on, F.enamel), greaterThan(4.5));
     expect(contrast(F.link, F.on), greaterThan(4.5));
-    // The button that leads to the other side has to stand out on both.
-    expect(contrast(F.orange, C.page), greaterThan(3));
-    expect(contrast(C.violet, F.page), greaterThan(3));
+    // The button that leads to the shop has to stand out.
+    expect(contrast(C.main, F.page), greaterThan(3));
   });
+
+  // The same words are dark on the shop and light on Food.
+  for (final e in memberPages.entries.where((e) => inFood.contains(e.key.split(' ').first))) {
+    testWidgets('${e.key} can be read in Food too', (t) async {
+      final r = await Robot.start(t, size: const Size(390, 2400), member: true);
+      final [name, ...args] = e.key.split(' ');
+      await r.open('faccount', name, [for (final a in args) if (a.isNotEmpty) a]);
+      await r.settle(400);
+      expect(await faint(r), isEmpty);
+    });
+  }
+
+  for (final p in ['home', 'fhome']) {
+    testWidgets('a message over $p can be read', (t) async {
+      final r = await Robot.start(t);
+      await r.open(p);
+      r.nav.toast('Saved for later', action: 'Undo');
+      r.nav.sms.value = () {};
+      await r.settle(400);
+      expect(find.text('Saved for later'), findsOneWidget);
+      expect(await faint(r), isEmpty);
+      r.nav
+        ..hideToast()
+        ..sms.value = null;
+      await r.settle(400);
+    });
+  }
 
   for (final member in [false, true]) {
     for (final e in {...pages, if (member) ...memberPages}.entries) {

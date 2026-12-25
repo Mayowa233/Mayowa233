@@ -413,7 +413,7 @@ class _ArchPainter extends CustomPainter {
         : WelcomeScene._mix(.36, 1, _draw.transform(WelcomeScene.part(t, .66, 1.36)));
     line(frame(x2), second, C.window);
     canvas.restore();
-    line(frame(x1), _draw.transform(WelcomeScene.part(t, .15, .95)), C.violet);
+    line(frame(x1), _draw.transform(WelcomeScene.part(t, .15, .95)), C.main);
   }
 
   @override

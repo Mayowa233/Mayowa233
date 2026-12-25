@@ -224,7 +224,6 @@ class HowMany extends StatelessWidget {
       ),
     );
     return Board(
-      top: 20,
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         step('minus', 'One less', n <= least ? null : () => onStep(-1)),
         Semantics(
@@ -251,7 +250,7 @@ class PickOne extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Board(
-    top: 24,
+    r: 18,
     child: Stack(children: [
       Positioned.fill(
         child: Padding(
@@ -264,7 +263,7 @@ class PickOne extends StatelessWidget {
               widthFactor: 1 / names.length,
               heightFactor: 1,
               child: DecoratedBox(
-                decoration: BoxDecoration(color: F.orange, borderRadius: doorway(20)),
+                decoration: BoxDecoration(color: F.orange, borderRadius: rounded(14)),
               ),
             ),
           ),
@@ -334,7 +333,7 @@ class PlateBar extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(9, 0, 22, 0),
         decoration: BoxDecoration(
           color: F.orange,
-          borderRadius: doorway(28),
+          borderRadius: rounded(20),
           boxShadow: const [
             BoxShadow(color: Color(0x80200608), blurRadius: 18, offset: Offset(0, 6)),
           ],

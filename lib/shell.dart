@@ -22,7 +22,6 @@ import 'pages/shopping.dart';
 import 'pages/welcome.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
-import 'widgets/board.dart';
 import 'widgets/icons.dart';
 import 'widgets/motion.dart';
 import 'widgets/plate.dart';
@@ -112,6 +111,8 @@ class Shell extends StatelessWidget {
         ),
       );
     }
+    // For what hangs over the pages. The pages themselves get their own.
+    final skin = nav.side == Side.food ? Skin.food : Skin.market;
     final now = nav.side, choosing = nav.choosing, crossing = nav.crossing;
     final keyboard = mq.viewInsets.bottom, floor = floorGap(mq.padding.bottom);
     final top = nav.top;
@@ -119,6 +120,7 @@ class Shell extends StatelessWidget {
       canPop: choosing || nav.atRoot,
       onPopInvokedWithResult: (popped, _) => popped ? null : nav.back(),
       child: _Frame(
+        dark: !choosing && now == Side.food,
         child: Stack(fit: StackFit.expand, children: [
           if (choosing || crossing != null && crossing.from == null)
             KeyedSubtree(
@@ -148,9 +150,11 @@ class Shell extends StatelessWidget {
                   92 +
                   (const {'addresses', 'cart'}.contains(top.name) || nav.showsPlate(top) ? 72 : 0),
             ),
-            child: const _Toast(),
+            child: SkinScope(skin: skin, child: const _Toast()),
           ),
-          Positioned(left: 18, right: 18, top: mq.padding.top + 10, child: const _SampleText()),
+          Positioned(left: 18, right: 18, top: mq.padding.top + 10,
+            child: SkinScope(skin: skin, child: const _SampleText()),
+          ),
         ]),
       ),
     );
@@ -185,7 +189,7 @@ class _SideHost extends StatelessWidget {
               excluding: !active,
               child: _Reveal(
                 crossing: crossing,
-                color: side == Side.food ? F.orange : C.violet,
+                color: side == Side.food ? F.orange : C.main,
                 child: SkinScope(
                   skin: skin,
                   child: TextSelectionTheme(
@@ -239,7 +243,7 @@ class _SideView extends StatelessWidget {
                 // Pages run behind the tabs, and are told how much is covered.
                 covered: keyboard > 0
                     ? 0
-                    : (Nav.hasTabs(e) ? _tabsHeight + mq.padding.bottom + _doorUp : mq.padding.bottom) +
+                    : (Nav.hasTabs(e) ? _tabsHeight + mq.padding.bottom + (side == Side.food ? _plateUp : 0) : mq.padding.bottom) +
                         (nav.showsPlate(e) ? PlateBar.height + (Nav.hasTabs(e) ? 8 : 16) : 0),
               ),
           ]),
@@ -251,7 +255,7 @@ class _SideView extends StatelessWidget {
           curve: slideCurve,
           left: 16,
           right: 16,
-          bottom: tabsShown ? mq.padding.bottom + _tabsHeight + _doorUp + 6 : floor,
+          bottom: tabsShown ? mq.padding.bottom + _tabsHeight + _plateUp + 6 : floor,
           child: _Rises(
             show: nav.showsPlate(top) && keyboard == 0,
             child: const PlateBar(),
@@ -389,17 +393,19 @@ class _Hole extends CustomClipper<Path> {
 
 /// Keeps the app phone-shaped on wide screens, and lets text boxes work.
 class _Frame extends StatelessWidget {
-  const _Frame({required this.child});
+  const _Frame({required this.child, this.dark = false});
   final Widget child;
+  final bool dark;
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: const SystemUiOverlayStyle(
-          statusBarColor: Color(0x00000000),
-          statusBarIconBrightness: Brightness.light,
-          statusBarBrightness: Brightness.dark,
-          systemNavigationBarColor: Color(0x00000000),
-          systemNavigationBarIconBrightness: Brightness.light,
+        // The phone's own clock and buttons are dark on the shop, and light on Food.
+        value: SystemUiOverlayStyle(
+          statusBarColor: const Color(0x00000000),
+          statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+          statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+          systemNavigationBarColor: const Color(0x00000000),
+          systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
           systemNavigationBarContrastEnforced: false,
         ),
         child: ColoredBox(
@@ -442,10 +448,7 @@ class _PageHostState extends State<_PageHost> with SingleTickerProviderStateMixi
     value: widget.entry.slide ? 0 : 1,
   );
   late final _t = CurvedAnimation(parent: _c, curve: slideCurve, reverseCurve: slideCurve.flipped);
-  // The pages for logging in have the shop doors on them, so they keep Marketplace's colours.
-  late final Widget _page = authPages.contains(widget.entry.name)
-      ? SkinScope(skin: Skin.market, child: pageFor(widget.entry, isTab: widget.isTab))
-      : pageFor(widget.entry, isTab: widget.isTab);
+  late final Widget _page = pageFor(widget.entry, isTab: widget.isTab);
   bool _started = false;
   late Nav _nav;
 
@@ -526,11 +529,10 @@ class _PageHostState extends State<_PageHost> with SingleTickerProviderStateMixi
 
 const _tabsHeight = 64.0;
 
-/// How far the open door stands above the bar.
-const _doorUp = 14.0;
+/// How far Food's plate stands above the bar.
+const _plateUp = 14.0;
 
-/// The tabs, along the street at the bottom. The one you're at is an open door with its lamp on.
-/// In Food it's a plate.
+/// The tabs at the bottom. A short line marks the one you're at. In Food it's a plate.
 class _Tabs extends StatelessWidget {
   const _Tabs(this.side);
   final Side side;
@@ -540,12 +542,12 @@ class _Tabs extends StatelessWidget {
     final nav = context.nav, count = context.store.cartCount, skin = context.skin;
     final tabs = tabsOf(side), at = math.max(0, tabs.indexWhere((t) => t.$1 == nav.tabOf(side)));
     final quick = calm(context), food = side == Side.food;
-    const wide = 54.0;
+    final wide = food ? 54.0 : 34.0;
     return Container(
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
       decoration: BoxDecoration(
         color: skin.bar,
-        border: Border(top: BorderSide(color: skin.raised, width: 2)),
+        border: Border(top: BorderSide(color: food ? skin.raised : skin.line, width: 2)),
       ),
       child: SizedBox(
         height: _tabsHeight - 2,
@@ -558,13 +560,16 @@ class _Tabs extends StatelessWidget {
                 duration: Duration(milliseconds: quick ? 0 : 380),
                 curve: slideCurve,
                 left: w * (at + .5) - wide / 2,
-                top: -_doorUp - 2,
+                top: food ? -_plateUp - 2 : -2,
                 width: wide,
-                height: wide,
+                height: food ? wide : 3.5,
                 child: food
-                    ? const BarePlate(size: wide, rim: F.orange)
+                    ? BarePlate(size: wide, rim: F.orange)
                     : const DecoratedBox(
-                        decoration: ShapeDecoration(gradient: _lampOn, shape: DoorShape(7)),
+                        decoration: BoxDecoration(
+                          color: C.link,
+                          borderRadius: BorderRadius.vertical(bottom: Radius.circular(3)),
+                        ),
                       ),
               ),
               Row(children: [
@@ -581,12 +586,6 @@ class _Tabs extends StatelessWidget {
     );
   }
 
-  static const _lampOn = RadialGradient(
-    center: Alignment(0, -.3),
-    radius: .8,
-    colors: [Color(0xFFFFDF98), C.lamp],
-  );
-
   Widget _tab(
     Nav nav,
     String name,
@@ -596,8 +595,9 @@ class _Tabs extends StatelessWidget {
     int count,
     bool quick,
     Skin skin,
-  ) =>
-      Tap(
+  ) {
+    final plate = on && side == Side.food;
+    return Tap(
         tab: true,
         selected: on,
         label: count > 0 ? '$label, ${count == 1 ? '1 item' : '$count items'}' : label,
@@ -608,14 +608,14 @@ class _Tabs extends StatelessWidget {
             AnimatedPositioned(
               duration: Duration(milliseconds: quick ? 0 : 320),
               curve: slideCurve,
-              top: on ? -3 : 9,
+              top: plate ? -3 : 9,
               child: Stack(clipBehavior: Clip.none, children: [
-                Ic(icon, size: 27, color: on ? skin.on : C.mute),
+                Ic(icon, size: 26, color: plate ? skin.on : on ? C.link : C.mute),
                 if (count > 0)
                   Positioned(
                     right: -10,
                     top: -6,
-                    child: CountDot(count, color: on ? C.violet : null),
+                    child: CountDot(count, color: plate ? C.main : null),
                   ),
               ]),
             ),
@@ -629,7 +629,11 @@ class _Tabs extends StatelessWidget {
                   label,
                   12.5,
                   on ? 700 : 550,
-                  on ? C.ink : C.mute,
+                  !on
+                      ? C.mute
+                      : plate
+                      ? C.ink
+                      : C.link,
                   0,
                   1.2,
                 ),
@@ -638,9 +642,10 @@ class _Tabs extends StatelessWidget {
           ]),
         ),
       );
+  }
 }
 
-/// A board that hangs in front of the page, in the colour of the side you're on.
+/// A board that hangs in front of the page, in the colours of the side you're on.
 class _Note extends StatelessWidget {
   const _Note({required this.child});
   final Widget child;
@@ -648,10 +653,10 @@ class _Note extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
-          color: context.nav.side == Side.food ? F.raised : C.raised,
-          borderRadius: doorway(24),
+          color: context.skin.raised,
+          borderRadius: rounded(16),
           boxShadow: const [
-            BoxShadow(color: Color(0x66100820), blurRadius: 20, offset: Offset(0, 6)),
+            BoxShadow(color: Color(0x40101830), blurRadius: 24, offset: Offset(0, 6)),
           ],
         ),
         child: child,

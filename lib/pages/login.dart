@@ -23,14 +23,11 @@ class DoorPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Pg(
-        topColor: street.color,
+        topColor: street.color ?? context.skin.street,
         body: Scroll([
           Stack(children: [
             street,
-            if (back)
-              const Positioned(left: 14, top: 8, child: BackBtn(over: true))
-            else
-              const Positioned(right: 14, top: 10, child: SwitchBtn()),
+            if (back) const Positioned(left: 14, top: 8, child: BackBtn(over: true)),
           ]),
           ...children,
         ]),
@@ -167,7 +164,7 @@ class _SignUpPageState extends PageState<SignUpPage> with Fields, _Typed {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-          child: Text.rich(
+          child: Says(
             TextSpan(children: [
               const TextSpan(text: 'By creating an account you agree to the '),
               _inText('Terms', 'terms'),
@@ -390,7 +387,6 @@ class ExistsPage extends StatelessWidget {
     return DoorPage(
       street: Street(
         plate: plateName(u.name),
-        color: C.sky,
         items: const ['pack', 'mini'],
         side: const ['head', 'mug'],
       ),
@@ -450,7 +446,7 @@ class InsidePage extends StatelessWidget {
         k: 1.26,
         open: true,
         items: const ['pack', 'slip'],
-        color: afterReset ? C.sage : C.lilac,
+        color: afterReset ? context.skin.good : context.skin.chosen,
       ),
       children: [
         Intro(
@@ -720,24 +716,21 @@ class _CodePageState extends PageState<CodePage> {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: wrong
-                      ? C.blush
+                      ? context.skin.bad
                       : right
-                          ? C.sage
+                          ? context.skin.good
                           : _focus.hasFocus && i == at
-                              ? C.card
+                              ? context.skin.card
                               : i < v.length
-                                  ? C.lilac
-                                  : C.field,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(27),
-                    bottom: Radius.circular(11),
-                  ),
+                                  ? context.skin.chosen
+                                  : context.skin.field,
+                  borderRadius: rounded(16),
                   border: Border.all(
                     width: 2,
                     color: wrong
-                        ? C.red
+                        ? context.skin.tint(C.red)
                         : _state == _Code.typing && _focus.hasFocus && i == at
-                            ? C.link
+                            ? context.skin.link
                             : const Color(0x00000000),
                   ),
                 ),
@@ -752,7 +745,7 @@ class _CodePageState extends PageState<CodePage> {
                             builder: (_, t) => Container(
                               width: 2,
                               height: 27,
-                              color: t < .5 ? C.link : const Color(0x00000000),
+                              color: t < .5 ? context.skin.link : const Color(0x00000000),
                             ),
                           )
                         : null,

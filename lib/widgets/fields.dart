@@ -5,7 +5,6 @@ import '../logic/account.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
-import 'board.dart';
 import 'common.dart';
 import 'icons.dart';
 
@@ -118,7 +117,7 @@ mixin Fields<T extends StatefulWidget> on PageState<T> {
     }
     final at = fieldOrder.indexOf(k), last = at == fieldOrder.length - 1;
     OutlineInputBorder border(Color color, double w) => OutlineInputBorder(
-          borderRadius: doorway(20),
+          borderRadius: rounded(14),
           borderSide: BorderSide(color: color, width: w),
         );
     return Padding(
@@ -126,10 +125,10 @@ mixin Fields<T extends StatefulWidget> on PageState<T> {
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ExcludeSemantics(
-          child: Text.rich(TextSpan(children: [
+          child: Says(TextSpan(children: [
             TextSpan(text: label, style: ts(15.5, w: 600)),
             if (tag != null)
-              TextSpan(text: '  $tag', style: ts(14, c: context.skin.tint(C.mute))),
+              TextSpan(text: '  $tag', style: ts(14, c: C.mute)),
           ])),
         ),
         const SizedBox(height: 6),
@@ -183,7 +182,7 @@ mixin Fields<T extends StatefulWidget> on PageState<T> {
                   errors.remove(k);
                   onChanged?.call(v);
                 }),
-                style: ts(17, lh: 1.25),
+                style: ts(17, c: context.skin.tint(C.ink), lh: 1.25),
                 cursorColor: context.skin.link,
                 decoration: InputDecoration(
                   filled: true,
@@ -194,8 +193,8 @@ mixin Fields<T extends StatefulWidget> on PageState<T> {
                   counterText: '',
                   isDense: true,
                   contentPadding: EdgeInsets.fromLTRB(15, 15, secret ? 76 : 15, 15),
-                  enabledBorder: border(error != null ? C.red : context.skin.outline, 1.5),
-                  focusedBorder: border(error != null ? C.red : context.skin.link, 2),
+                  enabledBorder: border(error != null ? context.skin.tint(C.red) : context.skin.outline, 1.5),
+                  focusedBorder: border(error != null ? context.skin.tint(C.red) : context.skin.link, 2),
                 ),
               ),
             ),

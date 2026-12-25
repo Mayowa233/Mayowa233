@@ -324,28 +324,29 @@ class StarIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      CustomPaint(size: Size.square(size), painter: _StarPainter(amount));
+      CustomPaint(size: Size.square(size), painter: _StarPainter(amount, context.skin));
 }
 
 class _StarPainter extends CustomPainter {
-  _StarPainter(this.amount);
+  _StarPainter(this.amount, this.skin);
   final double amount;
+  final Skin skin;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 24);
     final path = svgPath(_starPath);
-    if (amount < 1) canvas.drawPath(path, Paint()..color = const Color(0xFF6A5DA8));
+    if (amount < 1) canvas.drawPath(path, Paint()..color = skin.line);
     if (amount <= 0) return;
     if (amount < 1) canvas.clipRect(Rect.fromLTWH(0, 0, 24 * amount, 24));
-    canvas.drawPath(path, Paint()..color = C.star);
+    canvas.drawPath(path, Paint()..color = skin.star);
   }
 
   @override
-  bool shouldRepaint(_StarPainter o) => o.amount != amount;
+  bool shouldRepaint(_StarPainter o) => o.amount != amount || o.skin != skin;
 }
 
-/// The violet tick shown beside shops that were checked.
+/// The blue tick shown beside shops that were checked.
 class Verified extends StatelessWidget {
   const Verified({super.key, this.size = 18});
   final double size;
@@ -363,7 +364,7 @@ class _BadgePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 24);
-    canvas.drawPath(svgPath(_badgePath), Paint()..color = C.violet);
+    canvas.drawPath(svgPath(_badgePath), Paint()..color = C.main);
     canvas.drawPath(
       svgPath('M8 12.200l2.800 2.800L16 9.600'),
       Paint()

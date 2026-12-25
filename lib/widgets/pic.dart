@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../theme.dart';
+
 /// Pixel size of every photo, so a photo has its shape before it has loaded.
 const imgSizes = <String, Size>{
   // Food starts with f, and the kitchens' own photos with c.
@@ -98,6 +100,104 @@ class LiteMode extends InheritedWidget {
       context.dependOnInheritedWidgetOfExactType<LiteMode>()?.on ?? false;
   @override
   bool updateShouldNotify(LiteMode old) => old.on != on;
+}
+
+/// A pale shade of what's in each photo, for the tile behind it. They all have the
+/// photo's hue and are about equally light, so white things and black things both stand out. Every
+/// photo of the same pair of shoes has the same one.
+const _tints = <String, int>{
+  'armchair': 0xFFF7E3DC,
+  'backpack': 0xFFE4EBEF,
+  'banana': 0xFFF7F1DC,
+  'blush': 0xFFF7DCE0,
+  'brown-purse': 0xFFF7E4DC,
+  'carrot': 0xFFF7E6DC,
+  'case': 0xFFDCF4F7,
+  'cushion': 0xFFE6DDF5,
+  'cushion-w': 0xFFEDE9E5,
+  'game-controller': 0xFFE6EBED,
+  'green-earbuds': 0xFFDCF7F5,
+  'greens': 0xFFDCF7DC,
+  'hat': 0xFFF3EBE0,
+  'headphones': 0xFFE7E6ED,
+  'hood-k': 0xFFEDE6EA,
+  'hood-o': 0xFFF7E9DC,
+  'hood-w': 0xFFF0E8E3,
+  'mat': 0xFFDCF5F7,
+  'mini-speakers': 0xFFEDF2D7,
+  'mug': 0xFFE6E9ED,
+  'navy': 0xFFDCE7F7,
+  'olive': 0xFFEEF5DA,
+  'orange': 0xFFF7EDDC,
+  'pink-purse': 0xFFF7DFDC,
+  'polo-k': 0xFFEDE6ED,
+  'polo-w': 0xFFEDE6E9,
+  'purple-band': 0xFFF1DCF7,
+  'redtee': 0xFFF7DEDC,
+  'runner': 0xFFE6EBED,
+  'shoulderbag': 0xFFDFE5F4,
+  'slip-b1': 0xFFDCE7F7,
+  'slip-b2': 0xFFDCE7F7,
+  'slip-b3': 0xFFDCE7F7,
+  'slip-b4': 0xFFDCE7F7,
+  'slip-g1': 0xFFE0F3E7,
+  'slip-g2': 0xFFE0F3E7,
+  'slip-g3': 0xFFE0F3E7,
+  'slip-g4': 0xFFE0F3E7,
+  'slip-y1': 0xFFF7EFDC,
+  'slip-y2': 0xFFF7EFDC,
+  'slip-y3': 0xFFF7EFDC,
+  'slip-y4': 0xFFF7EFDC,
+  'sunglasses': 0xFFF7E8DC,
+  'tealtee': 0xFFDCF7F5,
+  'watch': 0xFFF3E9E0,
+  'white': 0xFFE6E6ED,
+  'wine': 0xFFF7DDDC,
+  'yellow-earbuds': 0xFFF6F2DB,
+};
+
+/// The colour of the tile behind [photo].
+Color tintOf(String photo) => switch (_tints[photo]) {
+  final int c => Color(c),
+  null => C.tile,
+};
+
+/// A light tile with a photo on it.
+class Tile extends StatelessWidget {
+  const Tile({
+    super.key,
+    this.photo,
+    this.color,
+    this.width,
+    this.height,
+    this.r = 16,
+    this.align = Alignment.center,
+    this.pad = EdgeInsets.zero,
+    this.child,
+  });
+
+  /// The tile takes a pale shade of this photo, unless it has a [color].
+  final String? photo;
+  final Color? color;
+  final double? width, height;
+  final double r;
+  final Alignment align;
+  final EdgeInsets pad;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: height,
+    padding: pad,
+    alignment: align,
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      color: color ?? (photo == null ? C.tile : tintOf(photo!)),
+      borderRadius: rounded(r),
+    ),
+    child: child,
+  );
 }
 
 /// A cut-out product photo, as large as fits inside the limits given.

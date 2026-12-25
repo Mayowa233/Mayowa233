@@ -186,7 +186,7 @@ class _FilterSheetState extends PageState<FilterSheet> {
                 decoration: BoxDecoration(
                   color: Color(colourHex[c]!),
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0x4DE9E6EF)),
+                  border: Border.all(color: const Color(0x401B2440)),
                 ),
               ),
             ),
@@ -422,9 +422,9 @@ class NotifySheet extends StatelessWidget {
         Container(
           margin: const EdgeInsets.only(top: 4, bottom: 8),
           padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-          decoration: BoxDecoration(color: C.sand, borderRadius: BorderRadius.circular(20)),
+          decoration: BoxDecoration(color: context.skin.warn, borderRadius: BorderRadius.circular(20)),
           child: Row(children: [
-            Expanded(child: Text('Notifications are off on this phone', style: tipStyle)),
+            Expanded(child: tx('Notifications are off on this phone', 15, 400, null, 0, 1.35)),
             Lk('Turn on', pad: 10, onTap: () {
               store.push = true;
               store.changed();

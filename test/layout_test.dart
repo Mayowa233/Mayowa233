@@ -90,7 +90,13 @@ final foodPages = <String, Future<void> Function(Robot)>{
     ('fwhere', []),
     ('settings', []),
     ('help', []),
+    ('topic', ['0']),
+    ('answer', ['3', '1']),
+    ('terms', []),
+    ('messages', []),
     ('login', []),
+    ('signup', []),
+    ('code', ['login']),
   ])
     'food, $name ${args.join(' ')}': (r) => r.open('fhome', name, args),
   for (final p in const ['fhome', 'kitchen', 'plate', 'fwhere', 'fpay'])

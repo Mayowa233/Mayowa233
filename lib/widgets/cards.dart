@@ -13,44 +13,10 @@ import '../nav.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'doors.dart';
-import 'board.dart';
 import 'icons.dart';
 import 'pic.dart';
 
-/// A lamp-lit tile with a rounded, door-shaped top.
-class Arch extends StatelessWidget {
-  const Arch({
-    super.key,
-    this.width,
-    required this.height,
-    required this.child,
-    this.top,
-    this.bottom = 9,
-    this.lower = 6,
-    this.align = Alignment.center,
-    this.light = tile,
-  });
-  final double? width, top;
-  final double height, bottom, lower;
-  final Gradient light;
-  final Widget? child;
-  final Alignment align;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: width,
-        height: height,
-        padding: EdgeInsets.only(top: lower),
-        alignment: align,
-        clipBehavior: Clip.antiAlias,
-        decoration: top == null
-            ? ShapeDecoration(gradient: light, shape: DoorShape(bottom))
-            : BoxDecoration(gradient: light, borderRadius: doorway(top!, bottom)),
-        child: child,
-      );
-}
-
-/// A small arch with an item in it, for lists.
+/// A small tile with an item on it, for lists.
 class Thumb extends StatelessWidget {
   const Thumb(this.item, {super.key, required this.w, required this.h, this.dim = false, this.more = 0});
   final CartItem item;
@@ -63,67 +29,84 @@ class Thumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = products[item.id]!;
-    final arch = Opacity(
+    final photo = Opacity(
       opacity: dim ? .45 : 1,
-      child: Arch(
+      child: Tile(
+        photo: p.photos(item.colour).first,
         width: w,
         height: h,
-        lower: p.full ? 0 : h * .09,
+        r: w > 66 ? 16 : 13,
         child: p.full
             ? SizedBox.expand(child: Image.asset('assets/img/${p.images.first}.webp', fit: BoxFit.cover, excludeFromSemantics: true))
-            : ItemPic(item, maxW: w * .77, maxH: h * .67),
+            : ItemPic(item, maxW: w * .82, maxH: h * .78),
       ),
     );
-    if (more == 0) return arch;
+    if (more == 0) return photo;
     return Stack(clipBehavior: Clip.none, children: [
-      arch,
+      photo,
       Positioned(
         right: -5,
         bottom: -4,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
           decoration: BoxDecoration(
-            color: C.raised,
+            color: C.ink,
             borderRadius: BorderRadius.circular(9),
             border: Border.all(color: C.page, width: 2),
           ),
-          child: tx('+$more', 13, 700, C.ink, 0, 1.2),
+          child: tx('+$more', 13, 700, C.page, 0, 1.2),
         ),
       ),
     ]);
   }
 }
 
-/// The heart beside a product's name.
+/// The heart in the corner of a photo.
 class SaveBtn extends StatelessWidget {
-  const SaveBtn(this.id, {super.key});
+  const SaveBtn(this.id, {super.key, this.label, this.onTap});
   final String id;
+
+  /// Read out in place of "Save" and the name.
+  final String? label;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final nav = context.nav, on = context.store.saved.contains(id);
     return Tap(
-      onTap: () => nav.toggleSaved(id),
-      label: 'Save ${products[id]!.name}',
-      selected: on,
+      onTap: onTap ?? () => nav.toggleSaved(id),
+      label: label ?? 'Save ${products[id]!.name}',
+      selected: label == null ? on : null,
       child: SizedBox.square(
-        dimension: 44,
-        child: Center(child: Ic('heart', size: 25, color: on ? C.lamp : C.mute, fill: on)),
+        dimension: 46,
+        child: Center(
+          child: Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(color: Color(0xE6FDFDFF), shape: BoxShape.circle),
+            child: Ic('heart', size: 20, color: on ? C.heart : C.tileInk, fill: on),
+          ),
+        ),
       ),
     );
   }
 }
 
-/// A product in a grid: its photo, name and price. Other photos can be swiped to.
+/// A product in a grid: its photo, price and name. Other photos can be swiped to.
 class ProductCard extends StatefulWidget {
-  const ProductCard(this.id, {super.key, this.height = 196, this.rating = true});
+  const ProductCard(this.id, {super.key, this.height = 178, this.under = Under.rating});
   final String id;
   final double height;
-  final bool rating;
+
+  /// What the last line says.
+  final Under under;
 
   @override
   State<ProductCard> createState() => _ProductCardState();
 }
+
+enum Under { rating, shop, nothing }
 
 class _ProductCardState extends State<ProductCard> {
   int _at = 0;
@@ -144,15 +127,13 @@ class _ProductCardState extends State<ProductCard> {
             child: Image.asset('assets/img/$n.webp', fit: BoxFit.cover, excludeFromSemantics: true),
           )
         : LayoutBuilder(
-            // On the floor of the doorway, where it's widest.
-            builder: (_, b) => Align(
-              alignment: const Alignment(0, .62),
+            builder: (_, b) => Center(
               child: Pic(
                 n,
                 maxW: b.maxWidth * math.min(_share(p, n), .84),
-                maxH: widget.height * .7,
-                shadow: .34,
-                drop: 7,
+                maxH: widget.height * .76,
+                shadow: .17,
+                drop: 6,
               ),
             ),
           );
@@ -160,11 +141,11 @@ class _ProductCardState extends State<ProductCard> {
       Tap(
         onTap: () => nav.go('product', [p.id]),
         label: '${p.name}, ${naira(p.price)}',
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Tile(
+            photo: photos[math.min(_at, photos.length - 1)],
             height: widget.height,
-            clipBehavior: Clip.antiAlias,
-            decoration: const ShapeDecoration(gradient: tile, shape: DoorShape()),
+            r: 20,
             child: Stack(fit: StackFit.expand, children: [
               if (photos.length == 1)
                 photo(photos.first)
@@ -178,14 +159,14 @@ class _ProductCardState extends State<ProductCard> {
                 Positioned(
                   left: 0,
                   right: 0,
-                  bottom: 11,
+                  bottom: 10,
                   child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 5, children: [
                     for (var i = 0; i < photos.length; i++)
                       Container(
                         width: 6,
                         height: 6,
                         decoration: BoxDecoration(
-                          color: i == _at ? C.plateInk : const Color(0x552A1B4A),
+                          color: i == _at ? C.plateInk : const Color(0x401B2440),
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -194,35 +175,27 @@ class _ProductCardState extends State<ProductCard> {
             ]),
           ),
           Padding(
-            // The heart is on the right.
-            padding: const EdgeInsets.fromLTRB(4, 10, 40, 0),
+            padding: const EdgeInsets.fromLTRB(2, 10, 2, 0),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              tx(p.name, 15.5, 450, C.soft, 0, 1.25),
-              const SizedBox(height: 3),
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                children: [
-                  tx(naira(p.price), 18, 700, null, -.4),
-                  if (widget.rating) Rate(p.rating, '', size: 14.5),
-                ],
-              ),
+              tx(naira(p.price), 17.5, 750, null, -.3, 1.25),
+              const SizedBox(height: 1),
+              tx(p.name, 15.5, 450, C.soft, 0, 1.3),
               if (p.sold || p.condition != 'New')
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: small(
-                    p.sold
-                        ? 'Sold out'
-                        : p.condition +
-                            (p.sizes.length == 1 ? ', size ${p.sizes.first} only' : ''),
-                    size: 14,
-                  ),
+                small(
+                  p.sold
+                      ? 'Sold out'
+                      : p.condition + (p.sizes.length == 1 ? ', size ${p.sizes.first} only' : ''),
+                  size: 14,
                 ),
+              if (widget.under == Under.rating)
+                Rate(p.rating, '${p.count}', size: 14)
+              else if (widget.under == Under.shop)
+                small(shops[p.shop]!.name, size: 14),
             ]),
           ),
         ]),
       ),
-      Positioned(right: -6, top: widget.height + 4, child: SaveBtn(p.id)),
+      Positioned(right: 3, top: 3, child: SaveBtn(p.id)),
     ]);
   }
 }
@@ -244,23 +217,22 @@ class ShopCard extends StatelessWidget {
     final card = Container(
       width: width,
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: C.panel, borderRadius: doorway(32)),
+      decoration: BoxDecoration(color: C.panel, borderRadius: rounded(20)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ExcludeSemantics(
           child: part(Row(spacing: 7, children: [
             for (final d in s.display)
               Expanded(
-                child: Arch(
-                  height: 120,
-                  top: 50,
-                  bottom: 14,
-                  lower: 14,
+                child: Tile(
+                  photo: products[d]!.photos().first,
+                  height: 100,
+                  r: 14,
                   child: LayoutBuilder(
                     builder: (_, b) => Pic(
                       products[d]!.photos().first,
                       maxW: b.maxWidth * math.min(products[d]!.width, 86) * .0086,
-                      maxH: 98,
-                      shadow: .2,
+                      maxH: 80,
+                      shadow: .16,
                       drop: 4,
                     ),
                   ),
@@ -314,7 +286,7 @@ class OpenText extends StatelessWidget {
   final bool hours;
 
   @override
-  Widget build(BuildContext context) => Text.rich(
+  Widget build(BuildContext context) => Says(
         TextSpan(children: [
           TextSpan(
             text: shop.open ? 'Open now' : 'Closed',
@@ -329,23 +301,23 @@ class OpenText extends StatelessWidget {
       );
 }
 
-/// The shop's picture: one thing it sells, in an arch.
+/// The shop's picture: one thing it sells, on a tile.
 class ShopFace extends StatelessWidget {
   const ShopFace(this.id, {super.key, this.size = 56});
   final String id;
   final double size;
 
   @override
-  Widget build(BuildContext context) => Arch(
-        width: size,
-        height: size * 1.1,
-        lower: size * .1,
-        child: Pic(
-          products[shops[id]!.display.first]!.photos().first,
-          maxW: size * .76,
-          maxH: size * .68,
-        ),
-      );
+  Widget build(BuildContext context) {
+    final photo = products[shops[id]!.display.first]!.photos().first;
+    return Tile(
+      photo: photo,
+      width: size,
+      height: size,
+      r: size * .28,
+      child: Pic(photo, maxW: size * .78, maxH: size * .76),
+    );
+  }
 }
 
 /// Who a chat is with: a shop, the rider, or us.
@@ -357,15 +329,18 @@ class ChatFace extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (chat.kind) {
         ChatKind.shop => ShopFace(chat.id, size: size),
-        ChatKind.rider => Arch(
+        ChatKind.rider => Tile(
             width: size,
-            height: size * 1.1,
+            height: size,
+            r: size * .28,
             align: Alignment.bottomCenter,
             child: RiderFace(width: size * .9),
           ),
-        ChatKind.help => Arch(
+        ChatKind.help => Tile(
+            color: C.deep,
             width: size,
-            height: size * 1.1,
+            height: size,
+            r: size * .28,
             child: Logo(size: size * .6),
           ),
       };
@@ -397,40 +372,36 @@ class ShopStrip extends StatelessWidget {
   }
 }
 
-/// Doors to the first six categories.
-class CategoryDoors extends StatelessWidget {
-  const CategoryDoors({super.key, this.pad = const EdgeInsets.fromLTRB(20, 22, 20, 0)});
+/// A picture for each of the first categories.
+class CategoryRow extends StatelessWidget {
+  const CategoryRow({super.key, this.pad = const EdgeInsets.symmetric(horizontal: 20)});
   final EdgeInsets pad;
 
   @override
   Widget build(BuildContext context) {
     final nav = context.nav;
-    return HRow(pad: pad, [
-      for (final c in categories.take(6))
+    return HRow(pad: pad, gap: 11, [
+      for (final c in categories)
         Tap(
           onTap: () => nav.go('list', [c.name]),
           child: SizedBox(
-            width: 76,
+            width: 70,
             child: Column(children: [
-              Arch(
-                width: 76,
-                height: 94,
-                bottom: 10,
-                lower: 0,
-                align: Alignment.bottomCenter,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 11),
-                  child: Pic(
-                    c.image,
-                    maxW: const {'Drinks': 27.0, 'Shoes': 70.0, 'Bags': 68.0}[c.name] ?? 66,
-                    maxH: 76,
-                    shadow: .16,
-                    drop: 4,
-                  ),
+              Tile(
+                photo: c.image,
+                width: 68,
+                height: 68,
+                r: 20,
+                child: Pic(
+                  c.image,
+                  maxW: const {'Shoes': 58.0}[c.name] ?? 52,
+                  maxH: 54,
+                  shadow: .16,
+                  drop: 3,
                 ),
               ),
-              const SizedBox(height: 8),
-              tx(c.name, 14, 550, null, 0, 1.3, TextAlign.center),
+              const SizedBox(height: 6),
+              FittedBox(fit: BoxFit.scaleDown, child: tx(c.name, 13.5, 550, C.soft, 0, 1.3)),
             ]),
           ),
         ),
@@ -461,7 +432,7 @@ class SavedCard extends StatelessWidget {
             : p.left == 1
                 ? C.amber
                 : C.mute;
-    final tall = MediaQuery.sizeOf(context).width <= 350 ? 166.0 : 196.0;
+    final tall = MediaQuery.sizeOf(context).width <= 350 ? 150.0 : 178.0;
     return Stack(clipBehavior: Clip.none, children: [
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
@@ -471,35 +442,28 @@ class SavedCard extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Opacity(
                 opacity: p.sold ? .5 : 1,
-                child: Arch(
+                child: Tile(
+                  photo: p.photos().first,
                   height: tall,
-                  bottom: 12,
-                  lower: 0,
+                  r: 20,
                   child: LayoutBuilder(
-                    builder: (_, b) => Align(
-                      alignment: const Alignment(0, .62),
+                    builder: (_, b) => Center(
                       child: Pic(
                         p.photos().first,
-                        maxW: b.maxWidth * math.min(p.width * 1.05, 84) / 100,
-                        maxH: tall * .66,
-                        shadow: .34,
-                        drop: 7,
+                        maxW: b.maxWidth * math.min(p.width, 84) / 100,
+                        maxH: tall * .76,
+                        shadow: .17,
+                        drop: 6,
                       ),
                     ),
                   ),
                 ),
               ),
               const SizedBox(height: 10),
-              Padding(
-                // The heart is on the right.
-                padding: const EdgeInsets.only(right: 38),
-                child: tx(p.name, 15.5, 450, p.sold ? C.mute : null, 0, 1.25),
-              ),
-              const SizedBox(height: 2),
-              Text.rich(TextSpan(children: [
+              Says(TextSpan(children: [
                 TextSpan(
                   text: naira(p.price),
-                  style: ts(17.5, w: 700, ls: -.2, c: p.sold ? C.mute : null),
+                  style: ts(17.5, w: 750, ls: -.3, lh: 1.25, c: p.sold ? C.mute : null),
                 ),
                 if (cut > 0) ...[
                   const TextSpan(text: '  '),
@@ -510,6 +474,8 @@ class SavedCard extends StatelessWidget {
                   ),
                 ],
               ])),
+              const SizedBox(height: 1),
+              tx(p.name, 15.5, 450, p.sold ? C.mute : C.soft, 0, 1.3),
               small(note, size: 14, c: noteColor, w: noteColor == C.mute ? 400 : 600),
             ]),
           ),
@@ -518,15 +484,12 @@ class SavedCard extends StatelessWidget {
         BuyBtn(id, height: 46, size: 15),
       ]),
       Positioned(
-        right: -6,
-        top: tall + 2,
-        child: Tap(
-          onTap: () => nav.unsave(id),
+        right: 3,
+        top: 3,
+        child: SaveBtn(
+          id,
           label: 'Remove ${p.name} from saved',
-          child: const SizedBox.square(
-            dimension: 44,
-            child: Center(child: Ic('heart', size: 25, color: C.lamp, fill: true)),
-          ),
+          onTap: () => nav.unsave(id),
         ),
       ),
     ]);
@@ -609,7 +572,7 @@ class Popular extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(children: [
         Hd(title),
-        Grid2([for (final i in ids) ProductCard(i)]),
+        Grid2([for (final i in ids) ProductCard(i, under: Under.shop)]),
       ]);
 }
 

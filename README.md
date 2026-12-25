@@ -55,11 +55,12 @@ flutter test
 | `lib/data` | The shops, items, help answers and the short terms. Kitchens and dishes are in `menu.dart` |
 | `lib/logic` | The cart, orders, chats and accounts, and saving them. Food's own rules are in `food.dart` |
 | `lib/pages` | Every screen. Food's are `food`, `dish`, `food_order` and `eating`, and `choose` has the two circles |
-| `lib/widgets` | Buttons, cards, doorways and other shared parts |
+| `lib/widgets` | Buttons, cards, tiles and other shared parts |
 | `lib/nav.dart`, `lib/shell.dart` | Moving between screens, and between the two sides |
-| `lib/theme.dart` | The colours. The marketplace is an evening street: violet, with lamp yellow for the main button and for where you are. Food is ground pepper and orange, with its own headings. Nothing is black, grey or see-through. Shared parts ask `context.skin` which side they're on |
+| `lib/theme.dart` | The colours. The marketplace is light, with one strong blue for the main button. Food is dark: ground pepper and orange, with its own headings. Shared parts ask `context.skin` which side they're on |
+| `lib/widgets/pic.dart` | The photos, and the light tile behind each one in a pale shade of its own colour |
 | `lib/widgets/plate.dart` | The plates every dish is served on, with a rim in its kitchen's colour, and Food's other shared parts |
-| `lib/widgets/board.dart` | The shape everything shares: a doorway, round at the top and nearly square at the bottom. Also the striped cloth on the home page |
+| `lib/widgets/board.dart` | The flat surface under chips, small buttons and trays |
 | `lib/widgets/icons.dart` | Malete's own icons, drawn in two tones of one colour. To add one, write its layers on a 24 by 24 grid |
 | `test` | Tests that use the app the way a buyer does |
 

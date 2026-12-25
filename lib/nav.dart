@@ -287,12 +287,13 @@ class Nav extends ChangeNotifier {
       context: c,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: skin.panel,
-      barrierColor: const Color(0xA6140C30),
+      // The shop's boxes are darker than its page, and Food's are lighter.
+      backgroundColor: side == Side.food ? skin.panel : skin.page,
+      barrierColor: side == Side.food ? const Color(0xB0080E1E) : const Color(0x8A141C36),
       clipBehavior: Clip.antiAlias,
       constraints: BoxConstraints(maxWidth: 560, maxHeight: MediaQuery.sizeOf(c).height * .93),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(34)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
       sheetAnimationStyle: AnimationStyle(
         duration: Duration(milliseconds: slow ? 280 : 0),

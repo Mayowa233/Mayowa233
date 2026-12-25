@@ -65,18 +65,21 @@ class Choices extends StatelessWidget {
               label: c,
               selected: i == k.colour,
               child: Container(
-                width: 82,
-                height: 66,
-                alignment: Alignment.center,
+                padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
-                  gradient: tile,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: rounded(19),
                   border: Border.all(
                     color: i == k.colour ? C.link : const Color(0x00000000),
                     width: 2,
                   ),
                 ),
-                child: Pic(p.photos(i).first, maxW: 64, maxH: 46),
+                child: Tile(
+                  photo: p.photos(i).first,
+                  width: 74,
+                  height: 58,
+                  r: 14,
+                  child: Pic(p.photos(i).first, maxW: 60, maxH: 44),
+                ),
               ),
             ),
         ]),
@@ -164,11 +167,11 @@ class ItemSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = products[item.id]!;
     return Row(children: [
-      Container(
+      Tile(
+        photo: p.photos(item.colour).first,
         width: 84,
         height: 84,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(gradient: tile, borderRadius: BorderRadius.circular(22)),
+        r: 18,
         child: Pic(p.photos(item.colour).first, maxW: 72, maxH: 66),
       ),
       const SizedBox(width: 14),

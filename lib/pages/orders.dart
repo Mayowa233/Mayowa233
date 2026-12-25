@@ -9,7 +9,6 @@ import '../logic/text.dart';
 import '../nav.dart';
 import '../sheets.dart';
 import '../theme.dart';
-import '../widgets/board.dart';
 import '../widgets/cards.dart';
 import '../widgets/common.dart';
 import '../widgets/doors.dart';
@@ -53,11 +52,8 @@ class CodeDoors extends StatelessWidget {
           padding: EdgeInsets.only(top: compact ? 4 : 8),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: compact ? C.field : C.plate,
-            borderRadius: BorderRadius.vertical(
-              top: Radius.circular(compact ? 14 : 32),
-              bottom: Radius.circular(compact ? 6 : 11),
-            ),
+            color: C.card,
+            borderRadius: rounded(compact ? 9 : 16),
           ),
           child: MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.1,
@@ -149,7 +145,7 @@ class OpenOrderCard extends StatelessWidget {
       onTap: () => context.nav.go('order', [o.key]),
       child: Container(
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: C.panel, borderRadius: doorway(30)),
+        decoration: BoxDecoration(color: C.panel, borderRadius: rounded(20)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (riding) Trip(o, compact: true),
           Padding(
@@ -291,7 +287,7 @@ class _OrderPageState extends PageState<OrderPage> {
           ),
         if (o.code.isNotEmpty && o.open)
           Box(
-            color: C.lilac,
+            color: C.deep,
             margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
             pad: const EdgeInsets.all(20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -344,7 +340,6 @@ class _OrderPageState extends PageState<OrderPage> {
           ),
         if (o.canCancel)
           Box(
-            radius: 20,
             margin: const EdgeInsets.fromLTRB(20, 10, 20, 0),
             pad: const EdgeInsets.fromLTRB(18, 5, 10, 5),
             child: Row(children: [
@@ -590,7 +585,7 @@ class _Update extends StatelessWidget {
               decoration: BoxDecoration(
                 color: first ? C.link : C.outline,
                 shape: BoxShape.circle,
-                border: first ? Border.all(color: C.raised, width: 4) : null,
+                border: first ? Border.all(color: C.far, width: 4) : null,
               ),
             ),
           ),

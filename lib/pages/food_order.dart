@@ -98,7 +98,6 @@ class _PlatePageState extends PageState<PlatePage> with Fields {
           child: Box(
             margin: formPad,
             pad: const EdgeInsets.fromLTRB(18, 14, 16, 14),
-            radius: 28,
             child: Row(spacing: 14, children: [
               Ic(bring ? 'pin' : 'shop', size: 24, color: F.link),
               Expanded(

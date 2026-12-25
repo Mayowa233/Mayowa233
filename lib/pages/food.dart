@@ -10,7 +10,6 @@ import '../logic/text.dart';
 import '../nav.dart';
 import '../sheets.dart';
 import '../theme.dart';
-import '../widgets/board.dart';
 import '../widgets/common.dart';
 import '../widgets/icons.dart';
 import '../widgets/pic.dart';
@@ -266,7 +265,7 @@ class _PlateWheelState extends State<PlateWheel> {
                     padding: const EdgeInsets.fromLTRB(18, 0, 22, 0),
                     decoration: BoxDecoration(
                       color: F.orange,
-                      borderRadius: doorway(),
+                      borderRadius: rounded(14),
                     ),
                     child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
                       const Ic('plus', size: 19, color: F.on, width: 2.8),
@@ -299,7 +298,7 @@ class _Coming extends StatelessWidget {
         onTap: () => context.nav.go('track', [order.number]),
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 12, 16, 12),
-          decoration: BoxDecoration(color: F.chosen, borderRadius: doorway(30)),
+          decoration: BoxDecoration(color: F.chosen, borderRadius: rounded(20)),
           child: Row(spacing: 14, children: [
             Ring(order, size: 74),
             Expanded(
@@ -332,7 +331,7 @@ class _Again extends StatelessWidget {
         label: 'Order again: ${store.foodName(order.lines)}, ${naira(store.sumOf(order.lines))}',
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 12, 18, 12),
-          decoration: BoxDecoration(color: F.panel, borderRadius: doorway(30)),
+          decoration: BoxDecoration(color: F.panel, borderRadius: rounded(20)),
           child: Row(spacing: 14, children: [
             Plate(dishes[order.lines.first.dish]!, size: 70),
             Expanded(
@@ -391,7 +390,7 @@ class KitchenCard extends StatelessWidget {
 
 /// The kitchen's photo. Darker while it's closed.
 class Cover extends StatelessWidget {
-  const Cover(this.kitchen, {super.key, required this.width, required this.height, this.radius = 34});
+  const Cover(this.kitchen, {super.key, required this.width, required this.height, this.radius = 20});
   final Kitchen kitchen;
   final double width, height, radius;
 
@@ -400,7 +399,7 @@ class Cover extends StatelessWidget {
     // Wide enough to fill the space both ways.
     final s = imgSizes[kitchen.cover]!, k = math.max(width / s.width, height / s.height);
     return ClipRRect(
-      borderRadius: radius == 0 ? BorderRadius.zero : doorway(radius, 14),
+      borderRadius: rounded(radius),
       child: SizedBox(
         width: width,
         height: height,
@@ -546,7 +545,6 @@ class FoodAccountPage extends StatelessWidget {
           Box(
             margin: const EdgeInsets.fromLTRB(20, 0, 20, 14),
             pad: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-            radius: 32,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               foodHead('One account for food and shopping', 25),
               const SizedBox(height: 8),
@@ -566,7 +564,6 @@ class FoodAccountPage extends StatelessWidget {
             child: Box(
               margin: const EdgeInsets.fromLTRB(20, 0, 20, 14),
               pad: const EdgeInsets.fromLTRB(16, 16, 18, 16),
-              radius: 32,
               child: Row(spacing: 16, children: [
                 BarePlate(
                   size: 66,

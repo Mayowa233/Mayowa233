@@ -9,7 +9,6 @@ import '../logic/text.dart';
 import '../data/models.dart';
 import '../nav.dart';
 import '../theme.dart';
-import '../widgets/board.dart';
 import '../widgets/common.dart';
 import '../widgets/icons.dart';
 import '../widgets/motion.dart';
@@ -366,7 +365,7 @@ class _Picks extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.symmetric(horizontal: 20),
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-    decoration: BoxDecoration(color: F.panel, borderRadius: doorway(28)),
+    decoration: BoxDecoration(color: F.panel, borderRadius: rounded(20)),
     child: Column(children: [
       for (final (name, more) in ask.options)
         Tap(

@@ -42,6 +42,41 @@ class _Words extends Text {
   ).build(context);
 }
 
+/// A sentence in parts of different styles. It takes on the colours of the side it's on too.
+class Says extends StatelessWidget {
+  const Says(this.span, {super.key, this.style, this.textAlign, this.maxLines, this.overflow});
+  final InlineSpan span;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+  final int? maxLines;
+  final TextOverflow? overflow;
+
+  static TextStyle? _style(TextStyle? s, Skin skin) =>
+      s?.color == null ? s : s!.copyWith(color: skin.tint(s.color!));
+
+  static InlineSpan _tinted(InlineSpan s, Skin skin) => s is! TextSpan
+      ? s
+      : TextSpan(
+          text: s.text,
+          style: _style(s.style, skin),
+          recognizer: s.recognizer,
+          semanticsLabel: s.semanticsLabel,
+          children: [for (final c in s.children ?? const <InlineSpan>[]) _tinted(c, skin)],
+        );
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = context.skin;
+    return Text.rich(
+      _tinted(span, skin),
+      style: _style(style, skin),
+      textAlign: textAlign,
+      maxLines: maxLines,
+      overflow: overflow,
+    );
+  }
+}
+
 /// Grey text for less important details.
 Text small(
   String s, {
@@ -79,7 +114,7 @@ class B {
 }
 
 /// A sentence made of plain strings and [B] parts.
-Widget rich(List<Object> parts, {TextStyle? style, TextAlign? align}) => Text.rich(
+Widget rich(List<Object> parts, {TextStyle? style, TextAlign? align}) => Says(
   TextSpan(
     children: [
       for (final p in parts)
@@ -214,7 +249,7 @@ class Btn extends StatelessWidget {
       BtnStyle.main => (skin.main, skin.on),
       BtnStyle.soft || BtnStyle.white => (context.skin.wash, C.ink),
       BtnStyle.danger => (C.danger, C.on),
-      BtnStyle.done => (C.sage, C.green),
+      BtnStyle.done => (skin.good, C.green),
     };
     return Tap(
       onTap: busy ? null : onTap,
@@ -225,7 +260,7 @@ class Btn extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: doorway(math.min(24, height * .45)),
+          borderRadius: rounded(math.min(16, height * .3)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -306,8 +341,8 @@ class Lk extends StatelessWidget {
   );
 }
 
-/// A small door with an icon in it, and a count if [badge] is above zero.
-/// [over] is for one that floats on a picture.
+/// A small square button with an icon, and a count if [badge] is above zero.
+/// [over] is for one that floats on a picture, and [bare] for one with nothing behind it.
 class Ib extends StatelessWidget {
   const Ib(
     this.icon,
@@ -317,6 +352,7 @@ class Ib extends StatelessWidget {
     this.size = 24,
     this.color,
     this.over = false,
+    this.bare = false,
     this.badge = 0,
     this.width = 2.6,
     this.fill = false,
@@ -327,7 +363,7 @@ class Ib extends StatelessWidget {
   final double size, width;
   final Color? color;
   final int badge;
-  final bool fill, over;
+  final bool fill, over, bare;
   final bool? selected;
 
   @override
@@ -336,18 +372,35 @@ class Ib extends StatelessWidget {
     label: label,
     selected: selected,
     child: SizedBox(
-      width: 45,
-      height: 48,
+      width: 46,
+      height: 46,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
             child: Board(
-              over: over,
-              child: Center(child: Ic(icon, size: size, color: color, width: width, fill: fill)),
+              // Food's pictures are dark, and the shop's stand on light tiles.
+              color: bare
+                  ? const Color(0x00000000)
+                  : !over
+                  ? null
+                  : identical(context.skin, Skin.food)
+                  ? F.panel
+                  : C.plate,
+              child: Center(
+                child: Ic(
+                  icon,
+                  size: size,
+                  color: color ??
+                      (over && !identical(context.skin, Skin.food) ? C.plateInk : null),
+                  width: width,
+                  fill: fill,
+                ),
+              ),
             ),
           ),
-          if (badge > 0) Positioned(right: -3, top: -3, child: CountDot(badge)),
+          if (badge > 0)
+            Positioned(right: bare ? 1 : -4, top: bare ? 1 : -4, child: CountDot(badge)),
         ],
       ),
     ),
@@ -361,19 +414,24 @@ class CountDot extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: size,
-    constraints: BoxConstraints(minWidth: size),
-    padding: const EdgeInsets.symmetric(horizontal: 4),
-    decoration: BoxDecoration(
-      color: color ?? context.skin.main,
-      borderRadius: BorderRadius.circular(size / 2),
-    ),
-    child: Center(
-      widthFactor: 1,
-      child: MediaQuery.withNoTextScaling(child: tx('$n', size * .66, 650, color == null ? context.skin.on : C.on, 0, 1)),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final orange = color == null && identical(context.skin, Skin.food);
+    return Container(
+      height: size,
+      constraints: BoxConstraints(minWidth: size),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: color ?? (orange ? F.orange : C.badge),
+        borderRadius: BorderRadius.circular(size / 2),
+      ),
+      child: Center(
+        widthFactor: 1,
+        child: MediaQuery.withNoTextScaling(
+          child: tx('$n', size * .66, 700, orange ? F.on : C.on, 0, 1),
+        ),
+      ),
+    );
+  }
 }
 
 class BackBtn extends StatelessWidget {
@@ -409,11 +467,20 @@ class SwitchBtn extends StatelessWidget {
         nav.cross(food ? Side.market : Side.food, from: box.localToGlobal(box.size.center(Offset.zero)));
       },
       child: Container(
-        width: 45,
-        height: 48,
+        height: 42,
+        // As wide on both sides, so it doesn't move when they change.
+        width: 94,
+        margin: const EdgeInsets.symmetric(vertical: 2),
+        padding: const EdgeInsets.only(right: 2),
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: food ? C.violet : F.orange, borderRadius: doorway()),
-        child: Ic(food ? 'door' : 'food', size: 27, color: food ? C.on : F.on),
+        decoration: BoxDecoration(color: food ? C.main : F.orange, borderRadius: rounded(21)),
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.1,
+          child: Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [
+            Ic(food ? 'shop' : 'food', size: 22, color: food ? C.on : F.on),
+            tx(food ? 'Shop' : 'Food', 15.5, 700, food ? C.on : F.on, 0, 1.2),
+          ]),
+        ),
       ),
     );
   }
@@ -455,7 +522,14 @@ class TabBarTitle extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 10, 14, 10),
       child: Row(
         children: [
-          Expanded(child: pageTitle(context, title, 36, -1.3)),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: pageTitle(context, title, 32, -1.1),
+            ),
+          ),
+          const SizedBox(width: 8),
           ?right,
           const SizedBox(width: 9),
           const SwitchBtn(),
@@ -488,7 +562,7 @@ class Hd extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   spacing: 6,
                   children: [
-                    Flexible(child: heading(title, 25, ls: -.8)),
+                    Flexible(child: heading(title, 23, ls: -.7)),
                     const Ic('right', size: 21, width: 2.4, color: C.mute),
                   ],
                 ),
@@ -497,7 +571,7 @@ class Hd extends StatelessWidget {
           )
         : Row(
             children: [
-              Expanded(child: heading(title, 25, ls: -.8)),
+              Expanded(child: heading(title, 23, ls: -.7)),
               if (onTap != null) Lk(link!, onTap: onTap),
             ],
           ),
@@ -525,7 +599,6 @@ class SearchLink extends StatelessWidget {
     child: Tap(
       onTap: onTap,
       child: Board(
-        top: 20,
         child: Container(
           height: height,
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -544,7 +617,7 @@ class SearchLink extends StatelessWidget {
   );
 }
 
-/// A chip in the shape of a small door. The chosen one is lit.
+/// A chip. The chosen one is light with dark words, or orange in Food.
 class Pill extends StatelessWidget {
   const Pill(
     this.text, {
@@ -585,7 +658,7 @@ class Pill extends StatelessWidget {
               crossed
                   ? C.mute
                   : on
-                  ? context.skin.on
+                  ? context.skin.onPick
                   : C.ink,
               0,
               1.2,
@@ -603,10 +676,10 @@ class Pill extends StatelessWidget {
           ? CustomPaint(painter: const _Hatch(), child: body)
           : on
           ? DecoratedBox(
-              decoration: BoxDecoration(color: context.skin.main, borderRadius: doorway(20)),
+              decoration: BoxDecoration(color: context.skin.pick, borderRadius: rounded(13)),
               child: body,
             )
-          : Board(top: 20, child: body),
+          : Board(r: 13, child: body),
     );
   }
 }
@@ -616,9 +689,9 @@ class _Hatch extends CustomPainter {
   const _Hatch();
   @override
   void paint(Canvas canvas, Size size) {
-    final r = doorway(20).toRRect(Offset.zero & size);
+    final r = rounded(13).toRRect(Offset.zero & size);
     final edge = Paint()
-      ..color = C.raised
+      ..color = C.line
       ..style = PaintingStyle.stroke;
     canvas
       ..drawRRect(r.deflate(.5), edge)
@@ -816,8 +889,7 @@ class UnderBar extends StatelessWidget {
       SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom));
 }
 
-/// Chips that stay under the title while the page moves behind them. They stand on a line, like
-/// doors on a street.
+/// Chips that stay under the title while the page moves behind them.
 class Afloat extends StatelessWidget {
   const Afloat(this.children, {super.key, this.scrolls = true});
   final List<Widget> children;
@@ -827,10 +899,10 @@ class Afloat extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       color: context.skin.page,
-      border: Border(bottom: BorderSide(color: context.skin.raised, width: 3)),
+      border: Border(bottom: BorderSide(color: context.skin.line)),
     ),
     child: scrolls
-        ? HRow(gap: 7, pad: const EdgeInsets.fromLTRB(20, 12, 20, 0), children)
+        ? HRow(gap: 8, pad: const EdgeInsets.fromLTRB(20, 8, 20, 12), children)
         : Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
             child: Wrap(spacing: 8, runSpacing: 8, children: children),
@@ -851,7 +923,7 @@ class Foot extends StatelessWidget {
     padding: EdgeInsets.fromLTRB(16, 10, 16, floorGap(MediaQuery.paddingOf(context).bottom)),
     decoration: BoxDecoration(
       color: context.skin.bar,
-      border: Border(top: BorderSide(color: context.skin.line, width: 2)),
+      border: Border(top: BorderSide(color: context.skin.line)),
     ),
     child: Row(spacing: 10, children: children),
   );
@@ -868,7 +940,7 @@ class Rate extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: count.isEmpty ? '$rating stars' : '$rating stars, $count',
     excludeSemantics: true,
-    child: Text.rich(
+    child: Says(
       TextSpan(
         children: [
           const WidgetSpan(
@@ -877,12 +949,12 @@ class Rate extends StatelessWidget {
           ),
           TextSpan(
             text: '$rating',
-            style: const TextStyle(color: C.star, fontWeight: FontWeight(650)),
+            style: const TextStyle(color: C.ink, fontWeight: FontWeight(650)),
           ),
           if (count.isNotEmpty)
             TextSpan(
               text: ' ($count)',
-              style: TextStyle(color: context.skin.tint(C.mute)),
+              style: const TextStyle(color: C.mute),
             ),
         ],
       ),
@@ -931,7 +1003,7 @@ class _SpinPainter extends CustomPainter {
     final p = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = w
-      ..color = light ? skin.on.withValues(alpha: .33) : skin.raised;
+      ..color = light ? skin.on.withValues(alpha: .33) : skin.line;
     final r = (Offset.zero & size).deflate(w / 2);
     canvas.drawArc(r, 0, 2 * math.pi, false, p);
     canvas.drawArc(r, -math.pi * .75, math.pi / 2, false, p..color = light ? skin.on : skin.link);
@@ -951,7 +1023,7 @@ class Facts extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: margin,
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-    decoration: BoxDecoration(color: context.skin.panel, borderRadius: doorway(28)),
+    decoration: BoxDecoration(color: context.skin.panel, borderRadius: rounded(20)),
     child: Column(
       children: [
         for (final (i, (icon, title, text)) in rows.indexed)
@@ -1004,7 +1076,7 @@ class Tip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: margin,
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-    decoration: BoxDecoration(color: context.skin.panel, borderRadius: doorway(22)),
+    decoration: BoxDecoration(color: context.skin.panel, borderRadius: rounded(14)),
     child: Row(
       children: [
         Ic(icon, size: size, color: iconColor),
@@ -1082,7 +1154,7 @@ class Option extends StatelessWidget {
       decoration: BoxDecoration(
         color: on ? context.skin.chosen : context.skin.card,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: on ? context.skin.link : context.skin.card, width: 1.5),
+        border: Border.all(color: on ? context.skin.link : context.skin.line, width: 1.5),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1303,7 +1375,7 @@ class Group extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: margin,
     padding: const EdgeInsets.symmetric(vertical: 6),
-    decoration: BoxDecoration(color: context.skin.panel, borderRadius: doorway(28)),
+    decoration: BoxDecoration(color: context.skin.panel, borderRadius: rounded(20)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
   );
 }
@@ -1316,7 +1388,7 @@ class Box extends StatelessWidget {
     this.pad = const EdgeInsets.all(14),
     this.margin = EdgeInsets.zero,
     this.color,
-    this.radius = 26,
+    this.radius = 20,
   });
   final Widget child;
   final EdgeInsets pad, margin;
@@ -1329,7 +1401,7 @@ class Box extends StatelessWidget {
     padding: pad,
     decoration: BoxDecoration(
       color: color ?? context.skin.panel,
-      borderRadius: doorway(radius),
+      borderRadius: rounded(radius),
     ),
     child: child,
   );
@@ -1424,7 +1496,7 @@ class CopyBtn extends StatelessWidget {
     child: Container(
       height: 44,
       padding: const EdgeInsets.symmetric(horizontal: 19),
-      decoration: BoxDecoration(color: context.skin.wash, borderRadius: doorway(20)),
+      decoration: BoxDecoration(color: context.skin.wash, borderRadius: rounded(14)),
       child: Center(widthFactor: 1, child: tx('Copy', 15, 650)),
     ),
   );

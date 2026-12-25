@@ -67,7 +67,7 @@ class _SavedPageState extends PageState<SavedPage> {
         Empty(
           top: 26,
           title: 'Nothing saved yet',
-          body: Text.rich(
+          body: Says(
             TextSpan(children: [
               const TextSpan(text: 'Tap '),
               WidgetSpan(
@@ -201,12 +201,7 @@ class MessagesPage extends StatelessWidget {
 }
 
 /// One line of text that ends in … if it is too long.
-Widget _line(String s, double size, int w, Color c) => Text(
-      s,
-      style: ts(size, w: w, c: c, lh: 1.35),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    );
+Widget _line(String s, double size, int w, Color c) => tx(s, size, w, c, 0, 1.35, null, 1);
 
 class _ChatRow extends StatelessWidget {
   const _ChatRow(this.c, {super.key});
@@ -222,7 +217,7 @@ class _ChatRow extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 20),
         padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.line))),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.skin.line))),
         child: Row(children: [
           ChatFace(c),
           const SizedBox(width: 13),
@@ -347,9 +342,9 @@ class _ChatPageState extends PageState<ChatPage> {
         child: _messages(c),
       ),
       bottom: Container(
-        decoration: const BoxDecoration(
-          color: C.bar,
-          border: Border(top: BorderSide(color: C.line, width: 2)),
+        decoration: BoxDecoration(
+          color: context.skin.bar,
+          border: Border(top: BorderSide(color: context.skin.line, width: 2)),
         ),
         padding: EdgeInsets.only(bottom: floorGap(MediaQuery.paddingOf(context).bottom)),
         child: Column(
@@ -382,7 +377,7 @@ class _ChatPageState extends PageState<ChatPage> {
           child: Tap(
             onTap: s == null ? null : () => nav.go('shop', [c.id]),
             child: Row(children: [
-              ChatFace(c, size: 42),
+              ChatFace(c, size: 44),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -415,7 +410,7 @@ class _ChatPageState extends PageState<ChatPage> {
     void open() => p != null ? nav.go('product', [p.id]) : nav.go('order', [o!.key]);
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 9, 12, 9),
-      decoration: const BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: C.line))),
+      decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: context.skin.line))),
       child: Row(children: [
         Expanded(
           child: Tap(
@@ -467,7 +462,7 @@ class _ChatPageState extends PageState<ChatPage> {
                   margin: const EdgeInsets.only(bottom: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                   decoration:
-                      BoxDecoration(color: C.panel, borderRadius: BorderRadius.circular(22)),
+                      BoxDecoration(color: context.skin.panel, borderRadius: BorderRadius.circular(22)),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 9, children: [
                     const Ic('shield', size: 20, color: C.soft),
                     Expanded(
@@ -574,7 +569,7 @@ class _ChatPageState extends PageState<ChatPage> {
   Widget _warning() => Container(
         margin: const EdgeInsets.only(top: 10, bottom: 4),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-        decoration: BoxDecoration(color: C.sand, borderRadius: BorderRadius.circular(24)),
+        decoration: BoxDecoration(color: context.skin.warn, borderRadius: BorderRadius.circular(24)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [
           const Ic('shield', size: 25, color: C.amber),
           Expanded(
@@ -598,8 +593,8 @@ class _ChatPageState extends PageState<ChatPage> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       child: Board(
-        top: 26,
-        color: C.field,
+        r: 20,
+        color: context.skin.field,
         child: Padding(
           padding: const EdgeInsets.all(6),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -623,11 +618,11 @@ class _ChatPageState extends PageState<ChatPage> {
                   // Keeps the keyboard open after sending.
                   onEditingComplete: () {},
                   onSubmitted: (_) => _send(c),
-                  style: ts(17, lh: 1.35),
-                  cursorColor: C.link,
+                  style: ts(17, c: context.skin.tint(C.ink), lh: 1.35),
+                  cursorColor: context.skin.link,
                   decoration: InputDecoration(
                     hintText: 'Message',
-                    hintStyle: ts(17, c: C.mute, lh: 1.35),
+                    hintStyle: ts(17, c: context.skin.tint(C.mute), lh: 1.35),
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding: const EdgeInsets.fromLTRB(6, 13, 10, 13),
@@ -643,10 +638,10 @@ class _ChatPageState extends PageState<ChatPage> {
                 height: 48,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: can ? C.lamp : C.wash,
-                  borderRadius: doorway(20),
+                  color: can ? context.skin.main : context.skin.wash,
+                  borderRadius: rounded(14),
                 ),
-                child: Ic('send', size: 24, color: can ? C.lampInk : C.soft),
+                child: Ic('send', size: 24, color: can ? context.skin.on : C.soft),
               ),
             ),
           ]),
@@ -679,19 +674,19 @@ class _BubbleState extends State<_Bubble> {
   @override
   Widget build(BuildContext context) {
     final m = widget.message, mine = widget.mine, failed = m?.status == Sent.failed;
-    final color = failed ? C.lilac : mine ? C.violet : C.field;
-    final fg = mine && !failed ? C.on : failed ? C.link : C.ink;
+    final color = failed ? context.skin.chosen : mine ? context.skin.main : context.skin.field;
+    final fg = mine && !failed ? context.skin.on : failed ? C.link : C.ink;
     const big = Radius.circular(22), tail = Radius.circular(5);
     final photo = m?.photo;
     final Widget body = photo != null
         ? Tap(
             label: 'Open photo',
             onTap: widget.onPhoto,
-            child: Container(
+            child: Tile(
+              photo: photo,
               width: 212,
               height: 200,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(gradient: tile, borderRadius: BorderRadius.circular(26)),
+              r: 22,
               child: Pic(photo, maxW: 174, maxH: 176),
             ),
           )
@@ -706,7 +701,7 @@ class _BubbleState extends State<_Bubble> {
                 bottomRight: mine && widget.end ? tail : big,
               ),
             ),
-            child: Text.rich(
+            child: Says(
               TextSpan(children: [
                 TextSpan(text: widget.text),
                 if (m?.hidesAccount ?? false)
@@ -715,7 +710,7 @@ class _BubbleState extends State<_Bubble> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
                       decoration: BoxDecoration(
-                        color: C.raised,
+                        color: context.skin.raised,
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: tx('account number hidden', 15, 400, C.soft),
@@ -771,9 +766,9 @@ class _Typing extends StatelessWidget {
           child: Container(
             margin: const EdgeInsets.only(top: 3),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-            decoration: const BoxDecoration(
-              color: C.field,
-              borderRadius: BorderRadius.only(
+            decoration: BoxDecoration(
+              color: context.skin.field,
+              borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(19),
                 topRight: Radius.circular(19),
                 bottomRight: Radius.circular(19),
@@ -786,10 +781,13 @@ class _Typing extends StatelessWidget {
                 for (var i = 0; i < 3; i++)
                   Transform.translate(
                     offset: Offset(0, _hop(t - i * .15 / 1.1)),
-                    child: const SizedBox.square(
+                    child: SizedBox.square(
                       dimension: 8,
                       child: DecoratedBox(
-                        decoration: BoxDecoration(color: C.mute, shape: BoxShape.circle),
+                        decoration: BoxDecoration(
+                          color: context.skin.tint(C.mute),
+                          shape: BoxShape.circle,
+                        ),
                       ),
                     ),
                   ),
@@ -863,7 +861,7 @@ class _AskPush extends StatelessWidget {
     }
 
     return Box(
-      color: C.lilac,
+      color: context.skin.chosen,
       margin: const EdgeInsets.fromLTRB(20, 8, 20, 6),
       pad: const EdgeInsets.all(20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -907,7 +905,7 @@ class _NoteRow extends StatelessWidget {
           margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
           padding: const EdgeInsets.fromLTRB(12, 14, 14, 14),
           decoration: BoxDecoration(
-            color: n.unread ? C.panel : C.page,
+            color: n.unread ? context.skin.panel : context.skin.page,
             borderRadius: BorderRadius.circular(26),
           ),
           child: Row(spacing: 14, children: [
@@ -921,9 +919,9 @@ class _NoteRow extends StatelessWidget {
                   height: 27,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: C.violet,
+                    color: C.main,
                     shape: BoxShape.circle,
-                    border: Border.all(color: C.page, width: 2),
+                    border: Border.all(color: context.skin.page, width: 2),
                   ),
                   child: Ic(n.icon, size: 15, width: 2.2, color: C.on),
                 ),

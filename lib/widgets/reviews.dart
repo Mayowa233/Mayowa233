@@ -102,14 +102,11 @@ class BuyerPhotos extends StatelessWidget {
         Tap(
           onTap: () => showPhotos(nav, all, all.indexOf(n), 'Photos from buyers, swipe for more'),
           label: 'Buyer photo ${i + 1}',
-          child: Container(
+          child: Tile(
+            photo: n,
             width: 92,
             height: 92,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              gradient: tile,
-              borderRadius: BorderRadius.circular(20),
-            ),
+            r: 18,
             child: Pic(n, maxW: 78, maxH: 70),
           ),
         ),
@@ -143,7 +140,7 @@ class ReviewCard extends StatelessWidget {
               margin: const EdgeInsets.fromLTRB(14, 12, 0, 0),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: const BoxDecoration(
-                color: C.lilac,
+                color: C.deep,
                 borderRadius: BorderRadius.only(
                   topLeft: Radius.circular(4),
                   topRight: Radius.circular(16),

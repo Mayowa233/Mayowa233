@@ -19,7 +19,6 @@ import '../widgets/fields.dart';
 import '../widgets/board.dart';
 import '../widgets/icons.dart';
 import '../widgets/motion.dart';
-import 'login.dart';
 import 'shopping.dart' show SearchBox;
 
 /// The order most worth showing: on its way first, then the furthest along.
@@ -73,11 +72,16 @@ class _Guest extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nav = context.nav, store = context.store;
-    return DoorPage(
-      back: false,
-      street: const Street(plate: 'You', k: 1.26, items: ['pack', 'head']),
-      children: [
-        const Intro('Your account'),
+    return Pg(
+      top: const TabBarTitle('Account'),
+      body: Scroll([
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 2, 20, 20),
+          child: ClipRRect(
+            borderRadius: rounded(24),
+            child: const Street(plate: 'You', items: ['pack', 'head']),
+          ),
+        ),
         const _Why([
           ('pin', 'Skip the form', 'Your address is filled in when you order'),
           ('truck', 'Follow your orders', 'See when they leave the shop and arrive'),
@@ -99,7 +103,7 @@ class _Guest extends StatelessWidget {
           Lk('Help', onTap: () => nav.go('help')),
         ]),
         const SizedBox(height: 8),
-      ],
+      ]),
     );
   }
 }
@@ -139,7 +143,6 @@ class _Member extends StatelessWidget {
               Tap(
                 onTap: () => nav.go('edit'),
                 child: Board(
-                  top: 20,
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 44),
                     padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -163,8 +166,8 @@ class _Member extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.fromLTRB(14, 14, 18, 14),
                 decoration: BoxDecoration(
-                  color: C.lilac,
-                  borderRadius: doorway(28),
+                  color: context.skin.chosen,
+                  borderRadius: rounded(20),
                 ),
                 child: Row(spacing: 14, children: [
                   Thumb(o.items.first, w: 56, h: 62),
@@ -295,7 +298,7 @@ class _EditProfilePageState extends PageState<EditProfilePage> with Fields {
                 constraints: const BoxConstraints(minHeight: 56),
                 padding: const EdgeInsets.fromLTRB(18, 4, 8, 4),
                 decoration:
-                    BoxDecoration(color: C.field, borderRadius: BorderRadius.circular(20)),
+                    BoxDecoration(color: context.skin.field, borderRadius: BorderRadius.circular(20)),
                 child: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -400,17 +403,15 @@ class _NewPhonePageState extends PageState<NewPhonePage> with Fields {
   }
 }
 
-/// A small picture in a door-shaped frame.
+/// A small picture on a tile.
 class _DoorIcon extends StatelessWidget {
   const _DoorIcon(this.icon);
   final String icon;
 
   @override
-  Widget build(BuildContext context) => Arch(
-        width: 44,
-        height: 48,
-        lower: 4,
-        child: Center(child: Ic(icon, size: 22)),
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: 46,
+        child: Board(child: Center(child: Ic(icon, size: 23))),
       );
 }
 
@@ -471,7 +472,7 @@ class _AddressCardState extends State<_AddressCard> {
     final card = Container(
       margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
-      decoration: BoxDecoration(color: C.panel, borderRadius: doorway(28)),
+      decoration: BoxDecoration(color: context.skin.panel, borderRadius: rounded(20)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _DoorIcon(_placeIcon(a.label)),
         const SizedBox(width: 14),
@@ -640,7 +641,7 @@ class _AddressPageState extends PageState<AddressPage> with Fields {
               tag: 'optional',
               hint: 'A shop, gate or mosque helps the driver find you.',
             ),
-            const Divider(height: 1, color: C.line),
+            Divider(height: 1, color: context.skin.line),
             Toggle(
               'Someone else will receive it',
               'The driver calls them, not you',
@@ -661,7 +662,7 @@ class _AddressPageState extends PageState<AddressPage> with Fields {
               ),
             ],
             if (!alone && !(a?.main ?? false)) ...[
-              const Divider(height: 1, color: C.line),
+              Divider(height: 1, color: context.skin.line),
               Toggle(
                 'Use this address first',
                 'We’ll fill it in at checkout',
@@ -825,7 +826,7 @@ class PhonesPage extends StatelessWidget {
     Widget row(String icon, String name, String note, [Widget? right]) => Container(
           margin: formPad,
           padding: const EdgeInsets.symmetric(vertical: 14),
-          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.line))),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.skin.line))),
           child: Row(children: [
             _DoorIcon(icon),
             const SizedBox(width: 14),
@@ -992,7 +993,7 @@ class _Question extends StatelessWidget {
 
 Widget _questions(Iterable<HelpHit> hits) => Group([for (final h in hits) _Question(h)]);
 
-/// The violet box with two ways to reach a person.
+/// The blue box with two ways to reach a person.
 class _TalkToUs extends StatelessWidget {
   const _TalkToUs(this.title);
   final String title;
@@ -1011,7 +1012,7 @@ class _TalkToUs extends StatelessWidget {
       ),
     ];
     return Box(
-      color: C.lilac,
+      color: context.skin.chosen,
       margin: const EdgeInsets.fromLTRB(20, 14, 20, 4),
       pad: const EdgeInsets.all(20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1203,7 +1204,7 @@ class _AnswerPageState extends PageState<AnswerPage> {
             margin: const EdgeInsets.fromLTRB(20, 20, 20, 0),
             padding: const EdgeInsets.symmetric(vertical: 14),
             decoration:
-                const BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: C.line))),
+                BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: context.skin.line))),
             child: Row(spacing: 8, children: [
               Expanded(
                 child: Semantics(
@@ -1255,16 +1256,10 @@ class WordsPage extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Container(
-                    width: 9,
-                    height: 10,
-                    margin: const EdgeInsets.only(top: 7, right: 13),
-                    decoration: const BoxDecoration(
-                      color: C.violet,
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(5),
-                        bottom: Radius.circular(2),
-                      ),
-                    ),
+                    width: 7,
+                    height: 7,
+                    margin: const EdgeInsets.only(top: 9, right: 13),
+                    decoration: BoxDecoration(color: context.skin.main, shape: BoxShape.circle),
                   ),
                   Expanded(child: tx(t, 16, 400, C.soft, 0, 1.5)),
                 ]),
@@ -1275,7 +1270,7 @@ class WordsPage extends StatelessWidget {
             size: 21,
             margin: const EdgeInsets.fromLTRB(20, 18, 20, 26),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Shops and drivers have their own parts, on our website:', style: tipStyle),
+              tx('Shops and drivers have their own parts, on our website:', 15, 400, null, 0, 1.35),
               Lk('Copy $website/$at', onTap: () => context.nav.copy('https://$website/$at', 'Address')),
             ]),
           ),

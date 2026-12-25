@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- While the app starts. The welcome screen begins on the same colour. -->
-    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@color/page</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
-    <!-- Behind the app once it is running. The app is dark only. -->
-    <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
+    <!-- Behind the app once it is running. -->
+    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@color/page</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

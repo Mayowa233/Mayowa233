@@ -7,7 +7,6 @@ import '../data/models.dart' show Side;
 import '../logic/food.dart';
 import '../nav.dart';
 import '../theme.dart';
-import '../widgets/cards.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
 import '../widgets/pic.dart';
@@ -98,8 +97,8 @@ class _Circle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final food = side == Side.food;
-    // Orange for Food and violet for the shops, like the button that switches between them.
-    final (color, on) = food ? (F.orange, F.on) : (C.violet, C.on);
+    // Orange for Food and blue for the shops, like the button that switches between them.
+    final (color, on) = food ? (F.orange, F.on) : (C.main, C.on);
     // On a small phone the second line would touch the edge. The picture says it anyway.
     final roomy = size >= 262;
     return PopIn(
@@ -169,13 +168,13 @@ class _Doorway extends StatelessWidget {
     top: d * .035,
     height: d * .64,
     child: Stack(alignment: Alignment.bottomCenter, clipBehavior: Clip.none, children: [
-      Arch(
+      Container(
         width: d * .44,
         height: d * .56,
-        bottom: 0,
-        lower: 0,
-        light: room,
-        child: const SizedBox(),
+        decoration: BoxDecoration(
+          gradient: room,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(d * .22)),
+        ),
       ),
       Positioned(
         left: d * .29,

@@ -9,7 +9,6 @@ import '../logic/food.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
-import '../widgets/board.dart';
 import '../widgets/common.dart';
 import '../widgets/icons.dart';
 import '../widgets/motion.dart';
@@ -224,7 +223,6 @@ class _TrackPageState extends PageState<TrackPage> {
             Box(
               margin: const EdgeInsets.fromLTRB(20, 16, 20, 0),
               pad: const EdgeInsets.fromLTRB(20, 18, 20, 22),
-              radius: 32,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 foodHead('Your code', 22, align: TextAlign.center),
                 const SizedBox(height: 5),
@@ -366,7 +364,7 @@ class FoodOrdersPage extends StatelessWidget {
               onTap: () => nav.go('track', [o.number]),
               child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 16, 18, 16),
-                decoration: BoxDecoration(color: F.chosen, borderRadius: doorway(34)),
+                decoration: BoxDecoration(color: F.chosen, borderRadius: rounded(20)),
                 child: Row(spacing: 16, children: [
                   Ring(o, size: 104),
                   Expanded(
