@@ -226,6 +226,8 @@ final scenes = <Scene>[
   ])
     _page(name, args),
   Scene('with Google, login', (r) => r.go('login'), before: (s) => s.google = 'x.apps.googleusercontent.com'),
+  Scene('with Google, login shop', (r) => r.go('login', ['shop']), before: (s) => s.google = 'x.apps.googleusercontent.com'),
+  Scene('with Google, login ride', (r) => r.go('login', ['ride']), before: (s) => s.google = 'x.apps.googleusercontent.com'),
   Scene('only samples, home', (r) => r.open('home'), before: _empty),
   Scene('only samples, product', (r) => r.go('product', ['slip']), before: _empty),
   Scene('only samples, fhome', (r) => r.open('fhome'), side: Side.food, before: _empty),
