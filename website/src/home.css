@@ -104,7 +104,7 @@ details p { max-width: 60ch; padding-bottom: 20px; color: var(--mute); }
   .run figure { width: min(280px, 72vw); margin-top: 0; height: 380px; }
   .steps li { padding-bottom: 22px; } .steps li:last-child { padding-bottom: 0; }
 }
-@media (max-width: 480px) { .brand { font-size: 16.500px; } .top nav { gap: 14px; } .pitch h1 { font-size: 38px; } .pitch .lead { margin-top: 12px; font-size: 17px; } .begin .btn, .close .btn { width: 100%; } }
+@media (max-width: 480px) { .side { padding: 14px; } .side input { position: static; display: block; margin-bottom: 10px; } .side b { padding-right: 0; } .brand { font-size: 16.500px; } .top nav { gap: 14px; } .pitch h1 { font-size: 38px; } .pitch .lead { margin-top: 12px; font-size: 17px; } .begin .btn, .close .btn { width: 100%; } }
 .plain { padding: clamp(30px, 6vw, 80px) 0; } .plain > * { max-width: 68ch; } .plain h1 { font-size: clamp(34px, 4.500vw, 58px); font-weight: 800; letter-spacing: -.04em; } .plain .lead { margin-top: 14px; font-size: 19px; color: var(--soft); } .plain h2 { margin: 44px 0 12px; font-size: 27px; } .plain li { margin-bottom: 12px; } .plain p + p { margin-top: 14px; }
 /* Pages of plain words */
 .plain h3 { margin: 30px 0 4px; font-size: 20px; scroll-margin-top: 20px; }

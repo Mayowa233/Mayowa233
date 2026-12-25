@@ -15,9 +15,9 @@
 /* Before 2020: no min(), max() or clamp(), and the app's letters sit on top of each other. */
 @supports not (width: min(1px, 2px)) {
   html body { font-family: Roboto, system-ui, sans-serif; }
-  html .top, .page, .page.two, .head, .landing > section, .base, .topic, .bubbles, .write { padding-left: 20px; padding-right: 20px; } .top { padding-top: 14px; padding-bottom: 14px; } .page { padding-bottom: 90px; } .bubbles { padding-top: 20px; padding-bottom: 20px; }
-  html .wide, .begin, .enter .side { width: calc(100% - 40px); max-width: 1200px; margin-left: auto; margin-right: auto; } .enter .side { max-width: 470px; } .wide.plain { padding: 30px 0; } .plain .short { padding: 22px; } .foot { padding: 26px 0; }
-  .pitch h1, .opening h1, .plain h1, .facade h1, .enter h1 { font-size: 34px; } h2 { font-size: 26px; } .lead { font-size: 17.5px; }
+  html .top, .page, .page.two, .head, .landing > section, .base, .topic, .bubbles, .write, .choose { padding-left: 20px; padding-right: 20px; } .top { padding-top: 14px; padding-bottom: 14px; } .page { padding-bottom: 90px; } .bubbles { padding-top: 20px; padding-bottom: 20px; }
+  html .wide, .enter .side { width: calc(100% - 40px); max-width: 1200px; margin-left: auto; margin-right: auto; } .enter .side { max-width: 470px; } .wide.plain { padding: 30px 0; } .plain .short { padding: 22px; } .foot { padding: 26px 0; }
+  .pitch h1, .opening h1, .plain h1, .facade h1, .enter h1, .choose h1 { font-size: 34px; } html .big-sum { font-size: 48px; } h2 { font-size: 26px; } .lead { font-size: 17.5px; }
   .opening { padding-top: 30px; padding-bottom: 20px; } .walk, .need { padding-top: 52px; padding-bottom: 52px; } .opening .btn { margin-bottom: 26px; }
   .run figure { width: 260px; } .sheet { width: calc(100vw - 32px); max-width: 480px; } .bubbles > div { max-width: 82%; } .two, .edit, .review { grid-gap: 32px; }
 }

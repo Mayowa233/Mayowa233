@@ -71,7 +71,7 @@ function Sheets({ s, dim, show, onShow, todo }: { s: Answer['sums']; dim: boolea
     <div class={dim ? 'dim' : ''}>
       <div class="lead-row">
         <section class="box main-card">
-          <header class="hero-sum"><div><h2>Sales</h2><p class="big-sum">{cash(n.sales)}</p>{b && <p class="compare"><Moved is={n.sales} was={b.sales} than={than} /> <span>{b.sales > 0 ? 'than' : 'in'} {than}</span></p>}</div>
+          <header class="hero-sum"><div><h2>Sales</h2><p class="big-sum">{cash(n.sales)}</p>{b && <p class="compare"><Moved is={n.sales} was={b.sales} than={than} />{n.sales !== b.sales && <span> {b.sales > 0 ? 'than' : 'in'} {than}</span>}</p>}</div>
             {s.bars.length > 1 && <Filter label="What the chart shows" options={[['sales', 'Sales'], ['kept', 'We keep'], ['orders', 'Orders']]} value={show} onPick={onShow} />}</header>
           {show === 'sales' && <p class="legend"><span><i class="key s0" />Marketplace <b>{cash(n.market)}</b></span><span><i class="key s1" />Food <b>{cash(n.food)}</b></span></p>}
           {s.bars.length > 1 && <><Columns key={show} title={`${what}, ${by}`} bars={bars} names={show === 'sales' ? ['Marketplace', 'Food'] : [what]} money={show !== 'orders'} />
