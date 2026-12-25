@@ -78,7 +78,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 .front .sign > span { display: inline-flex; align-items: center; } .front .sign svg { width: .95em; height: .95em; margin-left: .22em; } .front .sign svg path:first-child { fill: #8a2a30; } .front .sign svg path + path { stroke: #fffbf6; }
 .front .shutnote { position: absolute; left: 14px; bottom: 14px; padding: 6px 13px; border-radius: 10px; background: #35211e; color: #fffbf6; font-weight: 650; font-size: 15px; }
 
-:root[data-side=food] img[src='/mark.svg'] { content: url(/mark-light.svg); }
+:root[data-side=food] img[src='/mark.svg?2'] { content: url(/mark-light.svg?2); }
 /* The browser's own dark boxes are hard to see on red. */
 :root[data-side=food] :is([type=checkbox]:not([role=switch]), [type=radio]) { color-scheme: light; }
 

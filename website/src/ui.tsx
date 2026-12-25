@@ -129,6 +129,6 @@ export const Toasts = () => (toastNow ? <div class="toast" role="status"><span>{
 
 /** What shows before the first answer from the server, or when there isn't one. */
 export function Waiting({ phase, why, retry }: { phase: string; why: string; retry: () => void }) {
-  if (phase === 'starting') return <div class="wait" role="status"><img src="/mark.svg" alt="" width="64" height="64" /><span class="sr">Opening</span></div>;
+  if (phase === 'starting') return <div class="wait" role="status"><img src="/mark.svg?2" alt="" width="64" height="64" /><span class="sr">Opening</span></div>;
   return <main class="wait">{phase === 'stopped' ? <Empty title="This page is closed for now">{why}</Empty> : <Empty title="We can’t reach Malete Marketplace" action={<button class="btn" onClick={retry}>Try again</button>}>Check your connection. Nothing you’ve saved is lost.</Empty>}</main>;
 }

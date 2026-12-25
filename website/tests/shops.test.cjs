@@ -35,6 +35,12 @@ test('someone chooses Food and opens a kitchen', async () => {
   await p.getByRole('heading', { name: 'Add your first dish' }).waitFor();
   assert.equal(await p.evaluate(() => document.documentElement.dataset.side), 'food');
   await tidy(p); await shot(p, 'kitchen-today'); await wide(p, 'kitchen-today');
+  // It opens dark, before the server has said whose shop it is.
+  await p.route('**/api/**', () => {});
+  await p.reload({ waitUntil: 'domcontentloaded' });
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.side), 'food', 'no light flash');
+  await p.unroute('**/api/**'); await p.reload();
+  await p.getByRole('heading', { name: 'Add your first dish' }).waitFor();
   assert.equal((await boss.get('team/state')).state.shops[0].side, 'food');
 });
 

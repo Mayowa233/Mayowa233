@@ -9,7 +9,7 @@ export const Enter = ({ scene, steps, at = 0, children }: { scene: ComponentChil
   <main class="enter">
     <aside>{scene}<div class="road" /></aside>
     <div class="side">
-      <a class="brand" href="/"><img src="/mark.svg" alt="" width="36" height="36" />Malete Marketplace</a>
+      <a class="brand" href="/"><img src="/mark.svg?2" alt="" width="36" height="36" />Malete Marketplace</a>
       {steps && <ol class="where" aria-label="Steps">{steps.map((s, i) => <li key={s} class={at >= i ? 'on' : ''} aria-current={at === i ? 'step' : undefined}>{s}</li>)}</ol>}
       {children}
     </div>

@@ -36,7 +36,7 @@ const Road = () => <div class="stretch"><Draw what="rider" /></div>;
 
 const Landing = () => (
   <>
-    <header class="top"><a class="brand" href="/"><img src="/mark.svg" alt="" width="40" height="40" />Malete Marketplace</a><nav aria-label="Main"><a href="/drive/login">Log in</a></nav></header>
+    <header class="top"><a class="brand" href="/"><img src="/mark.svg?2" alt="" width="40" height="40" />Malete Marketplace</a><nav aria-label="Main"><a href="/drive/login">Log in</a></nav></header>
     <main class="landing">
       <section class="opening"><div><h1>Deliver for shops in Malete</h1><p class="lead">Buyers order in the app. You collect it from the shop and take it to them. You choose when you work.</p><a class="btn" href="/drive/join">Apply to deliver</a></div><div class="stretch"><Draw what="rider" /></div><div class="road" /></section>
       <section class="walk"><h2>What happens on a delivery</h2>

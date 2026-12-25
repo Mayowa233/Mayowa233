@@ -42,7 +42,12 @@ function App() {
     else if (who && !value) go(`/signup${path === '/signup' ? location.search : ''}`, { replace: true, force: true });
   }, [phase, path, !!who, !!value]);
   // Someone who is still signing up picks their side, so that page does this for itself.
-  useLayoutEffect(() => { if (path !== '/signup' || value) wear(value ? value.shop.side : 'market'); }, [value?.shop.side, path === '/signup']);
+  useLayoutEffect(() => {
+    if (phase !== 'ready') return;
+    const side = value ? value.shop.side : 'market';
+    if (path !== '/signup' || value) wear(side);
+    try { if (side === 'food') localStorage.setItem('malete-side', side); else localStorage.removeItem('malete-side'); } catch { /* Private browsing. */ }
+  }, [phase, value?.shop.side, path === '/signup']);
   if (phase !== 'ready') return <Waiting phase={phase} why={live.why} retry={() => live.start()} />;
   if (who && !who.agreed) return <AppFrame><Terms /></AppFrame>;
   if (!value) return <AppFrame>{path === '/signup' ? <SignUp /> : path === '/login' ? <LogIn /> : null}</AppFrame>;

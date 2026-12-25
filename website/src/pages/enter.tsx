@@ -16,7 +16,7 @@ const sides: [Side, string, string][] = [['market', 'Marketplace', 'Sell clothes
 /** The first thing we ask: which side of the app they'll be on. */
 const Sides = ({ query }: { query: URLSearchParams }) => (
   <main class="choose">
-    <a class="brand" href="/"><img src="/mark.svg" alt="" width="36" height="36" />Malete Marketplace</a>
+    <a class="brand" href="/"><img src="/mark.svg?2" alt="" width="36" height="36" />Malete Marketplace</a>
     <div>
       <h1>What are you opening?</h1>
       <p class="lead">Buyers find shops in the Marketplace and kitchens in Food.</p>

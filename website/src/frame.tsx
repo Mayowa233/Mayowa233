@@ -25,7 +25,7 @@ export function AppFrame({ children, tabs, name, home, brand, title, path, deep 
       {tabs ? (
         <>
           <nav class="menu" aria-label={name}>
-            <a class="brand" href={home}><img src="/mark.svg" alt="Malete Marketplace" width="38" height="38" /><span>{brand}</span></a>
+            <a class="brand" href={home}><img src="/mark.svg?2" alt="Malete Marketplace" width="38" height="38" /><span>{brand}</span></a>
             {tabs.map((t) => <a key={t.href} href={t.href} class={`tab${t.wide ? ' wideonly' : t.phone ? ' phoneonly' : ''}`} aria-current={t.on ? 'page' : undefined}><span class="i"><Ic name={t.icon} />{t.dot > 0 && <b>{t.dot}</b>}</span>{t.label}{t.dot > 0 && <span class="sr">, {t.dot} waiting</span>}</a>)}
           </nav>
           <main ref={main} tabIndex={-1}>{children}</main>
