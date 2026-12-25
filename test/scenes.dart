@@ -181,6 +181,15 @@ void _chats(Server s, {bool theirs = false}) {
 final scenes = <Scene>[
   // Looking around
   for (final p in const ['home', 'categories', 'saved', 'cart', 'account']) Scene(p, (r) => r.open(p)),
+  const Scene('the welcome', _outside),
+  const Scene('the welcome, buyer', _outside, member: true),
+  Scene('the welcome, seller', _outside, member: true, before: (s) => s.makeSeller()),
+  Scene('the welcome, biker', _outside, member: true, before: (s) => s.makeBiker()),
+  Scene('the welcome, seller and biker', _outside, member: true, before: (s) => s..makeSeller()..makeBiker()),
+  Scene('the two circles', (r) async {
+    r.store.side = null;
+    r.nav.crossed();
+  }),
   for (final (name, args) in const <(String, List<String>)>[
     ('list', ['Shoes']),
     ('list', ['Results', 'shoe']),
@@ -449,6 +458,14 @@ final scenes = <Scene>[
     ..collect(o)
     ..by('MM-20418').back = 'It’s damaged'),
 ];
+
+Future<void> _outside(Robot r) async {
+  r.store
+    ..side = null
+    ..started = false
+    ..changed();
+  await r.settle(2500);
+}
 
 /// Nothing real is on sale yet.
 void _empty(Server s) {
