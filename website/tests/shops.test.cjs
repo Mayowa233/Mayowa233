@@ -58,7 +58,7 @@ test('a shop starts with our picture, and they can put their own', async () => {
   await p.locator('.front > img[src*="kitchen.svg"]').first().waitFor();
 });
 
-test('a dish is checked, paid for, and has to be cooked within 2 hours', async () => {
+test('a dish is checked, paid for, accepted, cooked and ready', async () => {
   const p = cook, t = team;
   await p.goto(`${s.site}/items/new`);
   assert.equal(await p.getByText(/too big for a bike|Fairly used/).count(), 0, 'nobody asks if food is used');
@@ -77,10 +77,16 @@ test('a dish is checked, paid for, and has to be cooked within 2 hours', async (
   await t.getByText('Nothing to check').waitFor();
   await boss.post('team/test-order', { item: (await boss.get('team/state')).state.live.find((i) => i.name === 'Jollof rice').id, way: 'pickup' });
   await p.goto(`${s.site}/today`);
-  await p.getByText(/cook/i).first().waitFor();
+  await p.getByRole('link', { name: 'Answer it' }).click();
+  assert.equal(await p.locator('.days').count(), 0, 'food can’t wait for another day');
+  await button(p, 'Accept and start cooking').click();
+  await p.getByRole('heading', { name: 'Start cooking' }).waitFor();
   await tidy(p); await shot(p, 'kitchen-order');
   await t.goto(`${s.site}${HOME}/orders`);
   await t.locator('.chip', { hasText: 'Being cooked' }).waitFor();
+  await button(p, 'It’s ready').click();
+  await p.getByRole('heading', { name: 'Waiting for Test buyer' }).waitFor();
+  await tidy(p); await shot(p, 'kitchen-ready');
 });
 
 /** A finished order, straight into the database. */
@@ -166,7 +172,7 @@ test('a helper checks things, and never sees money or people', async () => {
   await p.getByLabel('Full name').fill('Help Er'); await p.getByLabel('Email').fill('help@example.com'); await p.getByLabel('Phone number').fill('08030000077'); await p.getByLabel('Choose a password').fill(pw);
   await button(p, 'Continue').click();
   await p.getByRole('heading', { level: 1, name: 'Items' }).waitFor();
-  assert.deepEqual((await p.locator('.menu .tab:visible').allInnerTexts()).map((x) => x.trim()), ['Orders', 'Items', 'Shops', 'Drivers', 'Settings']);
+  assert.deepEqual((await p.locator('.menu .tab:visible').allInnerTexts()).map((x) => x.trim()), ['Orders', 'Items', 'Shops', 'Bikers', 'Settings']);
   for (const at of ['money', 'people', 'emails', 'team', 'ai']) { await p.goto(`${s.site}${HOME}/${at}`); await p.locator('main h1').waitFor(); assert.match(await p.locator('main h1').innerText(), /Orders|Items|Settings/, at); }
 });
 

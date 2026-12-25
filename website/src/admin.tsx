@@ -1,4 +1,4 @@
-/** The admin dashboard: sales and sums, orders, items, shops, customers, drivers, money and emails. */
+/** The admin dashboard: sales and sums, orders, items, shops, customers, bikers, money and emails. */
 import './old';
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
@@ -29,7 +29,7 @@ async function welcome(w: Who) {
 function Invited() {
   const [key] = useState(() => new URLSearchParams(location.search).get('key') ?? ''), { who } = live, [busy, run] = useBusy();
   if (who) return <div class="form"><h1>Join the team</h1><p class="lead">You’re logged in as {who.user.name}. Use this account for the Malete team?</p><button class="btn" disabled={busy} onClick={() => run(async () => welcome((await post('team/join', { key })).who))}>Join with this account</button><button class="btn soft" onClick={() => live.logOut()}>Use another account</button></div>;
-  return <Join title="Join the Malete team" lead="Make your account. You’ll use it to check items, shops and drivers." at="team/join" extra={{ key }} onWho={welcome} />;
+  return <Join title="Join the Malete team" lead="Make your account. You’ll use it to check items, shops and bikers." at="team/join" extra={{ key }} onWho={welcome} />;
 }
 
 // ——— The menu
@@ -41,8 +41,8 @@ const pages: Page[] = [
   { at: 'items', label: 'Items', icon: 'tag', main: true, dot: () => now().items.length, also: ['live'] },
   { at: 'shops', label: 'Shops', icon: 'shop', main: true, dot: () => now().shops.filter((s) => s.badge === 1).length },
   { at: 'people', label: 'Customers', icon: 'people', money: true },
-  { at: 'drivers', label: 'Drivers', icon: 'truck', dot: () => now().drivers.filter((d) => d.status === 'waiting').length },
-  { at: 'money', label: 'Money', icon: 'bank', money: true, dot: () => { const m = now().money; return m.pay.length + m.refund.length + m.drivers.length; } },
+  { at: 'drivers', label: 'Bikers', icon: 'truck', dot: () => now().drivers.filter((d) => d.status === 'waiting').length },
+  { at: 'money', label: 'Money', icon: 'bank', money: true, dot: () => { const m = now().money; return m.pays.filter((p) => p.status === 'said').length + m.cashouts.length + m.pay.length + m.refund.length + m.drivers.length; } },
   { at: 'emails', label: 'Emails', icon: 'mail', money: true },
   { at: 'team', label: 'Team', icon: 'shield', money: true },
   { at: 'settings', label: 'Settings', icon: 'gear', also: ['ai'] },

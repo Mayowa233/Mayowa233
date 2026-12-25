@@ -43,6 +43,17 @@ function changes(): array {
         "CREATE TABLE IF NOT EXISTS mailouts ($id, user_id INT UNSIGNED NOT NULL, who VARCHAR(20) NOT NULL, subject VARCHAR(120) NOT NULL, words TEXT NOT NULL, must TINYINT NOT NULL DEFAULT 0, people INT UNSIGNED NOT NULL, sent INT UNSIGNED NOT NULL DEFAULT 0, failed INT UNSIGNED NOT NULL DEFAULT 0, stopped BIGINT NOT NULL DEFAULT 0, created BIGINT NOT NULL)$end",
         'ALTER TABLE outbox ADD mailout INT UNSIGNED NOT NULL DEFAULT 0, ADD user_id INT UNSIGNED NOT NULL DEFAULT 0, ADD KEY (mailout, next)',
         "CREATE TABLE IF NOT EXISTS mail_sent ($id, mailout INT UNSIGNED NOT NULL, created BIGINT NOT NULL, KEY (created))$end",
+        // The app. People can join with Google and without a phone number, sellers answer an order before it goes on, and money comes back to a wallet.
+        'ALTER TABLE users MODIFY phone VARCHAR(11) NULL, ADD google VARCHAR(40) NULL, ADD UNIQUE KEY (google)',
+        'ALTER TABLE sessions ADD app TINYINT NOT NULL DEFAULT 0',
+        'ALTER TABLE orders ADD answer_by BIGINT NOT NULL DEFAULT 0, ADD accepted BIGINT NOT NULL DEFAULT 0, ADD wait_day BIGINT NOT NULL DEFAULT 0, ADD wait_ok TINYINT NOT NULL DEFAULT 0, ADD payment_id INT UNSIGNED NOT NULL DEFAULT 0, ADD KEY (buyer_id, created), ADD KEY (payment_id)',
+        'UPDATE orders SET accepted=created WHERE paid=1',
+        "CREATE TABLE IF NOT EXISTS payments ($id, user_id INT UNSIGNED NOT NULL, sum INT UNSIGNED NOT NULL DEFAULT 0, wallet INT UNSIGNED NOT NULL DEFAULT 0, sender VARCHAR(80) NOT NULL DEFAULT '', status VARCHAR(8) NOT NULL, created BIGINT NOT NULL, said BIGINT NOT NULL DEFAULT 0, done BIGINT NOT NULL DEFAULT 0, KEY (status, created), KEY (user_id))$end",
+        "CREATE TABLE IF NOT EXISTS wallet ($id, user_id INT UNSIGNED NOT NULL, sum INT NOT NULL, why VARCHAR(160) NOT NULL, order_id INT UNSIGNED NOT NULL DEFAULT 0, created BIGINT NOT NULL, KEY (user_id, id))$end",
+        "CREATE TABLE IF NOT EXISTS cashouts ($id, user_id INT UNSIGNED NOT NULL, sum INT UNSIGNED NOT NULL, bank TEXT NOT NULL, status VARCHAR(8) NOT NULL, note VARCHAR(400) NOT NULL DEFAULT '', created BIGINT NOT NULL, done BIGINT NOT NULL DEFAULT 0, KEY (status), KEY (user_id))$end",
+        "CREATE TABLE IF NOT EXISTS bells ($id, user_id INT UNSIGNED NOT NULL, kind VARCHAR(10) NOT NULL, title VARCHAR(120) NOT NULL, body VARCHAR(300) NOT NULL, url VARCHAR(120) NOT NULL, order_id INT UNSIGNED NOT NULL DEFAULT 0, seen TINYINT NOT NULL DEFAULT 0, created BIGINT NOT NULL, KEY (user_id, id))$end",
+        'ALTER TABLE chats ADD buyer_unread INT NOT NULL DEFAULT 0, ADD KEY (buyer_id, last)',
+        "CREATE TABLE IF NOT EXISTS reviews ($id, order_id INT UNSIGNED NOT NULL UNIQUE, shop_id INT UNSIGNED NOT NULL, user_id INT UNSIGNED NOT NULL, name VARCHAR(80) NOT NULL, items VARCHAR(200) NOT NULL, stars TINYINT NOT NULL, words VARCHAR(600) NOT NULL DEFAULT '', created BIGINT NOT NULL, KEY (shop_id))$end",
     ];
 }
 

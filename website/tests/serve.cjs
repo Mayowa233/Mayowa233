@@ -17,16 +17,16 @@ exports.serve = async (root, port, ai = 'http://127.0.0.1:9') => {
 };
 
 /** Someone using the website without a browser. */
-exports.person = (site) => {
+exports.person = (site, always = {}) => {
   let cookie = '';
   const call = async (method, at, body, headers = {}) => {
-    const r = await fetch(`${site}/${at}`, { method, body, headers: { ...(cookie && { cookie }), ...(method === 'POST' && { 'X-Malete': '1' }), ...headers } });
+    const r = await fetch(`${site}/${at}`, { method, body, headers: { ...(cookie && { cookie }), ...(method === 'POST' && { 'X-Malete': '1' }), ...always, ...headers } });
     for (const c of r.headers.getSetCookie()) { const v = c.split(';')[0]; if (v.startsWith('malete=')) cookie = v; }
     return r;
   };
   const json = async (r) => ({ status: r.status, ...(await r.json()) });
   const me = {
-    call, get cookie() { return cookie; },
+    call, get cookie() { return cookie; }, set cookie(c) { cookie = c; },
     get: async (at) => json(await call('GET', `api/${at}`)),
     post: async (at, body = {}) => json(await call('POST', `api/${at}`, JSON.stringify(body), { 'Content-Type': 'application/json' })),
     photo: async (kind = 'photo', bytes = exports.png()) => { const f = new FormData(); f.set('kind', kind); f.set('file', new Blob([bytes]), 'a.png'); return json(await call('POST', 'api/upload/photo', f)); },

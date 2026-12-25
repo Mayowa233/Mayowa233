@@ -35,9 +35,14 @@ function push_host_ok(string $endpoint): bool {
     return ($u['scheme'] ?? '') === 'https' && !isset($u['port'], $u['user']) && preg_match('/^(fcm\.googleapis\.com|(.+\.)?push\.services\.mozilla\.com|(.+\.)?push\.apple\.com|(.+\.)?notify\.windows\.com)$/', $u['host'] ?? '') === 1;
 }
 
-/** Tells one person something, on every phone where they turned alerts on. */
-function alert(int $user, string $title, string $body, string $url): void {
+/**
+ * Tells one person something, on every phone where they turned alerts on. The app plays a sound for each kind:
+ * market and food (a new order), pickup, door, hurry and problem ring even on silent. message, order and money don't.
+ */
+function alert(int $user, string $title, string $body, string $url, string $kind = 'order', int $order = 0): void {
     global $waiting;
+    if (val('SELECT COUNT(*) FROM sessions WHERE user_id=? AND app=1', [$user]))
+        insert('bells', ['user_id' => $user, 'kind' => $kind, 'title' => mb_substr($title, 0, 120), 'body' => mb_substr($body, 0, 300), 'url' => $url, 'order_id' => $order, 'created' => now()]);
     if (!val('SELECT COUNT(*) FROM pushes WHERE user_id=?', [$user])) return;
     insert('notices', ['user_id' => $user, 'title' => mb_substr($title, 0, 120), 'body' => mb_substr($body, 0, 300), 'url' => $url, 'created' => now()]);
     $waiting[$user] = true;
@@ -66,6 +71,7 @@ function send_pushes(): void {
     }
 }
 
+function bell_out(array $b): array { return ['id' => (int) $b['id'], 'kind' => $b['kind'], 'title' => $b['title'], 'body' => $b['body'], 'url' => $b['url'], 'order' => (int) $b['order_id'], 'seen' => (bool) $b['seen'], 'at' => (int) $b['created']]; }
 function push_routes(): array {
     return [
         'GET push/key' => fn () => ['key' => push_key()[1]],
@@ -76,6 +82,17 @@ function push_routes(): array {
         },
         'POST push/off' => fn () => q('DELETE FROM pushes WHERE user_id=? AND hash=?', [me()['id'], hash('sha256', text('endpoint', 700))]) ? null : null,
         'POST push/test' => function () { limit('pushtest' . me()['id'], 10, 60); alert(me()['id'], 'Alerts are working', 'You’ll hear from us like this, even when the website is closed.', text('url', 60) === '/drive' ? '/drive' : '/today'); },
+        // The app asks this every few seconds while someone is waiting for something. "ringing" are the orders that still need them,
+        // so a phone goes quiet as soon as someone else has taken a delivery.
+        'GET ring' => function () {
+            $m = me(); $after = max(0, (int) ($_GET['after'] ?? 0)); $last = (int) val('SELECT COALESCE(MAX(id),0) FROM bells WHERE user_id=?', [$m['id']]);
+            $new = $last > $after ? array_reverse(rows('SELECT * FROM bells WHERE user_id=? AND id>? AND created>? ORDER BY id DESC LIMIT 20', [$m['id'], $after, now() - ($after ? 60 : 2) * 60000])) : [];
+            $shop = one('SELECT id,open FROM shops WHERE user_id=?', [$m['id']]); $rides = (bool) val("SELECT on_duty FROM drivers WHERE user_id=? AND status='approved'", [$m['id']]);
+            $ringing = array_column([...($shop ? rows("SELECT id FROM orders WHERE shop_id=? AND paid=1 AND stage=0 AND accepted=0 AND wait_day=0 AND cancelled=''", [$shop['id']]) : []),
+                ...($rides ? rows("SELECT id FROM orders WHERE way='delivery' AND stage=1 AND driver_id IS NULL AND cancelled=''") : [])], 'id');
+            return ['last' => $last, 'bells' => array_map('bell_out', $new), 'ringing' => array_map('intval', $ringing), 'every' => $rides ? 8 : ($shop && $shop['open'] ? 12 : 25)];
+        },
+        'POST bells/read' => function () { q('UPDATE bells SET seen=1 WHERE user_id=? AND id<=?', [me()['id'], number_big('last')]); },
         'GET push/latest' => function () {
             $n = one('SELECT title,body,url FROM notices WHERE user_id=? AND created>? ORDER BY id DESC LIMIT 1', [me()['id'], now() - 3600000]);
             q('DELETE FROM notices WHERE created<?', [now() - 2 * DAY_MS]);

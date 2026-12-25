@@ -1,5 +1,5 @@
 <?php
-/** The managers' side of the team pages: the sums, the people, emails to many people at once, and what drivers are owed. */
+/** The managers' side of the team pages: the sums, the people, emails to many people at once, and what bikers are owed. */
 declare(strict_types=1);
 defined('MALETE') or exit;
 
@@ -8,9 +8,9 @@ const ADMIN = '/vis-ghf1';
 
 // ——— The sums
 
-/** Whether a driver made the trip, so they have to be paid for it. Said once more in SQL, in driver_dues(). */
+/** Whether a biker made the trip, so they have to be paid for it. Said once more in SQL, in driver_dues(). */
 function trip_made(array $o): bool { return $o['way'] === 'delivery' && $o['driver_id'] && ((int) $o['stage'] === 3 || ($o['back'] !== '' && $o['cancelled'] !== '')); }
-/** Every naira in some orders: what buyers paid, and where it goes. What we keep is always our fee and the delivery fees, less what drivers get. */
+/** Every naira in some orders: what buyers paid, and where it goes. What we keep is always our fee and the delivery fees, less what bikers get. */
 function sums(array $orders): array {
     $t = array_fill_keys(['orders', 'going', 'done', 'cancelled', 'paid', 'back', 'sellers', 'drivers', 'trips', 'fee', 'delivery', 'kept', 'sales', 'market', 'food'], 0);
     foreach ($orders as $o) {
@@ -72,7 +72,7 @@ function days_asked(): int { $d = (int) ($_GET['days'] ?? 30); return in_array($
 /** Who shares what we keep, and how much of it. */
 function shares(): array { return json(setting('shares')); }
 
-/** Trips that drivers haven't been paid for. */
+/** Trips that bikers haven't been paid for. */
 function driver_dues(int $driver = 0): array {
     $out = [];
     foreach (rows("SELECT id,driver_id,pay FROM orders WHERE test=0 AND paid=1 AND way='delivery' AND pay>0 AND driver_paid=0 AND driver_id IS NOT NULL AND (stage=3 OR (back<>'' AND cancelled<>''))" . ($driver ? " AND driver_id=$driver" : '') . ' ORDER BY id') as $o) {
@@ -116,7 +116,7 @@ function people_out(): array {
 function person_out(int $id): array {
     manager();
     $u = one(PERSON . 'u.id=?', [$id]) ?? fail('We can’t find that person.', 404); $orders = bought_by([$id]);
-    return ['person' => person_row($u, $orders) + ['agreed' => (int) $u['terms_at'], 'bought' => array_map(fn ($o) => ['id' => order_ref($o), 'shop' => $o['shop'], 'what' => order_what($o), 'sum' => order_total($o) + (int) $o['fee'], 'at' => (int) $o['created'], 'stage' => (int) $o['stage'], 'cancelled' => $o['cancelled'] !== ''], array_slice($orders, 0, 30))]];
+    return ['person' => person_row($u, $orders) + ['wallet' => wallet_out($id), 'agreed' => (int) $u['terms_at'], 'bought' => array_map(fn ($o) => ['id' => order_ref($o), 'shop' => $o['shop'], 'what' => order_what($o), 'sum' => order_total($o) + (int) $o['fee'], 'at' => (int) $o['created'], 'stage' => (int) $o['stage'], 'cancelled' => $o['cancelled'] !== ''], array_slice($orders, 0, 30))]];
 }
 
 // ——— Emails to many people
@@ -168,10 +168,10 @@ function admin_routes(): array {
             $f = fopen('php://output', 'w'); fwrite($f, "\u{FEFF}");
             // A cell that starts like a sum would run in the spreadsheet.
             $row = fn (array $r) => fputcsv($f, array_map(fn ($c) => is_string($c) && preg_match('/^[=+\-@\t]/', $c) ? "'$c" : $c, $r), escape: '');
-            $row(['Order', 'Date', 'Shop', 'Side', 'Buyer', 'What', 'How', 'Where it is', 'Buyer paid', 'Given back', 'Seller gets', 'Our fee', 'Delivery', 'Driver gets', 'We keep']);
+            $row(['Order', 'Date', 'Shop', 'Side', 'Buyer', 'What', 'How', 'Where it is', 'Buyer paid', 'Given back', 'Seller gets', 'Our fee', 'Delivery', 'Biker gets', 'We keep']);
             foreach ($orders as $o) {
                 $t = sums([$o]);
-                $row([order_ref($o), date('Y-m-d H:i', intdiv((int) $o['created'], 1000)), $o['shop'], $o['side'] === 'food' ? 'Food' : 'Marketplace', $o['buyer'], order_what($o), ['delivery' => 'Our driver', 'pickup' => 'Collected', 'seller' => 'Large item'][$o['way']], $o['cancelled'] !== '' ? 'Cancelled' : ['Paid', 'Filmed', 'On its way', 'Finished'][(int) $o['stage']], $t['paid'], $t['back'], $t['sellers'], $t['fee'], $t['delivery'], $t['drivers'], $t['kept']]);
+                $row([order_ref($o), date('Y-m-d H:i', intdiv((int) $o['created'], 1000)), $o['shop'], $o['side'] === 'food' ? 'Food' : 'Marketplace', $o['buyer'], order_what($o), ['delivery' => 'Our driver', 'pickup' => 'Collected', 'seller' => 'Large item'][$o['way']], $o['cancelled'] !== '' ? 'Cancelled' : ['Paid', 'Ready', 'On its way', 'Finished'][(int) $o['stage']], $t['paid'], $t['back'], $t['sellers'], $t['fee'], $t['delivery'], $t['drivers'], $t['kept']]);
             }
             fclose($f); exit;
         },
@@ -193,8 +193,8 @@ function admin_routes(): array {
             q('UPDATE orders SET driver_paid=? WHERE driver_paid=0 AND id IN (' . implode(',', $d['orders']) . ')', [now()]);
             $u = one('SELECT u.id,u.name,u.email FROM drivers d JOIN users u ON u.id=d.user_id WHERE d.id=?', [$id]);
             email($u['email'], 'We sent you ' . naira($d['sum']), 'We sent ' . naira($d['sum']) . ' to your bank account for ' . count($d['orders']) . (count($d['orders']) === 1 ? ' delivery' : ' deliveries') . ".\n\nSee your deliveries | /drive/done");
-            alert((int) $u['id'], 'We sent you ' . naira($d['sum']), 'It’s for your deliveries.', '/drive/done');
-            did('Paid ' . naira($d['sum']) . " to driver $u[name]");
+            alert((int) $u['id'], 'We sent you ' . naira($d['sum']), 'It’s for your deliveries.', '/drive/done', 'money');
+            did('Paid ' . naira($d['sum']) . " to biker $u[name]");
             return team_state();
         },
         'POST team/shares' => function () {

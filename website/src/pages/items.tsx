@@ -188,7 +188,7 @@ function Question({ ask, busy, onLarge, onSure, onClose }: { ask: Ask; busy: boo
   return (
     <Sheet title={big ? 'Is it too big for a bike?' : 'Could a bike carry it?'} onClose={onClose}>
       <p>{ask.ai ? <><b>Our AI thinks {big ? 'this is a large item' : 'a bike can carry this'}.</b> {ask.say}</> : <b>This sounds like a large item.</b>}</p>
-      <p>{big ? 'Large items don’t go on our bikes. You deliver it yourself, or the buyer picks it up.' : 'If a bike can carry it, our drivers deliver it for you and more buyers can order it.'}</p>
+      <p>{big ? 'Large items don’t go on our bikes. You deliver it yourself, or the buyer picks it up.' : 'If a bike can carry it, our bikers deliver it for you and more buyers can order it.'}</p>
       <div class="stacked"><button class="btn" disabled={busy} onClick={() => onLarge(big)}>{big ? 'Yes, it’s too big' : 'Yes, a bike can carry it'}</button><button class="btn soft" disabled={busy} onClick={() => onSure({ sureSize: true })}>{big ? 'No, a bike can carry it' : 'No, it’s too big'}</button></div>
     </Sheet>
   );

@@ -24,7 +24,7 @@ export let mailOn = true;
 export const get = (at: string) => ask('GET', at);
 export const post = (at: string, body: object = {}) => ask('POST', at, JSON.stringify(body), { 'Content-Type': 'application/json' });
 
-/** What one of the three apps (sellers, drivers, team) knows. It asks again every so often while the page is open. */
+/** What one of the three apps (sellers, bikers, team) knows. It asks again every so often while the page is open. */
 export class Live<S> {
   value: S | null = null;
   who: Who | null = null;
@@ -129,25 +129,4 @@ export async function sendPhoto(file: File, kind: 'photo' | 'private' = 'photo')
   f.set('kind', kind);
   f.set('file', await shrink(file, kind === 'private' ? 1800 : 1200), 'photo.jpg');
   return (await ask('POST', 'upload/photo', f)).url;
-}
-const PIECE = 1048576;
-/** Sends a video in pieces. If the network drops, it waits and carries on from the last one. */
-export async function sendVideo(video: Blob, onPart: (part: number) => void, stop: AbortSignal): Promise<string> {
-  const { id } = await post('upload/video', { size: video.size });
-  let has = 0, fails = 0;
-  for (;;) {
-    if (stop.aborted) throw new Problem('Stopped', 0);
-    try {
-      const r = await ask('POST', `upload/piece?id=${id}&at=${has}`, video.slice(has, has + PIECE));
-      if (r.url) { onPart(1); return r.url; }
-      if (r.has > has) fails = 0; else if (++fails > 5) throw new Problem('The video stopped sending. Try again.', 400);
-      has = r.has;
-      onPart(has / video.size);
-    } catch (e) {
-      const p = e as Problem;
-      if (p.status >= 400 && p.status < 500) throw e;
-      if (++fails > 5) throw new Problem(OFF, 0);
-      await new Promise((r) => setTimeout(r, 1500 * fails));
-    }
-  }
 }

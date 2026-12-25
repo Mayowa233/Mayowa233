@@ -41,7 +41,7 @@ after(() => s?.stop());
 test('a shop is for the Marketplace or for Food, and each has its own kinds', async () => {
   assert.equal((await shop.post('seller/shop', { name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate' })).state.shop.side, 'market', 'a shop unless they say so');
   const k = await kitchen.post('seller/shop', { name: 'Mama Bisi Kitchen', side: 'food', kind: 'Bags', area: 'Oke-Odo' });
-  assert.deepEqual([k.state.shop.side, k.state.shop.kind, k.state.filmHours], ['food', 'Rice', 2], 'bags aren’t food');
+  assert.deepEqual([k.state.shop.side, k.state.shop.kind, k.state.most], ['food', 'Rice', 7], 'bags aren’t food');
   assert.match((await s.mailTo('bisi@example.com', 'kitchen')).words, /Add a dish/);
   assert.equal((await kitchen.post('seller/shop', { name: 'Mama Bisi Kitchen', side: 'market', kind: 'Bags', area: 'Oke-Odo' })).state.shop.side, 'market', 'can change while it’s empty');
   assert.equal((await kitchen.post('seller/shop', { name: 'Mama Bisi Kitchen', side: 'food', kind: 'Swallow', area: 'Oke-Odo' })).state.shop.kind, 'Swallow');
@@ -59,22 +59,24 @@ test('a dish needs no size, and nobody asks if it’s used or fits a bike', asyn
   for (const q of (await state(boss)).items) { assert.equal(q.side, q.id === rice ? 'food' : 'market'); await boss.post('team/item', { id: q.id, sent: q.sent, do: 'approve' }); }
 });
 
-test('food has 2 hours, not a day', async () => {
+test('food is never filmed: the kitchen accepts it, and a biker comes', async () => {
   const n = s.mail().length;
   await boss.post('team/test-order', { item: rice });
-  assert.match((await s.mailTo('bisi@example.com', 'Start cooking', n)).words, /within 2 hours/);
-  await s.mailTo('bisi@example.com', 'Start cooking', n);
-  const o = (await state(kitchen)).orders[0];
-  assert.ok(Math.abs(o.filmBy - Date.now() - 2 * 36e5) < 60000);
-  await sweep();
-  await new Promise((r) => setTimeout(r, 300));
-  assert.equal(s.mail().slice(n).filter((m) => /still waiting/.test(m.subject)).length, 0, 'not reminded at once');
-  s.sql(`UPDATE orders SET film_by=${Date.now() + 30 * 6e4} WHERE test=1`);
-  await sweep();
-  await s.mailTo('bisi@example.com', 'still waiting', n);
-  s.sql('UPDATE orders SET film_by=1 WHERE test=1');
-  await sweep();
-  await until(async () => /within 2 hours/.test((await state(kitchen)).orders[0].cancelled ?? ''), 'cancelled after 2 hours');
+  assert.match((await s.mailTo('bisi@example.com', 'New food order', n)).words, /Accept it within 1 hour/);
+  let o = (await state(kitchen)).orders[0];
+  assert.ok(Math.abs(o.answerBy - Date.now() - 36e5) < 60000);
+  assert.equal((await kitchen.post('seller/order/days', { id: o.id, days: 2 })).status, 400, 'food can’t wait for days');
+  assert.equal((await kitchen.post('seller/order/film', { id: o.id })).status, 400);
+  o = (await kitchen.post('seller/order/accept', { id: o.id })).state.orders[0];
+  assert.deepEqual([o.stage, o.accepted > 0, o.video], [1, true, '']);
+  assert.equal((await kitchen.post('seller/order/accept', { id: o.id })).status, 409, 'only once');
+  // Someone who comes for it is told when it's ready.
+  await boss.post('team/test-order', { item: rice, way: 'pickup' });
+  o = (await state(kitchen)).orders[0];
+  assert.equal((await kitchen.post('seller/order/ready', { id: o.id })).status, 409, 'accepted first');
+  assert.equal((await kitchen.post('seller/order/accept', { id: o.id })).state.orders[0].stage, 0);
+  assert.equal((await kitchen.post('seller/order/ready', { id: o.id })).state.orders[0].stage, 2);
+  s.sql("UPDATE orders SET cancelled='Only a test' WHERE test=1");
 });
 
 test('sellers choose their shop’s picture, or have ours back', async () => {
@@ -101,7 +103,7 @@ test('every naira is accounted for', async () => {
   order({ way: "'pickup'", fee: 0, driver_id: 'NULL', pay: 0 });                                      // 11,200. We keep 1,200.
   order({ stage: 0, done: 0, driver_id: 'NULL', pay: 0, cancelled: "'Not filmed'" });                // All of it goes back.
   order({ stage: 2, done: 0, cancelled: "'The buyer changed their mind.'", back: "'They changed their mind'" }); // They get 11,200 back, and their 1,200 pays for the trip: 800.
-  order({ stage: 2, done: 0, cancelled: "'The buyer said it was damaged.'", back: "'It’s damaged'" }); // All of it goes back, and the seller pays the driver: 0.
+  order({ stage: 2, done: 0, cancelled: "'The buyer said it was damaged.'", back: "'It’s damaged'" }); // All of it goes back, and the seller pays the biker: 0.
   order({ created: now - 40 * DAY, done: now - 39 * DAY });
   order({ test: 1 });
   order({ paid: 0 });
@@ -113,7 +115,7 @@ test('every naira is accounted for', async () => {
   assert.equal(n.drivers, 1600);
   assert.equal(n.trips, 400);
   assert.equal(n.kept, 2000 + 1100 + 1200 + 800);
-  assert.equal(n.fee + n.delivery - n.drivers + n.trips, n.kept, 'our fee and the deliveries, less the drivers');
+  assert.equal(n.fee + n.delivery - n.drivers + n.trips, n.kept, 'our fee and the deliveries, less the bikers');
   assert.equal(n.sales, 11200 + 2800 + 11200, 'what was bought, without the deliveries');
   assert.deepEqual([n.market, n.food], [22400, 2800]);
   assert.equal(t.by, 'day'); assert.equal(t.bars.length, 30);
@@ -147,7 +149,7 @@ test('older orders can be found', async () => {
   const [{ id }] = s.sql('SELECT MIN(id) id FROM orders WHERE test=0');
   assert.equal((await find(`MM-${id}`))[0].id, `MM-${id}`);
   assert.equal((await find(`${id + 1}`))[0].shop, 'Mama Bisi Kitchen');
-  assert.equal((await find('jollof rice')).length, 2);
+  assert.equal((await find('jollof rice')).length, 3);
   assert.equal((await find('0803 000 0077')).length, 8);
   assert.deepEqual([(await find('%')).length, (await find('')).length], [0, 0]);
   assert.equal((await find(`mm${id}`))[0].by.name, 'Ada Rider');
@@ -184,7 +186,7 @@ test('helpers check things, and only managers see the money and email everyone',
   for (const at of ['team/sums', 'team/people', 'team/person?id=1', 'team/mail', 'team/orders.csv']) assert.equal((await helper.get(at)).status, 403, at);
   for (const at of ['person', 'driver-paid', 'shares', 'mail-look', 'mail', 'mail-stop', 'mail-day', 'role', 'paid', 'refunded', 'pay', 'ai', 'invite', 'remove']) assert.equal((await helper.post(`team/${at}`, { id: 1, shop: 1 })).status, 403, at);
   for (const at of ['team/sums', 'team/people', 'team/mail', 'team/shop?id=1', 'team/orders?q=a']) { assert.equal((await shop.get(at)).status, 403, at); assert.equal((await person(s.site).get(at)).status, 401, at); }
-  assert.equal((await helper.get('team/orders?q=Jollof')).orders.length, 2);
+  assert.equal((await helper.get('team/orders?q=Jollof')).orders.length, 3);
   const id = (await state(boss)).team.find((x) => x.name === 'Kemi Help').id;
   assert.equal((await boss.post('team/role', { id, manager: true })).state.team.find((x) => x.id === id).manager, true);
   assert.equal((await helper.get('team/sums')).status, 200);

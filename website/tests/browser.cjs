@@ -8,7 +8,7 @@ const root = path.join(__dirname, '../dist'), img = (n) => path.join(root, 'img'
 let s, b;
 const errors = [];
 const open = async (size = phone) => {
-  const c = await b.newContext({ viewport: size, permissions: ['camera'], reducedMotion: 'reduce', deviceScaleFactor: process.env.SHOTS ? 2 : 1 }), p = await c.newPage();
+  const c = await b.newContext({ viewport: size, reducedMotion: 'reduce', deviceScaleFactor: process.env.SHOTS ? 2 : 1 }), p = await c.newPage();
   p.on('pageerror', (e) => errors.push(`${p.url()} ${e.message}`));
   p.on('console', (m) => { if (m.type() === 'error' && !/status of (4\d\d)/.test(m.text())) errors.push(`${p.url()} ${m.text()}`); });
   if (process.env.LOG) p.on('response', async (r) => { if (/api\//.test(r.url()) && r.request().method() === 'POST') fs.appendFileSync(process.env.LOG, `${r.status()} ${r.url()} ${r.ok() ? '' : await r.text().catch(() => '')}\n`); });
@@ -46,7 +46,7 @@ const paper = async (p, label, name) => { await p.locator('.paper', { hasText: l
 
 const start = async (port, ai) => {
   s = await serve(root, port, ai);
-  b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+  b = await chromium.launch();
   if (process.env.SHOTS) fs.mkdirSync(process.env.SHOTS, { recursive: true });
   return s;
 };

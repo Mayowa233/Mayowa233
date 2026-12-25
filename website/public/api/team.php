@@ -1,5 +1,5 @@
 <?php
-/** Only for the Malete team: approving items, badges and drivers. */
+/** Only for the Malete team: approving items, badges and bikers. */
 declare(strict_types=1);
 defined('MALETE') or exit;
 
@@ -31,14 +31,14 @@ function team_state(): array {
     ] + (!$boss ? [] : [
         'team' => array_map(fn ($u) => ['id' => (int) $u['id'], 'manager' => (int) $u['team'] === MANAGER] + person($u), rows('SELECT * FROM users WHERE team>0 ORDER BY id')),
         'log' => array_map(fn ($l) => ['who' => $l['name'], 'did' => $l['did'], 'at' => (int) $l['created']], rows('SELECT l.*, u.name FROM team_log l JOIN users u ON u.id=l.user_id ORDER BY l.id DESC LIMIT 60')),
-        'pay' => (int) setting('driver_pay', '0'), 'ai' => ai_out(), 'money' => money(), 'shares' => shares(),
+        'pay' => (int) setting('driver_pay', '0'), 'ai' => ai_out(), 'payBank' => pay_bank(), 'google' => setting('google_client'), 'money' => money(), 'shares' => shares(),
     ])];
 }
 const TEAM_ORDER = 'SELECT o.*, s.name shop, s.side, u.name driver_name, u.phone driver_phone FROM orders o JOIN shops s ON s.id=o.shop_id LEFT JOIN drivers d ON d.id=o.driver_id LEFT JOIN users u ON u.id=d.user_id WHERE o.paid=1 ';
 function team_order(array $o): array {
-    return ['phone' => phone_text($o['buyer_phone'])] + order_out($o) + ['shop' => $o['shop'], 'shopId' => (int) $o['shop_id'], 'side' => $o['side'], 'fee' => (int) $o['fee'], 'seen' => json($o['ai'])['seen'] ?? '', 'noticed' => noticed($o['ai']), 'code' => $o['test'] ? $o['code'] : null, 'fullPlace' => $o['place'], 'packedAt' => (int) $o['packed'], 'takenAt' => (int) $o['taken'], 'collectedAt' => (int) $o['collected'], 'doneAt' => (int) $o['done'], 'refundedAt' => (int) $o['refunded'], 'driverPaidAt' => (int) $o['driver_paid'], 'by' => $o['driver_name'] ? ['name' => $o['driver_name'], 'phone' => phone_text($o['driver_phone'])] : null];
+    return ['phone' => phone_text($o['buyer_phone'])] + order_out($o) + ['shop' => $o['shop'], 'shopId' => (int) $o['shop_id'], 'side' => $o['side'], 'fee' => (int) $o['fee'], 'seen' => json($o['ai'])['seen'] ?? '', 'noticed' => noticed($o['ai']), 'code' => $o['test'] ? $o['code'] : null, 'fullPlace' => $o['place'], 'packedAt' => (int) $o['packed'], 'takenAt' => (int) $o['taken'], 'collectedAt' => (int) $o['collected'], 'doneAt' => (int) $o['done'], 'refundedAt' => (int) $o['refunded'], 'inWallet' => $o['refunded'] && $o['buyer_id'], 'driverPaidAt' => (int) $o['driver_paid'], 'by' => $o['driver_name'] ? ['name' => $o['driver_name'], 'phone' => phone_text($o['driver_phone'])] : null];
 }
-/** Buyers who are waiting for money: all of it for a cancelled order, or the delivery fee when the item was too big for a bike. */
+/** Buyers without an account who are waiting for money. Everyone else gets it in their wallet at once. All of it for a cancelled order, or the delivery fee when the item was too big for a bike. */
 const OWED_BACK = "test=0 AND paid=1 AND refunded=0 AND (cancelled<>'' OR (way='seller' AND fee>0))";
 /** Money that has to be sent: to sellers after the 2 days, and back to buyers. */
 function money(): array {
@@ -54,7 +54,10 @@ function money(): array {
         $r = one('SELECT u.name, u.phone, d.bank FROM drivers d JOIN users u ON u.id=d.user_id WHERE d.id=?', [$id]);
         if ($r) $drivers[] = ['id' => $id, 'name' => $r['name'], 'phone' => phone_text($r['phone']), 'bank' => $r['bank'] ? json($r['bank']) : null, 'sum' => $d['sum'], 'count' => count($d['orders'])];
     }
-    return ['pay' => array_values(array_filter($pay, fn ($p) => $p['sum'] > 0)), 'drivers' => $drivers,
+    $pays = array_map(fn ($p) => payment_out($p) + ['name' => $p['name'], 'phone' => phone_text($p['phone']), 'saidAt' => (int) $p['said'], 'what' => implode('; ', array_map(fn ($o) => shop_name($o) . ': ' . order_what($o), orders_of($p)))],
+        rows("SELECT p.*, u.name, u.phone FROM payments p JOIN users u ON u.id=p.user_id WHERE p.sum>0 AND (p.status IN ('waiting','said') OR (p.status='never' AND p.done>?)) ORDER BY p.status='said' DESC, p.id DESC LIMIT 200", [now() - 3 * DAY_MS]));
+    $cash = array_map(fn ($c) => ['id' => (int) $c['id'], 'name' => $c['name'], 'phone' => phone_text($c['phone']), 'sum' => (int) $c['sum'], 'bank' => json($c['bank']), 'at' => (int) $c['created']], rows("SELECT c.*, u.name, u.phone FROM cashouts c JOIN users u ON u.id=c.user_id WHERE c.status='waiting' ORDER BY c.id"));
+    return ['pays' => $pays, 'cashouts' => $cash, 'wallets' => (int) val('SELECT COALESCE(SUM(sum),0) FROM wallet'), 'pay' => array_values(array_filter($pay, fn ($p) => $p['sum'] > 0)), 'drivers' => $drivers,
         'refund' => array_map(fn ($o) => ['id' => order_ref($o), 'buyer' => $o['buyer'], 'phone' => phone_text($o['buyer_phone']), 'why' => $o['cancelled'] ?: 'For delivery. It was too big for a bike.', 'sum' => $o['cancelled'] ? refund_of($o) : (int) $o['fee']], rows('SELECT * FROM orders WHERE ' . OWED_BACK . ' ORDER BY id')),
         'held' => array_sum(array_map('order_gets', $held)), 'heldCount' => count($held)];
 }
@@ -125,23 +128,23 @@ function team_routes(): array {
         },
         'POST team/driver' => function () {
             team();
-            $d = one('SELECT d.*, u.id uid, u.name, u.email FROM drivers d JOIN users u ON u.id=d.user_id WHERE d.id=?', [number('id')]) ?? fail('We can’t find that driver.', 404);
+            $d = one('SELECT d.*, u.id uid, u.name, u.email FROM drivers d JOIN users u ON u.id=d.user_id WHERE d.id=?', [number('id')]) ?? fail('We can’t find that biker.', 404);
             $do = pick('do', ['approve', 'fix', 'decline', 'pause', 'resume']);
             $from = ['approve' => 'waiting', 'fix' => 'waiting', 'decline' => 'waiting', 'pause' => 'approved', 'resume' => 'paused'];
-            if (($from[$do] ?? '') !== $d['status']) fail('This driver has changed since you opened the page.', 409);
+            if (($from[$do] ?? '') !== $d['status']) fail('This biker has changed since you opened the page.', 409);
             $note = in_array($do, ['approve', 'resume'], true) ? '' : reason();
             update('drivers', (int) $d['id'], ['status' => ['approve' => 'approved', 'fix' => 'fix', 'decline' => 'declined', 'pause' => 'paused', 'resume' => 'approved'][$do], 'note' => $note, 'on_duty' => 0]);
             $name = first_name($d['name']);
             [$title, $body] = [
                 'approve' => ['You can start delivering', "Welcome, $name. We’ve checked your details.\n\nTurn on “Ready for deliveries” when you want to work, and turn on alerts so your phone tells you the moment a delivery is ready."],
                 'fix' => ['Your application needs a fix', "This needs fixing first:\n\n$note\n\nChange it and send it again."],
-                'decline' => ['About your application', "Thank you for applying, $name. We can’t take you on as a driver.\n\n$note"],
-                'pause' => ['Your driver account is paused', "$note\n\nReply to this email to sort it out."],
-                'resume' => ['You can deliver again', 'Your driver account is open again. Turn on “Ready for deliveries” when you want to work.'],
+                'decline' => ['About your application', "Thank you for applying, $name. We can’t take you on as a biker.\n\n$note"],
+                'pause' => ['Your biker account is paused', "$note\n\nReply to this email to sort it out."],
+                'resume' => ['You can deliver again', 'Your biker account is open again. Turn on “Ready for deliveries” when you want to work.'],
             ][$do];
-            email($d['email'], $title, "$body\n\nOpen your driver page | /drive");
-            alert((int) $d['uid'], $title, $note ?: 'Open your driver page to see more.', '/drive');
-            did(['approve' => 'Approved', 'fix' => 'Asked for a fix from', 'decline' => 'Declined', 'pause' => 'Paused', 'resume' => 'Reopened'][$do] . " driver $d[name]");
+            email($d['email'], $title, "$body\n\nOpen your biker page | /drive");
+            alert((int) $d['uid'], $title, $note ?: 'Open your biker page to see more.', '/drive');
+            did(['approve' => 'Approved', 'fix' => 'Asked for a fix from', 'decline' => 'Declined', 'pause' => 'Paused', 'resume' => 'Reopened'][$do] . " biker $d[name]");
             return team_state();
         },
         'POST team/order' => function () {
@@ -153,16 +156,16 @@ function team_routes(): array {
             elseif ($do === 'looked') { update('orders', (int) $o['id'], ['ai' => json_encode(['problems' => []] + json($o['ai']), JSON_UNESCAPED_UNICODE)]); did('Looked at the video for ' . order_ref($o) . ' and let it go on'); }
             elseif ($do === 'refilm') {
                 // Until it leaves the shop, the seller can still put it right.
-                if ((int) $o['stage'] !== ($o['way'] === 'delivery' ? 1 : 2)) fail('This order has moved on. Open it again to see where it is.', 409);
+                if (side_of($o) === 'food' || (int) $o['stage'] !== ($o['way'] === 'delivery' ? 1 : 2)) fail('This order has moved on. Open it again to see where it is.', 409);
                 $why = rtrim(reason(), '. ') . '.';
-                if ($o['driver_id']) { $d = (int) val('SELECT user_id FROM drivers WHERE id=?', [$o['driver_id']]); alert($d, 'Don’t collect ' . order_ref($o), 'The seller has to film it again first.', '/drive'); }
+                if ($o['driver_id']) { $d = (int) val('SELECT user_id FROM drivers WHERE id=?', [$o['driver_id']]); alert($d, 'Don’t collect ' . order_ref($o), 'The seller has to record it again first.', '/drive', 'problem', (int) $o['id']); }
                 film_again($o, $why);
-                tell_seller($o, 'Film it again', 'We looked at your video for ' . order_ref($o) . '. ' . rtrim($why, '.')); did('Asked for a new video of ' . order_ref($o));
+                tell_seller($o, 'Record it again', 'We looked at your video for ' . order_ref($o) . '. ' . rtrim($why, '.')); did('Asked for a new video of ' . order_ref($o));
             }
             elseif ($do === 'back') {
                 if ($o['way'] !== 'delivery' || (int) $o['stage'] !== 2 || $o['back'] !== '') fail('This order has moved on. Open it again to see where it is.', 409);
                 update('orders', (int) $o['id'], ['back' => 'Nobody answered', 'problem' => '']);
-                alert((int) val('SELECT user_id FROM drivers WHERE id=?', [$o['driver_id']]), 'Take ' . order_ref($o) . ' back', 'We couldn’t reach the buyer. Take it back to the shop.', '/drive');
+                alert((int) val('SELECT user_id FROM drivers WHERE id=?', [$o['driver_id']]), 'Take ' . order_ref($o) . ' back', 'We couldn’t reach the buyer. Take it back to the shop.', '/drive', 'problem', (int) $o['id']);
                 tell_seller($o, 'An item is coming back', "Nobody answered when we delivered to $o[buyer], so " . order_ref($o) . ' is coming back to you'); did('Sent ' . order_ref($o) . ' back to the shop');
             }
             elseif ($do === 'returned') { if ($o['back'] === '') fail('This one isn’t coming back.'); order_returned($o); did('Marked ' . order_ref($o) . ' as back at the shop'); }
@@ -173,9 +176,9 @@ function team_routes(): array {
                 tell_seller($o, 'The problem is sorted out', 'You’ll be paid for ' . order_ref($o)); did('Settled ' . order_ref($o) . ' for the seller');
             } else {
                 $why = reason();
-                if ($do === 'refund') q("UPDATE orders SET cancelled=?, report='' WHERE id=? AND cancelled=''", [mb_substr("The Malete team returned the buyer’s money: $why", 0, 200), $o['id']]);
+                if ($do === 'refund') { if (q("UPDATE orders SET cancelled=?, report='' WHERE id=? AND cancelled=''", [mb_substr("The Malete team returned the buyer’s money: $why", 0, 200), $o['id']])->rowCount()) money_back($o, $why); }
                 else cancel_order($o, mb_substr("The Malete team cancelled this order: $why", 0, 200));
-                tell_seller($o, 'An order was cancelled', order_ref($o) . ' was cancelled by the Malete team: ' . rtrim($why, '. '));
+                tell_seller($o, 'An order was cancelled', order_ref($o) . ' was cancelled by the Malete team: ' . rtrim($why, '. '), kind: 'problem');
                 did(($do === 'refund' ? 'Refunded ' : 'Cancelled ') . order_ref($o));
             }
             return team_state();
@@ -189,8 +192,47 @@ function team_routes(): array {
             q('UPDATE orders SET settled=? WHERE settled=0 AND id IN (' . implode(',', $d['orders']) . ')', [now()]);
             $s = one('SELECT s.name, u.id uid, u.email FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [$id]);
             email($s['email'], 'We sent you ' . naira($sum), 'We sent ' . naira($sum) . " to your bank account for your sales at $s[name].\n\nSee your sales | /sales");
-            alert((int) $s['uid'], 'We sent you ' . naira($sum), 'It’s for your sales.', '/sales');
+            alert((int) $s['uid'], 'We sent you ' . naira($sum), 'It’s for your sales.', '/sales', 'money');
             did('Paid ' . naira($sum) . " to $s[name]");
+            return team_state();
+        },
+        // A buyer's transfer: it's in the bank, or it isn't. One that comes after the time ran out goes to their wallet, because the order is gone.
+        'POST team/payment' => function () {
+            manager(); $p = one('SELECT p.*, u.name FROM payments p JOIN users u ON u.id=p.user_id WHERE p.id=?', [number('id')]) ?? fail('We can’t find that payment.', 404); $sum = naira((int) $p['sum']); $ref = payment_ref($p);
+            if (pick('do', ['here', 'never']) === 'here') {
+                if ($p['status'] === 'never') {
+                    if (!q("UPDATE payments SET status='late' WHERE id=? AND status='never'", [$p['id']])->rowCount()) fail('This has already been done.', 409);
+                    wallet_add((int) $p['user_id'], (int) $p['sum'], "Your transfer for $ref"); alert((int) $p['user_id'], "$sum is in your wallet", "Your transfer for $ref came after the order had closed. You can order again with it.", '/wallet', 'money');
+                } else {
+                    if (!payment_in($p)) fail('This has already been done.', 409);
+                    alert((int) $p['user_id'], 'We have your money', "Your order $ref is with the shop now.", "/my/$ref");
+                }
+                did("Confirmed $sum from $p[name] for $ref");
+            } else {
+                if (!payment_off($p, 'We didn’t get the transfer.')) fail('This has already been done.', 409);
+                alert((int) $p['user_id'], 'We didn’t get your transfer', "We couldn’t find $sum for $ref, so the order was closed. If the money left your account, message us.", '/wallet', 'problem');
+                did("Said that $sum from $p[name] for $ref never came");
+            }
+            return team_state();
+        },
+        // Someone asked for the money in their wallet.
+        'POST team/cashout' => function () {
+            manager(); $c = one('SELECT c.*, u.name FROM cashouts c JOIN users u ON u.id=c.user_id WHERE c.id=?', [number('id')]) ?? fail('We can’t find that request.', 404); $sum = naira((int) $c['sum']);
+            $sent = pick('do', ['sent', 'back']) === 'sent'; $note = $sent ? '' : reason();
+            if (!q("UPDATE cashouts SET status=?, note=?, done=? WHERE id=? AND status='waiting'", [$sent ? 'sent' : 'back', $note, now(), $c['id']])->rowCount()) fail('This has already been done.', 409);
+            if (!$sent) wallet_add((int) $c['user_id'], (int) $c['sum'], 'Back from your bank request');
+            alert((int) $c['user_id'], $sent ? "We sent you $sum" : 'We couldn’t send your money', $sent ? 'It’s in your ' . json($c['bank'])['bank'] . ' account.' : "$note It’s back in your wallet.", '/wallet', $sent ? 'money' : 'problem');
+            did(($sent ? "Sent $sum from the wallet of " : "Didn’t send $sum to ") . $c['name']);
+            return team_state();
+        },
+        // Where buyers send their transfers. Without it, nobody can pay by transfer.
+        'POST team/pay-bank' => function () {
+            manager(); $b = bank_sent(); check(bank_rules()); set_setting('pay_bank', $b ? json_encode($b, JSON_UNESCAPED_UNICODE) : ''); did($b ? 'Changed the account buyers pay into' : 'Removed the account buyers pay into');
+            return team_state();
+        },
+        'POST team/google' => function () {
+            manager(); $c = text('client', 120); check(['client' => $c !== '' && !preg_match('/^[\w.-]+\.apps\.googleusercontent\.com$/', $c) ? 'It ends in “.apps.googleusercontent.com”' : false]);
+            set_setting('google_client', $c); did($c ? 'Turned on logging in with Google' : 'Turned off logging in with Google');
             return team_state();
         },
         'POST team/refunded' => function () {
@@ -208,7 +250,7 @@ function team_routes(): array {
             $i = one("SELECT * FROM items WHERE id=? AND deleted=0 AND status='live'", [number('item')]) ?? fail('Choose an item that is live.');
             $s = array_values(array_filter(json($i['stock']), fn ($s) => $s['left'] > 0))[0] ?? fail('That item is sold out.');
             $way = $i['large'] ? 'seller' : (pick('way', ['delivery', 'pickup']) ?: 'delivery');
-            $id = create_order((int) $i['shop_id'], [['item' => (int) $i['id'], 'label' => $s['label'], 'qty' => 1]], ['buyer' => 'Test buyer', 'buyer_phone' => me()['phone'], 'way' => $way, 'place' => $way === 'pickup' ? '' : 'Test address', 'paid' => 1], true);
+            $id = create_order((int) $i['shop_id'], [['item' => (int) $i['id'], 'label' => $s['label'], 'qty' => 1]], ['buyer_id' => me()['id'], 'buyer' => 'Test buyer', 'buyer_phone' => (string) me()['phone'], 'way' => $way, 'place' => $way === 'pickup' ? '' : 'Test address', 'paid' => 1], true);
             did("Made test order MM-$id");
             return team_state();
         },

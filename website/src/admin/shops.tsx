@@ -1,4 +1,4 @@
-/** Items, shops and drivers: checking them, and looking after the ones we have. */
+/** Items, shops and bikers: checking them, and looking after the ones we have. */
 import { useState } from 'preact/hooks';
 import { useBusy } from '../api';
 import { go } from '../router';
@@ -122,8 +122,8 @@ const driverSays: Record<string, string> = { waiting: 'Check their papers', fix:
 export function Drivers() {
   const { drivers } = now(), groups: [string, DriverRow[]][] = [['To check', drivers.filter((d) => d.status === 'waiting')], ['Delivering', drivers.filter((d) => d.status === 'approved')], ['Everyone else', drivers.filter((d) => !['waiting', 'approved'].includes(d.status))]];
   return (
-    <><Head title="Drivers" /><div class="page board">
-      {!drivers.length ? <Empty title="No drivers yet" icon="truck">Share {location.host}/drive with people who want to deliver. Their applications show up here.</Empty> : groups.filter(([, l]) => l.length).map(([t, l]) => <section class="group" key={t}><h2>{t}</h2><Table name={t} first="Driver" rows={l} id={(d) => d.id} href={(d) => `${HOME}/drivers/${d.id}`} main={(d) => ({ pic: <img class="face" src={small(d.face)} alt="" />, title: d.name, phone: `${d.vehicle}, ${d.done} done` })}
+    <><Head title="Bikers" /><div class="page board">
+      {!drivers.length ? <Empty title="No bikers yet" icon="truck">Share {location.host}/drive with people who want to deliver. Their applications show up here.</Empty> : groups.filter(([, l]) => l.length).map(([t, l]) => <section class="group" key={t}><h2>{t}</h2><Table name={t} first="Driver" rows={l} id={(d) => d.id} href={(d) => `${HOME}/drivers/${d.id}`} main={(d) => ({ pic: <img class="face" src={small(d.face)} alt="" />, title: d.name, phone: `${d.vehicle}, ${d.done} done` })}
         cols={[{ head: 'Phone', tight: true, cell: (d) => d.phone }, { head: 'Delivers with', cell: (d) => d.vehicle }, { head: 'Works in', cell: (d) => d.area }, { head: 'Deliveries', num: true, cell: (d) => d.done }, { head: 'Now', cell: (d) => <Chip tone={d.status === 'waiting' ? 'look' : d.status !== 'approved' ? 'calm' : d.duty ? 'good' : 'calm'}>{d.status === 'waiting' ? 'Check papers' : d.status === 'approved' ? (d.duty ? 'Working now' : 'Not working') : driverSays[d.status]}</Chip>, end: true }]} /></section>)}
     </div></>
   );
@@ -131,7 +131,7 @@ export function Drivers() {
 
 export function DriverPage({ id }: { id: string }) {
   const d = now().drivers.find((x) => String(x.id) === id), [ask, setAsk] = useState<'' | 'fix' | 'decline' | 'pause'>(''), [busy, run] = useBusy();
-  if (!d) return <><Head title="Driver" back={`${HOME}/drivers`} /><div class="page"><Empty title="We can’t find that driver">They may have been removed.</Empty></div></>;
+  if (!d) return <><Head title="Biker" back={`${HOME}/drivers`} /><div class="page"><Empty title="We can’t find that biker">They may have been removed.</Empty></div></>;
   const send = (what: string, say: string, note = '') => act('driver', { id: d.id, do: what, note }).then(() => toast(say));
   return (
     <><Head title={d.name} back={`${HOME}/drivers`} /><div class="page review">
@@ -141,10 +141,10 @@ export function DriverPage({ id }: { id: string }) {
           <button class="btn" disabled={busy} onClick={() => run(() => send('approve', `${first(d.name)} can start delivering`))}>Approve {first(d.name)}</button><div class="both"><button class="btn soft" onClick={() => setAsk('fix')}>Ask for a fix</button><button class="btn soft redder" onClick={() => setAsk('decline')}>Decline</button></div></>
           : <><h2>{driverSays[d.status]}</h2>{d.note && <p>{d.note}</p>}</>}
         <Facts rows={[['Phone', <Call phone={d.phone} />], ['Email', d.email], ['Delivers with', d.vehicle], ['Plate', d.plate], ['Works in', d.area], ['Speaks for them', <>{d.backer}, <Call phone={d.backerPhone} /></>], ['Deliveries done', d.done > 0 && d.done], ['Applied', when(d.sent)]]} />
-        {d.status === 'approved' && <button class="link red" onClick={() => setAsk('pause')}>Pause this driver</button>}
+        {d.status === 'approved' && <button class="link red" onClick={() => setAsk('pause')}>Pause this biker</button>}
         {d.status === 'paused' && <button class="btn soft" disabled={busy} onClick={() => run(() => send('resume', 'They can deliver again'))}>Let them deliver again</button>}
       </aside>
-      {ask && <Why key={ask} title={{ fix: 'What needs fixing?', decline: `Decline ${first(d.name)}?`, pause: `Pause ${first(d.name)}?` }[ask]} lead={{ fix: 'They can change it and send it again.', decline: 'They can’t apply again with this account.', pause: 'They won’t see deliveries until you let them back.' }[ask]} ready={{ fix: ['The photo of your ID isn’t clear.', 'We can’t read the plate number.', 'We need a clearer photo of your face.', 'We couldn’t reach the person you named.'], decline: ['We have enough drivers for now.', 'Your papers don’t match your details.'], pause: ['An item didn’t reach its buyer.', 'We couldn’t reach you.'] }[ask]} button={{ fix: 'Send it back', decline: 'Decline', pause: 'Pause them' }[ask]} onClose={() => setAsk('')} onSend={(n) => send(ask, { fix: 'Sent back', decline: 'Declined', pause: 'Paused' }[ask], n)} />}
+      {ask && <Why key={ask} title={{ fix: 'What needs fixing?', decline: `Decline ${first(d.name)}?`, pause: `Pause ${first(d.name)}?` }[ask]} lead={{ fix: 'They can change it and send it again.', decline: 'They can’t apply again with this account.', pause: 'They won’t see deliveries until you let them back.' }[ask]} ready={{ fix: ['The photo of your ID isn’t clear.', 'We can’t read the plate number.', 'We need a clearer photo of your face.', 'We couldn’t reach the person you named.'], decline: ['We have enough bikers for now.', 'Your papers don’t match your details.'], pause: ['An item didn’t reach its buyer.', 'We couldn’t reach you.'] }[ask]} button={{ fix: 'Send it back', decline: 'Decline', pause: 'Pause them' }[ask]} onClose={() => setAsk('')} onSend={(n) => send(ask, { fix: 'Sent back', decline: 'Declined', pause: 'Paused' }[ask], n)} />}
     </div></>
   );
 }

@@ -45,7 +45,7 @@ export function MyShop() {
             <Field label="Opens">{(p) => <Choose options={times} value={d.hours.opens} onPick={(opens) => set({ hours: { ...d.hours, opens } })} {...p} />}</Field>
             <Field label="Closes" error={bad.hours}>{(p) => <Choose options={times} value={d.hours.closes} onPick={(closes) => set({ hours: { ...d.hours, closes } })} {...p} />}</Field>
           </div>
-          <Switch on={d.pickup} label={`Buyers can collect from my ${what}`} onChange={(pickup) => set({ pickup })}>Turn it off to only send items with a driver</Switch>
+          <Switch on={d.pickup} label={`Buyers can collect from my ${what}`} onChange={(pickup) => set({ pickup })}>Turn it off to only send items with a biker</Switch>
           <div class="savebar"><button class="btn" disabled={!changed || busy}>Save changes</button></div>
         </form>
         <aside class="asbuyer"><h2>How buyers will see it</h2><div class="sees"><ShopFront name={d.name} side={d.side} photo={shop.photo} badge={v === 3} /><b class="named">{d.name || `Your ${what}`}{v === 3 && <Badge />}</b><span>{d.area}</span><span>{d.hours.days}, {d.hours.opens} to {d.hours.closes}</span>{d.about && <p>{d.about}</p>}</div></aside>

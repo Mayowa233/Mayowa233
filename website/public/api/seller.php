@@ -12,7 +12,7 @@ function item_out(array $i, bool $team = false): array {
 /** What the AI said about something, if it said anything. */
 function noticed(?string $ai): array { return array_column(json($ai)['problems'] ?? [], 'say'); }
 function order_out(array $o): array {
-    return ['id' => order_ref($o), 'buyer' => $o['buyer'], 'way' => $o['way'], 'place' => $o['way'] === 'pickup' ? 'Collecting from your shop' : $o['place'], 'phone' => $o['way'] === 'seller' ? phone_text($o['buyer_phone']) : null, 'paid' => (bool) $o['paid'], 'stage' => (int) $o['stage'],
+    return ['id' => order_ref($o), 'buyer' => $o['buyer'], 'way' => $o['way'], 'place' => $o['way'] === 'pickup' ? 'Collecting from your shop' : $o['place'], 'phone' => $o['way'] === 'seller' ? phone_text($o['buyer_phone']) : null, 'paid' => (bool) $o['paid'], 'stage' => (int) $o['stage'], 'accepted' => (int) $o['accepted'], 'answerBy' => (int) $o['answer_by'], 'waitDay' => (int) $o['wait_day'], 'waitOk' => (bool) $o['wait_ok'], 'packedAt' => (int) $o['packed'], 'collectedAt' => (int) $o['collected'], 'doneAt' => (int) $o['done'],
         'lines' => array_map(fn ($l) => ['photo' => photo_url($l['photo']), 'item' => (string) $l['item'], 'gets' => (int) ($l['gets'] ?? $l['price'])] + $l, json($o['bits'])),
         'cancelled' => $o['cancelled'] ?: null, 'at' => (int) $o['created'], 'note' => $o['note'] ?: null, 'video' => private_url($o['video']), 'filmBy' => (int) $o['film_by'], 'back' => $o['back'] ?: null, 'report' => $o['report'] ?: null, 'dueAt' => (int) $o['stage'] === 3 ? due_at($o) : 0, 'settledAt' => (int) $o['settled'], 'pay' => (int) $o['pay'], 'test' => (bool) $o['test'], 'problem' => $o['problem'] ?: null,
         'driver' => (int) $o['stage'] < 3 ? driver_card($o['driver_id'] ? (int) $o['driver_id'] : null) : null];
@@ -36,7 +36,7 @@ function seller_state(): array {
         'items' => array_map('item_out', rows('SELECT * FROM items WHERE shop_id=? AND deleted=0 ORDER BY id DESC', [$id])),
         'orders' => array_map('order_out', rows('SELECT * FROM orders WHERE shop_id=? AND paid=1 ORDER BY id DESC LIMIT 300', [$id])),
         'chats' => array_map(fn ($c) => ['id' => (string) $c['id'], 'buyer' => $c['buyer'], 'item' => $c['item_id'] ? (string) $c['item_id'] : null, 'order' => $c['order_id'] ? "MM-$c[order_id]" : null, 'unread' => (int) $c['unread'], 'messages' => $words[$c['id']] ?? []], $chats),
-        'days' => $days, 'fee' => FEE, 'filmHours' => film_hours($s['side']), 'ai' => ai_on(), 'bank' => $s['bank'] ? json($s['bank']) : null,
+        'days' => $days, 'fee' => FEE, 'most' => MOST_DAYS, 'ai' => ai_on(), 'bank' => $s['bank'] ? json($s['bank']) : null,
         'check' => ['stage' => (int) $s['badge'], 'note' => $s['badge_note'], 'address' => $badge['address'] ?? '', 'landmark' => $badge['landmark'] ?? '', 'id' => $badge['id'] ?? '', 'day' => $badge['day'] ?? '', 'time' => $badge['time'] ?? ''],
     ]];
 }
@@ -62,11 +62,18 @@ function stock_sent(): array {
     return array_values($out) ?: [['label' => '', 'left' => 0]];
 }
 
+/** Account numbers are hidden, but a phone number isn't. @return array{0: string, 1: bool} the words, and whether something was hidden */
+function hide_accounts(string $t): array {
+    $hid = false;
+    $t = preg_replace_callback('/(?:\d[\s-]?){10,}/', function ($m) use (&$hid) { if (phone($m[0])) return $m[0]; $hid = true; return '•••••••••• '; }, $t);
+    return [trim($t), $hid];
+}
+
 function seller_routes(): array {
     return [
         'GET seller/state' => fn () => seller_state(),
         'POST seller/shop' => function () {
-            agreed(); $m = me(); $old = one('SELECT * FROM shops WHERE user_id=?', [$m['id']]); $s = shop_sent($old);
+            agreed(); $m = me(); $old = one('SELECT * FROM shops WHERE user_id=?', [$m['id']]); $s = shop_sent($old); if (!$old) need_phone();
             if (!$old) {
                 insert('shops', $s + ['user_id' => $m['id'], 'created' => now()]);
                 email($m['email'], "$s[name] is open", "Welcome to Malete Marketplace. " . ($s['side'] === 'food' ? "Your kitchen, $s[name], is ready.\n\nAdd your first dish next" : "Your shop, $s[name], is ready.\n\nAdd your first item next") . ": a photo, a price and a few words. We check it, and we’ll email you when buyers can see it.\n\n" . ($s['side'] === 'food' ? 'Add a dish' : 'Add an item') . ' | /items/new');
@@ -131,11 +138,13 @@ function seller_routes(): array {
         'POST seller/item/stock' => function () { update('items', (int) my_item()['id'], ['stock' => json_encode(stock_sent(), JSON_UNESCAPED_UNICODE)]); return seller_state(); },
         'POST seller/item/remove' => function () { update('items', (int) my_item()['id'], ['deleted' => (int) !yes('undo')]); return seller_state(); },
 
-        // Filming a paid order also says it's ready, and calls the drivers. Claude compares the video with the listing first, and "sure" sends it anyway.
+        // Filming says it's ready, and calls the bikers. It's done in the app, and only for marketplace items. Claude compares the video with the listing first, and "sure" sends it anyway.
         'POST seller/order/film' => function () {
             $o = my_order();
+            if (side_of($o) === 'food') fail('Food doesn’t need a video.');
+            if (!$o['accepted']) { accept_order($o); $o = my_order(); }
             $video = own_files([text('video')], 'video', 1)[0] ?? '';
-            check(['video' => $video === '' ? 'Film the item first' : ((int) val('SELECT created FROM files WHERE id=?', [$video]) < (int) $o['created'] || val('SELECT id FROM orders WHERE video=?', [$video]) ? 'Film this item now. An older video can’t be used.' : false)]);
+            check(['video' => $video === '' ? 'Record the item first' : ((int) val('SELECT created FROM files WHERE id=?', [$video]) < (int) $o['accepted'] - 60000 || val('SELECT id FROM orders WHERE video=?', [$video]) ? 'Film this item now. An older video can’t be used.' : false)]);
             $look = $o['stage'] || $o['cancelled'] ? null : look_at_video($o, $video, frames_sent());
             $said = array_column($look['problems'] ?? [], 'say');
             if ($said && !yes('sure')) return ['ask' => $said];
@@ -144,9 +153,20 @@ function seller_routes(): array {
             if (!q("UPDATE orders SET stage=?, video=?, packed=?, pay=?, ai=?, problem='' WHERE id=? AND stage=0 AND paid=1 AND cancelled=''", [$way, $video, now(), $pay, $look ? json_encode($look, JSON_UNESCAPED_UNICODE) : null, $o['id']])->rowCount()) fail('This order has already moved on. Open it again to see where it is.');
             if ($said) tell_team('The video for ' . order_ref($o) . ' may not match what was bought, and the seller sent it anyway. ' . implode(' ', $said), true);
             if ($way === 1) call_drivers(one('SELECT * FROM orders WHERE id=?', [$o['id']]));
+            else tell_buyer($o, 'Your order is ready', shop_name($o) . ($o['way'] === 'pickup' ? ' has it ready to collect. Check it before you give them your code.' : ' has it ready. Agree with them in your chat on how you’ll get it.'), 'order');
             return seller_state();
         },
-        // A buyer didn't take it, and the driver has brought it back.
+        // The seller's answer to a new order: yes, or the day they'll have it.
+        'POST seller/order/accept' => function () { agreed(); accept_order(my_order()); return seller_state(); },
+        'POST seller/order/days' => function () { agreed(); have_it_in(my_order(), number('days')); return seller_state(); },
+        // Food that the buyer comes for.
+        'POST seller/order/ready' => function () {
+            $o = my_order();
+            if (side_of($o) !== 'food' || $o['way'] === 'delivery' || !$o['accepted'] || !q("UPDATE orders SET stage=2, packed=? WHERE id=? AND stage=0 AND cancelled=''", [now(), $o['id']])->rowCount()) fail(MOVED, 409);
+            tell_buyer($o, 'Your food is ready', shop_name($o) . ' has it ready to collect. Show them your code when you get there.', 'door');
+            return seller_state();
+        },
+        // A buyer didn't take it, and the biker has brought it back.
         'POST seller/order/returned' => function () {
             $o = my_order();
             if ($o['back'] === '' || $o['cancelled'] || (int) $o['stage'] !== 2) fail('This order has already moved on. Open it again to see where it is.');
@@ -164,22 +184,22 @@ function seller_routes(): array {
             clear_limit("hand$o[id]");
             return seller_state();
         },
-        // Without a driver, it's the seller who says that the buyer didn't take it.
+        // Without a biker, it's the seller who says that the buyer didn't take it.
         'POST seller/order/untaken' => function () {
             $o = my_order();
             $why = pick('why', [...DOOR, NEVER_CAME, ...($o['way'] === 'seller' ? [NO_DEAL] : [])]) ?: fail('Choose why they didn’t take it.');
             if ($o['cancelled'] || $o['way'] === 'delivery' || (int) $o['stage'] !== 2) fail('This order has already moved on. Open it again to see where it is.');
             cancel_order($o, NOT_TAKEN[$why], $why !== 'It’s damaged');
-            if (!$o['test']) tell_team(order_ref($o) . ' ended without the buyer taking it. ' . NOT_TAKEN[$why] . ' The buyer needs a refund.');
+            if (!$o['test']) tell_team(order_ref($o) . ' ended without the buyer taking it. ' . NOT_TAKEN[$why]);
             return seller_state();
         },
         'POST seller/order/cancel' => function () {
             $o = my_order();
-            $why = pick('why', ['It’s sold out', 'It’s damaged', 'The shop is closed', ...($o['way'] === 'seller' ? [NO_DEAL] : [])]) ?: fail('Choose why you can’t fill it.');
+            $why = pick('why', ['It’s sold out', 'It’s damaged', 'The shop is closed', 'We can’t make it now', ...($o['way'] === 'seller' ? [NO_DEAL] : [])]) ?: fail('Choose why you can’t fill it.');
             if ($o['cancelled'] || $o['stage'] > 1) fail('It’s too late to cancel this order.');
             if ($o['driver_id']) {
                 $d = one('SELECT u.id,u.email FROM drivers d JOIN users u ON u.id=d.user_id WHERE d.id=?', [$o['driver_id']]);
-                alert((int) $d['id'], 'Delivery cancelled', 'The shop cancelled ' . order_ref($o) . '. You don’t need to go.', '/drive');
+                alert((int) $d['id'], 'Delivery cancelled', 'The shop cancelled ' . order_ref($o) . '. You don’t need to go.', '/drive', 'problem', (int) $o['id']);
                 email($d['email'], 'Delivery cancelled', 'The shop cancelled ' . order_ref($o) . '. You don’t need to go.');
             }
             cancel_order($o, NOT_TAKEN[$why === NO_DEAL ? $why : ''] ?? 'The shop cancelled this order: ' . mb_strtolower(mb_substr($why, 0, 1)) . mb_substr($why, 1) . '.');
@@ -198,11 +218,10 @@ function seller_routes(): array {
             limit('chat' . $c['shop_id'], 120, 10);
             $t = text('text', 1000, true);
             if ($t === '') fail('Write a message first.');
-            // Account numbers are hidden, but a phone number isn't.
-            $hid = false;
-            $t = preg_replace_callback('/(?:\d[\s-]?){10,}/', function ($m) use (&$hid) { if (phone($m[0])) return $m[0]; $hid = true; return '•••••••••• '; }, $t);
-            insert('messages', ['chat_id' => $c['id'], 'by_shop' => 1, 'words' => trim($t), 'created' => now()]);
-            update('chats', (int) $c['id'], ['last' => now(), 'unread' => 0]);
+            [$t, $hid] = hide_accounts($t);
+            insert('messages', ['chat_id' => $c['id'], 'by_shop' => 1, 'words' => $t, 'created' => now()]);
+            q('UPDATE chats SET last=?, unread=0, buyer_unread=buyer_unread+1 WHERE id=?', [now(), $c['id']]);
+            if ($c['buyer_id']) alert((int) $c['buyer_id'], shop_name($c), $t, "/chat/$c[id]", 'message');
             return ['hid' => $hid] + seller_state();
         },
         'POST seller/chat/read' => function () { q('UPDATE chats SET unread=0 WHERE id=? AND shop_id=?', [number('id'), my_shop()['id']]); return seller_state(); },

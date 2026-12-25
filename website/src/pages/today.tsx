@@ -1,7 +1,7 @@
 import { Alerts } from '../alerts';
 import { useBusy } from '../api';
 import { PictureButton } from '../picture';
-import { count, isFood, itemBy, left, naira, lower, now, setOpen, thing, things, toFilm, unread, until } from '../store';
+import { count, first, isFood, itemBy, left, naira, lower, now, dayOf, setOpen, thing, things, toStart, unread, until } from '../store';
 import { Badge, Draw, Ic, ShopFront, Switch, Thumb } from '../ui';
 
 const day = (back: number, how: 'short' | 'long') => new Date(Date.now() - back * 864e5).toLocaleDateString('en-GB', { weekday: how });
@@ -27,10 +27,12 @@ interface Job { key: string; href: string; title: string; sub: string; button: s
 function jobs(): Job[] {
   const { orders, items, chats } = now(), what = (o: { lines: { name: string }[] }) => o.lines.map((l) => l.name).join(', '), open = orders.filter((o) => !o.cancelled);
   return [
-    ...toFilm().map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `${isFood() ? 'Cook' : 'Film'} ${o.buyer}’s order`, sub: `${what(o)}. Film it before ${until(o.filmBy)}.`, button: isFood() ? 'See the order' : 'Film it now', photo: o.lines[0].photo, tone: 'peach' })),
+    ...toStart().filter((o) => !o.waitDay || o.accepted).map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: o.accepted ? (isFood() ? `Cook ${o.buyer}’s order` : `Record ${o.buyer}’s order in the app`) : `New order from ${o.buyer}`, sub: `${what(o)}. ${o.accepted ? (isFood() ? 'Tell them when it’s ready.' : `Record it before ${until(o.filmBy)}.`) : `Answer before ${until(o.answerBy)}.`}`, button: o.accepted ? 'See the order' : 'Answer it', photo: o.lines[0].photo, tone: 'peach' })),
+    ...(isFood() ? open.filter((o) => o.stage === 1).map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `Cook ${o.buyer}’s order`, sub: `${what(o)}. ${o.driver ? `${first(o.driver.name)} is coming for it.` : 'We’re finding a biker.'}`, button: 'See the order', photo: o.lines[0].photo, tone: 'peach' })) : []),
     ...open.filter((o) => o.back && o.stage === 2).map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `${o.buyer}’s order is coming back`, sub: 'Tell us when you have it', button: 'See the order', photo: o.lines[0].photo, tone: 'blush' })),
     ...open.filter((o) => o.stage === 2 && o.way === 'pickup').map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `${o.buyer} is coming to collect`, sub: what(o), button: 'Hand it over', photo: o.lines[0].photo, tone: 'sky' })),
     ...open.filter((o) => o.stage === 2 && o.way === 'seller').map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `Get ${what(o)} to ${o.buyer}`, sub: 'Agree in your chat, then ask for their code when they have it', button: 'See the order', photo: o.lines[0].photo, tone: 'sky' })),
+    ...toStart().filter((o) => o.waitDay && !o.accepted).map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `${o.buyer} is waiting for ${what(o)}`, sub: `You said you’ll have it ${dayOf(o.waitDay)}`, button: 'See the order', photo: o.lines[0].photo, tone: 'sand' })),
     ...chats.filter((c) => c.unread).map((c) => ({ key: `c${c.id}`, href: `/messages/${c.id}`, title: `Answer ${c.buyer}`, sub: c.messages.at(-1)?.text ?? '', button: 'Read the message', photo: itemBy(c.item)?.photos[0] ?? orders.find((o) => o.id === c.order)?.lines[0].photo, tone: 'sage' })),
     ...items.filter((i) => i.status === 'fix').map((i) => ({ key: `i${i.id}`, href: `/items/${i.id}`, title: `Fix ${i.name}`, sub: i.note ?? '', button: 'Fix it', photo: i.photos[0], tone: 'sand' })),
     ...items.filter((i) => i.status === 'live' && left(i) === 0).map((i) => ({ key: `i${i.id}`, href: `/items/${i.id}`, title: `${i.name} is sold out`, sub: isFood() ? 'Cook more, or hide it until you do' : 'Add more, or hide it until you have it again', button: 'Change the stock', photo: i.photos[0], tone: 'blush' })),

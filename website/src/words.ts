@@ -35,6 +35,12 @@ export function until(at: number): string {
   return `${time} ${day(0) ? 'today' : day(1) ? 'tomorrow' : `on ${d.toLocaleDateString('en-GB', { weekday: 'long' })}`}`;
 }
 
+/** A day that's still to come: today, tomorrow, or “on Friday”. */
+export function dayOf(at: number): string {
+  const d = new Date(at), day = (n: number) => d.toDateString() === new Date(Date.now() + n * DAY).toDateString();
+  return day(0) ? 'today' : day(1) ? 'tomorrow' : `on ${d.toLocaleDateString('en-GB', { weekday: 'long' })}`;
+}
+
 export interface Toast { text: string; undo?: () => void }
 export let toastNow: Toast | null = null;
 const listeners = new Set<() => void>();

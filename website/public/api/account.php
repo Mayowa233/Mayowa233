@@ -1,5 +1,5 @@
 <?php
-/** One account for a person, whether they sell, deliver or are on the team. */
+/** One account for a person, whether they buy, sell, deliver or are on the team. */
 declare(strict_types=1);
 defined('MALETE') or exit;
 
@@ -44,17 +44,25 @@ function new_user(array $u, bool $emailOk, int $team = 0): int {
         throw $e;
     }
 }
-/** The boxes everyone fills in to join. People on the team don't sell or deliver, so they agree to the terms only if they start to. */
+/** Selling and delivering need a number to call. Someone who joined to buy, or with Google, gives theirs when they start. */
+function need_phone(): void {
+    $m = me(); if (($m['phone'] ?? '') !== '') return;
+    $p = phone(text('phone', 30));
+    check(['phone' => !$p ? 'Enter an 11-digit number that starts with 070, 080, 081, 090 or 091' : (val('SELECT COUNT(*) FROM users WHERE phone=?', [$p]) ? 'Another account uses this number' : false)]);
+    update('users', (int) $m['id'], ['phone' => $p]);
+}
+/** The boxes everyone fills in to join. People on the team don't sell or deliver, so they agree to the terms only if they start to. Buyers give a phone number with their first order. */
 function joining(bool $team = false): array {
+    $buyer = !$team && yes('buyer');
     $u = ['name' => text('name', 80), 'email' => email_of(), 'phone' => phone(text('phone', 30))];
     check([
         'name' => mb_strlen($u['name']) < 2 ? 'Enter your full name' : false,
         'email' => !$u['email'] ? 'Enter an email address like name@example.com' : (val('SELECT COUNT(*) FROM users WHERE email=?', [$u['email']]) ? 'There’s already an account with this email. Log in instead.' : false),
-        'phone' => !$u['phone'] ? 'Enter an 11-digit number that starts with 070, 080, 081, 090 or 091' : (val('SELECT COUNT(*) FROM users WHERE phone=?', [$u['phone']]) ? 'There’s already an account with this number. Log in instead.' : false),
+        'phone' => $buyer ? false : (!$u['phone'] ? 'Enter an 11-digit number that starts with 070, 080, 081, 090 or 091' : (val('SELECT COUNT(*) FROM users WHERE phone=?', [$u['phone']]) ? 'There’s already an account with this number. Log in instead.' : false)),
         'pw' => password_wrong(raw_password(), $u['phone']),
         'agree' => !$team && !yes('agree') ? 'Tick this box to carry on' : false,
     ]);
-    return $u + ['terms' => $team ? 0 : TERMS, 'pass' => password_hash(raw_password(), PASSWORD_DEFAULT)];
+    return ['phone' => $buyer ? null : $u['phone']] + $u + ['terms' => $team ? 0 : TERMS, 'pass' => password_hash(raw_password(), PASSWORD_DEFAULT)];
 }
 
 function account_routes(): array {
@@ -116,8 +124,8 @@ function account_routes(): array {
             $m = me();
             limit('pw|' . $m['id'], 10, 15);
             // Someone who just used an emailed code may have forgotten the old one.
-            $recent = now() - $m['by_code'] < 30 * 60000;
-            check(['old' => !$recent && !password_verify(raw_password('old'), $m['pass']) ? 'That’s not your password now. Log out and use an emailed code if you’ve forgotten it.' : false, 'pw' => password_wrong(raw_password(), $m['phone'])]);
+            $recent = now() - $m['by_code'] < 30 * 60000 || $m['pass'] === '';
+            check(['old' => !$recent && !password_verify(raw_password('old'), $m['pass']) ? 'That’s not your password now. Log out and use an emailed code if you’ve forgotten it.' : false, 'pw' => password_wrong(raw_password(), (string) $m['phone'])]);
             update('users', (int) $m['id'], ['pass' => password_hash(raw_password(), PASSWORD_DEFAULT)]);
             q('DELETE FROM sessions WHERE user_id=? AND token<>?', [$m['id'], $m['token']]);
         },

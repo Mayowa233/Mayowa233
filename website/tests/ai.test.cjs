@@ -19,6 +19,8 @@ const draft = async (more = {}) => ({ name: 'Canvas backpack', kind: 'Bags', abo
 const state = async (p = seller) => (await p.get(p === seller ? 'seller/state' : p === boss ? 'team/state' : 'driver/state')).state;
 const order = async (item, way = 'delivery') => (await boss.post('team/test-order', { item, way })).state.orders[0];
 const real = (id) => s.sql(`UPDATE orders SET test=0 WHERE id=${id.replace(/\D/g, '')}`);
+/** What has come back to the buyer's wallet for an order. */
+const back = async (id) => Number(s.sql(`SELECT COALESCE(SUM(sum),0) n FROM wallet WHERE order_id=${id.slice(3)}`)[0].n);
 const film = async (id, more = {}) => seller.post('seller/order/film', { id, video: (await seller.video()).url, frames, ...more });
 const approve = async () => { for (const q of (await state(boss)).items) await boss.post('team/item', { id: q.id, sent: q.sent, do: 'approve' }); };
 const problem = (say, kind = 'different_item') => [{ kind, say }];
@@ -169,7 +171,7 @@ test('Claude compares the video, and the seller, driver and team see what it not
   assert.deepEqual([o.seen, o.noticed], ['A red shirt on a chair.', first.ask]);
   const job = (await driver.post('driver/take', { id })).state.mine[0];
   assert.deepEqual(job.look, first.ask, 'the driver knows what to look for');
-  // The team can ask for another video, which frees the driver.
+  // The team can ask for another video, which frees the biker.
   assert.equal((await boss.post('team/order', { id, do: 'refilm' })).status, 422);
   await boss.post('team/order', { id, do: 'refilm', note: 'It isn’t the item they bought.' });
   o = (await state()).orders[0];
@@ -192,7 +194,7 @@ test('the team can say a video is fine', async () => {
   ai.says = null;
 });
 
-test('a large item starts a chat, costs nothing to deliver, and never calls a driver', async () => {
+test('a large item starts a chat, costs nothing to deliver, and never calls a biker', async () => {
   const n = s.mail().length, o = await order(items.fridge);
   assert.deepEqual([o.way, o.fee, o.lines[0].price], ['seller', 0, 201600]);
   real(o.id);
@@ -214,13 +216,13 @@ test('a large item starts a chat, costs nothing to deliver, and never calls a dr
   assert.equal((await seller.post('seller/order/untaken', { id: b.id, why: 'We couldn’t agree on delivery' })).status, 400, 'before filming it’s a normal cancel');
   await film(b.id);
   assert.match((await seller.post('seller/order/untaken', { id: b.id, why: 'We couldn’t agree on delivery' })).state.orders[0].cancelled, /agree/);
-  assert.equal((await state(boss)).money.refund.find((r) => r.id === b.id).sum, 201600);
+  assert.equal(await back(b.id), 201600);
 });
 
 test('a driver who finds it too big leaves it with the seller, and the buyer gets the delivery fee back', async () => {
   const o = await order(items.bag); real(o.id);
   await film(o.id);
-  assert.equal((await driver.post('driver/too-big', { id: o.id })).status, 409, 'only the driver who accepted it');
+  assert.equal((await driver.post('driver/too-big', { id: o.id })).status, 409, 'only the biker who accepted it');
   await driver.post('driver/take', { id: o.id });
   assert.equal((await driver.post('driver/too-big', { id: o.id })).state.mine.length, 0);
   const st = await state(), now = st.orders[0];
@@ -228,24 +230,21 @@ test('a driver who finds it too big leaves it with the seller, and the buyer get
   assert.ok(st.items.find((i) => i.id === items.bag).large, 'the next one is large from the start');
   assert.ok(st.chats.some((c) => c.messages.some((m) => m.auto && /Can you deliver/.test(m.text))));
   await s.mailTo('fola@example.com', 'too big for a bike');
-  const owed = (await state(boss)).money.refund.find((r) => r.id === o.id);
-  assert.deepEqual([owed.sum, owed.why], [1200, 'For delivery. It was too big for a bike.']);
-  await boss.post('team/refunded', { id: o.id, sum: 1200 });
+  assert.equal(await back(o.id), 1200, 'the delivery fee is back in the wallet');
   assert.equal((await seller.post('seller/order/hand', { id: o.id, code: o.code })).state.orders[0].stage, 3, 'the order still finishes');
-  assert.equal((await state(boss)).money.refund.some((r) => r.id === o.id), false);
-  // If it's cancelled before the fee was sent back, the buyer gets all of it once.
+  // If it's cancelled after that, the buyer has all of it back, once.
   s.sql(`UPDATE items SET large=0 WHERE id=${items.bag}`);
   const c = await order(items.bag); real(c.id);
   await film(c.id); await driver.post('driver/take', { id: c.id }); await driver.post('driver/too-big', { id: c.id });
   await seller.post('seller/order/untaken', { id: c.id, why: 'We couldn’t agree on delivery' });
-  assert.deepEqual((await state(boss)).money.refund.filter((r) => r.id === c.id).map((r) => r.sum), [12400]);
+  assert.equal(await back(c.id), 12400);
   s.sql(`UPDATE items SET large=0 WHERE id=${items.bag}`);
 });
 
 test('when nobody answers the door, the team sends it back and the buyer pays for the trip', async () => {
   const o = await order(items.bag); real(o.id);
   await film(o.id); await driver.post('driver/take', { id: o.id });
-  assert.equal((await boss.post('team/order', { id: o.id, do: 'back' })).status, 409, 'the driver doesn’t have it yet');
+  assert.equal((await boss.post('team/order', { id: o.id, do: 'back' })).status, 409, 'the biker doesn’t have it yet');
   await driver.post('driver/collect', { id: o.id });
   assert.equal((await driver.post('driver/back', { id: o.id, why: 'Nobody answered' })).status, 400, 'a driver tells the team first');
   await driver.post('driver/problem', { id: o.id, what: 'Nobody is answering' });
@@ -253,5 +252,5 @@ test('when nobody answers the door, the team sends it back and the buyer pays fo
   await boss.post('team/order', { id: o.id, do: 'back' });
   assert.equal((await state(driver)).mine[0].back, 'Nobody answered');
   assert.match((await seller.post('seller/order/returned', { id: o.id })).state.orders[0].cancelled, /Nobody answered/);
-  assert.equal((await state(boss)).money.refund.find((r) => r.id === o.id).sum, 11200, 'not the delivery');
+  assert.equal(await back(o.id), 11200, 'not the delivery');
 });

@@ -9,7 +9,7 @@ import type { Person } from './people';
 
 interface Send { id: number; who: string; subject: string; words: string; must: boolean; people: number; sent: number; failed: number; left: number; stopped: number; by: string; at: number }
 interface Mail { mail: { groups: Record<string, { every: number; news: number }>; on: boolean; day: number; today: number; room: number; most: number; sends: Send[] } }
-const names: Record<string, string> = { everyone: 'Everyone', customers: 'Customers', shops: 'All shop owners', market: 'Marketplace shops', food: 'Food kitchens', drivers: 'Drivers', person: 'One person' };
+const names: Record<string, string> = { everyone: 'Everyone', customers: 'Customers', shops: 'All shop owners', market: 'Marketplace shops', food: 'Food kitchens', drivers: 'Bikers', person: 'One person' };
 const blank = { subject: '', words: '', button: '', link: '', must: false };
 
 /** How long it takes, since the mailbox only sends so many a day. */

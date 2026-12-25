@@ -1,4 +1,4 @@
-/** The team, what drivers earn, who shares the profit, the AI, and logging out. */
+/** The team, what bikers earn, who shares the profit, the AI, and logging out. */
 import { useState } from 'preact/hooks';
 import { Alerts } from '../alerts';
 import { useBusy, type Bad } from '../api';
@@ -14,11 +14,11 @@ export function Settings() {
   const { mail, me } = now();
   return (
     <><Head title="Settings" /><div class="page board settings">
-      {!mail && <div class="fix"><Ic name="msg" /><div><b>Email isn’t set up yet</b><p>Sellers and drivers can use the website, but nobody gets emails or sign-up codes until it is.</p></div></div>}
+      {!mail && <div class="fix"><Ic name="msg" /><div><b>Email isn’t set up yet</b><p>Sellers and bikers can use the website, but nobody gets emails or sign-up codes until it is.</p></div></div>}
       <div class="halves">
         {boss() && <div class="pile"><Shares /><MailDay /></div>}
-        <div class="pile">{boss() && <><Prices /><AIBox /></>}
-        <section class="box"><Alerts title="Alerts on this phone" url={HOME}>Your phone tells you when an item, a shop or a driver needs checking.</Alerts>
+        <div class="pile">{boss() && <><PayBank /><Prices /><AIBox /><Google /></>}
+        <section class="box"><Alerts title="Alerts on this phone" url={HOME}>Your phone tells you when an item, a shop or a biker needs checking.</Alerts>
           <h2>You</h2><p class="how">{me.name}, {live.who?.user.email}</p><LogOut /></section></div>
       </div>
     </div></>
@@ -30,9 +30,29 @@ function Prices() {
     <section class="box"><h2>Prices</h2>
       <table class="ledger"><tbody><tr><th scope="row">Our fee<small>Added to every seller’s price</small></th><td>{fee}%</td></tr><tr><th scope="row">Delivery<small>What the buyer pays for each order</small></th><td>{naira(delivery)}</td></tr></tbody></table>
       <form noValidate onSubmit={(e) => { e.preventDefault(); run(async () => { await act('pay', { pay: Number(amount) || 0 }); toast('Saved. New deliveries use it.'); }); }}>
-        <Field label="What a driver earns for each delivery" hint={!amount ? 'Leave it empty and drivers won’t see an amount.' : left < 0 ? `That’s ${naira(-left)} more than the buyer pays, so we’d lose money on every delivery.` : `We keep ${naira(left)} of each delivery. Deliveries already waiting keep the old amount.`}>{(p) => <span class="money"><b>₦</b><input class="input" inputMode="numeric" value={amount && Number(amount).toLocaleString('en-NG')} onInput={(e) => setAmount(whole(e.currentTarget.value, 6))} {...p} /></span>}</Field>
+        <Field label="What a biker earns for each delivery" hint={!amount ? 'Leave it empty and bikers won’t see an amount.' : left < 0 ? `That’s ${naira(-left)} more than the buyer pays, so we’d lose money on every delivery.` : `We keep ${naira(left)} of each delivery. Deliveries already waiting keep the old amount.`}>{(p) => <span class="money"><b>₦</b><input class="input" inputMode="numeric" value={amount && Number(amount).toLocaleString('en-NG')} onInput={(e) => setAmount(whole(e.currentTarget.value, 6))} {...p} /></span>}</Field>
         <button class="btn soft" disabled={busy || Number(amount || 0) === pay}>Save</button>
       </form></section>
+  );
+}
+/** The account buyers send their money to. */
+function PayBank() {
+  const b = now().payBank, [d, setD] = useState({ bank: b?.bank ?? '', number: b?.number ?? '', holder: b?.name ?? '' }), [bad, setBad] = useState<Bad>({}), [busy, run] = useBusy(setBad), same = d.bank === (b?.bank ?? '') && d.number === (b?.number ?? '') && d.holder === (b?.name ?? '');
+  const box = (k: keyof typeof d) => ({ value: d[k], error: bad[k], onInput: (e: { currentTarget: HTMLInputElement }) => { setD({ ...d, [k]: e.currentTarget.value }); setBad({}); } });
+  return (
+    <section class="box"><h2>Where buyers pay</h2><p class="how">{b ? 'The app shows this account to everyone who pays by transfer.' : 'Buyers can’t pay by transfer until you add the account. Use the company’s own account.'}</p>
+      <form noValidate onSubmit={(e) => { e.preventDefault(); run(async () => { await act('pay-bank', d); toast(d.number ? 'Saved. Buyers see it now.' : 'Removed'); }); }}>
+        <Field label="Bank" {...box('bank')} /><Field label="Account number" inputMode="numeric" maxLength={12} autocomplete="off" {...box('number')} /><Field label="Name on the account" {...box('holder')} />
+        <button class="btn soft" disabled={busy || same}>Save</button></form></section>
+  );
+}
+function Google() {
+  const is = now().google, [client, setClient] = useState(is), [bad, setBad] = useState<Bad>({}), [busy, run] = useBusy(setBad);
+  return (
+    <section class="box"><h2>Log in with Google</h2><p class="how">{is ? 'On. The app shows the Google button.' : 'The app shows the Google button once this is filled in. It comes from console.cloud.google.com, under “Clients”, as the ID of the web client.'}</p>
+      <form noValidate onSubmit={(e) => { e.preventDefault(); run(async () => { await act('google', { client }); toast('Saved'); }); }}>
+        <Field label="Web client ID" autocomplete="off" value={client} error={bad.client} onInput={(e) => { setClient(e.currentTarget.value.trim()); setBad({}); }} />
+        <button class="btn soft" disabled={busy || client === is}>Save</button></form></section>
   );
 }
 function Shares() {
@@ -69,7 +89,7 @@ export function Team() {
       <section class="box"><h2>People on the team</h2>
         <Table name="People on the team" first="Name" rows={team} id={(t) => t.id} main={(t) => ({ title: `${t.name}${t.id === me.id ? ' (you)' : ''}`, sub: t.email })}
           cols={[{ head: 'What they can do', end: true, cell: (t) => (t.id === me.id ? <Chip tone="good">Manager</Chip> : <span class="mate"><select class="input" aria-label={`What ${t.name} can do`} value={t.manager ? 'Manager' : 'Helper'} disabled={busy} onChange={(e) => { const manager = e.currentTarget.value === 'Manager'; run(async () => { await act('role', { id: t.id, manager }); toast(`${t.name} is a ${manager ? 'manager' : 'helper'} now`); }); }}><option>Manager</option><option>Helper</option></select><button class="link red" onClick={() => setOut(t)}>Remove</button></span>) }]} />
-        <dl class="roles"><div><dt>Managers</dt><dd>Do everything: money, emails, customers, settings and the team.</dd></div><div><dt>Helpers</dt><dd>Check items, shops and drivers, and follow orders. They don’t see money or customers’ accounts.</dd></div></dl></section>
+        <dl class="roles"><div><dt>Managers</dt><dd>Do everything: money, emails, customers, settings and the team.</dd></div><div><dt>Helpers</dt><dd>Check items, shops and bikers, and follow orders. They don’t see money or customers’ accounts.</dd></div></dl></section>
       <section class="box"><h2>Invite someone</h2>
         <form noValidate onSubmit={(e) => { e.preventDefault(); run(async () => { setLink((await act('invite', { email, helper: role === 'Helper' })).link); setEmail(''); }); }}>
           <Field label="Their email" type="email" value={email} onInput={(e) => { setEmail(e.currentTarget.value); setBad({}); }} error={bad.email} />
@@ -94,7 +114,7 @@ export function AIPage() {
   return (
     <><Head title="AI checks" back={`${HOME}/settings`} /><div class="page narrow">
       <p class="lead">Claude, an AI made by Anthropic, looks at new items and at sellers’ videos. It tells sellers what looks wrong, and tells you when they carry on anyway. It never stops anyone.</p>
-      {ai.trouble && <div class="fix"><Ic name="ask" /><div><b>The last check didn’t work</b><p>{ai.trouble.say} That was {lower(when(ai.trouble.at))}. Sellers can still sell and film as usual.</p></div></div>}
+      {ai.trouble && <div class="fix"><Ic name="ask" /><div><b>The last check didn’t work</b><p>{ai.trouble.say} That was {lower(when(ai.trouble.at))}. Sellers can still sell and record as usual.</p></div></div>}
       {said && <div class="aside"><Ic name="chk" size={20} /><div><b>It works.</b> We showed it a photo of slippers listed as a fridge, and it said: “{said}”</div></div>}
       {ai.key && (
         <>

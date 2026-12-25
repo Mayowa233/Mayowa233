@@ -28,16 +28,17 @@ const Tile = ({ label, value, is, was, than, good, children }: { label: string; 
 
 /** Everything someone on the team has to do something about. */
 export function waiting(): [string, string, IconName, number][] {
-  const { items, shops, drivers, orders, money } = now(), send = money ? money.pay.length + money.refund.length + money.drivers.length : 0;
+  const { items, shops, drivers, orders, money } = now(), send = money ? money.pay.length + money.refund.length + money.drivers.length + money.cashouts.length : 0;
   return ([
+    [`${HOME}/money`, 'transfers to confirm', 'bank', money ? money.pays.filter((p) => p.status === 'said').length : 0],
     [`${HOME}/orders?show=look`, 'orders to look at', 'bag', orders.filter((o) => (o.problem || o.report || doubt(o)) && !o.cancelled).length],
     [`${HOME}/money`, 'payments to send', 'bank', send],
     [`${HOME}/items`, 'items to check', 'tag', items.length],
     [`${HOME}/shops?show=badge`, 'badge requests', 'shield', shops.filter((s) => s.ask).length],
-    [`${HOME}/drivers`, 'drivers to check', 'truck', drivers.filter((d) => d.status === 'waiting').length],
+    [`${HOME}/drivers`, 'bikers to check', 'truck', drivers.filter((d) => d.status === 'waiting').length],
   ] as [string, string, IconName, number][]).filter(([, , , n]) => n > 0);
 }
-const one: Record<string, string> = { 'orders to look at': 'order to look at', 'payments to send': 'payment to send', 'items to check': 'item to check', 'badge requests': 'badge request', 'drivers to check': 'driver to check' };
+const one: Record<string, string> = { 'orders to look at': 'order to look at', 'transfers to confirm': 'transfer to confirm', 'payments to send': 'payment to send', 'items to check': 'item to check', 'badge requests': 'badge request', 'bikers to check': 'biker to check' };
 
 const day = (at: number, o: Intl.DateTimeFormatOptions) => new Date(at).toLocaleDateString('en-GB', o);
 function named(at: number, next: number | undefined, by: string): [string, string] {
@@ -79,7 +80,7 @@ function Sheets({ s, dim, show, onShow, todo }: { s: Answer['sums']; dim: boolea
         </section>
         <section class="box todo"><h2>Waiting for you</h2>
           {todo.length ? <ul>{todo.map(([href, t, icon, k]) => <li key={t}><a href={href}><span class="blob"><Ic name={icon} /></span><span><b>{k}</b> {k === 1 ? one[t] : t}</span><Ic name="right" size={20} /></a></li>)}</ul> : <p class="calm"><Ic name="chk" size={20} />Nothing right now. New items, shops and problems show up here.</p>}
-          <dl class="ever"><div><dt>People signed up</dt><dd>{s.all.people.toLocaleString('en-NG')}</dd></div><div><dt>Shops</dt><dd>{(s.all.shops - s.all.kitchens).toLocaleString('en-NG')}</dd></div><div><dt>Kitchens</dt><dd>{s.all.kitchens.toLocaleString('en-NG')}</dd></div><div><dt>Things on sale</dt><dd>{s.all.items.toLocaleString('en-NG')}</dd></div><div><dt>Drivers</dt><dd>{s.all.drivers.toLocaleString('en-NG')}</dd></div></dl>
+          <dl class="ever"><div><dt>People signed up</dt><dd>{s.all.people.toLocaleString('en-NG')}</dd></div><div><dt>Shops</dt><dd>{(s.all.shops - s.all.kitchens).toLocaleString('en-NG')}</dd></div><div><dt>Kitchens</dt><dd>{s.all.kitchens.toLocaleString('en-NG')}</dd></div><div><dt>Things on sale</dt><dd>{s.all.items.toLocaleString('en-NG')}</dd></div><div><dt>Bikers</dt><dd>{s.all.drivers.toLocaleString('en-NG')}</dd></div></dl>
         </section>
       </div>
       <ul class="tiles">
@@ -96,11 +97,11 @@ function Sheets({ s, dim, show, onShow, todo }: { s: Answer['sums']; dim: boolea
             <tr><th scope="row">Buyers paid<small>For {count(n.orders, 'order')}, with delivery</small></th><td>{cash(n.paid)}</td></tr>
             <tr><th scope="row">Back to buyers<small>Cancelled orders, and delivery we didn’t do</small></th><td>{cash(-n.back)}</td></tr>
             <tr><th scope="row">To sellers<small>The prices they set</small></th><td>{cash(-n.sellers)}</td></tr>
-            <tr><th scope="row">To drivers<small>For each trip they made</small></th><td>{cash(-n.drivers)}</td></tr>
+            <tr><th scope="row">To bikers<small>For each trip they made</small></th><td>{cash(-n.drivers)}</td></tr>
             {n.trips > 0 && <tr><th scope="row">Trips that sellers pay for<small>When something came back because of them</small></th><td>{cash(n.trips)}</td></tr>}
           </tbody><tfoot><tr><th scope="row">We keep</th><td>{cash(n.kept)}</td></tr></tfoot></table>
-          <p class="how">That’s our {fee}% fee, {cash(n.fee)}, and {cash(n.delivery)} for deliveries, less what drivers get.{n.going > 0 && ` ${count(n.going, 'order')} still on the way ${n.going === 1 ? 'is' : 'are'} counted, and ${n.going === 1 ? 'comes' : 'come'} off if cancelled.`}</p>
-          {!pay && <div class="fix"><Ic name="ask" /><div><b>Drivers’ pay isn’t set</b><p>So nothing is taken off for them, and what we keep looks bigger than it is. Buyers pay {cash(delivery)} for a delivery.</p><a href={`${HOME}/settings`}>Set what drivers earn</a></div></div>}
+          <p class="how">That’s our {fee}% fee, {cash(n.fee)}, and {cash(n.delivery)} for deliveries, less what bikers get.{n.going > 0 && ` ${count(n.going, 'order')} still on the way ${n.going === 1 ? 'is' : 'are'} counted, and ${n.going === 1 ? 'comes' : 'come'} off if cancelled.`}</p>
+          {!pay && <div class="fix"><Ic name="ask" /><div><b>Bikers’ pay isn’t set</b><p>So nothing is taken off for them, and what we keep looks bigger than it is. Buyers pay {cash(delivery)} for a delivery.</p><a href={`${HOME}/settings`}>Set what bikers earn</a></div></div>}
         </section>
         <section class="box"><h2>Shops that sold most</h2><Best list={s.topShops.map((x) => ({ key: x.id, href: `${HOME}/shops/${x.id}`, name: x.name, sum: x.sum, note: count(x.count, 'order') }))} /></section></div>
         <div class="pile"><section class="box"><h2>Who gets what we keep</h2>

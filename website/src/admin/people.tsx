@@ -1,15 +1,16 @@
-/** Everyone with an account: buyers, shop owners and drivers. */
+/** Everyone with an account: buyers, shop owners and bikers. */
 import { useEffect, useState } from 'preact/hooks';
 import { useBusy } from '../api';
 import type { Side } from '../art';
 import { Empty, Head, Ic } from '../ui';
 import { count, first, lower, naira, toast, when } from '../words';
-import { act, Call, Chip, Facts, Filter, Find, HOME, Loading, now, Table, useLoad, Why } from './parts';
+import { act, Call, cash, Chip, Facts, Filter, Find, HOME, Loading, now, Table, useLoad, Why } from './parts';
 
 export interface Person { id: number; name: string; email: string; phone: string; since: number; shop: string | null; shopId: number; side: Side | null; driver: string | null; driverId: number; team: number; blocked: boolean; news: boolean; proved: boolean; orders: number; spent: number }
-type Whole = Person & { agreed: number; bought: { id: string; shop: string; what: string; sum: number; at: number; stage: number; cancelled: boolean }[] };
+interface Wallet { sum: number; lines: { id: number; sum: number; why: string; at: number }[] }
+type Whole = Person & { agreed: number; wallet: Wallet; bought: { id: string; shop: string; what: string; sum: number; at: number; stage: number; cancelled: boolean }[] };
 type Who = 'everyone' | 'customers' | 'shops' | 'drivers' | 'paused';
-const is = (p: Person) => [p.team ? (p.team === 1 ? 'Manager' : 'Helper') : '', p.shop ? (p.side === 'food' ? 'Kitchen owner' : 'Shop owner') : '', p.driver ? 'Driver' : ''].filter(Boolean).join(', ') || 'Customer';
+const is = (p: Person) => [p.team ? (p.team === 1 ? 'Manager' : 'Helper') : '', p.shop ? (p.side === 'food' ? 'Kitchen owner' : 'Shop owner') : '', p.driver ? 'Biker' : ''].filter(Boolean).join(', ') || 'Customer';
 
 export function People() {
   const [who, setWho] = useState<Who>('everyone'), [q, setQ] = useState(''), [sent, setSent] = useState(''), [page, setPage] = useState(0);
@@ -18,7 +19,7 @@ export function People() {
   return (
     <><Head title="Customers"><a class="btn soft small" href={`${HOME}/emails`}><Ic name="mail" size={20} /><span>Email<span class="wideword"> people</span></span></a></Head><div class="page board">
       <Find value={q} onValue={setQ} label="Search a name, email, phone or shop" />
-      <Filter label="Who" options={[['everyone', 'Everyone'], ['customers', 'Customers'], ['shops', 'Shop owners'], ['drivers', 'Drivers'], ['paused', 'Paused']]} value={who} onPick={(w) => { setWho(w); setPage(0); }} />
+      <Filter label="Who" options={[['everyone', 'Everyone'], ['customers', 'Customers'], ['shops', 'Shop owners'], ['drivers', 'Bikers'], ['paused', 'Paused']]} value={who} onPick={(w) => { setWho(w); setPage(0); }} />
       {!value ? <Loading bad={bad} again={again} /> : !value.people.length ? <Empty title={sent ? `Nobody for “${sent}”` : 'Nobody here yet'} icon="people">{sent ? 'Try part of their name, or their number.' : 'People show up here when they make an account.'}</Empty> : <>
         <p class="counted">{count(value.count, 'person', 'people')}</p>
         <Table name="People" first="Name" rows={value.people} id={(p) => p.id} href={(p) => `${HOME}/people/${p.id}`} main={(p) => ({ title: p.name, sub: p.email, phone: p.shop || undefined })}
@@ -34,12 +35,13 @@ export function PersonPage({ id }: { id: string }) {
   return (
     <><Head title={p.name} back={`${HOME}/people`} /><div class="page review">
       <div>
-        <ul class="tiles three"><li class="box tile"><span>Orders</span><b>{p.orders}</b></li><li class="box tile"><span>Spent</span><b>{naira(p.spent)}</b></li><li class="box tile"><span>Average order</span><b>{naira(p.orders ? Math.round(p.spent / p.orders) : 0)}</b></li></ul>
+        <ul class="tiles three"><li class="box tile"><span>Orders</span><b>{p.orders}</b></li><li class="box tile"><span>Spent</span><b>{naira(p.spent)}</b></li><li class="box tile"><span>In their wallet</span><b>{naira(p.wallet.sum)}</b></li></ul>
         <section class="group"><h2>What they bought</h2>{!p.bought.length ? <p class="lead">Nothing yet.</p> : <Table name="What they bought" first="Order" rows={p.bought} id={(o) => o.id} href={(o) => `${HOME}/orders/${o.id}`} main={(o) => ({ title: o.what, sub: `${o.shop}, ${lower(when(o.at))}` })} cols={[{ head: 'Paid', num: true, cell: (o) => naira(o.sum) }, { head: 'Where it is', cell: (o) => <Chip tone={o.cancelled ? 'bad' : o.stage === 3 ? 'good' : 'calm'}>{o.cancelled ? 'Cancelled' : o.stage === 3 ? 'Finished' : 'Going'}</Chip>, end: true }]} />}</section>
+        {p.wallet.lines.length > 0 && <section class="group"><h2>Their wallet</h2><Table name="Their wallet" first="What for" rows={p.wallet.lines} id={(w) => w.id} main={(w) => ({ title: w.why, sub: lower(when(w.at)) })} cols={[{ head: 'How much', num: true, end: true, cell: (w) => (w.sum > 0 ? `+${naira(w.sum)}` : cash(w.sum)) }]} /></section>}
       </div>
       <aside class="action">
         <a class="btn" href={`${HOME}/emails?to=${p.id}`}>Email {first(p.name)}</a>
-        <Facts rows={[['They are', is(p)], ['Phone', <Call phone={p.phone} />], ['Email', p.proved ? p.email : `${p.email}, not checked yet`], ['Shop', p.shop && <a href={`${HOME}/shops/${p.shopId}`}>{p.shop}</a>], ['Driver', p.driver && <a href={`${HOME}/drivers/${p.driverId}`}>See their papers</a>], ['Gets our news emails', p.news ? 'Yes' : 'No, they turned them off'], ['Joined', when(p.since)], ['Agreed to the terms', p.agreed > 0 && when(p.agreed)]]} />
+        <Facts rows={[['They are', is(p)], ['Phone', p.phone && <Call phone={p.phone} />], ['Email', p.proved ? p.email : `${p.email}, not checked yet`], ['Shop', p.shop && <a href={`${HOME}/shops/${p.shopId}`}>{p.shop}</a>], ['Biker', p.driver && <a href={`${HOME}/drivers/${p.driverId}`}>See their papers</a>], ['Gets our news emails', p.news ? 'Yes' : 'No, they turned them off'], ['Joined', when(p.since)], ['Agreed to the terms', p.agreed > 0 && when(p.agreed)]]} />
         {p.blocked ? <button class="btn soft" disabled={busy} onClick={() => run(async () => { put(await act('person', { id: p.id, blocked: false })); toast('They can log in again'); })}>Let them back in</button> : !p.team && p.id !== now().me.id && <button class="link red" onClick={() => setAsk(true)}>Pause this account</button>}
       </aside>
       {ask && <Why title={`Pause ${first(p.name)}?`} lead={`They’re logged out and can’t log in until you let them back.${p.shop ? ' Their shop stays open unless you pause it too.' : ''}`} ready={['We think someone else is using your account.', 'We couldn’t reach you about an order.', 'Your orders broke our rules.']} button="Pause it" onClose={() => setAsk(false)} onSend={async (note) => { put(await act('person', { id: p.id, blocked: true, note })); toast('Account paused'); }} />}

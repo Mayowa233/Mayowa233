@@ -3,14 +3,14 @@ const { after, before, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { as, button, errors, img, open, pill, shot, sign, start, stop, tidy, wide } = require('./browser.cjs');
 const { claude, fakeKey } = require('./claude.cjs');
-const { person, png } = require('./serve.cjs');
+const { mp4, person, png } = require('./serve.cjs');
 
-let s, ai, seller, team, driver, u, t;
+let s, ai, seller, team, driver, u, t, d;
 before(async () => {
   ai = await claude();
   s = await start(8195, ai.url);
   t = person(s.site); u = await sign('Fola Adeyemi', 'fola@example.com', '08030000010');
-  const d = await sign('Ada Musa', 'ada@example.com', '08030000040');
+  d = await sign('Ada Musa', 'ada@example.com', '08030000040');
   await t.post('team/join', { key: 'first-key', name: 'Team Lead', email: 'team@example.com', phone: '08030000020', password: 'plenty good words' });
   await u.post('seller/shop', { name: 'Fola Home', kind: 'Home', area: 'Beside the school gate' });
   const f = async (k) => (await d.photo(k, png(300, 300))).url;
@@ -70,7 +70,8 @@ test('the AI asks about the size and the photos, and the seller decides', async 
   await team.getByText('Nothing to check').waitFor();
 });
 
-const film = async (p) => { await button(p, 'Film it').click(); await button(p, 'Start filming').click(); await button(p, 'Yes, send it').waitFor({ timeout: 16000 }); await button(p, 'Yes, send it').click(); };
+/** The app does this: it sends the video with a few pictures from it. */
+const film = async (more = {}) => { const o = (await u.get('seller/state')).state.orders[0], shots = Array(5).fill(require('node:child_process').execFileSync('php', ['-r', '$i=imagecreatetruecolor(300,200);imagejpeg($i);']).toString('base64')); return u.post('seller/order/film', { id: o.id, video: (await u.video(mp4())).url, frames: shots, ...more }); };
 
 test('buying a large item opens the chat, and the seller hands it over with the code', async () => {
   ai.says = { seen: 'A brown leather sofa with a scratch on one arm.' };
@@ -88,10 +89,11 @@ test('buying a large item opens the chat, and the seller hands it over with the 
   await p.getByText('Sent automatically').waitFor();
   await tidy(p); await shot(p, 'chat-large'); await wide(p, 'chat-large');
   await p.goto(`${s.site}/today`);
-  await p.getByRole('link', { name: 'Film it now' }).click();
-  await p.locator('main h1').waitFor();
-  await tidy(p); await shot(p, 'large-film');
-  await film(p);
+  await p.getByRole('link', { name: 'Answer it' }).click();
+  await button(p, 'Accept it now').click();
+  await p.getByRole('heading', { name: 'Record it in the app' }).waitFor();
+  await tidy(p); await shot(p, 'large-record');
+  assert.equal((await film()).status, 200); await p.reload();
   await p.getByLabel(/4-digit code/).waitFor();
   assert.ok(ai.asked.at(-1).messages[0].content.filter((c) => c.type === 'image').length > 3, 'pictures from the video were sent');
   await tidy(p); await shot(p, 'large-hand'); await wide(p, 'large-hand');
@@ -107,7 +109,7 @@ test('buying a large item opens the chat, and the seller hands it over with the 
   await tidy(p); await shot(p, 'large-done');
 });
 
-test('a video that doesn’t match is caught, sent anyway, and checked by the driver and the team', async () => {
+test('a video that doesn’t match is caught, sent anyway, and checked by the biker and the team', async () => {
   const photo = (await u.photo('photo', require('node:fs').readFileSync(img('mug')))).url;
   ai.says = null;
   await u.post('seller/item', { name: 'White mug', kind: 'Home', about: 'A plain white mug that holds a lot of tea.', used: false, large: false, sealed: false, price: 2500, was: 0, photos: [photo], stock: [{ label: '', left: 5 }] });
@@ -115,22 +117,12 @@ test('a video that doesn’t match is caught, sent anyway, and checked by the dr
   await t.post('team/item', { id: q.id, sent: q.sent, do: 'approve' });
   await t.post('team/test-order', { item: q.id, way: 'delivery' });
   ai.says = { seen: 'A green screen with a clock.', problems: [{ kind: 'different_item', say: 'This doesn’t look like a white mug. Film the mug they bought.' }] };
-  const p = seller;
+  const p = seller, asked = await film();
+  assert.match(asked.ask[0], /doesn’t look like a white mug/);
+  assert.equal((await film({ sure: true })).state.orders[0].stage, 1);
+  await d.post('driver/take', { id: (await t.get('team/state')).state.orders[0].id });
+  assert.match((await d.get('driver/state')).state.mine[0].look[0], /white mug/);
   await p.goto(`${s.site}/today`);
-  await p.getByRole('link', { name: 'Film it now' }).click();
-  await film(p);
-  await p.getByText('This doesn’t look like a white mug').waitFor();
-  await tidy(p); await shot(p, 'film-ask'); await wide(p, 'film-ask');
-  await button(p, 'It’s right, send it anyway').click();
-  await p.getByRole('heading', { name: 'We’re finding a driver' }).waitFor();
-  const d = driver;
-  await d.goto(`${s.site}/drive`);
-  await d.getByRole('button', { name: /^Accept/ }).click();
-  await d.getByText('This doesn’t look like a white mug').waitFor();
-  await tidy(d); await shot(d, 'drive-look');
-  await button(d, 'It’s too big for my bike').click();
-  await shot(d, 'drive-big', false);
-  await button(d, 'I can carry it').click();
   await team.goto(`${s.site}/vis-ghf1/orders`);
   await shot(team, 'team-orders-ai');
   await team.getByRole('link', { name: /The video may not match/ }).click();
@@ -140,7 +132,7 @@ test('a video that doesn’t match is caught, sent anyway, and checked by the dr
   await team.locator('.sheet .pill', { hasText: 'isn’t the item' }).click();
   await team.locator('.sheet').getByRole('button', { name: 'Ask for a new video' }).click();
   await team.locator('.toast', { hasText: 'asked the seller' }).waitFor();
-  await p.reload();
+  await p.goto(`${s.site}/orders`); await p.locator('.orders a').first().click();
   await p.getByText('It isn’t the item they bought').waitFor();
   await shot(p, 'order-refilm');
 });

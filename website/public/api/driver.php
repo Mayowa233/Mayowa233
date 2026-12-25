@@ -12,18 +12,18 @@ function driver_state(): array {
     $out['driver'] = ['status' => $d['status'], 'note' => $d['note'], 'duty' => (bool) $d['on_duty'], 'byEmail' => (bool) $d['by_email'], 'vehicle' => $d['vehicle'], 'plate' => $d['plate'], 'area' => $d['area'], 'idKind' => $d['id_kind'], 'backer' => $d['backer'], 'backerPhone' => phone_text($d['backer_phone']),
         'face' => photo_url($p['face'] ?? ''), 'paper' => private_url($p['paper'] ?? ''), 'licence' => private_url($p['licence'] ?? ''), 'ride' => private_url($p['ride'] ?? ''), 'bank' => $d['bank'] ? json($d['bank']) : null];
     if ($d['status'] !== 'approved') return ['state' => $out];
-    $sql = 'SELECT o.*, s.name shop, s.area, u.phone shop_phone FROM orders o JOIN shops s ON s.id=o.shop_id JOIN users u ON u.id=s.user_id WHERE ';
+    $sql = 'SELECT o.*, s.name shop, s.side, s.area, u.phone shop_phone FROM orders o JOIN shops s ON s.id=o.shop_id JOIN users u ON u.id=s.user_id WHERE ';
     if ($d['on_duty']) $out['free'] = array_map(fn ($o) => job_out($o, false), rows("$sql o.way='delivery' AND o.stage=1 AND o.driver_id IS NULL AND o.cancelled='' ORDER BY o.packed LIMIT 50"));
     $out['mine'] = array_map(fn ($o) => job_out($o, true), rows("$sql o.driver_id=? AND o.stage IN (1,2) AND o.cancelled='' ORDER BY o.taken", [$d['id']]));
-    $out['past'] = array_map(fn ($o) => ['id' => order_ref($o), 'shop' => $o['shop'], 'place' => $o['place'], 'at' => (int) ($o['done'] ?: $o['collected']), 'back' => $o['back'] !== '', 'pay' => (int) $o['pay'], 'test' => (bool) $o['test']], rows("$sql o.driver_id=? AND (o.stage=3 OR (o.back<>'' AND o.cancelled<>'')) ORDER BY o.id DESC LIMIT 200", [$d['id']]));
+    $out['past'] = array_map(fn ($o) => ['id' => order_ref($o), 'shop' => $o['shop'], 'place' => $o['place'], 'at' => (int) ($o['done'] ?: $o['collected']), 'back' => $o['back'] !== '', 'pay' => (int) $o['pay'], 'paid' => (bool) $o['driver_paid'], 'test' => (bool) $o['test']], rows("$sql o.driver_id=? AND (o.stage=3 OR (o.back<>'' AND o.cancelled<>'')) ORDER BY o.id DESC LIMIT 200", [$d['id']]));
     return ['state' => $out];
 }
-/** The buyer's name, number and code stay hidden until a driver accepts. */
+/** The buyer's name, number and code stay hidden until a biker accepts. */
 function job_out(array $o, bool $mine): array {
     $lines = json($o['bits']);
-    $j = ['id' => order_ref($o), 'shop' => $o['shop'], 'area' => $o['area'], 'place' => $o['place'], 'pay' => (int) $o['pay'], 'count' => array_sum(array_column($lines, 'qty')), 'packed' => (int) $o['packed'], 'test' => (bool) $o['test'], 'stage' => (int) $o['stage']];
+    $j = ['id' => order_ref($o), 'shop' => $o['shop'], 'area' => $o['area'], 'place' => $o['place'], 'pay' => (int) $o['pay'], 'count' => array_sum(array_column($lines, 'qty')), 'side' => $o['side'], 'photo' => photo_url($lines[0]['photo'] ?? ''), 'packed' => (int) $o['packed'], 'test' => (bool) $o['test'], 'stage' => (int) $o['stage']];
     return !$mine ? $j : $j + ['shopPhone' => phone_text($o['shop_phone']), 'buyer' => $o['buyer'], 'buyerPhone' => phone_text($o['buyer_phone']), 'note' => $o['note'], 'video' => private_url($o['video']), 'look' => noticed($o['ai']), 'back' => $o['back'],
-        'problem' => $o['problem'], 'lines' => array_map(fn ($l) => ['name' => $l['name'], 'option' => $l['option'], 'qty' => $l['qty']], $lines)];
+        'problem' => $o['problem'], 'here' => (bool) val('SELECT COUNT(*) FROM limits WHERE k=?', [hash('sha256', "here$o[id]|$o[stage]")]), 'lines' => array_map(fn ($l) => ['photo' => photo_url($l['photo']), 'name' => $l['name'], 'option' => $l['option'], 'qty' => $l['qty']], $lines)];
 }
 function my_job(int $stage): array {
     $d = my_driver();
@@ -44,6 +44,7 @@ function driver_routes(): array {
                 'face' => !$p['face'] ? 'Add a clear photo of your face' : false, 'idKind' => !$d['id_kind'] ? 'Choose the ID you’re sending' : false, 'paper' => !$p['paper'] ? 'Add a photo of your ID' : false,
                 'licence' => $motor && !$p['licence'] ? 'Add a photo of your licence' : false, 'ride' => !$p['ride'] ? 'Add a photo of what you’ll ride or drive' : false,
                 'backer' => mb_strlen($d['backer']) < 2 ? 'Enter their full name' : false, 'backerPhone' => !$d['backer_phone'] ? 'Enter an 11-digit number' : ($d['backer_phone'] === $m['phone'] ? 'This has to be someone else’s number' : false)]);
+            need_phone();
             $row = $d + ['papers' => json_encode($p), 'status' => 'waiting', 'note' => '', 'sent' => now()];
             if ($old) update('drivers', (int) $old['id'], $row); else insert('drivers', $row + ['user_id' => $m['id'], 'created' => now()]);
             tell_team("$m[name] applied to deliver.");
@@ -57,9 +58,11 @@ function driver_routes(): array {
             if ((int) val("SELECT COUNT(*) FROM orders WHERE driver_id=? AND stage IN (1,2) AND cancelled=''", [$d['id']]) >= 3) fail('You have 3 deliveries already. Finish one first.');
             $id = (int) preg_replace('/\D/', '', text('id'));
             // Whoever's request arrives first changes the row. Everyone after finds nothing to change.
-            if (!q("UPDATE orders SET driver_id=?, taken=? WHERE id=? AND way='delivery' AND stage=1 AND driver_id IS NULL AND cancelled=''", [$d['id'], now(), $id])->rowCount()) throw new Halt(['error' => 'Another driver got this one first.'] + driver_state(), 409);
+            if (!q("UPDATE orders SET driver_id=?, taken=? WHERE id=? AND way='delivery' AND stage=1 AND driver_id IS NULL AND cancelled=''", [$d['id'], now(), $id])->rowCount()) throw new Halt(['error' => 'Another biker got this one first.'] + driver_state(), 409);
             $s = one('SELECT u.id,u.email FROM orders o JOIN shops s ON s.id=o.shop_id JOIN users u ON u.id=s.user_id WHERE o.id=?', [$id]);
-            alert((int) $s['id'], first_name(me()['name']) . ' is coming for MM-' . $id, trim("$d[vehicle] $d[plate]") . '. Check their photo on the order before you hand it over.', "/orders/MM-$id");
+            alert((int) $s['id'], first_name(me()['name']) . ' is coming for MM-' . $id, trim("$d[vehicle] $d[plate]") . '. Check their photo on the order before you hand it over.', "/orders/MM-$id", 'order', $id);
+            $o = one('SELECT * FROM orders WHERE id=?', [$id]);
+            tell_buyer($o, 'We found you a biker', first_name(me()['name']) . ' is going to ' . shop_name($o) . ' to collect ' . order_ref($o) . '.');
             return driver_state();
         },
         'POST driver/drop' => function () {
@@ -68,25 +71,34 @@ function driver_routes(): array {
             call_drivers($o);
             return driver_state();
         },
-        // The driver has compared the item with the seller's video.
+        // At the shop, or at the buyer's door. Said once for each.
+        'POST driver/here' => function () {
+            $o = my_job(yes('door') ? 2 : 1); $n = first_name(me()['name']);
+            if ($o['back'] !== '' || !once("here$o[id]|$o[stage]")) return driver_state();
+            if ((int) $o['stage'] === 1) tell_seller($o, "$n is at your shop", "Hand over " . order_ref($o) . ' once you’ve checked their photo', kind: 'door', email: false);
+            else tell_buyer($o, "$n is at your door", (side_of($o) === 'food' ? 'Take your food' : 'Check your order') . ", then give $n your code.", 'door');
+            return driver_state();
+        },
+        // The biker has compared the item with the seller's video.
         'POST driver/collect' => function () {
             $o = my_job(1);
             q('UPDATE orders SET stage=2, collected=? WHERE id=? AND stage=1', [now(), $o['id']]);
             $s = one('SELECT u.id FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [$o['shop_id']]);
             alert((int) $s['id'], first_name(me()['name']) . ' has collected ' . order_ref($o), 'It’s on its way to the buyer.', '/orders/' . order_ref($o));
+            tell_buyer($o, 'It’s on its way', first_name(me()['name']) . ' has ' . order_ref($o) . '. Have your code ready.');
             return driver_state();
         },
-        // The seller has to film the right item, and another driver is called when they have.
+        // The seller has to film the right item, and another biker is called when they have.
         'POST driver/mismatch' => function () {
-            $o = my_job(1);
-            film_again($o, 'The driver said the item doesn’t match your video.');
+            $o = my_job(1); if (side_of($o) === 'food') fail(MOVED);
+            film_again($o, 'The biker said the item doesn’t match your video.');
             did('Said ' . order_ref($o) . ' doesn’t match its video');
-            tell_seller($o, 'The driver couldn’t take it', 'The item for ' . order_ref($o) . ' doesn’t match your video. Film the right item, and we’ll send a driver again');
+            tell_seller($o, 'The biker couldn’t take it', 'The item for ' . order_ref($o) . ' doesn’t match your video. Record the right item, and we’ll send a biker again', kind: 'problem');
             tell_team(me()['name'] . ' said the item for ' . order_ref($o) . ' doesn’t match the seller’s video.', true);
             return driver_state();
         },
         'POST driver/too-big' => function () {
-            $o = my_job(1);
+            $o = my_job(1); if (side_of($o) === 'food') fail(MOVED);
             too_big($o);
             did('Said ' . order_ref($o) . ' is too big for a bike');
             return driver_state();
@@ -95,7 +107,7 @@ function driver_routes(): array {
         'POST driver/back' => function () {
             $o = my_job(2); $why = pick('why', DOOR) ?: fail('Choose why they don’t want it.');
             update('orders', (int) $o['id'], ['back' => $why, 'problem' => '']);
-            tell_seller($o, 'An item is coming back', "$o[buyer] didn’t take " . order_ref($o) . '. ' . ['It’s the wrong item' => 'They said it’s the wrong item', 'It’s damaged' => 'They said it’s damaged', 'They changed their mind' => 'They changed their mind'][$why]);
+            tell_seller($o, 'An item is coming back', "$o[buyer] didn’t take " . order_ref($o) . '. ' . ['It’s the wrong item' => 'They said it’s the wrong item', 'It’s damaged' => 'They said it’s damaged', 'They changed their mind' => 'They changed their mind'][$why], kind: 'problem');
             return driver_state();
         },
         'POST driver/done' => function () {

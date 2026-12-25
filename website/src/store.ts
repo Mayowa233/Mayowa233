@@ -1,7 +1,7 @@
 /** What the seller app knows, and everything a seller can do. The server decides; this keeps a copy to draw. */
 import { get, Live, post, type User } from './api';
 import type { Side } from './art';
-import { first, toast, total } from './words';
+import { dayOf, first, toast, total } from './words';
 export * from './words';
 
 export type ItemStatus = 'checking' | 'live' | 'fix' | 'refused' | 'hidden';
@@ -19,6 +19,8 @@ export interface Order {
   cancelled: string | null; at: number; note: string | null; video: string; test: boolean; problem: string | null; driver: Driver | null;
   /** When it has to be filmed by, why it's coming back, and what the buyer said after getting it. */
   filmBy: number; back: string | null; report: string | null; pay: number;
+  /** When the seller accepted it, or until when they can answer. And the day they said they'd have it, and whether the buyer said yes to that. */
+  accepted: number; answerBy: number; waitDay: number; waitOk: boolean;
   /** When the money can be sent, and when it was. */
   dueAt: number; settledAt: number;
 }
@@ -29,7 +31,7 @@ export interface Shop { name: string; side: Side; /** Their own picture, or noth
 export interface Bank { bank: string; number: string; name: string }
 /** 0 not asked, 1 sent, 2 details fine and visit booked, 3 verified. */
 export interface Check { stage: 0 | 1 | 2 | 3; note: string; address: string; landmark: string; id: string; day: string; time: string }
-export interface State { user: User; shop: Shop; items: Item[]; orders: Order[]; chats: Chat[]; days: number[]; /** Percent added to each price. */ fee: number; /** How long there is to film an order. */ filmHours: number; ai: boolean; check: Check; bank: Bank | null }
+export interface State { user: User; shop: Shop; items: Item[]; orders: Order[]; chats: Chat[]; days: number[]; /** Percent added to each price. */ fee: number; /** The most days a seller can ask a buyer to wait. */ most: number; ai: boolean; check: Check; bank: Bank | null }
 
 // ——— Stock is typed quickly, so it shows at once and is sent when the tapping stops
 const typing = new Map<string, { stock: Stock[]; timer: number }>();
@@ -77,17 +79,24 @@ export async function removeItem(i: Item) {
 
 // ——— Orders
 export const isOpen = (o: Order) => !o.cancelled && o.stage < 3;
-export const stages = (o: Order) => ['Paid', 'Filmed', ...{ pickup: ['Ready', 'Collected'], seller: ['Arrange it', 'Received'], delivery: ['With driver', 'Delivered'] }[o.way]];
+/** The steps of an order, and how far it is. */
+export const stages = (o: Order): { names: string[]; at: number } => ({
+  names: ['New', isFood() ? 'Cooking' : 'Accepted', ...{ pickup: ['Ready', 'Collected'], seller: ['Arrange it', 'Received'], delivery: ['On its way', 'Delivered'] }[o.way]],
+  at: o.stage > 1 ? o.stage : o.accepted ? 1 : 0,
+});
 /** What an order is waiting for, in the seller's words. */
 export function orderSays(o: Order): string {
   if (o.cancelled) return 'Cancelled';
-  if (o.stage === 0) return isFood() ? 'Cook it, then film it' : 'Film it now';
-  if (o.stage === 1) return o.driver ? `${first(o.driver.name)} is coming` : 'Finding a driver';
+  if (!o.stage) return o.accepted ? (isFood() ? 'Cook it' : 'Record it in the app') : o.waitDay ? `You’ll have it ${dayOf(o.waitDay)}` : 'Accept it';
+  if (o.stage === 1) return o.driver ? `${first(o.driver.name)} is coming` : 'Finding a biker';
   if (o.back) return 'Coming back to you';
-  return { pickup: ['Ready to collect', 'Collected'], seller: ['Agree on delivery', 'With the buyer'], delivery: ['With the driver', 'Delivered'] }[o.way][o.stage - 2];
+  return { pickup: ['Ready to collect', 'Collected'], seller: ['Agree on delivery', 'With the buyer'], delivery: ['With the biker', 'Delivered'] }[o.way][o.stage - 2];
 }
-/** Gives back what the AI noticed, if it noticed something. The order only moves on when it didn't, or when the seller is sure. */
-export const filmOrder = async (id: string, video: string, frames: string[], sure: boolean): Promise<string[]> => (await act('order/film', { id, video, frames, sure })).ask ?? [];
+export const accept = (id: string) => act('order/accept', { id });
+/** Asks the buyer to wait. They can say yes, or cancel. */
+export const haveItIn = (id: string, days: number) => act('order/days', { id, days });
+/** Food that the buyer comes for. */
+export const foodReady = (id: string) => act('order/ready', { id });
 export const gotBack = (id: string) => act('order/returned', { id });
 export const handOver = (id: string, code: string) => act('order/hand', { id, code });
 export const untaken = (id: string, why: string) => act('order/untaken', { id, why });
@@ -106,7 +115,8 @@ export const refresh = async () => { live.who = (await get('me')).who; await liv
 
 // ——— Counts and to-dos
 export const unread = () => now().chats.reduce((n, c) => n + c.unread, 0);
-export const toFilm = () => now().orders.filter((o) => !o.cancelled && o.stage === 0).sort((a, b) => a.filmBy - b.filmBy);
+/** Orders that wait for the seller, with the most urgent first. */
+export const toStart = () => now().orders.filter((o) => !o.cancelled && !o.stage).sort((a, b) => (a.accepted ? a.filmBy : a.answerBy) - (b.accepted ? b.filmBy : b.answerBy));
 /** Money for delivered orders that hasn't been sent yet: still in its 2 days, ready, or held because of a report. */
 export function owed() {
   const sold = now().orders.filter((o) => !o.test && !o.settledAt), done = sold.filter((o) => !o.cancelled && o.stage === 3), sum = (l: Order[]) => l.reduce((n, o) => n + total(o), 0);

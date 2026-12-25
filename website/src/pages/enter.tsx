@@ -64,7 +64,7 @@ export function SignUp() {
 export const Terms = () => (
   <Enter scene={<ShopFront name="How we work" />}>
     <Agree onYes={() => live.post('agree')} onOut={() => live.logOut()} points={[
-      'You set your price and get all of it. We add 12% on top, and that’s our fee.', 'Film each order within 24 hours of payment, or within 2 hours if you sell food. After that we cancel it and return the money.', 'Send exactly what you listed. If it’s wrong or damaged, you pay for the trip back.',
+      'You set your price and get all of it. We add 12% on top, and that’s our fee.', 'Answer each order within 1 hour, or we cancel it and return the money. For Marketplace items, you can ask the buyer to wait up to 7 days.', 'Record each Marketplace item in the Malete app before it leaves. Food isn’t recorded.', 'Send exactly what you listed. If it’s wrong or damaged, you pay for the trip back.',
       'We send your money 2 days after the buyer has the item, unless they report a problem.', 'If an item is too big for a bike, you and the buyer agree on delivery in your chat.', 'Take payment only in the app.']} />
   </Enter>
 );

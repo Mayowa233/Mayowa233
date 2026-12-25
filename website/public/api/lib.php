@@ -69,6 +69,7 @@ function update(string $table, int $id, array $row): void {
 }
 /** Runs all of it or none of it. */
 function together(callable $do): mixed {
+    if (db()->inTransaction()) return $do();
     db()->beginTransaction();
     try { $r = $do(); db()->commit(); return $r; } catch (Throwable $e) { db()->rollBack(); throw $e; }
 }
@@ -99,7 +100,7 @@ function phone(string $t): string {
     if (strlen($d) === 13 && str_starts_with($d, '234')) $d = '0' . substr($d, 3);
     return preg_match('/^0[789]\d{9}$/', $d) ? $d : '';
 }
-function phone_text(string $d): string { return substr($d, 0, 4) . ' ' . substr($d, 4, 3) . ' ' . substr($d, 7); }
+function phone_text(?string $d): string { return ($d ?? '') === '' ? '' : substr($d, 0, 4) . ' ' . substr($d, 4, 3) . ' ' . substr($d, 7); }
 function now(): int { return (int) (microtime(true) * 1000); }
 function json(?string $t, array $or = []): array { $v = json_decode($t ?? '', true); return is_array($v) ? $v : $or; }
 function naira(int $n): string { return '₦' . number_format($n); }
@@ -124,9 +125,11 @@ function ip(): string { return $_SERVER['REMOTE_ADDR'] ?? ''; }
 const COOKIE = 'malete';
 const STAY_DAYS = 60;
 
+/** The app says what it is, and so do the pages of this website that it opens. */
+function from_app(): bool { return str_contains($_SERVER['HTTP_USER_AGENT'] ?? '', 'MaleteApp/'); }
 function start_session(int $user, bool $byCode = false): void {
     $token = bin2hex(random_bytes(32));
-    insert('sessions', ['token' => hash('sha256', $token), 'user_id' => $user, 'seen' => now(), 'by_code' => $byCode ? now() : 0]);
+    insert('sessions', ['token' => hash('sha256', $token), 'user_id' => $user, 'seen' => now(), 'by_code' => $byCode ? now() : 0, 'app' => (int) from_app()]);
     q('DELETE FROM sessions WHERE seen<?', [now() - STAY_DAYS * DAY_MS]);
     session_cookie($token, time() + STAY_DAYS * 86400);
 }
