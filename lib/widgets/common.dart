@@ -473,12 +473,12 @@ class SwitchBtn extends StatelessWidget {
         margin: const EdgeInsets.symmetric(vertical: 2),
         padding: const EdgeInsets.only(right: 2),
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: food ? C.main : F.orange, borderRadius: rounded(21)),
+        decoration: BoxDecoration(color: food ? C.plate : F.orange, borderRadius: rounded(21)),
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.1,
           child: Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [
-            Ic(food ? 'shop' : 'food', size: 22, color: food ? C.on : F.on),
-            tx(food ? 'Shop' : 'Food', 15.5, 700, food ? C.on : F.on, 0, 1.2),
+            Ic(food ? 'shop' : 'food', size: 22, color: food ? C.main : F.on),
+            tx(food ? 'Shop' : 'Food', 15.5, 700, food ? C.main : F.on, 0, 1.2),
           ]),
         ),
       ),

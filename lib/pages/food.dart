@@ -498,7 +498,7 @@ class _FoodSearchPageState extends PageState<FoodSearchPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(32, 40, 32, 0),
             child: Column(children: [
-              const BarePlate(size: 150, rim: Color(0xFF2F5D8C)),
+              const BarePlate(size: 150, rim: Color(0xFFB5482F)),
               const SizedBox(height: 26),
               foodHead('Nobody is cooking “$typed”', 27, align: TextAlign.center),
               const SizedBox(height: 8),
@@ -567,7 +567,7 @@ class FoodAccountPage extends StatelessWidget {
               child: Row(spacing: 16, children: [
                 BarePlate(
                   size: 66,
-                  rim: const Color(0xFF2F5D8C),
+                  rim: const Color(0xFFB5482F),
                   child: Text(cap(firstName(u.name)).characters.first, style: fs(30, c: F.on, ls: 0)),
                 ),
                 Expanded(

@@ -84,7 +84,7 @@ class SaveBtn extends StatelessWidget {
             width: 34,
             height: 34,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(color: Color(0xE6FDFDFF), shape: BoxShape.circle),
+            decoration: const BoxDecoration(color: Color(0xE6FFFEFC), shape: BoxShape.circle),
             child: Ic('heart', size: 20, color: on ? C.heart : C.tileInk, fill: on),
           ),
         ),
@@ -166,7 +166,7 @@ class _ProductCardState extends State<ProductCard> {
                         width: 6,
                         height: 6,
                         decoration: BoxDecoration(
-                          color: i == _at ? C.plateInk : const Color(0x401B2440),
+                          color: i == _at ? C.plateInk : const Color(0x402E1A18),
                           shape: BoxShape.circle,
                         ),
                       ),

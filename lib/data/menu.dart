@@ -127,7 +127,7 @@ const kitchens = <String, Kitchen>{
     id: 'iya',
     name: 'Iya Moji Kitchen',
     kind: 'Rice, soups and swallow',
-    rim: Color(0xFF2F5D8C),
+    rim: Color(0xFFB5482F),
     rating: 4.8,
     count: 312,
     minutes: 25,

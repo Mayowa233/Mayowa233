@@ -36,7 +36,7 @@ class PayBar extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: rounded(16),
             boxShadow: const [
-              BoxShadow(color: Color(0x33101830), blurRadius: 18, offset: Offset(0, 6)),
+              BoxShadow(color: Color(0x33301410), blurRadius: 18, offset: Offset(0, 6)),
             ],
           ),
           child: Btn('$label, $total', onTap: onTap),

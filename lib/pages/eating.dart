@@ -426,7 +426,7 @@ class EmptyPlate extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(32, 44, 32, 10),
     child: Column(children: [
-      const PopIn(rise: 14, child: BarePlate(size: 168, rim: Color(0xFF2F5D8C))),
+      const PopIn(rise: 14, child: BarePlate(size: 168, rim: Color(0xFFB5482F))),
       const SizedBox(height: 34),
       foodHead(title, 28, align: TextAlign.center),
       const SizedBox(height: 8),

@@ -134,7 +134,7 @@ const helpTopics = <HelpTopic>[
     HelpItem(
       'How do you check shops?',
       [
-        'A shop with a blue tick is verified. We checked the owner’s ID and visited the shop.',
+        'A shop with a tick beside its name is verified. We checked the owner’s ID and visited the shop.',
         'Whichever shop you buy from, we keep your money until 2 days after you get your order.',
       ],
       link: 'See shops in Malete',

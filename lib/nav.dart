@@ -289,7 +289,7 @@ class Nav extends ChangeNotifier {
       useSafeArea: true,
       // The shop's boxes are darker than its page, and Food's are lighter.
       backgroundColor: side == Side.food ? skin.panel : skin.page,
-      barrierColor: side == Side.food ? const Color(0xB0080E1E) : const Color(0x8A141C36),
+      barrierColor: side == Side.food ? const Color(0xB01A0507) : const Color(0x8A2A1210),
       clipBehavior: Clip.antiAlias,
       constraints: BoxConstraints(maxWidth: 560, maxHeight: MediaQuery.sizeOf(c).height * .93),
       shape: const RoundedRectangleBorder(

@@ -346,7 +346,7 @@ class _StarPainter extends CustomPainter {
   bool shouldRepaint(_StarPainter o) => o.amount != amount || o.skin != skin;
 }
 
-/// The blue tick shown beside shops that were checked.
+/// The tick shown beside shops that were checked.
 class Verified extends StatelessWidget {
   const Verified({super.key, this.size = 18});
   final double size;
@@ -354,21 +354,22 @@ class Verified extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'Verified shop',
-    child: CustomPaint(size: Size.square(size), painter: const _BadgePainter()),
+    child: CustomPaint(size: Size.square(size), painter: _BadgePainter(context.skin)),
   );
 }
 
 class _BadgePainter extends CustomPainter {
-  const _BadgePainter();
+  const _BadgePainter(this.skin);
+  final Skin skin;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 24);
-    canvas.drawPath(svgPath(_badgePath), Paint()..color = C.main);
+    canvas.drawPath(svgPath(_badgePath), Paint()..color = skin.main);
     canvas.drawPath(
       svgPath('M8 12.200l2.800 2.800L16 9.600'),
       Paint()
-        ..color = C.on
+        ..color = skin.on
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.2
         ..strokeCap = StrokeCap.round
@@ -377,5 +378,5 @@ class _BadgePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BadgePainter o) => false;
+  bool shouldRepaint(_BadgePainter o) => o.skin != skin;
 }

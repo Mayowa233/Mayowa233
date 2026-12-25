@@ -189,7 +189,7 @@ class _SideHost extends StatelessWidget {
               excluding: !active,
               child: _Reveal(
                 crossing: crossing,
-                color: side == Side.food ? F.orange : C.main,
+                color: side == Side.food ? F.orange : C.page,
                 child: SkinScope(
                   skin: skin,
                   child: TextSelectionTheme(
@@ -615,7 +615,7 @@ class _Tabs extends StatelessWidget {
                   Positioned(
                     right: -10,
                     top: -6,
-                    child: CountDot(count, color: plate ? C.main : null),
+                    child: CountDot(count, color: plate ? F.page : null),
                   ),
               ]),
             ),
@@ -656,7 +656,7 @@ class _Note extends StatelessWidget {
           color: context.skin.raised,
           borderRadius: rounded(16),
           boxShadow: const [
-            BoxShadow(color: Color(0x40101830), blurRadius: 24, offset: Offset(0, 6)),
+            BoxShadow(color: Color(0x40301410), blurRadius: 24, offset: Offset(0, 6)),
           ],
         ),
         child: child,

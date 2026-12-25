@@ -97,7 +97,7 @@ class _Circle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final food = side == Side.food;
-    // Orange for Food and blue for the shops, like the button that switches between them.
+    // Orange for Food, like the button that leads there, and the shop's own red.
     final (color, on) = food ? (F.orange, F.on) : (C.main, C.on);
     // On a small phone the second line would touch the edge. The picture says it anyway.
     final roomy = size >= 262;

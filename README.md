@@ -57,7 +57,7 @@ flutter test
 | `lib/pages` | Every screen. Food's are `food`, `dish`, `food_order` and `eating`, and `choose` has the two circles |
 | `lib/widgets` | Buttons, cards, tiles and other shared parts |
 | `lib/nav.dart`, `lib/shell.dart` | Moving between screens, and between the two sides |
-| `lib/theme.dart` | The colours. The marketplace is light, with one strong blue for the main button. Food is dark: ground pepper and orange, with its own headings. Shared parts ask `context.skin` which side they're on |
+| `lib/theme.dart` | The colours. The marketplace is light and Food is dark, in one family of colours: deep pepper red, orange and warm near-white. Food has its own headings. Shared parts ask `context.skin` which side they're on |
 | `lib/widgets/pic.dart` | The photos, and the light tile behind each one in a pale shade of its own colour |
 | `lib/widgets/plate.dart` | The plates every dish is served on, with a rim in its kitchen's colour, and Food's other shared parts |
 | `lib/widgets/board.dart` | The flat surface under chips, small buttons and trays |

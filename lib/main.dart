@@ -59,7 +59,7 @@ class MaleteAppState extends State<MaleteApp> {
           textSelectionTheme: const TextSelectionThemeData(
             cursorColor: C.link,
             selectionHandleColor: C.link,
-            selectionColor: Color(0x553C68F3),
+            selectionColor: Color(0x558A2A30),
           ),
         ),
         builder: (context, child) => AppScope(

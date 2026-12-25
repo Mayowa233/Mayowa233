@@ -993,7 +993,7 @@ class _Question extends StatelessWidget {
 
 Widget _questions(Iterable<HelpHit> hits) => Group([for (final h in hits) _Question(h)]);
 
-/// The blue box with two ways to reach a person.
+/// The box with two ways to reach a person.
 class _TalkToUs extends StatelessWidget {
   const _TalkToUs(this.title);
   final String title;

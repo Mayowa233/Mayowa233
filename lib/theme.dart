@@ -1,66 +1,66 @@
 import 'package:flutter/widgets.dart';
 
 /// The shop's colours. The shop is light and Food is dark, so it's always clear which side you're on.
-/// The page is nearly white and keeps out of the way of what's for sale. One strong blue is for the
-/// main button. Every photo sits on a tile in a pale shade of its own colour. See [tintOf].
+/// Both are one family: the shop's main button is the deep red Food's pages are made of, on a warm
+/// near-white, and orange is always Food. Every photo sits on a tile in a pale shade of its own colour. See [tintOf].
 /// Nothing is black or pure white. test/theme_test.dart checks that words can be read.
 ///
 /// These are for pages only the shop has. Parts that Food shares ask [SkinOf.skin].
 abstract final class C {
   // What everything stands on.
-  static const page = Color(0xFFF9FAFE);
-  static const panel = Color(0xFFF0F3F9);
-  static const card = Color(0xFFFDFDFF);
-  static const field = Color(0xFFEDF1F8);
-  static const line = Color(0xFFDDE2EF);
-  static const raised = Color(0xFFFDFDFF);
-  static const outline = Color(0xFF7080A6);
+  static const page = Color(0xFFFFFBF8);
+  static const panel = Color(0xFFF9F2EC);
+  static const card = Color(0xFFFFFEFC);
+  static const field = Color(0xFFF8F0EA);
+  static const line = Color(0xFFECE0D8);
+  static const raised = Color(0xFFFFFEFC);
+  static const outline = Color(0xFF927A71);
 
   /// The tabs, and the big buttons at the bottom.
-  static const bar = Color(0xFFFDFDFF);
+  static const bar = Color(0xFFFFFEFC);
 
   // Words.
-  static const ink = Color(0xFF1B2440);
-  static const soft = Color(0xFF38425F);
-  static const mute = Color(0xFF505A78);
-  static const link = Color(0xFF2848C8);
-  static const green = Color(0xFF11694A);
+  static const ink = Color(0xFF35211E);
+  static const soft = Color(0xFF523C38);
+  static const mute = Color(0xFF6C534D);
+  static const link = Color(0xFF9C3D14);
+  static const green = Color(0xFF1B6A45);
   static const red = Color(0xFFB3261E);
   static const amber = Color(0xFF854D00);
   static const star = Color(0xFFF2A413);
 
   // Buttons. [on] is for words on any of them.
-  static const main = Color(0xFF3C68F3);
-  static const danger = Color(0xFFC2413B);
-  static const badge = Color(0xFFD63A45);
-  static const on = Color(0xFFFCFDFF);
-  static const offInk = Color(0xFF525C7A);
+  static const main = Color(0xFF8A2A30);
+  static const danger = Color(0xFFC2341F);
+  static const badge = Color(0xFFC8362B);
+  static const on = Color(0xFFFFFBF6);
+  static const offInk = Color(0xFF6C534D);
 
-  /// A little blue on top of any surface. Buttons that aren't the main one use it.
-  static const wash = Color(0x202F4A8C);
+  /// A little warmth on top of any surface. Buttons that aren't the main one use it.
+  static const wash = Color(0x249A5A28);
 
   // Tiles for photos that have no shade of their own, and what's written on tiles.
-  static const tile = Color(0xFFE6E9F1);
-  static const tileInk = Color(0xFF3A4564);
-  static const heart = Color(0xFFDB2F48);
+  static const tile = Color(0xFFEFE9E4);
+  static const tileInk = Color(0xFF523C38);
+  static const heart = Color(0xFFD92F3F);
 
   // Backgrounds for words that stand apart.
-  static const deep = Color(0xFFDFE7FF);
+  static const deep = Color(0xFFFCE8DA);
   static const sand = Color(0xFFFCEBD0);
-  static const sage = Color(0xFFD8F1E3);
-  static const sky = Color(0xFFDBEBFC);
-  static const blush = Color(0xFFFBE0E8);
+  static const sage = Color(0xFFDDF1E3);
+  static const sky = Color(0xFFFBEADF);
+  static const blush = Color(0xFFFBE0E0);
 
   // The street and its doors.
-  static const dusk = Color(0xFFE0E8FC);
-  static const far = Color(0xFFCBD8F8);
-  static const road = Color(0xFFC3CEE9);
-  static const dash = Color(0xFFFDFDFF);
-  static const window = Color(0xFF9DB4FA);
-  static const door = Color(0xFF2D54D2);
+  static const dusk = Color(0xFFFBE9DD);
+  static const far = Color(0xFFF4D5C2);
+  static const road = Color(0xFFE6CFC1);
+  static const dash = Color(0xFFFFFEFC);
+  static const window = Color(0xFFF2B690);
+  static const door = Color(0xFF7A2229);
   static const knob = Color(0xFFFFC24B);
-  static const plate = Color(0xFFFDFDFF);
-  static const plateInk = Color(0xFF1B2440);
+  static const plate = Color(0xFFFFFEFC);
+  static const plateInk = Color(0xFF35211E);
 }
 
 /// Food's own colours: ground pepper, with ripe orange for the main button.
@@ -86,7 +86,7 @@ abstract final class F {
   static const star = Color(0xFFFFC24B);
 
   // Backgrounds for words that stand apart.
-  static const good = Color(0xFF1F4A50);
+  static const good = Color(0xFF2C4F3A);
   static const warn = Color(0xFF6B3A22);
   static const bad = Color(0xFF7A2A35);
 
@@ -127,6 +127,7 @@ class Skin {
     required this.star,
     required this.street,
     required this.far,
+    required this.frame,
   });
   final Color page, panel, card, field, line, raised, outline, bar;
 
@@ -141,8 +142,9 @@ class Skin {
   final Color good, warn, bad;
   final Color star;
 
-  /// The street behind the doors on the log in pages, and the doors further away.
-  final Color street, far;
+  /// The street behind the doors on the log in pages, the doors further away, and the frame
+  /// around the nearest one.
+  final Color street, far, frame;
 
   /// Parts that both sides share ask for [C]'s colours for words. In Food they get light ones.
   Color tint(Color c) => identical(this, food) ? _light[c] ?? c : c;
@@ -151,7 +153,6 @@ class Skin {
     C.ink: F.ink,
     C.soft: F.soft,
     C.mute: F.mute,
-    C.offInk: F.mute,
     C.link: F.link,
     C.green: F.green,
     C.red: F.red,
@@ -180,6 +181,7 @@ class Skin {
     star: C.star,
     street: C.dusk,
     far: C.far,
+    frame: C.main,
   );
   static const food = Skin(
     page: F.page,
@@ -203,6 +205,7 @@ class Skin {
     star: F.star,
     street: F.bar,
     far: F.card,
+    frame: F.orange,
   );
 }
 
@@ -221,7 +224,7 @@ extension SkinOf on BuildContext {
 const room = RadialGradient(
   center: Alignment(0, -.4),
   radius: .75,
-  colors: [Color(0xFFF9FBFF), Color(0xFFDCE6FF), Color(0xFFAFC4F8)],
+  colors: [Color(0xFFFFFCF4), Color(0xFFFFEBCF), Color(0xFFF7C795)],
   stops: [0, .52, 1],
   transform: _Glow(-.4, .73),
 );

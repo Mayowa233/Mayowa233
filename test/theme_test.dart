@@ -147,6 +147,17 @@ void main() {
     }
   });
 
+  // Bright blue next to orange and deep red looked wrong.
+  test('both sides use one family of colours', () {
+    for (final c in [
+      C.main, C.link, C.door, C.window, C.far, C.road, C.line, C.outline, C.ink, //
+      F.page, F.panel, F.bar, F.orange, F.link,
+    ]) {
+      final hue = HSVColor.fromColor(c).hue;
+      expect(hue <= 45 || hue >= 345, isTrue, reason: '$c');
+    }
+  });
+
   test('no part of Food is black or grey', () {
     // How far a colour is from grey.
     double tint(Color c) {
@@ -185,7 +196,8 @@ void main() {
     expect(contrast(F.on, F.enamel), greaterThan(4.5));
     expect(contrast(F.link, F.on), greaterThan(4.5));
     // The button that leads to the shop has to stand out.
-    expect(contrast(C.main, F.page), greaterThan(3));
+    expect(contrast(C.plate, F.page), greaterThan(4.5));
+    expect(contrast(C.main, C.plate), greaterThan(4.5));
   });
 
   // The same words are dark on the shop and light on Food.
