@@ -35,6 +35,14 @@ function changes(): array {
         'ALTER TABLE messages ADD auto TINYINT NOT NULL DEFAULT 0',
         'ALTER TABLE users ADD terms INT NOT NULL DEFAULT 0, ADD terms_at BIGINT NOT NULL DEFAULT 0',
         "CREATE TABLE IF NOT EXISTS looks (k CHAR(64) PRIMARY KEY, said TEXT NOT NULL, created BIGINT NOT NULL)$end",
+        // Kitchens, a picture for each shop, emails to everyone, and paying drivers. In users, team is 1 for a manager and 2 for a helper.
+        "ALTER TABLE shops ADD side VARCHAR(8) NOT NULL DEFAULT 'market', ADD photo CHAR(32) NOT NULL DEFAULT ''",
+        'ALTER TABLE users ADD news TINYINT NOT NULL DEFAULT 1',
+        'ALTER TABLE invites ADD role TINYINT NOT NULL DEFAULT 1',
+        'ALTER TABLE orders ADD driver_paid BIGINT NOT NULL DEFAULT 0, ADD KEY (created)',
+        "CREATE TABLE IF NOT EXISTS mailouts ($id, user_id INT UNSIGNED NOT NULL, who VARCHAR(20) NOT NULL, subject VARCHAR(120) NOT NULL, words TEXT NOT NULL, must TINYINT NOT NULL DEFAULT 0, people INT UNSIGNED NOT NULL, sent INT UNSIGNED NOT NULL DEFAULT 0, failed INT UNSIGNED NOT NULL DEFAULT 0, stopped BIGINT NOT NULL DEFAULT 0, created BIGINT NOT NULL)$end",
+        'ALTER TABLE outbox ADD mailout INT UNSIGNED NOT NULL DEFAULT 0, ADD user_id INT UNSIGNED NOT NULL DEFAULT 0, ADD KEY (mailout, next)',
+        "CREATE TABLE IF NOT EXISTS mail_sent ($id, mailout INT UNSIGNED NOT NULL, created BIGINT NOT NULL, KEY (created))$end",
     ];
 }
 

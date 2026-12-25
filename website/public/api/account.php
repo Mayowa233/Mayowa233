@@ -5,7 +5,7 @@ defined('MALETE') or exit;
 
 function who(int $id): array {
     $u = one('SELECT * FROM users WHERE id=?', [$id]);
-    return ['user' => ['name' => $u['name'], 'email' => $u['email'], 'phone' => phone_text($u['phone'])], 'team' => (bool) $u['team'],
+    return ['user' => ['name' => $u['name'], 'email' => $u['email'], 'phone' => phone_text($u['phone'])], 'team' => (bool) $u['team'], 'manager' => (int) $u['team'] === MANAGER,
         'shop' => (bool) val('SELECT COUNT(*) FROM shops WHERE user_id=?', [$id]), 'driver' => val('SELECT status FROM drivers WHERE user_id=?', [$id]) ?: null, 'agreed' => $u['terms'] >= TERMS];
 }
 function email_of(): string { $e = mb_strtolower(text('email', 190)); return filter_var($e, FILTER_VALIDATE_EMAIL) ? $e : ''; }
@@ -36,9 +36,9 @@ function use_code(string $email, string $why): array {
     q('DELETE FROM codes WHERE id=?', [$c['id']]);
     return json($c['extra']);
 }
-function new_user(array $u, bool $emailOk, bool $team = false): int {
+function new_user(array $u, bool $emailOk, int $team = 0): int {
     try {
-        return insert('users', ['name' => $u['name'], 'email' => $u['email'], 'phone' => $u['phone'], 'pass' => $u['pass'], 'email_ok' => (int) $emailOk, 'team' => (int) $team, 'created' => now()] + (empty($u['terms']) ? [] : ['terms' => $u['terms'], 'terms_at' => now()]));
+        return insert('users', ['name' => $u['name'], 'email' => $u['email'], 'phone' => $u['phone'], 'pass' => $u['pass'], 'email_ok' => (int) $emailOk, 'team' => $team, 'created' => now()] + (empty($u['terms']) ? [] : ['terms' => $u['terms'], 'terms_at' => now()]));
     } catch (PDOException $e) {
         if ($e->getCode() === '23000') fail('There’s already an account with this email or phone number. Log in instead.');
         throw $e;
@@ -141,12 +141,12 @@ function bank_rules(): array {
 }
 /** Lets the team know something is waiting, without an email for every single thing. When someone can't wait half an hour, $now always sends it. */
 function tell_team(string $what, bool $now = false): void {
-    foreach (rows('SELECT id,email FROM users WHERE team=1 AND blocked=0') as $t) {
-        alert((int) $t['id'], 'Something to check', $what, '/team');
+    foreach (rows('SELECT id,email FROM users WHERE team>0 AND blocked=0') as $t) {
+        alert((int) $t['id'], 'Something to check', $what, ADMIN);
         $k = 'teammail' . $t['id'];
-        if ($now) { email($t['email'], 'Please look at this now', "$what\n\nOpen the team page | /team"); continue; }
+        if ($now) { email($t['email'], 'Please look at this now', "$what\n\nOpen the team page | " . ADMIN); continue; }
         if ((int) val('SELECT COUNT(*) FROM limits WHERE k=? AND until>?', [hash('sha256', $k), now()])) continue;
         limit($k, 1000, 30);
-        email($t['email'], 'Something is waiting for you to check', "$what\n\nThere may be more by the time you look. We won’t email again for half an hour.\n\nOpen the team page | /team");
+        email($t['email'], 'Something is waiting for you to check', "$what\n\nThere may be more by the time you look. We won’t email again for half an hour.\n\nOpen the team page | " . ADMIN);
     }
 }

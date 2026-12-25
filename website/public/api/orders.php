@@ -9,7 +9,12 @@ defined('MALETE') or exit;
 
 /** We keep the money this long after the buyer has the item, so there's time to say something is wrong. */
 const HOLD = 2 * DAY_MS;
-const FILM_WITHIN = DAY_MS;
+/** How long a seller has to film an order, in hours. Someone who ordered food is hungry. */
+const FILM_WITHIN = ['market' => 24, 'food' => 2];
+function film_hours(string $side): int { return FILM_WITHIN[$side] ?? 24; }
+function hours(int $n): string { return $n . ' hours'; }
+function side_of(array $o): string { static $s = []; return $s[$o['shop_id']] ??= (string) val('SELECT side FROM shops WHERE id=?', [$o['shop_id']]) ?: 'market'; }
+function film_time(array $o): int { return now() + film_hours(side_of($o)) * 3600000; }
 /** Why an item goes back to the shop, and who pays the driver for the trip. A driver can say the first three. The team says the last one, after calling. */
 const BACK = ['It’s the wrong item' => 'seller', 'It’s damaged' => 'seller', 'They changed their mind' => 'buyer', 'Nobody answered' => 'buyer'];
 const DOOR = ['It’s the wrong item', 'It’s damaged', 'They changed their mind'];
@@ -51,11 +56,12 @@ function create_order(int $shopId, array $wants, array $o, bool $test = false): 
 /** The buyer's money has arrived. Sellers never see an order before this. */
 function order_paid(int $id): void {
     $o = one('SELECT * FROM orders WHERE id=?', [$id]);
-    update('orders', $id, ['paid' => 1, 'film_by' => now() + FILM_WITHIN]);
+    update('orders', $id, ['paid' => 1, 'film_by' => film_time($o)]);
+    $food = side_of($o) === 'food'; $long = hours(film_hours(side_of($o)));
     if ($o['way'] === 'seller') ask_to_deliver($o);
-    $title = ($o['test'] ? 'Test order: ' : '') . 'Your item is paid for. Film it now.';
+    $title = ($o['test'] ? 'Test order: ' : '') . ($food ? 'You have an order. Start cooking.' : 'Your item is paid for. Film it now.');
     $next = ['delivery' => 'and we’ll send a driver', 'pickup' => 'and the buyer can come for it', 'seller' => 'then agree with the buyer on how they’ll get it. We’ve started the chat for you'][$o['way']];
-    tell_seller($o, $title, "$o[buyer] paid for " . order_what($o) . '. You get ' . naira(order_gets($o)), "\n\nFilm it for 10 seconds, $next. If you don’t film it within 24 hours, we have to cancel the order and return the money.\n\nFilm it now");
+    tell_seller($o, $title, "$o[buyer] paid for " . order_what($o) . '. You get ' . naira(order_gets($o)), ($food ? "\n\nWhen it’s ready, film it for 10 seconds before you close the pack, $next." : "\n\nFilm it for 10 seconds, $next.") . " If you don’t film it within $long, we have to cancel the order and return the money.\n\n" . ($food ? 'See the order' : 'Film it now'));
 }
 /** A large item can't go on a bike, so the buyer's chat opens by asking the seller to deliver it. */
 function ask_to_deliver(array $o): void {
@@ -105,7 +111,7 @@ function finish_order(int $id): void { update('orders', $id, ['stage' => 3, 'don
 
 /** The video was wrong, so the seller films the order again and gets another day to do it. */
 function film_again(array $o, string $problem): void {
-    q("UPDATE orders SET stage=0, driver_id=NULL, taken=0, packed=0, video='', ai=NULL, film_by=?, problem=? WHERE id=? AND stage IN (1,2)", [now() + FILM_WITHIN, mb_substr($problem, 0, 300), $o['id']]);
+    q("UPDATE orders SET stage=0, driver_id=NULL, taken=0, packed=0, video='', ai=NULL, film_by=?, problem=? WHERE id=? AND stage IN (1,2)", [film_time($o), mb_substr($problem, 0, 300), $o['id']]);
 }
 
 /** Puts back what a cancelled order had taken. */
@@ -147,13 +153,15 @@ function once(string $what): bool { return (bool) q('INSERT IGNORE INTO limits (
 function sweep(): void {
     if ((int) val('SELECT COUNT(*) FROM limits WHERE k=? AND until>?', [hash('sha256', 'sweep'), now()])) return;
     limit('sweep', 1000, 1);
-    foreach (rows("SELECT * FROM orders WHERE stage=0 AND paid=1 AND cancelled='' AND film_by<?", [now() + FILM_WITHIN / 2]) as $o) {
+    foreach (rows("SELECT * FROM orders WHERE stage=0 AND paid=1 AND cancelled='' AND film_by<?", [now() + 12 * 3600000]) as $o) {
+        $long = hours($h = film_hours(side_of($o)));
         if ($o['film_by'] > now()) {
-            if (once("film$o[id]|$o[film_by]")) tell_seller($o, "$o[buyer] is still waiting", 'Film ' . order_ref($o) . ' before ' . date('g:i a', intdiv((int) $o['film_by'], 1000)) . ', or we have to cancel it and return the money');
+            // Half of the time has gone.
+            if ($o['film_by'] < now() + $h * 1800000 && once("film$o[id]|$o[film_by]")) tell_seller($o, "$o[buyer] is still waiting", 'Film ' . order_ref($o) . ' before ' . date('g:i a', intdiv((int) $o['film_by'], 1000)) . ', or we have to cancel it and return the money');
             continue;
         }
-        cancel_order($o, 'The shop didn’t film it within 24 hours.');
-        tell_seller($o, 'An order was cancelled', order_ref($o) . ' wasn’t filmed within 24 hours, so we’re returning the money');
+        cancel_order($o, "The shop didn’t film it within $long.");
+        tell_seller($o, 'An order was cancelled', order_ref($o) . " wasn’t filmed within $long, so we’re returning the money");
         if (!$o['test']) tell_team(order_ref($o) . ' wasn’t filmed in time and was cancelled. The buyer needs a refund.');
     }
     foreach (rows("SELECT * FROM orders WHERE way='delivery' AND stage=1 AND driver_id IS NULL AND cancelled='' AND test=0 AND packed<? AND packed>?", [now() - 15 * 60000, now() - DAY_MS]) as $o) {
@@ -165,6 +173,7 @@ function sweep(): void {
         if (once("slow$o[id]")) tell_team(order_ref($o) . ' was filmed over 7 days ago, and the buyer still doesn’t have it. Call them both.');
     q('DELETE FROM limits WHERE until<?', [now() - DAY_MS]);
     q('DELETE FROM looks WHERE created<?', [now() - 7 * DAY_MS]);
+    q('DELETE FROM mail_sent WHERE created<?', [now() - 2 * DAY_MS]);
 }
 
 // ——— Money

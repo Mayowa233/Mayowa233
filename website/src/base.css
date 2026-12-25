@@ -3,24 +3,39 @@
 @font-face { font-family: Naira; src: url(/fonts/naira-b.woff2) format('woff2'); font-weight: 551 900; unicode-range: U+20A6; font-display: swap; }
 
 :root {
-  color-scheme: dark;
-  /* The street after dark. Nothing is pure black or pure white, so it's easy to look at for long.
+  color-scheme: light;
+  /* Warm white with deep pepper red and orange, the same family as the app's Marketplace.
      lib/theme.dart in the app has the same colours. tests/phone.test.cjs checks that words can be read. */
-  --page: #1c1a24; --panel: #25222f; --card: #2a2735; --field: #2f2c3b; --line: #383445; --outline: #7a7492; --raised: #3f3b50;
-  --ink: #e9e6ef; --soft: #cdc9d8; --mute: #a9a4b8; --link: #bfb4f0;
-  --violet: #6f60b5; --violet-deep: #6052a3; --on: #faf8ff; --off: #37333f; --off-ink: #a39eb0;
-  --dusk: #2b2740; --far: #38334f; --road: #131119; --dash: #67627c; --window: #5a5474; --door: #51458f; --knob: #f0cf8e;
-  --plate: #eadfc9; --plate-ink: #221f2b;
-  /* A lamp is on inside. */
-  --room: radial-gradient(75% 55% at 50% 30%, #d8bb88, #a98b5f 60%, #806a4a);
+  --page: #fffbf8; --panel: #f9f2ec; --card: #fffefc; --field: #f8f0ea; --line: #ece0d8; --outline: #927a71; --raised: #dfd0c6;
+  --ink: #35211e; --soft: #523c38; --mute: #6c534d; --link: #9c3d14;
+  --main: #8a2a30; --main-deep: #741f26; --on: #fffbf6; --off: #eadfd7; --off-ink: #6c534d; --soft-btn: #f6e3d7; --soft-btn-deep: #f0d6c6;
+  /* The street a shop stands on. */
+  --dusk: #fce8da; --far: #f6d8c4; --road: #e9cfbf; --dash: #fffefc; --window: #f2b690; --door: #7a2229; --knob: #ffc24b;
+  --plate: #fffefc; --plate-ink: #35211e;
+  --room: linear-gradient(#fffcf4, #ffebcf 55%, #f7c795);
   /* Quiet backgrounds for words, */
-  --lilac: #312c48; --sand: #362f27; --sage: #24352d; --sky: #233440; --blush: #3d2a2b;
-  /* and lit ones for things people sell. */
-  --t-lilac: radial-gradient(65% 55% at 50% 48%, #6a6190, #413a5e); --t-sand: radial-gradient(65% 55% at 50% 48%, #7f6d54, #4d4133);
-  --t-sage: radial-gradient(65% 55% at 50% 48%, #557768, #33493f); --t-sky: radial-gradient(65% 55% at 50% 48%, #51718a, #2f4555); --t-blush: radial-gradient(65% 55% at 50% 48%, #80605f, #503a3c);
-  --t-field: #37333f;
-  --green: #84cba0; --red: #f2a69c; --amber: #e3ba78; --danger: #b04a40;
+  --peach: #fce8da; --sand: #fcebd0; --sage: #ddf1e3; --sky: #fbeadf; --blush: #fbe0e0;
+  /* and for photos while they open. */
+  --t-peach: #f7e6da; --t-sand: #f8ead1; --t-sage: #e2efe3; --t-sky: #f3e6dd; --t-blush: #f8e1e0; --t-field: #efe9e4;
+  --green: #1b6a45; --red: #b3261e; --amber: #854d00; --danger: #b3261e; --danger-deep: #961d17;
+  --dot: #d9b8a5; --dot-on: #8a2a30; --bar: #e9c3ab; --bar-on: #8a2a30;
+  --shade: rgb(53 33 30 / .55); --lift: 0 8px 28px rgb(84 40 24 / .2);
   --ease: cubic-bezier(.2, .8, .2, 1);
+}
+/* A kitchen's pages are dark, like Food in the app. */
+:root[data-side=food] {
+  color-scheme: dark;
+  --page: #4b1a1e; --panel: #60262a; --card: #682b2f; --field: #682b2f; --line: #773539; --outline: #cb938a; --raised: #82393c;
+  --ink: #fff4e6; --soft: #f3dbcf; --mute: #e5c0b4; --link: #ffc593;
+  --main: #ff8f45; --main-deep: #ffa566; --on: #2b1307; --off: #6f3539; --off-ink: #e5c0b4; --soft-btn: #702c30; --soft-btn-deep: #82393c;
+  --dusk: #5c2327; --far: #6f3034; --road: #371115; --dash: #82393c; --window: #b5532c; --door: #371115; --knob: #ffc24b;
+  --plate: #fff4e6; --plate-ink: #35211e;
+  --room: linear-gradient(#ffe9c7, #f7c081 55%, #d98a4e);
+  --peach: #702c24; --sand: #6b3a22; --sage: #2c4f3a; --sky: #60262a; --blush: #7a2a35;
+  --t-peach: #7b3a35; --t-sand: #7d4730; --t-sage: #4c5a42; --t-sky: #72383a; --t-blush: #86404a; --t-field: #682b2f;
+  --green: #82e2b4; --red: #ffb0a8; --amber: #ffce85; --danger: #ffb0a8; --danger-deep: #ffc6c0;
+  --dot: #97504f; --dot-on: #ff8f45; --bar: #8c4544; --bar-on: #ff8f45;
+  --shade: rgb(30 8 10 / .7); --lift: 0 8px 28px rgb(30 8 10 / .5);
 }
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 88px; }
@@ -36,10 +51,10 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 :focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 [hidden] { display: none !important; }
 
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 52px; padding: 10px 24px; border-radius: 16px; background: var(--violet); color: var(--on); font-weight: 700; text-align: center; text-wrap: balance; transition: background .15s; }
-.btn:hover { background: var(--violet-deep); text-decoration: none; }
-.btn.soft { background: var(--lilac); color: var(--link); }
-.btn.soft:hover { background: #3d3759; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 52px; padding: 10px 24px; border-radius: 16px; background: var(--main); color: var(--on); font-weight: 700; text-align: center; text-wrap: balance; transition: background .15s; }
+.btn:hover { background: var(--main-deep); text-decoration: none; }
+.btn.soft { background: var(--soft-btn); color: var(--link); }
+.btn.soft:hover { background: var(--soft-btn-deep); }
 .btn.small { min-height: 44px; padding: 8px 16px; border-radius: 13px; font-size: 15.5px; }
 .btn[disabled], .btn[aria-disabled=true] { background: var(--off); color: var(--off-ink); cursor: default; }
 
@@ -49,24 +64,17 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 
 .pill { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 16px; border: 1.500px solid var(--raised); border-radius: 13px; background: var(--card); font-weight: 600; font-size: 15.5px; cursor: pointer; white-space: nowrap; }
 .pill:hover { border-color: var(--outline); }
-.pill[aria-pressed=true], .pill[aria-selected=true], .pill.on { border-color: var(--link); background: var(--lilac); color: var(--link); box-shadow: inset 0 0 0 .5px var(--link); }
+.pill[aria-pressed=true], .pill[aria-selected=true], .pill.on { border-color: var(--link); background: var(--peach); color: var(--link); box-shadow: inset 0 0 0 .5px var(--link); }
 .pill:focus-within { outline: 3px solid var(--link); outline-offset: 2px; }
 .pill:focus-within:not(:has(:focus-visible)) { outline: 0; }
 .pill input { position: absolute; opacity: 0; pointer-events: none; }
 
-/* A shop is the logo at the size of a building: a doorway, and a window behind it.
-   --u is one unit of the logo's grid, 342 wide and 394 tall. */
-.shop { --u: 1px; position: relative; width: calc(342 * var(--u)); height: calc(394 * var(--u)); flex: none; }
-.shop .arch { position: absolute; bottom: 0; width: calc(190 * var(--u)); height: 100%; border: calc(38 * var(--u)) solid var(--violet); border-bottom: 0; border-radius: calc(95 * var(--u)) calc(95 * var(--u)) 0 0; background: var(--room); perspective: calc(900 * var(--u)); }
-.shop .arch.front { left: 0; box-shadow: 0 0 0 calc(6 * var(--u)) var(--street, var(--dusk)); clip-path: inset(calc(-6 * var(--u)) calc(-6 * var(--u)) 0 calc(-6 * var(--u))); }
-.shop .arch.window { right: 0; border-color: var(--window); }
-.shop .leaf { position: absolute; inset: 0; transform-origin: left; border-radius: calc(57 * var(--u)) calc(57 * var(--u)) 0 0; background: var(--door); transition: transform .9s cubic-bezier(.45, 0, .2, 1); }
-.shop .leaf::after { content: ''; position: absolute; right: 10%; top: 62%; width: calc(13 * var(--u)); height: calc(13 * var(--u)); border-radius: 50%; background: var(--knob); }
-.shop .plate { position: absolute; left: 9%; right: 9%; top: 36%; padding: .35em .3em; border-radius: calc(7 * var(--u)); background: var(--plate); color: var(--plate-ink); font-size: calc(17 * var(--u)); font-weight: 700; line-height: 1.2; text-align: center; }
-.shop.open .leaf { transform: rotateY(-78deg); }
-.shop .good { position: absolute; bottom: 0; left: 50%; max-width: none; transform: translateX(-50%); filter: drop-shadow(0 4px 5px rgb(10 8 16 / .45)); }
-.shop .sign { position: absolute; z-index: 1; left: 50%; top: calc(-22 * var(--u)); display: flex; align-items: center; justify-content: center; gap: .25em; width: calc(330 * var(--u)); height: calc(66 * var(--u)); padding: 0 calc(14 * var(--u)); transform: translateX(-50%); border-radius: calc(14 * var(--u)); background: var(--plate); color: var(--plate-ink); font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
-.shop .sign svg { width: .85em; height: .85em; flex: none; }
+/* A shop's own picture, or our drawing with its name on the sign. One shape everywhere: 8 by 5. */
+.front { position: relative; display: block; width: 100%; overflow: hidden; border-radius: 22px; background: var(--dusk); }
+.front::before { content: ''; display: block; padding-top: 62.5%; }
+.front > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+.front .sign { position: absolute; left: 27.5%; top: 21.33%; display: flex; align-items: center; justify-content: center; width: 45%; height: 12.8%; padding: 0 2%; overflow: hidden; color: #8a2a30; font-weight: 750; letter-spacing: -.02em; line-height: 1; white-space: nowrap; }
+.front .shutnote { position: absolute; left: 12px; bottom: 12px; padding: 6px 13px; border-radius: 10px; background: #35211e; color: #fffbf6; font-weight: 650; font-size: 15px; }
 
 .road { position: relative; height: 34px; background: var(--road); }
 .road::before { content: ''; position: absolute; left: 0; right: 0; top: 15px; height: 4px; background: repeating-linear-gradient(90deg, var(--dash) 0, var(--dash) 30px, transparent 30px, transparent 58px); }

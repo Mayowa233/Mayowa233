@@ -2,7 +2,8 @@
 declare(strict_types=1);
 defined('MALETE') or exit;
 
-const KINDS = ['Shoes', 'Clothes', 'Bags', 'Gadgets', 'Drinks', 'Home', 'Accessories'];
+/** A shop sells in the Marketplace or cooks for Food, and each side has its own kinds. src/art.ts has the same lists. */
+const KINDS = ['market' => ['Shoes', 'Clothes', 'Bags', 'Gadgets', 'Drinks', 'Home', 'Accessories'], 'food' => ['Rice', 'Swallow', 'Grills', 'Snacks', 'Breakfast', 'Drinks']];
 const DAY_MS = 86400000;
 /** Added to the seller's price, in percent. Buyers see the price with it, and it's what Malete keeps. */
 const FEE = 12;
@@ -158,4 +159,9 @@ function my_driver(bool $approved = true): array {
 }
 /** Selling and delivering need a yes to the terms. */
 function agreed(): void { if (me()['terms'] < TERMS) fail('Read our terms and agree to them first. Open this page again to see them.', 409); }
+/** Everyone on the team. Helpers check things and follow orders. */
 function team(): array { $m = me(); return $m['team'] ? $m : fail('This page is for the Malete team.', 403); }
+/** Managers also see the money, email everyone and change the settings. */
+const MANAGER = 1;
+const HELPER = 2;
+function manager(): array { $m = team(); return (int) $m['team'] === MANAGER ? $m : fail('Only managers can do this. Ask one of them.', 403); }

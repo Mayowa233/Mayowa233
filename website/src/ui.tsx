@@ -9,18 +9,18 @@ export const Ic = ({ name, size = 24 }: { name: IconName; size?: number }) => (
   <svg class="ic" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icons[name]} /></svg>
 );
 export const Badge = ({ size = 22 }: { size?: number }) => (
-  <svg class="tick" width={size} height={size} viewBox="0 0 24 24" role="img" aria-label="Verified"><path d={badgePath} fill="var(--violet)" /><path d="M8 12.2l2.700 2.700L16 9.500" fill="none" stroke="var(--on)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+  <svg class="tick" width={size} height={size} viewBox="0 0 24 24" role="img" aria-label="Verified"><path d={badgePath} fill="var(--main)" /><path d="M8 12.2l2.700 2.700L16 9.500" fill="none" stroke="var(--on)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
 );
 export const Draw = ({ what }: { what: 'rider' | 'bag' }) => <div class={`draw ${what}`} dangerouslySetInnerHTML={{ __html: what === 'rider' ? rider : packedBag }} />;
 
 /** An item's photo, standing in a small doorway. */
-export const Thumb = ({ src, size = 64, tone = 'lilac', shut = false }: { src?: string; size?: number; tone?: string; shut?: boolean }) => (
+export const Thumb = ({ src, size = 64, tone = 'peach', shut = false }: { src?: string; size?: number; tone?: string; shut?: boolean }) => (
   <span class={`thumb${shut ? ' shut' : ''}`} style={{ '--s': `${size}px`, background: `var(--t-${tone})` }}>
     {src ? <img src={small(src)} class="full" alt="" loading="lazy" /> : <Ic name="photo" />}
   </span>
 );
-const tones: Record<string, string> = { Shoes: 'lilac', Clothes: 'sage', Bags: 'sky', Gadgets: 'sand', Drinks: 'blush', Home: 'sand', Accessories: 'sky' };
-export const toneOf = (kind?: string) => tones[kind ?? ''] ?? 'lilac';
+const tones: Record<string, string> = { Shoes: 'peach', Clothes: 'sage', Bags: 'sky', Gadgets: 'sand', Drinks: 'blush', Home: 'sand', Accessories: 'sky' };
+export const toneOf = (kind?: string) => tones[kind ?? ''] ?? 'peach';
 
 /** The seller's shop, drawn like the logo. The door is open when the shop is. */
 export function ShopFront({ name, kind, open, badge }: { name: string; kind: string; open: boolean; badge?: boolean }) {

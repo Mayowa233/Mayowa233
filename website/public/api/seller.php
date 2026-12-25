@@ -18,7 +18,7 @@ function order_out(array $o): array {
         'driver' => (int) $o['stage'] < 3 ? driver_card($o['driver_id'] ? (int) $o['driver_id'] : null) : null];
 }
 function shop_out(array $s): array {
-    return ['name' => $s['name'], 'kind' => $s['kind'], 'area' => $s['area'], 'about' => $s['about'], 'open' => (bool) $s['open'], 'pickup' => (bool) $s['pickup'], 'hours' => ['days' => $s['days'], 'opens' => $s['opens'], 'closes' => $s['closes']]];
+    return ['name' => $s['name'], 'side' => $s['side'], 'kind' => $s['kind'], 'photo' => photo_url($s['photo']), 'area' => $s['area'], 'about' => $s['about'], 'open' => (bool) $s['open'], 'pickup' => (bool) $s['pickup'], 'hours' => ['days' => $s['days'], 'opens' => $s['opens'], 'closes' => $s['closes']]];
 }
 
 function seller_state(): array {
@@ -36,13 +36,16 @@ function seller_state(): array {
         'items' => array_map('item_out', rows('SELECT * FROM items WHERE shop_id=? AND deleted=0 ORDER BY id DESC', [$id])),
         'orders' => array_map('order_out', rows('SELECT * FROM orders WHERE shop_id=? AND paid=1 ORDER BY id DESC LIMIT 300', [$id])),
         'chats' => array_map(fn ($c) => ['id' => (string) $c['id'], 'buyer' => $c['buyer'], 'item' => $c['item_id'] ? (string) $c['item_id'] : null, 'order' => $c['order_id'] ? "MM-$c[order_id]" : null, 'unread' => (int) $c['unread'], 'messages' => $words[$c['id']] ?? []], $chats),
-        'days' => $days, 'fee' => FEE, 'ai' => ai_on(), 'bank' => $s['bank'] ? json($s['bank']) : null,
+        'days' => $days, 'fee' => FEE, 'filmHours' => film_hours($s['side']), 'ai' => ai_on(), 'bank' => $s['bank'] ? json($s['bank']) : null,
         'check' => ['stage' => (int) $s['badge'], 'note' => $s['badge_note'], 'address' => $badge['address'] ?? '', 'landmark' => $badge['landmark'] ?? '', 'id' => $badge['id'] ?? '', 'day' => $badge['day'] ?? '', 'time' => $badge['time'] ?? ''],
     ]];
 }
-function shop_sent(): array {
+/** The side is chosen once, because everything listed belongs to it. It can still change while there's nothing listed. */
+function shop_sent(?array $old): array {
+    $side = !$old || !val('SELECT COUNT(*) FROM items WHERE shop_id=? AND deleted=0', [$old['id']]) ? (pick('side', array_keys(KINDS)) ?: ($old['side'] ?? 'market')) : $old['side'];
+    $kinds = KINDS[$side];
     $h = ['days' => pick('days', ['Every day', 'Monday to Saturday', 'Monday to Friday']) ?: 'Monday to Saturday', 'opens' => pick('opens', TIMES) ?: '9 am', 'closes' => pick('closes', TIMES) ?: '6 pm'];
-    $s = ['name' => text('name', 24), 'kind' => pick('kind', KINDS) ?: 'Clothes', 'area' => text('area', 120), 'about' => text('about', 300, true)] + $h;
+    $s = ['name' => text('name', 24), 'side' => $side, 'kind' => pick('kind', $kinds) ?: $kinds[0], 'area' => text('area', 120), 'about' => text('about', 300, true)] + $h;
     check(['name' => mb_strlen($s['name']) < 2 ? 'Enter your shop’s name' : false, 'area' => mb_strlen($s['area']) < 3 ? 'Tell buyers where to find you' : false,
         'hours' => array_search($h['closes'], TIMES, true) <= array_search($h['opens'], TIMES, true) ? 'Closing time has to be after opening time' : false]);
     return $s;
@@ -63,16 +66,23 @@ function seller_routes(): array {
     return [
         'GET seller/state' => fn () => seller_state(),
         'POST seller/shop' => function () {
-            agreed(); $m = me(); $s = shop_sent(); $old = one('SELECT * FROM shops WHERE user_id=?', [$m['id']]);
+            agreed(); $m = me(); $old = one('SELECT * FROM shops WHERE user_id=?', [$m['id']]); $s = shop_sent($old);
             if (!$old) {
                 insert('shops', $s + ['user_id' => $m['id'], 'created' => now()]);
-                email($m['email'], "$s[name] is open", "Welcome to Malete Marketplace. Your shop, $s[name], is ready.\n\nAdd your first item next: a photo, a price and a few words. We check it, and we’ll email you when buyers can see it.\n\nAdd an item | /items/new");
+                email($m['email'], "$s[name] is open", "Welcome to Malete Marketplace. " . ($s['side'] === 'food' ? "Your kitchen, $s[name], is ready.\n\nAdd your first dish next" : "Your shop, $s[name], is ready.\n\nAdd your first item next") . ": a photo, a price and a few words. We check it, and we’ll email you when buyers can see it.\n\n" . ($s['side'] === 'food' ? 'Add a dish' : 'Add an item') . ' | /items/new');
             } else {
                 my_shop();
                 // A badge belongs to the shop we visited, under the name we saw.
                 $lost = $old['badge'] == 3 && $old['name'] !== $s['name'] ? ['badge' => 0, 'badge_note' => 'You changed your shop’s name, so we need to check it again.'] : [];
                 update('shops', (int) $old['id'], $s + ['pickup' => (int) yes('pickup')] + $lost);
             }
+            return seller_state();
+        },
+        // The picture buyers see. Without one, we draw the shop with its name on the sign.
+        'POST seller/photo' => function () {
+            $s = my_shop(); $was = text('photo');
+            $id = $was === '' ? '' : (own_files([$was], 'photo', 1)[0] ?? fail('That photo didn’t arrive. Try again.'));
+            update('shops', (int) $s['id'], ['photo' => $id]);
             return seller_state();
         },
         'POST seller/open' => function () { update('shops', (int) my_shop()['id'], ['open' => (int) yes('open')]); return seller_state(); },
@@ -82,15 +92,17 @@ function seller_routes(): array {
             agreed(); $shop = my_shop();
             $old = number('id') ? my_item() : null;
             if ($old && ($old['deleted'] || $old['status'] === 'refused')) fail('This item can’t be changed any more.');
-            $i = ['name' => text('name', 48), 'kind' => pick('kind', KINDS), 'about' => text('about', 600, true), 'used' => (int) yes('used'), 'sealed' => (int) (yes('sealed') && !yes('used')), 'large' => (int) yes('large'), 'price' => number('price'), 'was' => number('was')];
+            // Food is never used, sealed or too big for a bike.
+            $food = $shop['side'] === 'food';
+            $i = ['name' => text('name', 48), 'kind' => pick('kind', KINDS[$shop['side']]), 'about' => text('about', 600, true), 'used' => (int) (!$food && yes('used')), 'sealed' => (int) (!$food && yes('sealed') && !yes('used')), 'large' => (int) (!$food && yes('large')), 'price' => number('price'), 'was' => number('was')];
             $photos = own_files(is_array(input()['photos'] ?? null) ? input()['photos'] : [], 'photo', 6);
             $before = $old ? json($old['photos']) : [];
             check([
                 'photos' => !$photos ? 'Add at least one photo' : false,
                 'name' => mb_strlen($i['name']) < 3 ? 'Give it a name buyers would search for' : false,
-                'kind' => !$i['kind'] ? 'Choose what kind of item it is' : false,
+                'kind' => !$i['kind'] ? ($food ? 'Choose where buyers will find it' : 'Choose what kind of item it is') : false,
                 'about' => mb_strlen($i['about']) < 10 ? 'Say a little more about it' : false,
-                'used' => !is_bool(input()['used'] ?? null) ? 'Say if it’s new or used' : false,
+                'used' => !$food && !is_bool(input()['used'] ?? null) ? 'Say if it’s new or used' : false,
                 'price' => $i['price'] < 50 ? 'Set a price' : false,
                 'was' => $i['was'] && $i['was'] <= $i['price'] ? 'The old price has to be higher than the price now' : false,
             ]);
@@ -98,7 +110,7 @@ function seller_routes(): array {
             foreach (['name', 'kind', 'about', 'used', 'sealed'] as $k) $same = $same && (string) $old[$k] === (string) $i[$k];
             $row = $i + ['photos' => json_encode($photos), 'stock' => json_encode(stock_sent(), JSON_UNESCAPED_UNICODE)];
             if (!$same) {
-                $look = look_at_item((int) $shop['id'], $i, $photos);
+                $look = look_at_item((int) $shop['id'], $i, $photos, $food);
                 $fits = $look['size'] === ($i['large'] ? 'fits' : 'too_big'); $said = array_column($look['problems'], 'say');
                 if ($fits && !yes('sureSize')) return ['ask' => ['about' => $i['large'] ? 'small' : 'large', 'ai' => $look['ai'], 'say' => $look['why'], 'list' => []]];
                 if ($said && !yes('sure')) return ['ask' => ['about' => 'problems', 'ai' => true, 'say' => '', 'list' => $said]];

@@ -43,7 +43,7 @@ export function MyShop() {
           <Switch on={d.pickup} label="Buyers can collect from my shop" onChange={(pickup) => set({ pickup })}>Turn it off to only send items with a driver</Switch>
           <div class="savebar"><button class="btn" disabled={!changed || busy}>Save changes</button></div>
         </form>
-        <aside class="asbuyer"><h2>How buyers will see it</h2><div class="sees"><div class="scene lilac"><ShopFront name={d.name} kind={d.kind} open badge={v === 3} /><div class="road" /></div><b class="named">{d.name || 'Your shop'}{v === 3 && <Badge />}</b><span>{d.area}</span><span>{d.hours.days}, {d.hours.opens} to {d.hours.closes}</span>{d.about && <p>{d.about}</p>}</div></aside>
+        <aside class="asbuyer"><h2>How buyers will see it</h2><div class="sees"><div class="scene peach"><ShopFront name={d.name} kind={d.kind} open badge={v === 3} /><div class="road" /></div><b class="named">{d.name || 'Your shop'}{v === 3 && <Badge />}</b><span>{d.area}</span><span>{d.hours.days}, {d.hours.opens} to {d.hours.closes}</span>{d.about && <p>{d.about}</p>}</div></aside>
       </div>
     </>
   );
@@ -61,7 +61,7 @@ export function Verify() {
     <>
       <Head title="Verified badge" back="/shop" />
       <div class="page narrow">
-        <div class="scene lilac tall"><ShopFront name={shop.name} kind={shop.kind} open badge={c.stage === 3} />{c.stage === 2 && <span class="visitor"><Ic name="pin" size={30} /></span>}<div class="road" /></div>
+        <div class="scene peach tall"><ShopFront name={shop.name} kind={shop.kind} open badge={c.stage === 3} />{c.stage === 2 && <span class="visitor"><Ic name="pin" size={30} /></span>}<div class="road" /></div>
         <h2 class="big">{['', 'We’re reading your details', `We’re visiting on ${c.day}`, `${shop.name} is verified`][c.stage]}</h2>
         {c.stage === 3 ? <p class="lead">We’ve seen your shop and it matches what you sent. Buyers now see the badge beside your name.</p> : <ol class="path">{steps.map(([t, s], i) => <li key={t} class={c.stage > i ? 'on' : ''} aria-current={c.stage === i + 1 ? 'step' : undefined}><b>{t}</b><p>{s}</p></li>)}</ol>}
         {c.stage < 3 && <button class="link" disabled={busy} onClick={() => run(async () => { await withdrawBadge(); toast('Request withdrawn'); })}>Withdraw my request</button>}
@@ -100,7 +100,7 @@ export function Verify() {
           <Pick label="What time?" name="time" options={['Morning', 'Afternoon']} value={d.time} onPick={set('time')} error={bad.time} />
           <div class="savebar"><p>Only the Malete team sees your ID.</p><button class="btn" disabled={busy}>Send for checking</button></div>
         </div>
-        <aside class="asbuyer"><h2>What you get</h2><div class="sees"><div class="scene lilac"><ShopFront name={shop.name} kind={shop.kind} open badge /><div class="road" /></div><b class="named">{shop.name}<Badge /></b><p>The badge tells buyers that someone from Malete Marketplace has been to your shop.</p></div></aside>
+        <aside class="asbuyer"><h2>What you get</h2><div class="sees"><div class="scene peach"><ShopFront name={shop.name} kind={shop.kind} open badge /><div class="road" /></div><b class="named">{shop.name}<Badge /></b><p>The badge tells buyers that someone from Malete Marketplace has been to your shop.</p></div></aside>
       </form>
     </>
   );

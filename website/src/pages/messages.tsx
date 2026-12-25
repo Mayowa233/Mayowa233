@@ -6,7 +6,7 @@ import { Empty, Head, Ic, Thumb, toneOf } from '../ui';
 const about = (c: Chat) => {
   const item = itemBy(c.item), order = now().orders.find((o) => o.id === c.order || (!item && o.buyer === c.buyer));
   return item ? { photo: item.photos[0], name: item.name, more: naira(item.price), href: `/items/${item.id}`, tone: toneOf(item.kind) }
-    : order ? { photo: order.lines[0].photo, name: order.id, more: orderSays(order), href: `/orders/${order.id}`, tone: 'lilac' } : null;
+    : order ? { photo: order.lines[0].photo, name: order.id, more: orderSays(order), href: `/orders/${order.id}`, tone: 'peach' } : null;
 };
 const ago = (at: number) => when(at).replace(/^(Today|Yesterday), /, (_, d) => (d === 'Today' ? '' : 'Yesterday, '));
 

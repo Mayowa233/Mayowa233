@@ -37,7 +37,7 @@ test('signing up needs real details and the emailed code', async () => {
   assert.equal((await p.post('signup/code', { email: 'fola@example.com', code: right === '111111' ? '222222' : '111111' })).status, 422);
   assert.equal((await p.get('me')).who, null);
   const ok = await p.post('signup/code', { email: 'fola@example.com', code: right });
-  assert.deepEqual(ok.who, { user: { name: 'Fola Ade', email: 'fola@example.com', phone: '0803 000 0010' }, team: false, shop: false, driver: null, agreed: true });
+  assert.deepEqual(ok.who, { user: { name: 'Fola Ade', email: 'fola@example.com', phone: '0803 000 0010' }, team: false, manager: false, shop: false, driver: null, agreed: true });
   assert.equal((await p.post('signup/code', { email: 'fola@example.com', code: right })).status, 400, 'a code works once');
   const again = await person(s.site).post('signup', { name: 'Someone', email: 'fola@example.com', phone: '08030000010', password: pw, agree: true });
   assert.deepEqual(Object.keys(again.fields), ['email', 'phone']);

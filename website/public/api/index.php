@@ -4,7 +4,7 @@ declare(strict_types=1);
 define('MALETE', 1);
 ini_set('display_errors', '0');
 date_default_timezone_set('Africa/Lagos');
-foreach (['lib', 'schema', 'mail', 'push', 'files', 'account', 'ai', 'orders', 'seller', 'driver', 'team'] as $part) require __DIR__ . "/$part.php";
+foreach (['lib', 'schema', 'mail', 'push', 'files', 'account', 'ai', 'orders', 'seller', 'driver', 'team', 'admin'] as $part) require __DIR__ . "/$part.php";
 
 $path = trim((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/');
 $post = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
@@ -15,6 +15,7 @@ try {
     if (preg_match('~^private/([a-f0-9]{32})$~', $path, $m)) show_private($m[1]);
     $route = preg_replace('~^api/~', '', $path);
     header('Cache-Control: no-store');
+    if ($route === 'news') news_page($post);
     // Other websites can't add this header, so they can't act as someone who is logged in here.
     if ($post && ($_SERVER['HTTP_X_MALETE'] ?? '') !== '1') fail('Open the website again and retry.', 403);
     $run = routes()[($post ? 'POST ' : 'GET ') . $route] ?? fail('There is nothing at this address.', 404);
@@ -28,5 +29,5 @@ try {
 }
 
 function routes(): array {
-    return account_routes() + file_routes() + push_routes() + seller_routes() + driver_routes() + team_routes();
+    return account_routes() + file_routes() + push_routes() + seller_routes() + driver_routes() + team_routes() + admin_routes();
 }

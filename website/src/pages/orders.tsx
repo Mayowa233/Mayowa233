@@ -5,7 +5,7 @@ import { Film } from '../film';
 import { buyerPaid, cancelOrder, chatFor, count, filmOrder, first, gotBack, handOver, isOpen, itemBy, lower, naira, now, orderSays, small, stages, toast, total, until, untaken, when, type Order } from '../store';
 import { Draw, Empty, Field, Head, Ic, Sheet, Thumb } from '../ui';
 
-const tone = (o: Order) => (o.cancelled ? 'field' : o.stage === 3 ? 'sage' : o.stage === 0 ? 'sand' : o.way === 'delivery' ? 'lilac' : 'sky');
+const tone = (o: Order) => (o.cancelled ? 'field' : o.stage === 3 ? 'sage' : o.stage === 0 ? 'sand' : o.way === 'delivery' ? 'peach' : 'sky');
 
 export function Orders() {
   const [tab, setTab] = useState<'open' | 'done'>('open');
@@ -64,7 +64,7 @@ export function OrderPage({ id }: { id: string }) {
       <div class={`scene ${tone(o)}`} aria-hidden="true">
         <div class="mini ink">{o.stage < 2 && !o.cancelled && <img src={small(o.lines[0].photo)} alt="" />}{o.stage === 2 && !rider && !o.cancelled && <Draw what="bag" />}</div>
         {((o.stage === 1 && who) || (o.stage === 2 && rider)) && !o.cancelled && <Draw what="rider" />}
-        <div class="mini violet">{o.stage === 3 ? <img src={small(o.lines[0].photo)} alt="" /> : <i>{first(o.buyer)}</i>}</div>
+        <div class="mini main">{o.stage === 3 ? <img src={small(o.lines[0].photo)} alt="" /> : <i>{first(o.buyer)}</i>}</div>
         <div class="road" />
       </div>
       <div class="page two order">

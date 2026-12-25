@@ -120,7 +120,7 @@ function ShopPage({ id }: { id: string }) {
   return (
     <><Head title={s.shop} back="/team/shops" /><div class="page review">
       <div>
-        {!s.ask && <div class="scene lilac tall"><ShopFront name={s.shop} kind={s.kind} open={!s.blocked} badge={s.badge === 3} /><div class="road" /></div>}
+        {!s.ask && <div class="scene peach tall"><ShopFront name={s.shop} kind={s.kind} open={!s.blocked} badge={s.badge === 3} /><div class="road" /></div>}
         {s.ask && <Shots files={[['The front', s.ask.files.front], ['Inside', s.ask.files.inside], [s.ask.id, s.ask.files.paper], ['Business papers', s.ask.files.cac]]} />}
       </div>
       <aside class="action">
@@ -177,7 +177,7 @@ const says = (o: TeamOrder) => (o.cancelled ? 'Cancelled' : o.back ? `${first(o.
 const doubt = (o: TeamOrder) => !o.cancelled && o.noticed.length > 0 && o.stage < 3;
 function Orders() {
   const { orders, live: items } = now(), [testing, setTesting] = useState(false), going = (o: TeamOrder) => !o.cancelled && (o.stage < 3 || !!o.report), open = orders.filter(going), rest = orders.filter((o) => !going(o)), { pay, refund } = now().money;
-  const row = (o: TeamOrder) => <li key={o.id}><a class="row" href={`/team/orders/${o.id}`}><Thumb src={o.lines[0]?.photo} tone={o.problem || o.report || doubt(o) ? 'blush' : 'lilac'} /><span class="timed"><b>{o.shop} to {o.buyer}</b><small>{o.report && !o.cancelled ? `Reported: ${o.report}` : o.problem ? `Problem: ${o.problem}` : doubt(o) ? 'The video may not match' : says(o)}{o.test && ', a test'}</small><em>{when(o.at)}</em></span><Ic name="right" size={20} /></a></li>;
+  const row = (o: TeamOrder) => <li key={o.id}><a class="row" href={`/team/orders/${o.id}`}><Thumb src={o.lines[0]?.photo} tone={o.problem || o.report || doubt(o) ? 'blush' : 'peach'} /><span class="timed"><b>{o.shop} to {o.buyer}</b><small>{o.report && !o.cancelled ? `Reported: ${o.report}` : o.problem ? `Problem: ${o.problem}` : doubt(o) ? 'The video may not match' : says(o)}{o.test && ', a test'}</small><em>{when(o.at)}</em></span><Ic name="right" size={20} /></a></li>;
   return (
     <><Head title="Orders">{items.length > 0 && <button class="btn soft small" onClick={() => setTesting(true)}>Make a test order</button>}</Head><div class="page">
       {orders.length > 0 && <a class="row boxed" href="/team/money"><span class="blob"><Ic name="bank" /></span><span><b>{pay.length + refund.length ? 'Money to send' : 'Money'}</b><small>{pay.length + refund.length ? `${count(pay.length, 'shop')} to pay, ${count(refund.length, 'buyer')} to refund` : 'Nothing to send right now'}</small></span><Ic name="right" size={20} /></a>}

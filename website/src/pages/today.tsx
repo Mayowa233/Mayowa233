@@ -26,7 +26,7 @@ interface Job { key: string; href: string; title: string; sub: string; button: s
 function jobs(): Job[] {
   const { orders, items, chats } = now(), what = (o: { lines: { name: string }[] }) => o.lines.map((l) => l.name).join(', '), open = orders.filter((o) => !o.cancelled);
   return [
-    ...toFilm().map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `Film ${o.buyer}’s order`, sub: `${what(o)}. Film it before ${until(o.filmBy)}.`, button: 'Film it now', photo: o.lines[0].photo, tone: 'lilac' })),
+    ...toFilm().map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `Film ${o.buyer}’s order`, sub: `${what(o)}. Film it before ${until(o.filmBy)}.`, button: 'Film it now', photo: o.lines[0].photo, tone: 'peach' })),
     ...open.filter((o) => o.back && o.stage === 2).map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `${o.buyer}’s order is coming back`, sub: 'Tell us when you have it', button: 'See the order', photo: o.lines[0].photo, tone: 'blush' })),
     ...open.filter((o) => o.stage === 2 && o.way === 'pickup').map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `${o.buyer} is coming to collect`, sub: what(o), button: 'Hand it over', photo: o.lines[0].photo, tone: 'sky' })),
     ...open.filter((o) => o.stage === 2 && o.way === 'seller').map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `Get ${what(o)} to ${o.buyer}`, sub: 'Agree in your chat, then ask for their code when they have it', button: 'See the order', photo: o.lines[0].photo, tone: 'sky' })),

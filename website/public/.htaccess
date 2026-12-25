@@ -9,7 +9,7 @@ RewriteRule ^(api|media|private)(/|$) /api/index.php [L]
 
 # Each address that isn't a file belongs to one of the apps.
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule ^(team|drive|privacy|terms)(/[^.]*)?$ /$1.html [L]
+RewriteRule ^(vis-ghf1|drive|privacy|terms)(/[^.]*)?$ /$1.html [L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^(?!$)[^.]*$ /seller.html [L]
 
@@ -19,7 +19,7 @@ RewriteRule ^(?!$)[^.]*$ /seller.html [L]
   Header set X-Frame-Options "SAMEORIGIN"
   Header set Referrer-Policy "strict-origin-when-cross-origin"
   Header set Permissions-Policy "camera=(self), microphone=(), geolocation=()"
-  <FilesMatch "^(seller|team)\.html$">
+  <FilesMatch "^(seller|vis-ghf1)\.html$">
     Header set X-Robots-Tag "noindex"
   </FilesMatch>
   <FilesMatch "(\.html|\.webmanifest|^sw\.js)$">

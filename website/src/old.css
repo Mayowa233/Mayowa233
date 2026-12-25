@@ -11,7 +11,7 @@
 .nogap .menu .tab > * + * { margin-left: 12px; } .nogap .menu .sr { margin: 0; }
 @media (max-width: 820px) { .nogap .menu .tab > * + * { margin-left: 0; } .nogap .savebar > * + * { margin-left: 0; margin-top: 8px; } }
 .nodialog dialog:not([open]) { display: none; }
-.nodialog .sheet { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; box-shadow: 0 0 0 200vh rgb(8 7 12 / .62); } .nodialog .camera { position: fixed; z-index: 50; left: 0; top: 0; }
+.nodialog .sheet { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; box-shadow: 0 0 0 200vh var(--shade); } .nodialog .camera { position: fixed; z-index: 50; left: 0; top: 0; }
 /* Before 2020: no min(), max() or clamp(), and the app's letters sit on top of each other. */
 @supports not (width: min(1px, 2px)) {
   html body { font-family: Roboto, system-ui, sans-serif; }
