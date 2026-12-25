@@ -72,10 +72,10 @@ void main() {
     testWidgets('$what: no answer within the hour cancels it, and says so', (t) async {
       final (r, o) = await bought(t, shop: shop, what: [item]);
       r.server
-        ..cancel(o, 'The shop didn’t answer within an hour.')
+        ..cancel(o, 'The shop didn’t answer in time.')
         ..tell('Your order was cancelled', 'Your money is in your wallet.', '/my/${o.ref}', 'problem');
       await r.news();
-      r.has(['Order cancelled', 'The shop didn’t answer within an hour.', 'is in your wallet']);
+      r.has(['Order cancelled', 'The shop didn’t answer in time.', 'is in your wallet']);
       expect(r.store.unreadBells, 1);
     });
   }

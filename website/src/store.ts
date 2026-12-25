@@ -26,8 +26,9 @@ export interface Order {
 }
 export interface Message { me: boolean; text: string; auto: boolean; at: number }
 export interface Chat { id: string; buyer: string; item: string | null; order: string | null; unread: number; messages: Message[] }
-export interface Hours { days: string; opens: string; closes: string }
-export interface Shop { name: string; side: Side; /** Their own picture, or nothing for our drawing. */ photo: string; kind: string; area: string; about: string; hours: Hours; open: boolean; pickup: boolean }
+/** days is how it reads, and on has them as numbers, where 1 is Monday. set is false until the seller has chosen. */
+export interface Hours { days: string; on: number[]; opens: string; closes: string; set: boolean }
+export interface Shop { name: string; side: Side; /** Their own picture, or nothing for our drawing. */ photo: string; kind: string; area: string; about: string; hours: Hours; /** False when the seller closed it themselves. */ open: boolean; /** Whether buyers can order right now. */ now: { open: boolean; opensAt: number; closesAt: number }; pickup: boolean }
 export interface Bank { bank: string; number: string; name: string }
 /** 0 not asked, 1 sent, 2 details fine and visit booked, 3 verified. */
 export interface Check { stage: 0 | 1 | 2 | 3; note: string; address: string; landmark: string; id: string; day: string; time: string }
@@ -47,10 +48,10 @@ export const isFood = () => now().shop.side === 'food';
 export const thing = () => (isFood() ? 'dish' : 'item');
 export const things = () => (isFood() ? 'dishes' : 'items');
 
-export async function openShop(shop: { name: string; side: Side; kind: string; area: string }) { await act('shop', shop); live.who!.shop = true; }
+export async function openShop(shop: { name: string; side: Side; kind: string; area: string; on: number[]; opens: string; closes: string }) { await act('shop', shop); live.who!.shop = true; }
 export const saveShop = (s: Shop) => act('shop', { ...s, ...s.hours });
 export const setPicture = (photo: string) => act('photo', { photo });
-export const setOpen = (open: boolean) => { live.edit((s) => { s.shop.open = open; }); return act('open', { open }); };
+export const setOpen = (open: boolean) => { live.edit((s) => { s.shop.open = open; if (!open) s.shop.now.open = false; }); return act('open', { open }); };
 
 // ——— Items
 export const left = (i: { stock: Stock[] }) => i.stock.reduce((n, s) => n + s.left, 0);

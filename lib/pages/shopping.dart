@@ -636,6 +636,7 @@ class _ProductPageState extends PageState<ProductPage> {
           ]),
         ),
         Facts([
+          if (!s.open) ('clock', s.opensAt == null ? 'Closed for now' : 'Closed now', s.opensAt == null ? s.week : s.hours),
           if (p.large)
             ('truck', 'The shop arranges delivery', 'Or pick it up yourself in ${s.area}')
           else ...[
@@ -1029,7 +1030,7 @@ class _ShopPageState extends PageState<ShopPage> {
           ),
         Facts([
           ('pin', s.area, 'Malete, Kwara'),
-          ('clock', s.open ? 'Open now' : 'Closed', s.hours),
+          ('clock', s.open ? 'Open now' : s.hours == 'Closed for now' ? s.hours : 'Closed, ${uncap(s.hours)}', s.week.isEmpty ? s.hours : s.week),
           if (s.verified) ('chk', 'Verified shop', 'We checked the owner’s ID and visited the shop'),
           ('bag', s.since, '${plural(items.length, 'item')} for sale'),
         ]),

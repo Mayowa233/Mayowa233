@@ -240,6 +240,25 @@ final scenes = <Scene>[
       if (p == 'payment') fillForm(r);
       await r.open('cart', p == 'cart' ? null : p);
     }, member: p != 'cart'),
+  for (final p in const ['cart', 'details', 'payment'])
+    Scene('buying from a closed shop too, $p', (r) async {
+      fillCart(r);
+      r.store.cart.add(CartItem(id: '15'));
+      fillForm(r);
+      await r.open('cart', p == 'cart' ? null : p);
+    }, member: true, before: (s) => s.shut(3)),
+  Scene('buying, two shops', (r) async {
+    r.store.cart = [CartItem(id: '11', size: '41'), CartItem(id: '14'), CartItem(id: '15')];
+    await r.open('cart');
+  }, member: true),
+  for (final p in const ['cart', 'payment'])
+    Scene('buying, all closed, $p', (r) async {
+      r.store.cart = [CartItem(id: '15')];
+      fillForm(r);
+      await r.open('cart', p == 'cart' ? null : p);
+    }, member: true, before: (s) => s.shut(3)),
+  Scene('a closed shop', (r) => r.go('shop', ['3']), before: (s) => s.shut(3)),
+  Scene('a closed shop, product', (r) => r.go('product', ['15']), before: (s) => s.shut(3)),
   Scene('buying, payment with a wallet', (r) async {
     fillCart(r);
     fillForm(r);
@@ -290,7 +309,7 @@ final scenes = <Scene>[
     ..ready(o)
     ..take(o)
     ..finish(o)),
-  _order('cancelled', (s, o) => s.cancel(o, 'The shop didn’t answer within an hour.')),
+  _order('cancelled', (s, o) => s.cancel(o, 'The shop didn’t answer in time.')),
   _order('ready to collect', (s, o) => s
     ..accept(o)
     ..ready(o), way: 'pickup'),
@@ -355,6 +374,13 @@ final scenes = <Scene>[
       if (p == 'plate') fillForm(r);
       await r.open('fhome', p == 'fhome' ? null : p, [if (p == 'kitchen') '4']);
     }, side: Side.food, member: true),
+  for (final open in const [true, false])
+    Scene('a plate from two kitchens${open ? '' : ', one closed'}', (r) async {
+      fillPlate(r);
+      r.store.food.add(FoodLine(dish: '24'));
+      fillForm(r);
+      await r.open('fhome', 'plate');
+    }, side: Side.food, member: true, before: (s) => s.shut(5, !open)),
   Scene('food, transfer', (r) async {
     fillPlate(r);
     fillForm(r);
@@ -370,6 +396,13 @@ final scenes = <Scene>[
     }),
   for (final p in const ['today', 'sales', 'desk']) Scene('kitchen, $p', (r) => r.open(p), side: Side.shop, before: (s) => _busyShop(s, shop: 4)),
   for (final p in const ['today', 'sales', 'messages']) Scene('a new shop, $p', (r) => r.open(p), side: Side.shop),
+  Scene('shop, hours', (r) => r.go('hours'), side: Side.shop),
+  Scene('shop after hours, today', (r) => r.open('today'), side: Side.shop, before: (s) {
+    s
+      ..makeSeller()
+      ..shut(1);
+    (s.shop!['hours']! as Map)['set'] = false;
+  }),
   Scene('a shop with nothing in it, today', (r) => r.open('today'), side: Side.shop, before: (s) => s.empty = true),
   Scene('shop, chat', (r) => r.go('chat', ['1']), side: Side.shop, before: (s) {
     s.makeSeller();

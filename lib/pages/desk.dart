@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../actions.dart';
 import '../data/models.dart';
+import '../data/times.dart';
 import '../logic/api.dart';
 import '../logic/chats.dart';
 import '../logic/desk.dart';
@@ -62,7 +63,21 @@ class _TodayPageState extends PageState<TodayPage> {
       top: _Top(d),
       body: Scroll([
         const SizedBox(height: 4),
-        if (!d.open)
+        if (!d.hours.b('set') || d.taking && !d.open)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+            child: Box(
+              pad: const EdgeInsets.symmetric(horizontal: 2),
+              child: RowLink(
+                d.hours.b('set') ? cap(store.openText.split(', ').last) : 'Choose your working days and hours',
+                icon: 'clock',
+                sub: d.hours.b('set') ? _hours(d) : 'Now ${_uncapDay(_hours(d))}',
+                minHeight: 76,
+                onTap: () => nav.go('hours'),
+              ),
+            ),
+          ),
+        if (!d.taking)
           Tip(
             icon: 'clock',
             margin: const EdgeInsets.fromLTRB(20, 4, 20, 12),
@@ -166,23 +181,31 @@ class _Top extends StatelessWidget {
                   decoration: BoxDecoration(color: d.open ? C.green : C.mute, shape: BoxShape.circle),
                 ),
               ),
-              tx(d.open ? 'Open' : 'Closed', 15, 550, d.open ? C.green : C.mute),
+              Flexible(child: tx(d.open ? store.openText : 'Closed', 15, 550, d.open ? C.green : C.mute, 0, 1.3, null, 1)),
             ]),
           ]),
         ),
         const SizedBox(width: 10),
-        Pill(
-          d.open ? 'Close' : 'Open now',
-          toggles: false,
-          on: !d.open,
-          label: d.open ? 'Close the shop' : 'Open the shop',
-          onTap: () => nav.attempt(() => store.openShop(!d.open), done: d.open ? 'You’re closed' : 'You’re open'),
-        ),
+        if (!d.taking)
+          Pill('Open now', toggles: false, on: true, label: 'Open the shop', onTap: () => _setOpen(nav, true))
+        else if (d.open)
+          Pill('Close', toggles: false, label: 'Close the shop', onTap: () => _setOpen(nav, false)),
         const SizedBox(width: 8),
         Ib('bell', 'Notifications', badge: store.unreadBells, onTap: () => nav.go('notes')),
       ]),
     );
   }
+}
+
+/// Inside a sentence, days keep their capital letters and “every day” doesn't.
+String _uncapDay(String s) => s.startsWith('Every') ? uncap(s) : s;
+
+/// Monday to Saturday, 9 am to 6 pm
+String _hours(Desk d) => '${d.hours.s('days')}, ${d.hours.s('opens')} to ${d.hours.s('closes')}';
+
+/// Opening the shop outside its hours doesn't let people order yet, so it says when they can.
+Future<void> _setOpen(Nav nav, bool on) async {
+  if (await nav.attempt(() => nav.store.openShop(on))) nav.toast(nav.store.openText);
 }
 
 /// What was sold today and on each of the last 7 days.
@@ -395,7 +418,7 @@ class _NewSale extends StatelessWidget {
                   tx(_what(o), 17, 650, null, -.2, 1.25),
                   small('For ${o.name}'),
                   if (left != null)
-                    tx('Answer in ${timeLeft(left)}', 14.5, 650, left.inMinutes < 15 ? C.red : C.amber),
+                    tx(left.inMinutes > 60 ? 'Answer before ${byText(o.answerBy!)}' : 'Answer in ${timeLeft(left)}', 14.5, 650, left.inMinutes < 15 ? C.red : C.amber),
                 ]),
               ),
               tx(naira(o.gets), 18, 750),
@@ -669,7 +692,10 @@ class _SalePageState extends PageState<SalePage> with Fields {
         if (o.waitDay != null)
           note(o.waitOk ? '${o.name} is happy to wait.' : '${o.name} hasn’t answered yet.')
         else if (left != null)
-          note('Answer within ${timeLeft(left)}, or the order is cancelled.', c: left.inMinutes < 15 ? C.red : C.amber),
+          note(
+            'Answer ${left.inMinutes > 60 ? 'before ${byText(by!)}' : 'within ${timeLeft(left)}'}, or the order is cancelled.',
+            c: left.inMinutes < 15 ? C.red : C.amber,
+          ),
         pad(
           Btn(
             o.food ? 'Accept and start cooking' : 'Accept and record it',
@@ -860,12 +886,13 @@ class DeskPage extends StatelessWidget {
         const SizedBox(height: 14),
         Group([
           Toggle(
-            d.open ? 'Open' : 'Closed',
-            d.open ? 'People can order now' : 'People can look, but not order',
+            'Take orders',
+            store.openText,
             icon: 'door',
-            on: d.open,
-            onTap: () => nav.attempt(() => store.openShop(!d.open)),
+            on: d.taking,
+            onTap: () => _setOpen(nav, !d.taking),
           ),
+          RowLink('Working days and hours', icon: 'clock', sub: _hours(d), onTap: () => nav.go('hours')),
           RowLink('Notifications', icon: 'bell', onTap: () => nav.go('alerts')),
         ]),
         Group([

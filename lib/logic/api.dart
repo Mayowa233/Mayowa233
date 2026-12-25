@@ -40,6 +40,9 @@ class Problem implements Exception {
   final J data;
 
   bool get lost => status == 0;
+
+  /// Our server said that nobody is logged in. A Wi-Fi's own page can answer 401 too, but not like this.
+  bool get loggedOut => status == 401 && data.has('error');
   @override
   String toString() => message;
 }

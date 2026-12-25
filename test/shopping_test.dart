@@ -65,7 +65,7 @@ void main() {
     await r.tap('Fola Footwear');
     expect(r.page, 'shop');
     await r.tap('About');
-    r.has(['Good things at a fair price.', 'Closes 8 pm']);
+    r.has(['Good things at a fair price.', 'Open now', 'Every day, 9 am to 8 pm']);
     await r.tap('Reviews');
     r.has(['Very comfortable, and it came the same day.']);
     await r.tap('Follow');

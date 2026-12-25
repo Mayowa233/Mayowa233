@@ -1,3 +1,4 @@
+import 'package:malete_marketplace/logic/text.dart' show naira, nb;
 import 'package:malete_marketplace/pages/choose.dart';
 import 'package:malete_marketplace/theme.dart';
 import 'package:malete_marketplace/widgets/common.dart';
@@ -156,7 +157,7 @@ void main() {
       await r.tap('Save, ₦5,600');
       expect(r.page, 'plate');
       r.has(['Small']);
-      await r.fill('note', 'No onions');
+      await r.fill('note 4', 'No onions');
       await r.tap('Continue');
       expect(r.page, 'fwhere');
       await r.fill('name', '');
@@ -211,20 +212,77 @@ void main() {
       expect(r.server.orders.single.lines, hasLength(3));
     });
 
-    eater('one kitchen for each order', (r) async {
-      ((r.server.shops.firstWhere((s) => s['id'] == 5)))['open'] = true;
-      await r.store.pullFront();
+    eater('food from two kitchens, each with its own delivery', member: true, (r) async {
+      r.server
+        ..shut(5, false)
+        ..give(2000, 'Money back for MM-20001');
+      await r.store.refresh();
+      fillForm(r);
       fillPlate(r);
       await r.go('dish', ['24']);
       await r.tap('Add, ₦6,500');
-      expect(r.sheetOpen, isTrue);
-      r.has(['Start a new order?', 'Iya Basira Kitchen']);
-      await r.tap('Keep what I have');
-      expect(r.store.foodKitchen!.id, '4');
-      await r.tap('Add, ₦6,500');
-      await r.tap('Start a new order');
-      await r.settle(300);
-      expect(r.store.food.single.dish, '24');
+      expect(r.store.foodCount, 5);
+      await r.go('plate');
+      r.has(['Iya Basira Kitchen', 'The Oven Boys', 'Delivery from 2 kitchens', '₦2,400', '₦2,000']);
+      r.hasNot(['Goes well with it', 'Closed now']);
+      // 8,000 for the food, 6,500 for the pizza, a trip for each, and what the wallet has.
+      expect(r.shows('Pay ₦14,900'), isTrue);
+      await r.tap('I’ll collect it', at: 1);
+      expect(r.shows('Pay ₦13,700'), isTrue);
+      r.hasNot(['Delivery from 2 kitchens']);
+      await r.fill('note 4', 'No onions');
+      await r.tap('Pay ₦13,700');
+      expect(r.page, 'transfer');
+      expect([for (final o in r.server.orders.reversed) (o.shop['id'], o.way, o.note, o.fee)], [(4, 'delivery', 'No onions', 1200), (5, 'pickup', '', 0)]);
+      expect(r.store.food, isEmpty);
+      expect(r.store.ways, isEmpty);
+      expect(r.store.foodNotes, isEmpty);
+    });
+
+    eater('money back from the Marketplace pays for food, and the other way round', member: true, (r) async {
+      final shoes = mine(r.server);
+      r.server.cancel(shoes, 'It’s sold out');
+      await r.news();
+      final had = r.store.mine!.wallet;
+      expect(had, greaterThan(9200));
+      fillForm(r);
+      fillPlate(r);
+      await r.go('plate');
+      await r.tap('Pay from wallet');
+      r.has(['Order placed']);
+      expect(r.server.wallet, had - 9200);
+      await r.go('wallet');
+      r.has([naira(had - 9200), 'Order food']);
+      r.server.cancel(r.server.orders.first, 'We can’t make it today');
+      await r.news();
+      r.nav.cross(Side.market);
+      await r.settle(900);
+      await r.go('wallet');
+      r.has([naira(had), 'Shop']);
+      expect(r.store.side, Side.market);
+    });
+
+    eater('a closed kitchen’s food waits on the plate', member: true, (r) async {
+      fillForm(r);
+      fillPlate(r);
+      await r.go('kitchen', ['5']);
+      r.has(['Opens tomorrow at 9 am']);
+      await r.tap('Add Pepperoni pizza');
+      expect(r.toast, 'Added. The Oven Boys opens tomorrow at 9${nb}am');
+      await r.go('plate');
+      r.has(['Closed now', 'Pepperoni pizza', 'Opens tomorrow at 9 am', 'Remind me']);
+      await r.tap('Pay ₦9,200');
+      expect(r.page, 'transfer');
+      expect(r.server.orders.single.shop['id'], 4);
+      expect([for (final l in r.store.food) l.dish], ['24']);
+
+      await r.go('plate');
+      expect(r.enabled('Opens tomorrow at 9 am'), isFalse);
+      r.hasNot(['To pay']);
+      r.server.shut(5, false);
+      await r.store.pullFront();
+      await r.settle();
+      expect(r.shows('Pay ₦7,700'), isTrue);
     });
 
     eater('taking the last one out can be undone', (r) async {
@@ -237,12 +295,13 @@ void main() {
       expect(r.store.food, hasLength(n));
     });
 
-    eater('closed kitchens can be seen but not ordered from', (r) async {
+    eater('a dish that’s finished can’t be added', (r) async {
+      ((r.server.items.firstWhere((i) => i['id'] == 24)['stock']! as List).single as Map)['left'] = 0;
+      await r.store.pullFront();
       await r.go('kitchen', ['5']);
-      r.has(['Opens at 8 am']);
       expect(r.shows('Add Pepperoni pizza'), isFalse);
       await r.tap('Pepperoni pizza');
-      expect(r.enabled('Opens at 8 am'), isFalse);
+      expect(r.enabled('Finished for today'), isFalse);
     });
 
     eater('ordering the same again', member: true, (r) async {

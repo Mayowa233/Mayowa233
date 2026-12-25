@@ -9,7 +9,7 @@ const terms = <Section>[
     title: 'The short version',
     points: [
       'You pay us, not the shop. We keep the money until 2 days after you have your item.',
-      'Prices already include our 12% fee. Delivery by bike is ₦1,200 for each shop you buy from.',
+      'Prices already include our 12% fee. Delivery by bike is ₦1,200 for each shop or kitchen you buy from.',
       'You can cancel until the shop accepts your order, and not after.',
       'Check the item before you give your 4-digit code. If it’s wrong or damaged, you get everything back.',
       'Money from a cancelled order goes to your wallet. Spend it, or send it to your bank.',
@@ -35,7 +35,7 @@ const terms = <Section>[
   (
     title: 'Getting your order',
     points: [
-      'The shop answers within 1 hour of you paying. For a Marketplace item, they can also say they’ll have it in 1 to 7 days, and you can wait or cancel. Without an answer, we cancel the order and return your money.',
+      'You can order while a shop is open. The shop answers within 1 hour of you paying. If a Marketplace shop closes before that, it answers when it opens again. For a Marketplace item, they can also say they’ll have it in 1 to 7 days, and you can wait or cancel. Without an answer, we cancel the order and return your money.',
       'For a Marketplace item, the shop records it within 24 hours of accepting, and the biker compares it with the video. If the shop doesn’t record it in time, we cancel the order and return your money.',
       'Give an address we can find and a number you answer. If the biker waits 15 minutes and can’t reach you, the item goes back to the shop. You get back what you paid for it, but not the ₦1,200 for delivery.',
       'Look at the item, try it on or switch it on if you can. Your code says “I have it, and it’s what I ordered”, so never give it before the item is in your hands.',

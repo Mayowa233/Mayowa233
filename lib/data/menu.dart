@@ -1,5 +1,7 @@
 import 'dart:ui' show Color;
 
+import 'times.dart';
+
 /// Somewhere that cooks. Real ones come from the server.
 class Kitchen {
   const Kitchen({
@@ -13,7 +15,9 @@ class Kitchen {
     required this.area,
     required this.hours,
     required this.known,
-    this.opens,
+    this._opens,
+    this.shut = false,
+    this.opensAt,
     this.photo,
     this.until = '',
     this.pickup = true,
@@ -47,10 +51,16 @@ class Kitchen {
   /// The dish it's known for.
   final String known;
 
-  /// Set while it's closed: when it opens again.
-  final String? opens;
+  final String? _opens;
 
-  bool get open => opens == null;
+  /// Closed, and when it opens if the seller has said.
+  final bool shut;
+  final DateTime? opensAt;
+
+  bool get open => !shut && _opens == null;
+
+  /// Set while it's closed: when it opens again.
+  String? get opens => open ? null : _opens ?? opensText(opensAt);
 
   /// One of ours, to show what it will look like.
   bool get sample => int.tryParse(id) == null;

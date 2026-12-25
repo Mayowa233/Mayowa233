@@ -47,7 +47,11 @@ test('a seller joins with an emailed code and opens a shop', async () => {
   await p.getByLabel('Shop name').fill('Fola Gadgets');
   await pill(p, 'Gadgets');
   await p.getByLabel('Where is your shop?').fill('Beside the school gate');
-  await tidy(p);
+  const days = p.locator('.weekdays .pill');
+  assert.equal(new Set(await days.evaluateAll((l) => l.map((e) => Math.round(e.getBoundingClientRect().top)))).size, 1, 'the days are on one row');
+  await p.getByLabel('Closes').selectOption('8 am'); await days.nth(5).click(); await tidy(p);
+  await button(p, 'Open my shop').click(); assert.match(await p.locator('.error').innerText(), /after opening time/);
+  await p.getByLabel('Closes').selectOption('8 pm');
   await shot(p, 'open-shop');
   await button(p, 'Open my shop').click();
   await p.getByRole('heading', { name: 'Add your first item' }).waitFor();

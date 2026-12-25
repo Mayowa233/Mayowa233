@@ -5,25 +5,22 @@ import { useBusy, type Bad } from '../api';
 import { kinds, type Side } from '../art';
 import { useDraft } from '../draft';
 import { go } from '../router';
+import { HoursFields, hoursWrong } from '../hours';
 import { DrawingButton, PictureButton } from '../picture';
 import { askBadge, count, isFood, live, lower, naira, now, owed, phoneOk, saveAccount, saveShop, toast, withdrawBadge } from '../store';
 import { Badge, Empty, Field, Head, Ic, Paper, Pick, ShopFront, Switch, Thumb, toFirstError } from '../ui';
 import { Week } from './today';
 
-const early = ['5 am', '6 am'], hours = ['7 am', '8 am', '9 am', '10 am', '11 am', '12 pm', '1 pm', '2 pm', '3 pm', '4 pm', '5 pm', '6 pm', '7 pm', '8 pm', '9 pm', '10 pm', '11 pm'];
-const Choose = ({ options, value, onPick, ...p }: { options: string[]; value: string; onPick: (v: string) => void; id: string }) => <select class="input" value={value} onChange={(e) => onPick(e.currentTarget.value)} {...p}>{options.map((o) => <option key={o}>{o}</option>)}</select>;
-
 export function MyShop() {
   // The picture is saved on its own, straight away.
   const { d, set, changed, saved } = useDraft({ ...now().shop, photo: '', hours: { ...now().shop.hours } });
-  const { items, shop } = now(), food = d.side === 'food', what = food ? 'kitchen' : 'shop', times = food ? [...early, ...hours] : hours;
+  const { items, shop } = now(), food = d.side === 'food', what = food ? 'kitchen' : 'shop';
   const [bad, setBad] = useState<Bad>({}), v = now().check.stage, [busy, run] = useBusy((b) => { setBad(b); toFirstError(); });
   const save = (e: Event) => {
     e.preventDefault();
-    const b: Bad = {};
+    const b = Object.fromEntries(Object.entries(hoursWrong(d.hours, food)).filter(([, v]) => v)) as Bad;
     if (d.name.trim().length < 2) b.name = `Enter your ${what}’s name`;
     if (d.area.trim().length < 3) b.area = 'Tell buyers where to find you';
-    if (times.indexOf(d.hours.closes) <= times.indexOf(d.hours.opens)) b.hours = 'Closing time has to be after opening time';
     setBad(b);
     if (Object.keys(b).length) return toFirstError();
     run(async () => { await saveShop(d); saved(); toast('Saved'); });
@@ -40,15 +37,11 @@ export function MyShop() {
           <Pick label={food ? 'What do you mostly cook?' : 'What do you mostly sell?'} name="kind" options={kinds[d.side]} value={d.kind} onPick={(kind) => set({ kind })} />
           <Field label="Where is it?" value={d.area} onInput={(e) => set({ area: e.currentTarget.value })} error={bad.area} />
           <Field label={`About your ${what}`} optional hint={food ? 'What you cook, and why people come back.' : 'What you sell, and why people come back.'}>{(p) => <textarea class="input" rows={4} maxLength={300} value={d.about} onInput={(e) => set({ about: e.currentTarget.value })} {...p} />}</Field>
-          <Field label="Days you open">{(p) => <Choose options={['Every day', 'Monday to Saturday', 'Monday to Friday']} value={d.hours.days} onPick={(days) => set({ hours: { ...d.hours, days } })} {...p} />}</Field>
-          <div class="pair">
-            <Field label="Opens">{(p) => <Choose options={times} value={d.hours.opens} onPick={(opens) => set({ hours: { ...d.hours, opens } })} {...p} />}</Field>
-            <Field label="Closes" error={bad.hours}>{(p) => <Choose options={times} value={d.hours.closes} onPick={(closes) => set({ hours: { ...d.hours, closes } })} {...p} />}</Field>
-          </div>
+          <HoursFields value={d.hours} food={food} onChange={(hours) => { set({ hours }); setBad(({ days: _, hours: __, ...r }) => r); }} bad={bad} />
           <Switch on={d.pickup} label={`Buyers can collect from my ${what}`} onChange={(pickup) => set({ pickup })}>Turn it off to only send items with a biker</Switch>
           <div class="savebar"><button class="btn" disabled={!changed || busy}>Save changes</button></div>
         </form>
-        <aside class="asbuyer"><h2>How buyers will see it</h2><div class="sees"><ShopFront name={d.name} side={d.side} photo={shop.photo} badge={v === 3} /><b class="named">{d.name || `Your ${what}`}{v === 3 && <Badge />}</b><span>{d.area}</span><span>{d.hours.days}, {d.hours.opens} to {d.hours.closes}</span>{d.about && <p>{d.about}</p>}</div></aside>
+        <aside class="asbuyer"><h2>How buyers will see it</h2><div class="sees"><ShopFront name={d.name} side={d.side} photo={shop.photo} badge={v === 3} /><b class="named">{d.name || `Your ${what}`}{v === 3 && <Badge />}</b><span>{d.area}</span><span>{d.hours.opens} to {d.hours.closes}</span>{d.about && <p>{d.about}</p>}</div></aside>
       </div>
     </>
   );

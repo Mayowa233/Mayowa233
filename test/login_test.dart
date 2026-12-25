@@ -1,6 +1,9 @@
+import 'package:malete_marketplace/logic/api.dart';
+import 'package:malete_marketplace/logic/store.dart';
 import 'package:malete_marketplace/pages/login.dart';
 import 'package:malete_marketplace/pages/welcome.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'robot.dart';
 
@@ -178,6 +181,60 @@ void main() {
       await r.back();
       await r.settle(400);
       expect(find.byType(WelcomePage).evaluate().isNotEmpty || r.nav.choosing, isTrue);
+    });
+
+    group('staying logged in', () {
+      testWidgets('an old answer doesn’t log out someone who has just logged in', (t) async {
+        final r = await Robot.start(t);
+        r.server.waitFor = 500;
+        final old = r.store.pullMe();
+        await t.pump(const Duration(milliseconds: 100));
+        r.server.waitFor = 0;
+        await r.store.bring('let-me-in');
+        expect(r.store.who!.email, Server.email);
+        await t.pump(const Duration(milliseconds: 600));
+        await old;
+        expect(r.store.who, isNotNull);
+        expect(r.server.pass, isNotNull);
+      });
+
+      testWidgets('a Wi-Fi’s own page logs nobody out, and our server does', (t) async {
+        final r = await Robot.start(t, member: true);
+        r.server.broken = const Problem('Log in to the Wi-Fi', status: 401);
+        await r.store.pullMe();
+        await r.settle();
+        expect(r.store.who, isNotNull);
+        r.server.broken = Problem('Log in first.', status: 401, data: J(const {'error': 'Log in first.'}));
+        await r.store.pull();
+        await r.settle();
+        expect(r.store.who, isNull);
+      });
+
+      testWidgets('closing the app keeps them logged in, on every side', (t) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final r = await Robot.start(t, prefs: prefs);
+        await r.go('login');
+        await r.fill('email', Server.email);
+        await r.fill('pw', Server.secret);
+        await r.enter();
+        await r.settle(400);
+        expect(prefs.getString('malete.pass'), isNotNull);
+        // Opened again without a connection, and then with one.
+        for (final offline in const [true, false]) {
+          final store = Store(api: Server(), prefs: prefs);
+          expect(store.api.pass, isNotNull);
+          expect(store.who!.email, Server.email);
+          if (!offline) await store.refresh();
+          expect(store.who, isNotNull);
+          store.dispose();
+        }
+        await r.open('account');
+        await r.tap('Log out');
+        if (r.sheetOpen) await r.tap('Log out', last: true);
+        await r.settle(400);
+        expect(prefs.getString('malete.pass'), isNull);
+      });
     });
 
     testWidgets('a buyer signing in as a seller opens a shop first', (t) async {

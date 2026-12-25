@@ -1,6 +1,7 @@
 import '../data/catalog.dart';
 import '../data/menu.dart';
 import '../data/models.dart';
+import '../data/times.dart';
 import 'cart.dart';
 import 'server.dart';
 import 'store.dart';
@@ -70,7 +71,7 @@ extension OrderLogic on Store {
     if (o.done) return ('Enjoy it', '${o.delivery ? 'Delivered' : 'You got it'} ${whenShort(o.finished!)}.');
     if (o.stage == 0 && o.accepted == null) {
       final day = o.waitDay;
-      if (day == null) return ('Sent to $shop', 'They’ll answer before ${clock12(o.answerBy ?? o.at)}.');
+      if (day == null) return ('Sent to $shop', 'They’ll answer before ${byText(o.answerBy ?? o.at)}.');
       return o.waitOk
           ? ('Coming ${dayOf(day)}', '$shop will have it ${dayOf(day)}. We’ll tell you when they send it.')
           : ('Can you wait until ${dayOf(day)}?', '$shop will have it by then. You can wait, or cancel and get your money back.');

@@ -58,6 +58,9 @@ class Server extends Api {
 
   final shops = <Map<String, Object?>>[], items = <Map<String, Object?>>[];
   final orders = <Sale>[];
+
+  /// Shops somebody wants to hear from us about.
+  final reminds = <String>[];
   final payments = <Map<String, Object?>>[], moves = <Map<String, Object?>>[], cashouts = <Map<String, Object?>>[];
   final bells = <Map<String, Object?>>[], chats = <Map<String, Object?>>[], reviews = <Map<String, Object?>>[];
 
@@ -91,9 +94,24 @@ class Server extends Api {
   void addShop(int id, String name, {required String kind, bool food = false, String? photo, String area = 'Under G', bool open = true, bool pickup = true}) =>
       shops.add({
         'id': id, 'name': name, 'side': food ? 'food' : 'market', 'kind': kind, 'photo': _photo(photo), 'area': area, //
-        'about': 'Good things at a fair price.', 'open': open, 'pickup': pickup, 'badge': id == 1, 'since': now - 90 * day,
-        'hours': {'days': 'Every day', 'opens': '8 am', 'closes': '8 pm'},
+        'about': 'Good things at a fair price.', 'open': true, 'out': !open, 'pickup': pickup, 'badge': id == 1, 'since': now - 90 * day,
+        'hours': {'days': 'Every day', 'on': [1, 2, 3, 4, 5, 6, 7], 'opens': '9 am', 'closes': '8 pm', 'set': true},
       });
+
+  Map<String, Object?> shopBy(int id) => shops.firstWhere((s) => s['id'] == id);
+
+  /// It's after closing time there, or it's open again. It opens at 9 am tomorrow.
+  void shut(int shop, [bool out = true]) => shopBy(shop)['out'] = out;
+
+  /// Whether people can order, as the real server works it out from the days and times.
+  Map<String, Object?> _hoursNow(Map<String, Object?> s) {
+    final on = s['open'] == true, out = s['out'] == true;
+    return {
+      'open': on && !out,
+      'opensAt': on && out ? _midnight.add(const Duration(hours: 33)).millisecondsSinceEpoch : 0,
+      'closesAt': on && !out ? _midnight.add(const Duration(hours: 20)).millisecondsSinceEpoch : 0,
+    };
+  }
 
   void addItem(int id, int shop, String name, String kind, int price, List<String> photos,
           {Map<String, int>? sizes, int left = 5, bool large = false, bool used = false, int was = 0}) =>
@@ -116,7 +134,7 @@ class Server extends Api {
   Map<String, Object?> get _front => {
         'shops': [
           for (final s in shops)
-            if (items.any((i) => i['shop'] == s['id'])) {...s, ..._rated(reviews.where((r) => r['shop'] == s['id']))},
+            if (items.any((i) => i['shop'] == s['id'])) {...s, ..._hoursNow(s), ..._rated(reviews.where((r) => r['shop'] == s['id']))},
         ],
         'items': [for (final i in items) {...i, ..._rated(reviews.where((r) => r['item'] == i['id']))}],
         'delivery': 1200,
@@ -268,6 +286,7 @@ class Server extends Api {
           'bank': bank ? {'bank': 'Moniepoint', 'number': '5012345678', 'name': 'MALETE MARKETPLACE'} : null,
           'chats': [for (final c in chats) if (c['theirs'] != true) c],
           'bells': bells,
+          'reminds': reminds,
         },
       };
 
@@ -282,7 +301,7 @@ class Server extends Api {
     }
     return {
       'state': {
-        'user': user, 'shop': own, 'orders': [for (final o in mine) _toSeller(o)], //
+        'user': user, 'shop': {...own, 'now': _hoursNow(own)}, 'orders': [for (final o in mine) _toSeller(o)], //
         'items': [for (final i in items) if (!empty && i['shop'] == own['id']) {...i, 'status': 'live'}],
         'chats': [for (final c in chats) if (c['theirs'] == true) c], 'days': sold, 'most': 7, 'bells': bells,
         'bank': {'bank': 'GTBank', 'number': '0123456789', 'name': 'AISHA BELLO'},
@@ -313,7 +332,7 @@ class Server extends Api {
   // ---- answering ----
 
   Never fail(String s, {int status = 400, Map<String, String> fields = const {}}) =>
-      throw Problem(s, status: status, fields: fields);
+      throw Problem(s, status: status, fields: fields, data: J({'error': s}));
 
   void check(Map<String, String?> all) {
     final bad = {for (final e in all.entries) if (e.value != null) e.key: e.value!};
@@ -322,13 +341,15 @@ class Server extends Api {
 
   Future<J> _answer(String at, Map<String, Object?> Function() job) async {
     asked.add(at);
-    if (waitFor > 0) await Future<void>.delayed(Duration(milliseconds: waitFor));
     final b = broken;
     if (b != null) {
       broken = null;
       throw b;
     }
-    return J(Map<String, dynamic>.from(job()));
+    // The answer is how things are now, even if it takes a while to arrive.
+    final r = J(Map<String, dynamic>.from(job()));
+    if (waitFor > 0) await Future<void>.delayed(Duration(milliseconds: waitFor));
+    return r;
   }
 
   void _in() {
@@ -424,6 +445,10 @@ class Server extends Api {
         return const {};
       case 'buy':
         return _buy(b);
+      case 'buyer/remind':
+        final id = '${b.n('shop')}';
+        reminds.remove(id);
+        if (b.b('on')) reminds.add(id);
       case 'buy/sent' || 'buy/off':
         final p = payments.firstWhere((p) => p['id'] == b.n('payment'));
         if (at == 'buy/off') {
@@ -507,7 +532,7 @@ class Server extends Api {
     final made = <Sale>[];
     for (final p in parts) {
       final s = shops.firstWhere((s) => '${s['id']}' == p.s('shop'));
-      if (s['open'] != true && s['side'] == 'food') fail('${s['name']} isn’t taking orders right now.');
+      if (_hoursNow(s)['open'] != true) fail('${s['name']} is closed. It opens tomorrow at 9 am.', status: 409);
       made.add(Sale(
         _next++, s, p.s('way'), //
         [for (final l in p.l('lines')) _line(l.n('item'), l.s('label'), l.n('qty'))],
@@ -540,6 +565,11 @@ class Server extends Api {
   Map<String, Object?> _seller(String at, J b) {
     if (at == 'seller/open') {
       shop!['open'] = b.b('open');
+      return _shopState();
+    }
+    if (at == 'seller/hours') {
+      check({'days': b.numbers('on').isEmpty ? 'Choose at least one day' : null});
+      shop!['hours'] = {'days': 'Some days', 'on': b.numbers('on'), 'opens': b.s('opens'), 'closes': b.s('closes'), 'set': true};
       return _shopState();
     }
     final o = by(b.s('id'));

@@ -4,7 +4,7 @@ declare(strict_types=1);
 define('MALETE', 1);
 ini_set('display_errors', '0');
 date_default_timezone_set('Africa/Lagos');
-foreach (['lib', 'schema', 'mail', 'push', 'files', 'account', 'ai', 'orders', 'buyer', 'seller', 'driver', 'team', 'admin'] as $part) require __DIR__ . "/$part.php";
+foreach (['lib', 'schema', 'mail', 'push', 'files', 'account', 'ai', 'hours', 'orders', 'buyer', 'seller', 'driver', 'team', 'admin'] as $part) require __DIR__ . "/$part.php";
 
 $path = trim((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/');
 $post = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';

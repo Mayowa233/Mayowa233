@@ -79,7 +79,7 @@ test('anyone sees what’s on sale, with our part in the price', async () => {
   assert.equal((await p.call('GET', 'api/front', undefined, { 'If-None-Match': r.headers.get('etag') })).status, 304);
   await seller.post('seller/open', { open: false });
   assert.equal((await p.get('front')).shops.find((x) => x.id === shop).open, false);
-  assert.match((await zee.post('buy', { ...to, parts: [part(shop, bag)], total: 12400 })).error, /isn’t taking orders/);
+  assert.match((await zee.post('buy', { ...to, parts: [part(shop, bag)], total: 12400 })).error, /^Fola Wears is closed for now\.$/);
   await seller.post('seller/open', { open: true });
 });
 
@@ -153,7 +153,7 @@ test('a shop that doesn’t answer in an hour loses the order, and the money is 
     s.sql(`UPDATE orders SET answer_by=1 WHERE id=${num(id)}`);
     assert.equal((await p.post('seller/order/accept', { id })).status, 409, 'too late');
     const o = await orderOf(id), m = await mine();
-    assert.match(o.cancelled, /didn’t answer within an hour/);
+    assert.match(o.cancelled, /didn’t answer in time/);
     assert.deepEqual([o.back, m.wallet.sum], [total, total]);
     const b = (await rings(zee, last)).bells.at(-1);
     assert.deepEqual([b.kind, b.title], ['problem', 'Your order was cancelled']); assert.match(b.body, /is in your wallet/);

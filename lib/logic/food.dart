@@ -9,12 +9,35 @@ import 'text.dart';
 
 export '../data/menu.dart';
 
-/// Ordering food. One order comes from one kitchen, so it's all brought hot at the same time.
+/// What comes from one kitchen. A biker brings each kitchen's food on its own.
+typedef Pot = ({Kitchen kitchen, List<FoodLine> lines});
+
+/// Ordering food.
 extension FoodLogic on Store {
   int get foodCount => food.fold(0, (n, l) => n + l.quantity);
 
-  /// The kitchen the order is from, or null while there's nothing in it.
-  Kitchen? get foodKitchen => food.isEmpty ? null : kitchens[dishes[food.first.dish]!.kitchen];
+  /// Open kitchens come first, then the ones that open soonest.
+  List<Pot> get pots {
+    final by = <String, List<FoodLine>>{};
+    for (final l in food) {
+      by.putIfAbsent(dishes[l.dish]!.kitchen, () => []).add(l);
+    }
+    final all = [for (final e in by.entries) (kitchen: kitchens[e.key]!, lines: e.value)];
+    return [
+      ...all.where((p) => p.kitchen.open),
+      ...all.where((p) => !p.kitchen.open).toList()..sort((a, b) => byOpening(a.kitchen.opensAt, b.kitchen.opensAt)),
+    ];
+  }
+
+  /// What can be ordered now.
+  List<FoodLine> get foodReady => [
+    for (final l in food)
+      if (canCook(dishes[l.dish]!)) l,
+  ];
+  List<Pot> get readyPots => [
+    for (final p in pots)
+      if (p.lines.where(foodReady.contains).toList() case final l when l.isNotEmpty) (kitchen: p.kitchen, lines: l),
+  ];
 
   int eachOf(FoodLine l) {
     final d = dishes[l.dish]!;
@@ -29,11 +52,13 @@ extension FoodLogic on Store {
 
   int priceOfLine(FoodLine l) => eachOf(l) * l.quantity;
   int sumOf(List<FoodLine> l) => l.fold(0, (n, x) => n + priceOfLine(x));
-  int get foodSubtotal => sumOf(food);
+  int get foodSubtotal => sumOf(foodReady);
 
   /// A kitchen may not let people come for their food.
-  bool get foodBrought => foodBring || !(foodKitchen?.pickup ?? true);
-  int get foodFee => foodBrought ? deliveryFee : 0;
+  Way foodWay(Kitchen k) => k.pickup && ways[k.id] == Way.pickup ? Way.pickup : Way.delivery;
+  int get foodTrips => readyPots.where((p) => foodWay(p.kitchen) == Way.delivery).length;
+  bool get foodBrought => foodTrips > 0;
+  int get foodFee => foodTrips * deliveryFee;
   int get foodTotal => foodSubtotal + foodFee;
 
   /// Eba, beef, plenty of pepper
@@ -57,12 +82,10 @@ extension FoodLogic on Store {
     },
   );
 
+  /// It can be ordered now. While its kitchen is closed, it can still be added.
   bool canCook(Dish d) => !d.gone && kitchens[d.kitchen]!.open;
 
-  /// False if the order is from another kitchen, and nothing was added.
-  bool addFood(FoodLine l) {
-    final k = foodKitchen;
-    if (k != null && k.id != dishes[l.dish]!.kitchen) return false;
+  void addFood(FoodLine l) {
     final same = food.where((x) => x.sameAs(l)).firstOrNull;
     if (same == null) {
       food.add(l);
@@ -70,7 +93,6 @@ extension FoodLogic on Store {
       same.quantity = (same.quantity + l.quantity).clamp(1, mostOf(same));
     }
     changed();
-    return true;
   }
 
   static const mostOfOne = 20;
@@ -97,21 +119,8 @@ extension FoodLogic on Store {
     changed();
   }
 
-  void emptyFood() {
-    food.clear();
-    foodNote = '';
-    changed();
-  }
-
-  void setBring(bool on) {
-    foodBring = on;
-    changed();
-  }
-
   /// Sides, snacks and drinks from the same kitchen that aren't in the order yet, cheapest first.
-  List<Dish> goesWith() {
-    final k = foodKitchen;
-    if (k == null) return [];
+  List<Dish> goesWith(Kitchen k) {
     return [
       for (final d in dishes.values)
         if (d.small && d.kitchen == k.id && canCook(d) && !food.any((l) => l.dish == d.id)) d,
@@ -129,31 +138,42 @@ extension FoodLogic on Store {
         k,
   ];
 
-  Future<Bought> orderFood({required bool wallet}) => buyFood(
-    wallet: wallet,
-    kitchen: foodKitchen!.id,
-    bring: foodBrought,
-    total: foodTotal,
-    lines: [
-      for (final l in food)
-        {'item': int.parse(l.dish), 'label': l.picks.firstOrNull ?? dishes[l.dish]!.label, 'qty': l.quantity},
-    ],
-  );
+  /// Orders what can be ordered now, with one part for each kitchen.
+  Future<Bought> orderFood({required bool wallet}) {
+    final now = readyPots, paid = foodReady;
+    return buyParts(foodTotal, wallet, [
+      for (final p in now)
+        {
+          'shop': int.parse(p.kitchen.id),
+          'way': foodWay(p.kitchen).name,
+          'note': (foodNotes[p.kitchen.id] ?? '').trim(),
+          'lines': [
+            for (final l in p.lines)
+              {'item': int.parse(l.dish), 'label': l.picks.firstOrNull ?? dishes[l.dish]!.label, 'qty': l.quantity},
+          ],
+        },
+    ], () {
+      food.removeWhere(paid.contains);
+      ways.removeWhere((id, _) => now.any((p) => p.kitchen.id == id));
+      foodNotes.removeWhere((id, _) => now.any((p) => p.kitchen.id == id));
+    });
+  }
 
   /// Fills the order with the same things again. Returns what can't be had now.
   List<Line> foodAgain(Order o) {
     final gone = <Line>[], can = <FoodLine>[];
     for (final l in o.lines) {
       final d = dishes[l.item];
-      if (d == null || !canCook(d) || l.label.isNotEmpty && d.mustChoose && !d.asks.first.options.any((x) => x.$1 == l.label)) {
+      if (d == null || d.gone || l.label.isNotEmpty && d.mustChoose && !d.asks.first.options.any((x) => x.$1 == l.label)) {
         gone.add(l);
       } else {
         can.add(FoodLine(dish: d.id, picks: {if (d.mustChoose) l.label}, quantity: l.quantity));
       }
     }
     if (can.isNotEmpty) {
-      food = can;
-      foodBring = o.delivery;
+      final k = dishes[can.first.dish]!.kitchen;
+      food = [...food.where((l) => dishes[l.dish]!.kitchen != k), ...can];
+      ways[k] = o.delivery ? Way.delivery : Way.pickup;
       changed();
     }
     return gone;

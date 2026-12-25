@@ -11,9 +11,12 @@ exports.serve = async (root, port, ai = 'http://127.0.0.1:9') => {
   for (let i = 0; i < 50; i += 1) { try { await fetch(`${site}/api/me`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
   const mail = () => { try { return fs.readFileSync(path.join(dir, 'mail.txt'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)); } catch { return []; } };
   const sql = (q) => execFileSync('php', ['-r', `$d=new PDO('mysql:host=127.0.0.1;dbname=${name};port='.(getenv('MALETE_DB_PORT')?:3307),'malete','malete');echo json_encode($d->query($argv[1])->fetchAll(PDO::FETCH_ASSOC));`, q]).toString();
+  /** Moves the shops' clocks, in Nigerian time. They start on a Wednesday at noon, so shops are open whenever the tests run. */
+  const clock = (at) => sql(`INSERT INTO settings (k,v) VALUES ('shift','${Math.ceil((new Date(`${at}:00+01:00`) - Date.now()) / 1000) + 1}') ON DUPLICATE KEY UPDATE v=VALUES(v)`);
+  clock('2026-12-23T12:00');
   /** Emails are sent just after the answer, so wait for one. */
   const mailTo = async (to, has = '', after = 0) => { for (let i = 0; i < 60; i += 1) { const m = mail().slice(after).filter((x) => x.to === to && (x.subject + x.words).includes(has)).at(-1); if (m) return m; await new Promise((r) => setTimeout(r, 50)); } throw new Error(`No email to ${to} with "${has}"`); };
-  return { site, dir, mail, mailTo, sql: (q) => { const t = sql(q); return t ? JSON.parse(t) : []; }, stop: () => { try { process.kill(-php.pid); } catch { /* Gone already. */ } fs.rmSync(dir, { recursive: true, force: true }); } };
+  return { site, dir, mail, mailTo, clock, sql: (q) => { const t = sql(q); return t ? JSON.parse(t) : []; }, stop: () => { try { process.kill(-php.pid); } catch { /* Gone already. */ } fs.rmSync(dir, { recursive: true, force: true }); } };
 };
 
 /** Someone using the website without a browser. */

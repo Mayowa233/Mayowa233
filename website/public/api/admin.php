@@ -152,7 +152,7 @@ function admin_routes(): array {
             team(); $id = (int) ($_GET['id'] ?? 0);
             $s = one('SELECT * FROM shops WHERE id=?', [$id]) ?? fail('We can’t find that shop.', 404);
             $o = rows('SELECT o.*, s.side FROM orders o JOIN shops s ON s.id=o.shop_id WHERE o.shop_id=? AND o.test=0 AND o.paid=1 ORDER BY o.id DESC', [$id]); $t = sums($o);
-            return ['shop' => ['about' => $s['about'], 'hours' => "$s[days], $s[opens] to $s[closes]", 'open' => (bool) $s['open'], 'userId' => (int) $s['user_id'], 'orders' => $t['orders'] - $t['cancelled'], 'cancelled' => $t['cancelled'], 'gets' => $t['sellers'], 'fee' => $t['fee'],
+            return ['shop' => ['about' => $s['about'], 'hours' => days_text($s['days']) . ", $s[opens] to $s[closes]", 'open' => (bool) $s['open'], 'userId' => (int) $s['user_id'], 'orders' => $t['orders'] - $t['cancelled'], 'cancelled' => $t['cancelled'], 'gets' => $t['sellers'], 'fee' => $t['fee'],
                 'items' => array_map(fn ($i) => ['id' => (int) $i['id'], 'name' => $i['name'], 'price' => (int) $i['price'], 'photo' => photo_url(json($i['photos'])[0] ?? ''), 'status' => $i['status'], 'left' => array_sum(array_column(json($i['stock']), 'left'))], rows('SELECT * FROM items WHERE shop_id=? AND deleted=0 ORDER BY id DESC LIMIT 100', [$id]))]];
         },
         // Older orders than the 200 in team_state(), by number, buyer, phone, shop or what they bought.

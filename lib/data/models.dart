@@ -1,4 +1,6 @@
 import '../logic/api.dart' show J;
+import '../logic/text.dart';
+import 'times.dart';
 
 /// The parts of the app. Each keeps its own pages and tabs. People buy in the first two, sellers work
 /// in [shop], and bikers in [ride].
@@ -19,8 +21,10 @@ class Shop {
     required this._rating,
     required this._count,
     required this.area,
-    required this.hours,
+    this._hours,
     required this.open,
+    this.opensAt,
+    this.closesAt,
     required this.verified,
     required this.since,
     required this.about,
@@ -29,10 +33,18 @@ class Shop {
     this.week = '',
   });
 
-  final String id, name, kind, area, hours, since, about;
+  final String id, name, kind, area, since, about;
 
   /// Monday to Saturday, 9 am to 6 pm
   final String week;
+
+  /// Set while it's closed, unless the seller hasn't said when it opens.
+  final DateTime? opensAt;
+  final DateTime? closesAt;
+  final String? _hours;
+
+  /// Closes at 6 pm, or Opens tomorrow at 9 am.
+  String get hours => _hours ?? (open ? (closesAt == null ? '' : 'Closes at ${clock12(closesAt!)}') : opensText(opensAt));
   final double _rating;
   final int _count;
 

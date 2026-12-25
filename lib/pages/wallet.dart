@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../data/models.dart' show Side;
 import '../logic/orders.dart';
 import '../logic/text.dart';
 import '../nav.dart';
@@ -34,7 +35,7 @@ class WalletPage extends StatelessWidget {
             Two([
               Btn('Send to my bank', style: BtnStyle.white, height: 50, size: 16, pad: 8,
                   onTap: has >= 100 ? () => nav.go('cashout') : null),
-              Btn('Shop', style: BtnStyle.white, height: 50, size: 16, onTap: () => nav.tab('home')),
+              Btn(nav.side == Side.food ? 'Order food' : 'Shop', style: BtnStyle.white, height: 50, size: 16, pad: 8, onTap: () => nav.tab('home')),
             ]),
           ]),
         ),

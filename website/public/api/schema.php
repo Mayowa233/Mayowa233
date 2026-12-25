@@ -54,6 +54,10 @@ function changes(): array {
         "CREATE TABLE IF NOT EXISTS bells ($id, user_id INT UNSIGNED NOT NULL, kind VARCHAR(10) NOT NULL, title VARCHAR(120) NOT NULL, body VARCHAR(300) NOT NULL, url VARCHAR(120) NOT NULL, order_id INT UNSIGNED NOT NULL DEFAULT 0, seen TINYINT NOT NULL DEFAULT 0, created BIGINT NOT NULL, KEY (user_id, id))$end",
         'ALTER TABLE chats ADD buyer_unread INT NOT NULL DEFAULT 0, ADD KEY (buyer_id, last)',
         "CREATE TABLE IF NOT EXISTS reviews ($id, order_id INT UNSIGNED NOT NULL UNIQUE, shop_id INT UNSIGNED NOT NULL, user_id INT UNSIGNED NOT NULL, name VARCHAR(80) NOT NULL, items VARCHAR(200) NOT NULL, stars TINYINT NOT NULL, words VARCHAR(600) NOT NULL DEFAULT '', created BIGINT NOT NULL, KEY (shop_id))$end",
+        // Any days of the week, as digits, and whether the seller chose them. And buyers who want to know when a shop opens.
+        "UPDATE shops SET days=CASE days WHEN 'Every day' THEN '1234567' WHEN 'Monday to Friday' THEN '12345' ELSE '123456' END",
+        'ALTER TABLE shops ADD hours_set TINYINT NOT NULL DEFAULT 0',
+        "CREATE TABLE IF NOT EXISTS reminds (user_id INT UNSIGNED NOT NULL, shop_id INT UNSIGNED NOT NULL, created BIGINT NOT NULL, PRIMARY KEY (user_id, shop_id))$end",
     ];
 }
 

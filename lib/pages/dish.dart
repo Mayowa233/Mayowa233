@@ -266,7 +266,7 @@ class _DishPageState extends PageState<DishPage> {
 
   @override
   Widget build(BuildContext context) {
-    final k = kitchens[dish.kitchen]!, can = store.canCook(dish);
+    final k = kitchens[dish.kitchen]!, can = !dish.gone;
     final screen = MediaQuery.sizeOf(context), wide = math.min(screen.width, 560.0);
     final size = math.min(wide * .86, screen.height * .42);
     final sum = naira(store.priceOfLine(_line));
@@ -325,6 +325,7 @@ class _DishPageState extends PageState<DishPage> {
                   ]),
                 ),
               ),
+              if (!k.open) ft(k.opens!, 16, 600, C.amber),
             ]),
           ),
           for (final a in dish.asks) ...[
@@ -353,7 +354,7 @@ class _DishPageState extends PageState<DishPage> {
             child: Btn(_old != null ? 'Save, $sum' : 'Add, $sum', onTap: _save),
           ),
         ] else
-          Expanded(child: Btn(dish.gone ? 'Finished for today' : k.opens!, onTap: null)),
+          const Expanded(child: Btn('Finished for today', onTap: null)),
       ]),
     );
   }

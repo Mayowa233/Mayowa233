@@ -154,6 +154,66 @@ void main() {
     expect(r.server.orders.single.way, 'seller');
   });
 
+  buyer('a closed shop’s things stay in the cart', member: true, (r) async {
+    r.server.shut(3);
+    await r.store.pullFront();
+    await r.go('product', ['15']);
+    r.has(['Closed now', 'Opens tomorrow at 9 am']);
+    await r.tap('Add to cart');
+    r.has(['Added to cart', 'Remind me']);
+    r.store.cart.insertAll(0, [CartItem(id: '11', size: '41'), CartItem(id: '14')]);
+    fillForm(r);
+    await r.tap('View cart');
+    r.has(['Closed now', 'Headphones', 'Delivery from 2 shops', '₦2,400', 'Items (2)']);
+    // Each open shop says what bringing its things costs.
+    expect('₦1,200'.allMatches(r.text), hasLength(2));
+    expect(r.shows('Checkout, ₦19,900'), isTrue);
+    await r.tap('Remind me');
+    expect(r.server.reminds, ['3']);
+    expect(r.shows('Reminder on'), isTrue);
+    await r.tap('Checkout');
+    r.has(['Tobi Gadgets is closed. Its items stay in your cart.']);
+    await r.tap('Continue');
+    await r.tap('Pay ₦19,900');
+    expect(r.page, 'transfer');
+    expect({for (final o in r.server.orders) (o.shop['id'], o.fee)}, {(1, 1200), (2, 1200)});
+    expect([for (final i in r.store.cart) i.id], ['15']);
+
+    await r.go('cart');
+    expect(r.enabled('Opens tomorrow at 9 am'), isFalse);
+    r.server.shut(3, false);
+    await r.store.pullFront();
+    await r.settle();
+    expect(r.shows('Checkout, ₦23,200'), isTrue);
+  });
+
+  buyer('a shop that closes during checkout', member: true, (r) async {
+    r.store.cart = [CartItem(id: '15'), CartItem(id: '14')];
+    fillForm(r);
+    await r.open('cart', 'payment');
+    r.server.shut(3);
+    await r.tap('Pay ₦26,900');
+    expect(r.toast, contains('Tobi Gadgets is closed'));
+    expect(r.server.orders, isEmpty);
+    // What's left can still be paid for.
+    expect(r.shows('Pay ₦3,700'), isTrue);
+    r.server.shut(2);
+    await r.tap('Pay ₦3,700');
+    r.has(['are closed', 'Your items are still in your cart']);
+    await r.tap('Back to your cart');
+    expect(r.page, 'cart');
+    expect(r.store.cartCount, 2);
+  });
+
+  buyer('things from one shop share a delivery', member: true, (r) async {
+    r.store.cart = [CartItem(id: '11', size: '41'), CartItem(id: '12', size: '40'), CartItem(id: '14')];
+    fillForm(r);
+    await r.open('cart', 'payment');
+    r.has(['Delivery from 2 shops', '₦2,400']);
+    await r.tap('Pay ₦31,900');
+    expect({for (final o in r.server.orders) (o.lines.length, o.fee)}, {(2, 1200), (1, 1200)});
+  });
+
   buyer('something that sold out can be changed', (r) async {
     r.store.cart = [CartItem(id: '11', size: '42')];
     ((r.server.items.first['stock']! as List)[1] as Map)['left'] = 0;

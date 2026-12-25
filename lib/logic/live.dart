@@ -81,7 +81,7 @@ class Live with WidgetsBindingObserver {
         ? Duty.none
         : store.ride?.duty ?? w.biker == 'approved'
         ? Duty.biker
-        : w.shop && (store.desk == null || store.desk!.open || store.desk!.orders.any((o) => o.open))
+        : w.shop && (store.desk == null || store.desk!.taking || store.desk!.orders.any((o) => o.open))
         ? Duty.seller
         : store.waiting
         ? Duty.buyer

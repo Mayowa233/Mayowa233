@@ -17,10 +17,23 @@ const helpTopics = <HelpTopic>[
     ),
     HelpItem(
       'How much is delivery?',
-      ['₦1,200 for each shop you buy from. Collecting it yourself is free.'],
+      [
+        '₦1,200 for each shop or kitchen you buy from. Several things from the same one come together, for one ₦1,200.',
+        'Collecting it yourself is free.',
+      ],
       link: '',
       target: '',
       keywords: 'fee cost price charge',
+    ),
+    HelpItem(
+      'The shop is closed',
+      [
+        'Add what you want to your cart. You can order it when the shop opens.',
+        'Tap Remind me in your cart, and we’ll tell you when they’re open. Things from other shops can be ordered now.',
+      ],
+      link: '',
+      target: '',
+      keywords: 'open opening hours time working days night sunday remind later',
     ),
     HelpItem(
       'What if it’s too big for a bike?',
@@ -101,12 +114,12 @@ const helpTopics = <HelpTopic>[
     HelpItem(
       'What can I do with my wallet?',
       [
-        'Pay for your next order with it, or send the money to your bank.',
+        'Pay for anything in the Marketplace or in Food, or send the money to your bank.',
         'Money you send to your bank arrives within 1 working day.',
       ],
       link: 'See my wallet',
       target: 'go:wallet',
-      keywords: 'withdraw cash out balance bank money',
+      keywords: 'withdraw cash out balance bank money food',
     ),
   ]),
   HelpTopic('Returns and refunds', 'ret', [

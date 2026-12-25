@@ -198,7 +198,7 @@ class _PlateWheelState extends State<PlateWheel> {
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context), width = math.min(screen.width, 560.0);
     final size = math.min(width * .7, math.max(180.0, screen.height * .275)), d = _dish(_at);
-    final can = context.store.canCook(d), k = kitchens[d.kitchen]!;
+    final can = !d.gone, k = kitchens[d.kitchen]!;
     return Column(children: [
       SizedBox(
         height: size * .98,
@@ -227,7 +227,7 @@ class _PlateWheelState extends State<PlateWheel> {
                           _dish(i),
                           size: size,
                           turn: off * 1.15,
-                          dim: !context.store.canCook(_dish(i)),
+                          dim: _dish(i).gone,
                         ),
                       ),
                     ),
@@ -254,7 +254,7 @@ class _PlateWheelState extends State<PlateWheel> {
           child: Column(children: [
             FittedBox(fit: BoxFit.scaleDown, child: Text(d.name, style: fs(30))),
             const SizedBox(height: 5),
-            ft(k.sample ? 'Sample' : '${k.name}, ${k.open ? k.time : uncap(k.opens!)}', 16, 400, F.mute, 1.35, TextAlign.center),
+            ft(k.sample ? 'Sample' : '${k.name}, ${uncap(k.time)}', 16, k.open ? 400 : 600, k.open ? F.mute : C.amber, 1.35, TextAlign.center),
             const SizedBox(height: 14),
             Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 16, children: [
               Text(naira(d.price), style: fs(27, w: 700, ls: -.2)),
@@ -276,7 +276,7 @@ class _PlateWheelState extends State<PlateWheel> {
                   ),
                 )
               else
-                ft(k.open ? 'Finished for today' : 'Closed now', 16, 600, C.amber),
+                ft('Finished for today', 16, 600, C.amber),
             ]),
           ]),
         ),

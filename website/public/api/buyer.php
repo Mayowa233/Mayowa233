@@ -5,13 +5,6 @@ defined('MALETE') or exit;
 
 // ——— What's on sale
 
-/** A kitchen can only cook while it's open. A shop answers when it can. */
-function open_now(array $s): bool {
-    if (!$s['open']) return false;
-    if ($s['side'] !== 'food') return true;
-    $day = (int) date('N'); if ($day > ['Every day' => 7, 'Monday to Saturday' => 6, 'Monday to Friday' => 5][$s['days']]) return false;
-    return time() >= strtotime("today $s[opens]") && time() < strtotime("today $s[closes]");
-}
 /** The stars given to each shop and each item: how many, and their sum. */
 function stars(): array {
     $out = ['shop' => [], 'item' => []];
@@ -26,7 +19,7 @@ function front(): array {
     $items = rows("SELECT i.* FROM items i JOIN shops s ON s.id=i.shop_id WHERE i.status='live' AND i.deleted=0 AND s.blocked=0 ORDER BY i.id DESC LIMIT 1500");
     $shops = rows("SELECT * FROM shops s WHERE blocked=0 AND EXISTS (SELECT 1 FROM items i WHERE i.shop_id=s.id AND i.status='live' AND i.deleted=0) ORDER BY id DESC");
     return [
-        'shops' => array_map(fn ($s) => ['id' => (int) $s['id'], 'open' => open_now($s), 'badge' => (int) $s['badge'] === 3, 'since' => (int) $s['created']] + shop_out($s) + rated($stars['shop'][$s['id']] ?? null), $shops),
+        'shops' => array_map(fn ($s) => ['id' => (int) $s['id']] + hours_now($s) + ['badge' => (int) $s['badge'] === 3, 'since' => (int) $s['created']] + shop_out($s) + rated($stars['shop'][$s['id']] ?? null), $shops),
         'items' => array_map(fn ($i) => ['id' => (int) $i['id'], 'shop' => (int) $i['shop_id'], 'name' => $i['name'], 'kind' => $i['kind'], 'price' => with_fee((int) $i['price']), 'was' => $i['was'] ? with_fee((int) $i['was']) : 0, 'about' => $i['about'], 'large' => (bool) $i['large'], 'used' => (bool) $i['used'], 'sealed' => (bool) $i['sealed'],
             'photos' => array_map('photo_url', json($i['photos'])), 'stock' => json($i['stock']), 'at' => (int) $i['created']] + rated($stars['item'][$i['id']] ?? null), $items),
         'delivery' => DELIVERY, 'transfer' => (bool) pay_bank(), 'google' => setting('google_client') ?: null];
@@ -83,13 +76,14 @@ function buy(): array {
         foreach ($parts as $p) {
             $shop = one('SELECT * FROM shops WHERE id=? AND blocked=0', [(int) ($p['shop'] ?? 0)]) ?? fail('This shop has closed.');
             if ($shop['user_id'] === $m['id']) fail('This is your own shop.');
-            if (!open_now($shop)) fail("$shop[name] isn’t taking orders right now.");
+            $h = hours_now($shop); if (!$h['open']) fail("$shop[name] is closed" . ($h['opensAt'] ? '. It opens ' . when_text($h['opensAt']) : ' for now') . '.', 409);
             $way = in_array($p['way'] ?? '', ['delivery', 'pickup', 'seller'], true) ? $p['way'] : 'delivery'; if ($way === 'pickup' && !$shop['pickup']) fail("$shop[name] doesn’t do pickups.");
             $wants = [];
             foreach (array_slice(is_array($p['lines'] ?? null) ? $p['lines'] : [], 0, 30) as $l) $wants[] = ['item' => (int) ($l['item'] ?? 0), 'label' => mb_substr((string) ($l['label'] ?? ''), 0, 12), 'qty' => max(1, min(50, (int) ($l['qty'] ?? 1)))];
             if (!$wants) fail('There’s nothing to buy yet.');
             $note = mb_substr(trim((string) preg_replace('/\p{C}+/u', ' ', is_string($p['note'] ?? null) ? $p['note'] : '')), 0, 300);
             $ids[] = $n = create_order((int) $shop['id'], $wants, ['buyer_id' => $m['id'], 'buyer' => $name, 'buyer_phone' => $phone, 'way' => $way, 'place' => $way === 'pickup' ? '' : $place, 'note' => $note, 'payment_id' => $pay]);
+            q('DELETE FROM reminds WHERE user_id=? AND shop_id=?', [$m['id'], $shop['id']]);
             $o = one('SELECT * FROM orders WHERE id=?', [$n]); $total += order_total($o) + (int) $o['fee'];
         }
         if ($total !== number_big('total')) fail('A price has changed since you opened this page. Look at it again.', 409);
@@ -129,6 +123,7 @@ function buyer_state(): array {
         'payments' => array_map('payment_out', rows("SELECT * FROM payments WHERE user_id=? AND status IN ('waiting','said') ORDER BY id DESC", [$id])), 'bank' => pay_bank(),
         'chats' => array_map(fn ($c) => ['id' => (string) $c['id'], 'shop' => (int) $c['shop_id'], 'shopName' => $c['shop'], 'item' => $c['item_id'] ? (int) $c['item_id'] : null, 'order' => $c['order_id'] ? "MM-$c[order_id]" : null, 'unread' => (int) $c['buyer_unread'], 'messages' => $words[$c['id']] ?? []], $chats),
         'bells' => array_map('bell_out', rows('SELECT * FROM bells WHERE user_id=? ORDER BY id DESC LIMIT 60', [$id])),
+        'reminds' => array_map('strval', array_column(rows('SELECT shop_id FROM reminds WHERE user_id=?', [$id]), 'shop_id')),
     ]];
 }
 
@@ -184,6 +179,12 @@ function buyer_routes(): array {
         'POST google' => fn () => google_in(),
         'GET buyer/state' => fn () => buyer_state(),
         'POST buy' => fn () => buy(),
+        // Tells them when a closed shop opens.
+        'POST buyer/remind' => function () {
+            $m = me(); $shop = (int) (val('SELECT id FROM shops WHERE id=? AND blocked=0', [number('shop')]) ?: fail('We can’t find that shop.', 404));
+            if (yes('on')) q('INSERT IGNORE INTO reminds (user_id,shop_id,created) VALUES (?,?,?)', [$m['id'], $shop, now()]); else q('DELETE FROM reminds WHERE user_id=? AND shop_id=?', [$m['id'], $shop]);
+            return buyer_state();
+        },
         'POST buy/sent' => function () {
             $p = my_payment(); $from = text('sender', 80);
             check(['sender' => mb_strlen($from) < 2 ? 'Enter the name on the account you sent it from' : false]);
@@ -262,7 +263,7 @@ function buyer_routes(): array {
             if (wallet_of($id) > 0) fail('There’s still money in your wallet. Send it to your bank first.');
             if (val("SELECT COUNT(*) FROM orders WHERE buyer_id=? AND paid=1 AND stage<3 AND cancelled=''", [$id])) fail('You still have an order on its way. Wait until you have it.');
             q("UPDATE users SET name='Deleted account', email=CONCAT('deleted-',id,'@deleted.invalid'), phone=NULL, google=NULL, pass='', email_ok=0, news=0, blocked=1 WHERE id=?", [$id]);
-            foreach (['sessions', 'bells', 'pushes'] as $t) q("DELETE FROM $t WHERE user_id=?", [$id]);
+            foreach (['sessions', 'bells', 'pushes', 'reminds'] as $t) q("DELETE FROM $t WHERE user_id=?", [$id]);
             session_cookie('', 1);
         },
     ];

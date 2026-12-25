@@ -63,10 +63,17 @@ class SiteActivity : Activity() {
     private var photo: Uri? = null
     private val cookies: CookieManager get() = CookieManager.getInstance()
 
+    /** The phone closed this page to save memory, and now it's back. */
+    private var again = false
+
+    /** A page has loaded, so the cookies say who is logged in. */
+    private var ready = false
+
     private fun dp(n: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, n.toFloat(), resources.displayMetrics).toInt()
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
+        again = saved != null
         val page = getColor(R.color.page)
         val ink = getColor(R.color.logo_back)
         val root = LinearLayout(this).apply {
@@ -154,7 +161,9 @@ class SiteActivity : Activity() {
         // Starts clean, so someone who logged out in the app is logged out here.
         cookies.removeAllCookies {
             val safe = if (SITE.startsWith("https")) "; Secure" else ""
-            intent.getStringExtra("pass")?.let { cookies.setCookie(SITE, "malete=$it; Path=/; HttpOnly; SameSite=Lax$safe") }
+            // Opened again by the phone, after someone may have logged in here.
+            val pass = if (again) Memory.pass(this) else intent.getStringExtra("pass")
+            pass?.let { cookies.setCookie(SITE, "malete=$it; Path=/; HttpOnly; SameSite=Lax$safe") }
             web.loadUrl(SITE + (intent.getStringExtra("path") ?: "/"))
         }
     }
@@ -256,8 +265,22 @@ class SiteActivity : Activity() {
 
     /** Whoever is logged in when this closes is logged in to the app. */
     private fun answer(go: String? = null) {
-        val pass = cookies.getCookie(SITE)?.split(";")?.map { it.trim() }?.firstOrNull { it.startsWith("malete=") }
-        setResult(RESULT_OK, Intent().putExtra("pass", pass?.substringAfter("=")).putExtra("go", go))
+        setResult(RESULT_OK, Intent().putExtra("pass", pass()).putExtra("go", go))
+    }
+
+    private fun pass(): String? = cookies.getCookie(SITE)?.split(";")?.map { it.trim() }
+        ?.firstOrNull { it.startsWith("malete=") }?.substringAfter("=")?.takeIf { it.isNotEmpty() }
+
+    /** Keeps whoever logged in here, because people also leave the app without closing this page first. */
+    private fun remember() {
+        if (!ready) return
+        val now = pass() ?: return
+        if (now != Memory.pass(this)) Memory.pass(this, now)
+    }
+
+    override fun onPause() {
+        remember()
+        super.onPause()
     }
 
     override fun finish() {
@@ -305,7 +328,12 @@ class SiteActivity : Activity() {
 
         override fun onPageFinished(v: WebView, url: String) {
             bar.visibility = View.INVISIBLE
+            ready = true
+            remember()
         }
+
+        /** Moving from page to page inside the website, such as after logging in. */
+        override fun doUpdateVisitedHistory(v: WebView, url: String?, reload: Boolean) = remember()
 
         override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) {
             if (r.isForMainFrame) stop("You’re not connected")

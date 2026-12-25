@@ -10,13 +10,14 @@ import 'text.dart';
 extension ServerLogic on Store {
   /// Sends something, and keeps whatever comes back with the answer.
   Future<J> send(String at, [Map<String, Object?> body = const {}]) async {
+    final pass = api.pass;
     try {
       final r = await api.post(at, body);
       _hear(at, r);
       return r;
     } on Problem catch (p) {
       _hear(at, p.data);
-      if (p.status == 401) forget();
+      _gone(p, pass);
       rethrow;
     }
   }
@@ -50,10 +51,12 @@ extension ServerLogic on Store {
 
   /// Who is logged in, and what's waiting for them.
   Future<void> pullMe() => _quietly(() async {
-    final me = await api.get('me');
+    final pass = api.pass, me = await api.get('me');
+    // Someone logged in or out while we waited, so this is about somebody else.
+    if (api.pass != pass) return;
     mailOn = me.map['mail'] != false;
     if (me.maybe('who') == null) {
-      if (who != null) forget();
+      if (who != null && me.map.containsKey('who')) forget();
       return;
     }
     who = Who.of(me.j('who'));
@@ -68,15 +71,22 @@ extension ServerLogic on Store {
       Side.ride when who!.biker != null => 'driver/state',
       _ => 'buyer/state',
     };
-    _hear(at, await api.get(at));
+    final pass = api.pass, r = await api.get(at);
+    if (api.pass == pass) _hear(at, r);
   });
 
   Future<void> _quietly(Future<void> Function() job) async {
+    final pass = api.pass;
     try {
       await job();
     } on Problem catch (p) {
-      if (p.status == 401) forget();
+      _gone(p, pass);
     }
+  }
+
+  /// Logs out here if the server says so about the one who is logged in now, and not about whoever was before.
+  void _gone(Problem p, String? pass) {
+    if (p.loggedOut && api.pass == pass) forget();
   }
 
   /// Logged out here, by us or by the server. The cart stays.

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../data/models.dart';
+import '../data/times.dart';
 import 'server.dart';
 import 'store.dart';
 import 'text.dart';
@@ -95,6 +96,16 @@ extension DeskLogic on Store {
   Future<void> notTaken(Order o, String why) => send('seller/order/untaken', {'id': o.id, 'why': why});
   Future<void> gotBack(Order o) => send('seller/order/returned', {'id': o.id});
   Future<void> openShop(bool open) => send('seller/open', {'open': open});
+  Future<void> setHours(Set<int> days, String opens, String closes) =>
+      send('seller/hours', {'on': [...days], 'opens': opens, 'closes': closes});
+
+  /// Open until 6 pm, or when it opens.
+  String get openText {
+    final d = desk!;
+    return d.open
+        ? d.closesAt == null ? 'Open' : 'Open until ${clock12(d.closesAt!)}'
+        : d.opensAt == null ? 'Closed for now' : 'Closed, opens ${atText(d.opensAt!)}';
+  }
 
   /// Sends the recording. Gives back what looks wrong in it, or nothing once the biker has been called.
   Future<List<String>> sendRecording(Order o, String video, List<String> frames, {bool sure = false}) async {

@@ -11,7 +11,7 @@ defined('MALETE') or exit;
 
 /** We keep the money this long after the buyer has the item, so there's time to say something is wrong. */
 const HOLD = 2 * DAY_MS;
-/** How long a seller has to answer a new order. After that it's cancelled, and the buyer has their money back. */
+/** How long a seller has to answer a new order, while the shop is open. After that it's cancelled, and the buyer has their money back. */
 const ANSWER = 3600000;
 /** How long a seller has to film an item once they've accepted. */
 const FILM = DAY_MS;
@@ -19,6 +19,8 @@ const FILM = DAY_MS;
 const MOST_DAYS = 7;
 function side_of(array $o): string { static $s = []; return $s[$o['shop_id']] ??= (string) val('SELECT side FROM shops WHERE id=?', [$o['shop_id']]) ?: 'market'; }
 function clock(int $at): string { return date('g:i a', intdiv($at, 1000)); }
+/** 9:50 am, 9:50 am tomorrow, 9:50 am on Monday. */
+function by_text(int $at): string { $day = date('Y-m-d', intdiv($at, 1000)); return clock($at) . ($day === date('Y-m-d') ? '' : ($day === date('Y-m-d', strtotime('+1 day')) ? ' tomorrow' : ' on ' . date('l', intdiv($at, 1000)))); }
 /** Monday, 28 December. */
 function day_text(int $at): string { return date('l, j F', intdiv($at, 1000)); }
 function in_days(int $n): string { return $n === 1 ? 'in 1 day' : "in $n days"; }
@@ -63,10 +65,11 @@ function create_order(int $shopId, array $wants, array $o, bool $test = false): 
 /** The buyer's money has arrived. Sellers never see an order before this. */
 function order_paid(int $id): void {
     $o = one('SELECT * FROM orders WHERE id=?', [$id]); $food = side_of($o) === 'food';
-    update('orders', $id, ['paid' => 1, 'answer_by' => now() + ANSWER]);
+    $by = answer_until(one('SELECT * FROM shops WHERE id=?', [$o['shop_id']])); $soon = $by - now() <= ANSWER;
+    update('orders', $id, ['paid' => 1, 'answer_by' => $by]);
     if ($o['way'] === 'seller') ask_to_deliver($o);
     tell_seller($o, ($o['test'] ? 'Test order: ' : '') . ($food ? 'New food order' : 'New order'), "$o[buyer] paid for " . order_what($o) . '. You get ' . naira(order_gets($o)),
-        ($food ? "\n\nAccept it within 1 hour" : "\n\nAccept it within 1 hour, or choose how many days you need") . ". After that, the order is cancelled.\n\nSee the order", $food ? 'food' : 'market');
+        "\n\nAccept it " . ($soon ? 'within 1 hour' : 'before ' . by_text($by)) . ($food ? '' : ', or choose how many days you need') . ". After that, the order is cancelled.\n\nSee the order", $food ? 'food' : 'market');
 }
 /** Said to an order that has gone on without the person. */
 const MOVED = 'This order has already moved on. Open it again to see where it is.';
@@ -96,8 +99,8 @@ function have_it_in(array $o, int $days): void {
 /** Nobody at the shop answered in time. */
 function no_answer(array $o): void {
     $late = (int) $o['wait_day'];
-    if (!cancel_order($o, $late ? 'The shop didn’t have it on the day they said.' : 'The shop didn’t answer within an hour.')) return;
-    tell_seller($o, 'An order was cancelled', $late ? 'You didn’t accept ' . order_ref($o) . ' on the day you chose, so the buyer has their money back' : 'You didn’t answer ' . order_ref($o) . ' within an hour, so the buyer has their money back', kind: 'problem');
+    if (!cancel_order($o, $late ? 'The shop didn’t have it on the day they said.' : 'The shop didn’t answer in time.')) return;
+    tell_seller($o, 'An order was cancelled', $late ? 'You didn’t accept ' . order_ref($o) . ' on the day you chose, so the buyer has their money back' : 'You didn’t answer ' . order_ref($o) . ' in time, so the buyer has their money back', kind: 'problem');
 }
 function shop_name(array $o): string { return (string) val('SELECT name FROM shops WHERE id=?', [$o['shop_id']]); }
 /** A large item can't go on a bike, so the buyer's chat opens by asking the seller to deliver it. */
@@ -226,7 +229,7 @@ function sweep(): void {
             continue;
         }
         foreach ([[15, 'hurry', 'You have 15 minutes left'], [30, $food ? 'food' : 'market', "$o[buyer] is still waiting"], [50, $food ? 'food' : 'market', "$o[buyer] is waiting"]] as [$min, $kind, $say])
-            if ($left <= $min * 60000) { if (once("ans$min|$id")) tell_seller($o, $say, 'Answer ' . order_ref($o) . ' before ' . clock((int) $o['answer_by']) . ', or we cancel it and return the money', kind: $kind, email: $min === 15); break; }
+            if ($left <= $min * 60000) { if (once("ans$min|$id")) tell_seller($o, $say, 'Answer ' . order_ref($o) . ' before ' . by_text((int) $o['answer_by']) . ', or we cancel it and return the money', kind: $kind, email: $min === 15); break; }
     }
     // Accepted, but not filmed.
     foreach (rows("SELECT * FROM orders WHERE stage=0 AND paid=1 AND accepted>0 AND film_by>0 AND cancelled='' AND film_by<?", [now() + FILM / 2]) as $o) {
@@ -236,6 +239,9 @@ function sweep(): void {
         if (!$o['test']) tell_team(order_ref($o) . ' was accepted but never recorded, so it was cancelled.');
     }
     foreach (rows("SELECT * FROM payments WHERE status='waiting' AND created<?", [now() - PAY_WITHIN]) as $p) payment_off($p);
+    foreach (rows('SELECT s.*, r.user_id buyer FROM reminds r JOIN shops s ON s.id=r.shop_id WHERE s.blocked=0') as $s) if (open_now($s) && q('DELETE FROM reminds WHERE user_id=? AND shop_id=?', [$s['buyer'], $s['id']])->rowCount())
+        alert((int) $s['buyer'], "$s[name] is open", 'Your things are still in your cart. Finish your order while they’re open.', $s['side'] === 'food' ? '/plate' : '/cart');
+    q('DELETE FROM reminds WHERE created<?', [now() - 30 * DAY_MS]);
     foreach (rows("SELECT * FROM orders WHERE way='delivery' AND stage=1 AND driver_id IS NULL AND cancelled='' AND test=0 AND packed<? AND packed>?", [now() - 15 * 60000, now() - DAY_MS]) as $o) {
         if (!once("late$o[id]|$o[packed]")) continue;
         tell_team(order_ref($o) . ' has been ready for 15 minutes and no biker has accepted it.', true);

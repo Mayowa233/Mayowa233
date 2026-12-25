@@ -74,7 +74,8 @@ class Mine {
       payments = [for (final p in json.l('payments')) Payment.of(p)],
       bank = json.maybe('bank') == null ? null : Bank.of(json.j('bank')),
       chats = [for (final c in json.l('chats')) Chat.of(c)],
-      bells = [for (final b in json.l('bells')) Bell.of(b)];
+      bells = [for (final b in json.l('bells')) Bell.of(b)],
+      reminds = {...json.words('reminds')};
   final J json;
   final Who who;
   final int wallet;
@@ -87,6 +88,9 @@ class Mine {
   final Bank? bank;
   final List<Chat> chats;
   final List<Bell> bells;
+
+  /// Closed shops they'll hear from us about.
+  final Set<String> reminds;
 }
 
 /// What a seller has: their shop, its orders and its chats.
@@ -109,7 +113,15 @@ class Desk {
   final List<int> days;
   String get name => shop.s('name');
   bool get food => shop.s('side') == 'food';
-  bool get open => shop.b('open');
+
+  /// False if the seller closed it, whatever the time is.
+  bool get taking => shop.b('open');
+
+  /// People can order now.
+  bool get open => shop.j('now').b('open');
+  DateTime? get opensAt => shop.j('now').t('opensAt');
+  DateTime? get closesAt => shop.j('now').t('closesAt');
+  J get hours => shop.j('hours');
 
   /// The most days a buyer can be asked to wait.
   int get most => json.n('most') == 0 ? 7 : json.n('most');
@@ -164,12 +176,11 @@ class Store extends ChangeNotifier {
   final picks = <String, Pick>{};
   Pick pick(String id) => picks.putIfAbsent(id, Pick.new);
 
-  // Food. It has its own order, apart from the cart.
+  // Food. It has its own order, apart from the cart. [ways] has kitchens in it too.
   List<FoodLine> food = [];
-  bool foodBring = true;
 
-  /// Said to the kitchen.
-  String foodNote = '';
+  /// Said to each kitchen.
+  Map<String, String> foodNotes = {};
   List<String> foodRecent = [];
 
   /// Which orders a seller is looking at.
@@ -300,8 +311,7 @@ class Store extends ChangeNotifier {
     'ride': ride?.json,
     'lite': lite,
     'food': [for (final l in food) l.toJson()],
-    'foodBring': foodBring,
-    'foodNote': foodNote,
+    'foodNotes': foodNotes,
     'foodRecent': foodRecent,
   };
 
@@ -353,8 +363,7 @@ class Store extends ChangeNotifier {
     }
     lite = j.b('lite');
     food = plates;
-    foodBring = j.map['foodBring'] ?? true;
-    foodNote = j.s('foodNote');
+    foodNotes = {for (final k in j.j('foodNotes').map.keys) k: j.j('foodNotes').s(k)};
     foodRecent = j.words('foodRecent');
     tidy();
   }

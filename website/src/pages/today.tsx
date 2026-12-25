@@ -1,5 +1,6 @@
 import { Alerts } from '../alerts';
 import { useBusy } from '../api';
+import { openSays } from '../hours';
 import { PictureButton } from '../picture';
 import { count, first, isFood, itemBy, left, naira, lower, now, dayOf, setOpen, thing, things, toStart, unread, until } from '../store';
 import { Badge, Draw, Ic, ShopFront, Switch, Thumb } from '../ui';
@@ -48,7 +49,7 @@ export function Today() {
   return (
     <>
       <section class="facade">
-        <div class="view"><ShopFront name={shop.name} side={shop.side} photo={shop.photo} open={shop.open} badge={check.stage === 3}>{riders.length > 0 && !shop.photo && <Draw what="rider" />}<PictureButton class="over" /></ShopFront></div>
+        <div class="view"><ShopFront name={shop.name} side={shop.side} photo={shop.photo} open={shop.now.open} badge={check.stage === 3}>{riders.length > 0 && !shop.photo && <Draw what="rider" />}<PictureButton class="over" /></ShopFront></div>
         <div class="says">
           <p class="whose">{shop.name}{check.stage === 3 && <Badge size={20} />}</p>
           <h1>{next?.title ?? (items.length ? 'Nothing to do right now' : `Add your first ${thing()}`)}</h1>
@@ -62,7 +63,8 @@ export function Today() {
           {rest.length > 0 && <section><h2>After that</h2><ul class="rows">{rest.map((j) => <li key={j.key}><a class="row" href={j.href}><Thumb src={j.photo} tone={j.tone} /><span><b>{j.title}</b><small>{j.sub}</small></span><Ic name="right" size={20} /></a></li>)}</ul></section>}
           {next && review && <p class="aside"><Ic name="clock" size={20} />{review}</p>}
           {!items.length && <Later />}
-          <Switch on={shop.open} label={`Your ${isFood() ? 'kitchen' : 'shop'} is ${shop.open ? 'open' : 'closed'}`} onChange={(v) => run(() => setOpen(v))}>{shop.open ? 'Buyers can order now' : 'Buyers can look, but not order'}</Switch>
+          <Switch on={shop.open} label="Take orders" onChange={(v) => run(() => setOpen(v))}>{openSays(shop)}</Switch>
+          {!shop.hours.set && <a class="row boxed" href="/shop"><span class="blob"><Ic name="clock" /></span><span><b>Choose your working days and hours</b><small>Now {shop.hours.days.replace(/^Every/, 'every')}, {shop.hours.opens} to {shop.hours.closes}</small></span><Ic name="right" size={20} /></a>}
         </div>
         <aside>
           {items.length > 0 && <Alerts title="Get order alerts" url="/today" quiet>Know as soon as someone buys from you.</Alerts>}
@@ -81,7 +83,7 @@ const Later = () => (
     <h2>When you have time</h2>
     <ul class="rows">
       <li><a class="row" href="/settings"><span class="blob"><Ic name="bank" /></span><span><b>Add your bank account</b><small>We send your sales money there</small></span><Ic name="right" size={20} /></a></li>
-      <li><a class="row" href="/shop"><span class="blob"><Ic name="shop" /></span><span><b>Tell buyers about your {isFood() ? 'kitchen' : 'shop'}</b><small>Opening hours, and what you’re good at</small></span><Ic name="right" size={20} /></a></li>
+      <li><a class="row" href="/shop"><span class="blob"><Ic name="shop" /></span><span><b>Tell buyers about your {isFood() ? 'kitchen' : 'shop'}</b><small>What you sell, and why people come back</small></span><Ic name="right" size={20} /></a></li>
       <li><a class="row" href="/verify"><span class="blob"><Ic name="shield" /></span><span><b>Get verified</b><small>Show buyers you’re real</small></span><Ic name="right" size={20} /></a></li>
     </ul>
   </section>

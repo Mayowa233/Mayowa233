@@ -2,7 +2,6 @@
 declare(strict_types=1);
 defined('MALETE') or exit;
 
-const TIMES = ['5 am', '6 am', '7 am', '8 am', '9 am', '10 am', '11 am', '12 pm', '1 pm', '2 pm', '3 pm', '4 pm', '5 pm', '6 pm', '7 pm', '8 pm', '9 pm', '10 pm', '11 pm'];
 const IDS = ['National ID (NIN)', 'Voter’s card', 'Driver’s licence', 'International passport'];
 
 function item_out(array $i, bool $team = false): array {
@@ -18,7 +17,7 @@ function order_out(array $o): array {
         'driver' => (int) $o['stage'] < 3 ? driver_card($o['driver_id'] ? (int) $o['driver_id'] : null) : null];
 }
 function shop_out(array $s): array {
-    return ['name' => $s['name'], 'side' => $s['side'], 'kind' => $s['kind'], 'photo' => photo_url($s['photo']), 'area' => $s['area'], 'about' => $s['about'], 'open' => (bool) $s['open'], 'pickup' => (bool) $s['pickup'], 'hours' => ['days' => $s['days'], 'opens' => $s['opens'], 'closes' => $s['closes']]];
+    return ['name' => $s['name'], 'side' => $s['side'], 'kind' => $s['kind'], 'photo' => photo_url($s['photo']), 'area' => $s['area'], 'about' => $s['about'], 'open' => (bool) $s['open'], 'pickup' => (bool) $s['pickup'], 'hours' => hours_out($s)];
 }
 
 function seller_state(): array {
@@ -32,7 +31,7 @@ function seller_state(): array {
         $words[$w['chat_id']][] = ['me' => (bool) $w['by_shop'], 'text' => $w['words'], 'auto' => (bool) $w['auto'], 'at' => (int) $w['created']];
     $badge = json($s['badge_info']);
     return ['state' => [
-        'user' => who((int) $m['id'])['user'], 'shop' => shop_out($s),
+        'user' => who((int) $m['id'])['user'], 'shop' => shop_out($s) + ['now' => hours_now($s)],
         'items' => array_map('item_out', rows('SELECT * FROM items WHERE shop_id=? AND deleted=0 ORDER BY id DESC', [$id])),
         'orders' => array_map('order_out', rows('SELECT * FROM orders WHERE shop_id=? AND paid=1 ORDER BY id DESC LIMIT 300', [$id])),
         'chats' => array_map(fn ($c) => ['id' => (string) $c['id'], 'buyer' => $c['buyer'], 'item' => $c['item_id'] ? (string) $c['item_id'] : null, 'order' => $c['order_id'] ? "MM-$c[order_id]" : null, 'unread' => (int) $c['unread'], 'messages' => $words[$c['id']] ?? []], $chats),
@@ -44,11 +43,9 @@ function seller_state(): array {
 function shop_sent(?array $old): array {
     $side = !$old || !val('SELECT COUNT(*) FROM items WHERE shop_id=? AND deleted=0', [$old['id']]) ? (pick('side', array_keys(KINDS)) ?: ($old['side'] ?? 'market')) : $old['side'];
     $kinds = KINDS[$side];
-    $h = ['days' => pick('days', ['Every day', 'Monday to Saturday', 'Monday to Friday']) ?: 'Monday to Saturday', 'opens' => pick('opens', TIMES) ?: '9 am', 'closes' => pick('closes', TIMES) ?: '6 pm'];
-    $s = ['name' => text('name', 24), 'side' => $side, 'kind' => pick('kind', $kinds) ?: $kinds[0], 'area' => text('area', 120), 'about' => text('about', 300, true)] + $h;
-    check(['name' => mb_strlen($s['name']) < 2 ? 'Enter your shop’s name' : false, 'area' => mb_strlen($s['area']) < 3 ? 'Tell buyers where to find you' : false,
-        'hours' => array_search($h['closes'], TIMES, true) <= array_search($h['opens'], TIMES, true) ? 'Closing time has to be after opening time' : false]);
-    return $s;
+    $s = ['name' => text('name', 24), 'side' => $side, 'kind' => pick('kind', $kinds) ?: $kinds[0], 'area' => text('area', 120), 'about' => text('about', 300, true)];
+    check(['name' => mb_strlen($s['name']) < 2 ? 'Enter your shop’s name' : false, 'area' => mb_strlen($s['area']) < 3 ? 'Tell buyers where to find you' : false]);
+    return $s + hours_sent($old, $side === 'food');
 }
 function my_item(): array { return one('SELECT * FROM items WHERE id=? AND shop_id=?', [number('id'), my_shop()['id']]) ?? fail('We can’t find that item. It may have been deleted.', 404); }
 function my_order(): array { return one('SELECT * FROM orders WHERE id=? AND shop_id=? AND paid=1', [(int) preg_replace('/\D/', '', text('id')), my_shop()['id']]) ?? fail('We can’t find that order.', 404); }
@@ -92,6 +89,8 @@ function seller_routes(): array {
             update('shops', (int) $s['id'], ['photo' => $id]);
             return seller_state();
         },
+        'POST seller/hours' => function () { $s = my_shop(); update('shops', (int) $s['id'], hours_sent($s, $s['side'] === 'food')); return seller_state(); },
+        // Closed whatever the time is, until the seller opens it again.
         'POST seller/open' => function () { update('shops', (int) my_shop()['id'], ['open' => (int) yes('open')]); return seller_state(); },
 
         // Claude looks at a new item before it's saved. The answer may be a question first, and "sure" says the seller has answered it.

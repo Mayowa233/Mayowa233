@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:malete_marketplace/logic/camera.dart';
+import 'package:malete_marketplace/logic/text.dart' show nb;
 
 import 'robot.dart';
 import 'scenes.dart';
@@ -294,6 +295,43 @@ void main() {
     await r.tap('My shop');
     await r.settle(900);
     expect(r.store.side, Side.shop);
+  });
+
+  testWidgets('choosing days and hours', (t) async {
+    final s = Server()..makeSeller();
+    (s.shop!['hours']! as Map)['set'] = false;
+    final r = await Robot.start(t, side: Side.shop, server: s);
+    await r.tap('Choose your working days and hours');
+    expect(r.page, 'hours');
+    await r.tap('Sunday');
+    await r.tap('Closes');
+    await r.tap('7 am');
+    await r.tap('Save');
+    r.has(['Closing time has to be after opening time']);
+    await r.tap('Closes');
+    await r.tap('6 pm');
+    await r.tap('Save');
+    expect(r.page, 'today');
+    r.hasNot(['Choose your working days and hours']);
+    final h = s.shop!['hours']! as Map;
+    expect(h['on'], [1, 2, 3, 4, 5, 6]);
+    expect((h['opens'], h['closes']), ('9 am', '6 pm'));
+  });
+
+  testWidgets('after closing time, and closed by hand', (t) async {
+    final (r, _) = await shop(t);
+    r.has(['Open until 8 pm']);
+    r.server.shut(r.server.shop!['id']! as int);
+    await r.news();
+    r.has(['Closed', 'Opens tomorrow at 9 am']);
+    await r.tap('Opens tomorrow at 9 am');
+    expect(r.page, 'hours');
+    await r.back();
+    await r.open('desk');
+    await r.tap('Take orders');
+    expect(r.toast, 'Closed for now');
+    await r.tap('Take orders');
+    expect(r.toast, 'Closed, opens tomorrow at 9${nb}am');
   });
 
   testWidgets('logging out goes back to the welcome', (t) async {

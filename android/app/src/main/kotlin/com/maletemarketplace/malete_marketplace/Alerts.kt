@@ -30,6 +30,9 @@ object Memory {
     /** Proves who is logged in. */
     fun pass(c: Context): String? = app(c).getString("flutter.malete.pass", null)?.takeIf { it.isNotEmpty() }
 
+    /** Kept at once, because the app may be about to close. */
+    fun pass(c: Context, v: String) { app(c).edit().putString("flutter.malete.pass", v).commit() }
+
     fun duty(c: Context): String = own(c).getString("duty", "none") ?: "none"
     fun duty(c: Context, v: String) = own(c).edit().putString("duty", v).apply()
 

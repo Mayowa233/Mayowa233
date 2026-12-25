@@ -114,11 +114,13 @@ export const InApp = ({ to, class: c, children }: { to: string; class: string; c
 );
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }) {
-  const box = useRef<HTMLDialogElement>(null), id = useId();
+  const box = useRef<HTMLDialogElement>(null), id = useId(), ended = useRef(false);
+  // The browser says a sheet has closed a little after it has, when the next one may already be asked for.
+  const end = () => { if (!ended.current) { ended.current = true; onClose(); } };
   useLayoutEffect(() => { box.current!.showModal(); }, []);
-  useStep(true, () => box.current?.close());
+  useStep(true, () => { box.current?.close(); end(); });
   return (
-    <dialog ref={box} class="sheet" aria-labelledby={id} onClose={onClose} onClick={(e) => { if (e.target === box.current) box.current?.close(); }}>
+    <dialog ref={box} class="sheet" aria-labelledby={id} onClose={end} onClick={(e) => { if (e.target === box.current) box.current?.close(); }}>
       <div><header><h2 id={id}>{title}</h2><button class="icon" aria-label="Close" onClick={() => box.current!.close()}><Ic name="x" /></button></header>{children}</div>
     </dialog>
   );

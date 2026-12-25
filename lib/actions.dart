@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 
 import 'data/catalog.dart';
 import 'data/models.dart';
+import 'data/times.dart';
 import 'logic/api.dart';
 import 'logic/cart.dart';
 import 'logic/chats.dart';
@@ -51,14 +52,10 @@ extension Actions on Nav {
     products[id]!.needsChoice ? sheet((_) => QuickAddSheet(id)) : addNow(id);
   }
 
-  /// False, with the reason, for a sample or while its shop is closed.
+  /// False, with the reason, for a sample.
   bool canBuy(Product p) {
     if (p.sample) {
       toast('This one is only a sample');
-      return false;
-    }
-    if (!shops[p.shop]!.open) {
-      toast('${shops[p.shop]!.name} is closed right now');
       return false;
     }
     return true;
@@ -69,7 +66,8 @@ extension Actions on Nav {
     if (store.addPicked(id) == AddResult.chooseSize) return false;
     close();
     if (top.name != 'chat') {
-      toast('Added to your cart', action: 'View cart', onAction: () => go('cart'));
+      final s = shops[products[id]!.shop]!;
+      toast(s.open ? 'Added to your cart' : 'Added. ${closedText(s.name, s.opensAt)}', action: 'View cart', onAction: () => go('cart'));
     }
     return true;
   }
@@ -162,21 +160,24 @@ extension Actions on Nav {
     d.mustChoose ? go('dish', [d.id]) : addLine(store.plain(d));
   }
 
-  /// False if the order is from another kitchen. Asks what to do about that.
+  /// False for a sample.
   bool addLine(FoodLine l, {VoidCallback? then}) {
-    if (dishes[l.dish]!.sample) {
+    final d = dishes[l.dish]!, k = kitchens[d.kitchen]!;
+    if (d.sample) {
       toast('This one is only a sample');
       return false;
     }
-    if (store.addFood(l)) {
-      HapticFeedback.lightImpact();
-      close();
-      then?.call();
-      return true;
-    }
-    sheet((_) => OtherKitchenSheet(l, then));
-    return false;
+    store.addFood(l);
+    HapticFeedback.lightImpact();
+    close();
+    then?.call();
+    if (!k.open) toast('Added. ${closedText(k.name, k.opensAt)}');
+    return true;
   }
+
+  /// Says when a closed shop opens, or stops that.
+  void remind(String shop, {required bool on}) =>
+      loggedIn(() => attempt(() => store.remind(shop, on: on), done: on ? 'We’ll tell you when they open' : null));
 
   void eatAgain(Order o) {
     final gone = store.foodAgain(o);

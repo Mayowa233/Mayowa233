@@ -16,6 +16,10 @@ It works on Android 7 and newer.
 **Buyers** look around without an account, then log in with an email (or Google, once it's set up) to buy. They pay by
 bank transfer or from their wallet, follow the order, message the shop, and give the biker their 4-digit code. An order
 can be cancelled until the shop accepts it, and the money goes to their wallet. In Food, dishes come from kitchens.
+One wallet pays on both sides. Bike delivery is ₦1,200 for each shop or kitchen in the order.
+
+**Working days and hours** are set by each shop. While a shop is closed, its things can go in the cart but can't be ordered.
+Buyers order from the open shops now, and can ask to be reminded when the others open.
 
 **Sellers** sign in from the welcome screen. They see sales and new orders, accept an order or say how many days it will take
 (1 to 7), record a marketplace item before it leaves, and chat. *Manage business* opens the website, already logged in.
@@ -87,7 +91,7 @@ TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
 1. The buyer sees the seller's price plus Malete's 12% fee, and pays ₦1,200 for a bike to each shop's
    order. There's no other fee. They pay by bank transfer to the account set in the admin settings, or from their wallet. A
    manager confirms each transfer, and Malete keeps the money.
-2. The shop has 1 hour to answer, or the order is cancelled. A marketplace seller can also say it will take 1 to 7 days. The buyer
+2. The shop has 1 hour to answer (for marketplace shops, time while they're closed isn't counted), or the order is cancelled. A marketplace seller can also say it will take 1 to 7 days. The buyer
    waits or cancels, and on the day the seller accepts or asks for more time. Kitchens only accept.
 3. A marketplace seller records the item within 24 hours of accepting. Then every biker on duty is rung. For food they're rung as soon
    as the kitchen accepts.

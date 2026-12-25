@@ -6,6 +6,7 @@ import '../actions.dart';
 import '../data/catalog.dart';
 import '../data/menu.dart';
 import '../data/models.dart';
+import '../data/times.dart';
 import '../logic/chats.dart';
 import '../logic/orders.dart';
 import '../logic/phone.dart';
@@ -490,7 +491,7 @@ class _ChatPageState extends PageState<ChatPage> {
               ],
               if (_hid) _warning(),
               if (s != null && !s.open && (m.lastOrNull?.mine ?? false))
-                _note('${s.name} is closed now. ${s.hours}.'),
+                _note(closedText(s.name, s.opensAt)),
             ],
           ),
         ),

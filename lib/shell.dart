@@ -21,6 +21,7 @@ import 'pages/eating.dart';
 import 'pages/food.dart';
 import 'pages/food_order.dart';
 import 'pages/home.dart';
+import 'pages/hours.dart';
 import 'pages/inbox.dart';
 import 'pages/login.dart';
 import 'pages/offline.dart';
@@ -93,6 +94,7 @@ Widget pageFor(Entry e, {required bool isTab}) {
     'sale' => SalePage(a),
     'record' => RecordPage(a),
     'desk' => const DeskPage(),
+    'hours' => const HoursPage(),
     'rides' => const RidesPage(),
     'job' => JobPage(a),
     'earned' => const EarnedPage(),

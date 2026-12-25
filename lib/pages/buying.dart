@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../actions.dart';
 import '../data/catalog.dart';
 import '../data/models.dart';
+import '../data/times.dart';
 import '../logic/account.dart';
 import '../logic/cart.dart';
 import '../logic/orders.dart';
@@ -26,7 +27,7 @@ import '../widgets/plate.dart';
 class PayBar extends StatelessWidget {
   const PayBar(this.label, {super.key, required this.onTap, this.overTabs = false});
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   /// The cart has the tabs under it. Two bars would be too much, so there it's only the button.
   final bool overTabs;
@@ -44,7 +45,7 @@ class PayBar extends StatelessWidget {
               BoxShadow(color: Color(0x33301410), blurRadius: 18, offset: Offset(0, 6)),
             ],
           ),
-          child: Btn('$label, $total', onTap: onTap),
+          child: Btn(onTap == null ? label : '$label, $total', onTap: onTap),
         ),
       );
     }
@@ -142,26 +143,35 @@ class CartPage extends StatelessWidget {
       padding: const EdgeInsets.only(right: 12),
       child: tx(n > 0 ? plural(n, 'item') : '', 16, 400, C.mute),
     );
-    final rows = [
-      for (final g in store.groups(store.cart))
-        Box(
-          margin: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-          pad: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Tap(
-              onTap: () => nav.go('shop', [g.shop.id]),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Row(children: [
-                  Expanded(child: ShopName(g.shop.id)),
-                  const Ic('right', size: 19, color: C.mute),
-                ]),
-              ),
-            ),
-            for (final i in g.items)
-              i.undo != null ? _Undo(i) : i.gone ? _GoneRow(i) : _CartRow(i),
-          ]),
+    final all = store.groups(store.cart), ready = store.ready, trips = store.groups().length;
+    final shut = all.where((g) => !g.shop.open).toList()..sort((a, b) => byOpening(a.shop.opensAt, b.shop.opensAt));
+    Widget box(Parcel g) => Box(
+      margin: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+      pad: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Tap(
+          onTap: () => nav.go('shop', [g.shop.id]),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Row(children: [
+              Expanded(child: ShopName(g.shop.id)),
+              const Ic('right', size: 19, color: C.mute),
+            ]),
+          ),
         ),
+        if (!g.shop.open) ClosedNote(g.shop.id, g.shop.hours, pad: const EdgeInsets.only(bottom: 8)),
+        for (final i in g.items)
+          i.undo != null ? _Undo(i) : i.gone ? _GoneRow(i) : _CartRow(i),
+        if (trips > 1 && g.items.any(ready.contains)) _WayLine(g),
+      ]),
+    );
+    final rows = [
+      for (final g in all)
+        if (g.shop.open) box(g),
+    ];
+    final later = [
+      if (shut.isNotEmpty && ready.isNotEmpty) const Hd('Closed now', top: 26),
+      for (final g in shut) box(g),
     ];
     final savedIds = [
       for (final id in store.saved)
@@ -184,33 +194,31 @@ class CartPage extends StatelessWidget {
       body: Scroll(n > 0
           ? [
               ...rows,
-              Padding(
+              if (ready.isNotEmpty) Padding(
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Money(
                     [
-                      ('Items ($n)', naira(store.subtotal)),
-                      ('Delivery in Malete', store.feeText),
+                      ('Items (${store.readyCount})', naira(store.subtotal)),
+                      (_delivery(store), store.feeText),
                     ],
                     'Total',
                     naira(store.total),
                   ),
                   const SizedBox(height: 8),
-                  if (store.groups().any((g) => !g.large))
-                    small(
-                      '${naira(store.deliveryFee)} for each shop.',
-                    ),
                   if (store.anyLarge)
                     small('For large items, you agree on delivery with the shop.'),
                 ]),
               ),
+              ...later,
               ...fromSaved,
               const SizedBox(height: 8),
             ]
           : [
               ...rows,
+              ...later,
               Empty(
-                top: rows.isEmpty ? 44 : 20,
+                top: all.isEmpty ? 44 : 20,
                 title: 'Your cart is empty',
                 text: 'Add something you like and it shows here.',
                 buttons: [Btn('Start shopping', onTap: () => nav.tab('home'))],
@@ -218,8 +226,60 @@ class CartPage extends StatelessWidget {
               ...fromSaved,
             ]),
       bottom: n > 0
-          ? PayBar('Checkout', overTabs: true, onTap: () => nav.loggedIn(() => nav.go('details')))
+          ? ready.isEmpty
+              ? PayBar(store.closedShops.first.hours, overTabs: true, onTap: null)
+              : PayBar('Checkout', overTabs: true, onTap: () => nav.loggedIn(() => nav.go('details')))
           : null,
+    );
+  }
+}
+
+/// Delivery from 2 shops
+String _delivery(Store s) => s.deliveries > 1 ? 'Delivery from ${s.deliveries} shops' : 'Delivery';
+
+/// How one shop's things come, and what that costs.
+class _WayLine extends StatelessWidget {
+  const _WayLine(this.group);
+  final Parcel group;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.store;
+    final (icon, name, price) = switch (store.wayFor(group)) {
+      Way.delivery => ('truck', 'Delivery', naira(store.deliveryFee)),
+      Way.pickup => ('bag', 'Pick up', 'Free'),
+      Way.seller => ('truck', 'Delivery', 'Agree with the shop'),
+    };
+    return Container(
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: context.skin.line))),
+      child: Row(spacing: 10, children: [
+        Ic(icon, size: 21, color: C.mute),
+        Expanded(child: tx(name, 15.5, 500)),
+        tx(price, 15.5, 650),
+      ]),
+    );
+  }
+}
+
+/// Every shop they were buying from closed while they were here.
+class _AllClosed extends StatelessWidget {
+  const _AllClosed();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.store.closedShops, s = l.firstOrNull;
+    return Pg(
+      top: const Bar('Checkout'),
+      body: Scroll([
+        if (s != null)
+          Empty(
+            title: '${listed([for (final x in l) x.name])} ${l.length > 1 ? 'are' : 'is'} closed',
+            text: '${s.opensAt == null || l.length > 1 ? '' : 'They open ${atText(s.opensAt!)}. '}Your items are still in your cart.',
+            buttons: [Btn('Back to your cart', onTap: () => context.nav.go('cart'))],
+          ),
+      ]),
     );
   }
 }
@@ -518,7 +578,8 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
   @override
   Widget build(BuildContext context) {
     final deliver = store.anyDelivery, bikes = store.deliveries > 0;
-    final editing = _edit!;
+    final editing = _edit!, shut = store.closedShops;
+    if (store.ready.isEmpty) return const _AllClosed();
     return Pg(
       top: Column(children: [const Bar('Checkout'), Steps(_steps(store), 0)]),
       body: Scroll([
@@ -557,6 +618,15 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
                 ],
               ],
             ]),
+          ),
+        if (shut.isNotEmpty)
+          Tip(
+            icon: 'clock',
+            size: 22,
+            child: Text(
+              '${listed([for (final s in shut) s.name])} ${shut.length > 1 ? 'are closed. Their' : 'is closed. Its'} items stay in your cart.',
+              style: tipStyle,
+            ),
           ),
         Hd(
           bikes ? 'Where should it go?' : deliver ? 'Who is it for?' : 'Who is collecting?',
@@ -645,6 +715,9 @@ class ItemLine extends StatelessWidget {
 mixin Buys<T extends StatefulWidget> on PageState<T> {
   bool buying = false;
 
+  /// Paid for, and the next page is coming in.
+  bool bought = false;
+
   /// Pays with what's in the wallet first.
   bool fromWallet = true;
   int walletPart(int total) => fromWallet ? store.fromWallet(total) : 0;
@@ -662,6 +735,7 @@ mixin Buys<T extends StatefulWidget> on PageState<T> {
     final ok = await nav.attempt(() async => b = await job());
     if (!mounted) return;
     if (!ok) return setState(() => buying = false);
+    bought = true;
     // Not before the next page is there, or a second tap would buy again.
     WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? setState(() => buying = false) : null);
     nav
@@ -701,7 +775,7 @@ class _PaymentPageState extends PageState<PaymentPage> with Buys {
   @override
   Widget build(BuildContext context) {
     final gs = store.groups(), total = store.total;
-    if (gs.isEmpty) return const Pg(top: Bar('Checkout'), body: SizedBox());
+    if (gs.isEmpty) return bought ? const Pg(top: Bar('Checkout'), body: SizedBox()) : const _AllClosed();
     return Pg(
       top: Column(children: [const Bar('Checkout'), Steps(_steps(store), 1)]),
       body: Scroll([
@@ -713,7 +787,7 @@ class _PaymentPageState extends PageState<PaymentPage> with Buys {
               _IconLine(
                 store.wayFor(g) == Way.pickup ? 'bag' : 'truck',
                 switch (store.wayFor(g)) {
-                  Way.delivery => 'Delivery',
+                  Way.delivery => 'Delivery, ${naira(store.deliveryFee)}',
                   Way.pickup => 'Pick up, ${uncap(g.shop.area)}',
                   Way.seller => 'You agree on delivery with the shop',
                 },
@@ -733,11 +807,8 @@ class _PaymentPageState extends PageState<PaymentPage> with Buys {
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
           child: Money(
             [
-              ('Items (${store.cartCount})', naira(store.subtotal)),
-              (
-                store.deliveries > 1 ? 'Delivery from ${store.deliveries} shops' : 'Delivery',
-                store.feeText,
-              ),
+              ('Items (${store.readyCount})', naira(store.subtotal)),
+              (_delivery(store), store.feeText),
               ...walletLine(total),
             ],
             'To pay',
@@ -948,7 +1019,10 @@ class _Placed extends StatelessWidget {
     final store = context.store, nav = context.nav, food = orders.first.food;
     final photos = [for (final o in orders) for (final l in o.lines) l.photo];
     final names = {for (final o in orders) o.shopName}.toList();
-    final who = names.length == 1 ? names.first : '${names.take(names.length - 1).join(', ')} and ${names.last}';
+    final who = listed(names);
+    // Shops that close soon answer in the morning.
+    final by = orders.map((o) => o.answerBy).nonNulls.fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+    final soon = by == null || by.difference(store.now()).inMinutes <= 60;
     return Pg(
       top: const Bar(''),
       body: Scroll([
@@ -963,7 +1037,7 @@ class _Placed extends StatelessWidget {
             heading('Order placed', 32, ls: -1, align: TextAlign.center),
             const SizedBox(height: 4),
             tx(
-              '$who ${names.length == 1 ? 'has' : 'have'} your order and will answer within an hour.',
+              '$who ${names.length == 1 ? 'has' : 'have'} your order and will answer ${soon ? 'within an hour' : 'before ${byText(by)}'}.',
               16.5,
               400,
               C.mute,

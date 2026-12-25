@@ -158,6 +158,38 @@ void main() {
     expect(mine(o.id).done, isTrue);
   });
 
+  test('a closed shop’s things wait in the cart, and can be ordered when it opens', () async {
+    // The website's clock says it's a Wednesday.
+    await fola.setHours({5}, '9 am', '6 pm');
+    expect((fola.desk!.open, fola.desk!.taking, fola.desk!.hours.s('days')), (false, true, 'Friday'));
+    await zee.pullFront();
+    final shoes = products.values.firstWhere((p) => p.name == 'Running shoes'), shop = shops[shoes.shop]!;
+    expect((shop.open, shop.opensAt?.weekday), (false, DateTime.friday));
+    zee
+      ..cart = [CartItem(id: shoes.id, size: '42')]
+      ..food = [FoodLine(dish: dishes.keys.single)];
+    expect((zee.ready.length, zee.closedShops.single.id, zee.total), (0, shop.id, 0));
+    await zee.remind(shop.id, on: true);
+    expect(zee.mine!.reminds, {shop.id});
+    await expectLater(
+      zee.send('buy', {
+        'name': 'Zainab Musa', 'phone': '0803 000 0077', 'place': 'Room 12, Unity Hostel', 'total': 0, 'wallet': false, //
+        'parts': [
+          {'shop': int.parse(shop.id), 'way': 'delivery', 'note': '', 'lines': [{'item': int.parse(shoes.id), 'label': '42', 'qty': 1}]},
+        ],
+      }),
+      throwsA(isA<Problem>().having((p) => (p.status, p.message), 'says when', (409, 'Fola Footwear is closed. It opens on Friday at 9 am.'))),
+    );
+    // Food is on its own, so it can be ordered now.
+    await zee.orderFood(wallet: false);
+    expect((zee.food.length, zee.cart.length), (0, 1));
+    await fola.setHours({1, 2, 3, 4, 5, 6}, '9 am', '6 pm');
+    await zee.pullFront();
+    expect((zee.ready.length, zee.fee), (1, 1200));
+    await zee.buyCart(wallet: false);
+    expect((zee.cart.length, zee.mine!.reminds.length), (0, 0));
+  });
+
   test('a shop and a buyer talk', () async {
     final chat = await zee.startChat(shops.values.firstWhere((s) => s.name == 'Fola Footwear').id);
     await zee.pull();

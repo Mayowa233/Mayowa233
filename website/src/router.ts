@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 const listeners = new Set<() => void>();
 const tell = () => listeners.forEach((l) => l());
@@ -60,7 +60,8 @@ addEventListener('beforeunload', (e) => { if (dirty?.()) e.preventDefault(); });
 export function useStep(on: boolean, close: () => void) {
   const shut = useRef(close);
   shut.current = close;
-  useEffect(() => {
+  // As soon as it's drawn, so a quick Back closes it too.
+  useLayoutEffect(() => {
     if (!on) return;
     const mine = () => shut.current();
     steps.push(mine);

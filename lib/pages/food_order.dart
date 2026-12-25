@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../actions.dart';
 import '../data/models.dart';
 import '../logic/account.dart';
+import '../logic/cart.dart' show CartLogic;
 import '../logic/food.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
+import '../widgets/cards.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/icons.dart';
@@ -24,7 +26,7 @@ class PlatePage extends StatefulWidget {
 
 class _PlatePageState extends PageState<PlatePage> with Fields, Buys {
   @override
-  List<String> get fieldOrder => const ['note'];
+  List<String> get fieldOrder => [for (final p in store.readyPots) 'note ${p.kitchen.id}'];
 
   @override
   void submit() => FocusManager.instance.primaryFocus?.unfocus();
@@ -34,22 +36,85 @@ class _PlatePageState extends PageState<PlatePage> with Fields, Buys {
     store.stepFood(l, by);
     if (!last) return;
     nav.toast('${dishes[l.dish]!.name} taken out', action: 'Undo', onAction: () {
-      final k = store.foodKitchen;
-      if (k != null && k.id != dishes[l.dish]!.kitchen) return;
       store.food.insert(at.clamp(0, store.food.length), l..quantity = 1);
       store.changed();
     });
   }
 
-  void _more() {
-    final k = store.foodKitchen!;
-    nav.under?.name == 'kitchen' && nav.under?.arg(0) == k.id ? nav.back() : nav.go('kitchen', [k.id]);
+  void _more(Kitchen k) =>
+      nav.under?.name == 'kitchen' && nav.under?.arg(0) == k.id ? nav.back() : nav.go('kitchen', [k.id]);
+
+  /// What comes from one kitchen, and how. With only one, the page is all about it.
+  List<Widget> _pot(Pot p, {required bool only, required bool first}) {
+    final k = p.kitchen, more = only && k.open ? store.goesWith(k).take(6).toList() : const <Dish>[];
+    final can = p.lines.any(store.foodReady.contains), bring = store.foodWay(k) == Way.delivery;
+    return [
+      if (!first)
+        Container(height: 1, margin: const EdgeInsets.fromLTRB(20, 26, 20, 14), color: context.skin.line),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 2, 20, 6),
+        child: Row(spacing: 12, children: [
+          Expanded(child: only ? ft('From ${k.name}', 16.5, 500, F.soft) : foodHead(k.name, 23)),
+          Lk('Add more', label: 'Add more from ${k.name}', onTap: () => _more(k)),
+        ]),
+      ),
+      if (!k.open) ClosedNote(k.id, k.opens!, pad: const EdgeInsets.fromLTRB(20, 0, 20, 8)),
+      for (final l in p.lines)
+        _Line(
+          l,
+          key: ObjectKey(l),
+          onStep: (by) => _step(l, by),
+          onChange: () => nav.go('dish', [l.dish, '${store.food.indexOf(l)}']),
+        ),
+      if (more.isNotEmpty) ...[
+        const FoodHd('Goes well with it', top: 22),
+        HRow(gap: 16, [for (final d in more) DishBit(d, width: 104)]),
+      ],
+      if (can) ...[
+        if (only) const FoodHd('How do you want it?', top: 30),
+        if (k.pickup)
+          Padding(
+            padding: only ? formPad : const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            child: PickOne(
+              const ['Bring it to me', 'I’ll collect it'],
+              bring ? 0 : 1,
+              onPick: (i) => store.setWay(k.id, i == 0 ? Way.delivery : Way.pickup),
+            ),
+          ),
+        if (!only) ...[
+          if (!bring)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+              child: Row(spacing: 9, children: [
+                const Ic('shop', size: 20, color: F.mute),
+                Expanded(child: ft(k.area, 15.5, 400, F.soft)),
+              ]),
+            ),
+          _note(k, 'Tell ${k.name} something'),
+        ],
+      ],
+    ];
   }
+
+  Widget _note(Kitchen k, String label) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+        child: field(
+          'note ${k.id}',
+          label,
+          tag: 'optional',
+          placeholder: 'Such as no onions',
+          start: store.foodNotes[k.id] ?? '',
+          onChanged: (v) {
+            store.foodNotes[k.id] = v;
+            store.keep();
+          },
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
-    final k = store.foodKitchen;
-    if (k == null) {
+    final pots = store.pots, ready = store.readyPots, only = pots.length == 1;
+    if (pots.isEmpty) {
       return Pg(
         top: const Bar('Your order'),
         body: Scroll([
@@ -62,103 +127,82 @@ class _PlatePageState extends PageState<PlatePage> with Fields, Buys {
       );
     }
     final f = store.form, bring = store.foodBrought, missing = store.foodMissing, total = store.foodTotal;
-    final more = store.goesWith().take(6).toList();
+    final open = [for (final p in pots) if (p.kitchen.open) p], shut = [for (final p in pots) if (!p.kitchen.open) p];
     return Pg(
       top: const Bar('Your order'),
       body: Scroll([
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 2, 20, 6),
-          child: Row(spacing: 12, children: [
-            Expanded(child: ft('From ${k.name}', 16.5, 500, F.soft)),
-            Lk('Add more', onTap: _more),
-          ]),
-        ),
-        for (final (i, l) in store.food.indexed)
-          _Line(
-            l,
-            key: ObjectKey(l),
-            onStep: (by) => _step(l, by),
-            onChange: () => nav.go('dish', [l.dish, '$i']),
+        for (final (i, p) in open.indexed) ..._pot(p, only: only, first: i == 0),
+        if (ready.isNotEmpty) ...[
+          if (!only) FoodHd(bring ? 'Where should it go?' : 'Who is collecting?', top: 32),
+          if (only) const SizedBox(height: 12),
+          Tap(
+            onTap: () => bring ? pickWhere(context) : nav.go('fwhere'),
+            child: Box(
+              margin: formPad,
+              pad: const EdgeInsets.fromLTRB(18, 14, 16, 14),
+              child: Row(spacing: 14, children: [
+                Ic(bring ? 'pin' : 'shop', size: 24, color: F.link),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    ft(
+                      !bring
+                          ? only
+                              ? '${ready.first.kitchen.name}, ${uncap(ready.first.kitchen.area)}'
+                              : 'You’ll collect it'
+                          : f.address.trim().isEmpty
+                              ? only
+                                  ? 'Where should it go?'
+                                  : 'Add your address'
+                              : f.address,
+                      16.5,
+                      650,
+                    ),
+                    ft(
+                      missing.isNotEmpty
+                          ? (bring ? 'Add your address and phone number' : 'Add your name and phone number')
+                          : '${f.name}, ${phoneText(f.phone)}',
+                      15,
+                      400,
+                      F.mute,
+                    ),
+                  ]),
+                ),
+                const Ic('right', size: 19, color: F.mute),
+              ]),
+            ),
           ),
-        if (more.isNotEmpty) ...[
-          const FoodHd('Goes well with it', top: 22),
-          HRow(gap: 16, [for (final d in more) DishBit(d, width: 104)]),
-        ],
-        const FoodHd('How do you want it?', top: 30),
-        if (k.pickup) Padding(
-          padding: formPad,
-          child: PickOne(
-            const ['Bring it to me', 'I’ll collect it'],
-            bring ? 0 : 1,
-            onPick: (i) => store.setBring(i == 0),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Tap(
-          onTap: () => bring ? pickWhere(context) : nav.go('fwhere'),
-          child: Box(
-            margin: formPad,
-            pad: const EdgeInsets.fromLTRB(18, 14, 16, 14),
-            child: Row(spacing: 14, children: [
-              Ic(bring ? 'pin' : 'shop', size: 24, color: F.link),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  ft(
-                    !bring
-                        ? '${k.name}, ${uncap(k.area)}'
-                        : f.address.trim().isEmpty
-                            ? 'Where should it go?'
-                            : f.address,
-                    16.5,
-                    650,
-                  ),
-                  ft(
-                    missing.isNotEmpty
-                        ? (bring ? 'Add your address and phone number' : 'Add your name and phone number')
-                        : '${f.name}, ${phoneText(f.phone)}',
-                    15,
-                    400,
-                    F.mute,
-                  ),
-                ]),
+          if (only) _note(ready.first.kitchen, 'Tell the kitchen something'),
+          const SizedBox(height: 4),
+          walletRow(total),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 26),
+            child: Money([
+              ('Food', naira(store.foodSubtotal)),
+              (
+                store.foodTrips > 1 ? 'Delivery from ${store.foodTrips} kitchens' : bring ? 'Delivery' : 'You collect',
+                bring ? naira(store.foodFee) : 'Free',
               ),
-              const Ic('right', size: 19, color: F.mute),
-            ]),
+              ...walletLine(total),
+            ], 'To pay', naira(total - walletPart(total))),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 4),
-          child: field(
-            'note',
-            'Tell the kitchen something',
-            tag: 'optional',
-            placeholder: 'Such as no onions',
-            start: store.foodNote,
-            onChanged: (v) {
-              store.foodNote = v;
-              store.keep();
-            },
-          ),
-        ),
-        walletRow(total),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 6, 20, 26),
-          child: Money([
-            ('Food', naira(store.foodSubtotal)),
-            (bring ? 'Delivery' : 'You collect', bring ? naira(store.foodFee) : 'Free'),
-            ...walletLine(total),
-          ], 'To pay', naira(total - walletPart(total))),
-        ),
+        ],
+        if (shut.isNotEmpty) ...[
+          if (ready.isNotEmpty) const FoodHd('Closed now', top: 14),
+          for (final (i, p) in shut.indexed) ..._pot(p, only: only, first: i == 0),
+          const SizedBox(height: 26),
+        ],
       ]),
       bottom: Foot([
         Expanded(
-          child: Btn(
-            missing.isEmpty ? payText(total) : 'Continue',
-            busy: buying,
-            onTap: () => nav.loggedIn(() => missing.isEmpty
-                ? buy(() => store.orderFood(wallet: fromWallet), after: 'forders')
-                : nav.go('fwhere', ['pay'])),
-          ),
+          child: ready.isEmpty
+              ? Btn(open.isEmpty ? shut.first.kitchen.opens! : 'Finished for today', onTap: null)
+              : Btn(
+                  missing.isEmpty ? payText(total) : 'Continue',
+                  busy: buying,
+                  onTap: () => nav.loggedIn(() => missing.isEmpty
+                      ? buy(() => store.orderFood(wallet: fromWallet), after: 'forders')
+                      : nav.go('fwhere', ['pay'])),
+                ),
         ),
       ]),
     );
@@ -185,6 +229,7 @@ class _Line extends StatelessWidget {
               ft(naira(store.priceOfLine(line)), 17, 650, F.ink, 1.3),
             ]),
             if (how.isNotEmpty) ...[const SizedBox(height: 3), ft(how, 15, 400, F.mute)],
+            if (d.gone) ...[const SizedBox(height: 3), ft('Finished for today', 15, 600, C.amber)],
             const SizedBox(height: 7),
             Wrap(
               spacing: 18,

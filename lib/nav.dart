@@ -45,7 +45,7 @@ List<(String, String, String)> tabsOf(Side s) => switch (s) {
 /// Pages that are only in one place. The rest are the marketplace's.
 const _only = {
   Side.food: {'fhome', 'fsearch', 'forders', 'faccount', 'kitchen', 'dish', 'plate', 'fwhere'},
-  Side.shop: {'today', 'sales', 'sale', 'record', 'desk'},
+  Side.shop: {'today', 'sales', 'sale', 'record', 'desk', 'hours'},
   Side.ride: {'rides', 'job', 'earned', 'rider'},
 };
 
@@ -71,7 +71,7 @@ const authPages = {'signup', 'login', 'code', 'forgot', 'newpass', 'apply'};
 const _withoutTabs = {
   'search', 'product', 'reviews', 'details', 'payment', 'transfer', 'order', 'chat', //
   'edit', 'addr', 'password', 'delacc', 'wallet', 'cashout', 'alerts', ...wordPages, ...authPages, //
-  'kitchen', 'dish', 'plate', 'fwhere', 'sale', 'record', 'job',
+  'kitchen', 'dish', 'plate', 'fwhere', 'sale', 'record', 'hours', 'job',
 };
 
 /// Pages for doing one thing. Once it's done, Back doesn't return to them.
@@ -337,7 +337,7 @@ class Nav extends ChangeNotifier {
   }
 
   void _leaveTop() {
-    final e = top, paying = const {'payment', 'details'}.contains(e.name) && store.live.isEmpty;
+    final e = top, paying = const {'payment', 'details'}.contains(e.name) && store.ready.isEmpty;
     if (e.name == 'cart') store.tidyCart();
     if (e.from != null && e.from != store.side && _open(e.from)) {
       if (stack.length > 1) stack.remove(e);
@@ -434,6 +434,12 @@ class Nav extends ChangeNotifier {
         _begin(() {
           if (side != Side.ride) work(Side.ride);
           tab(id == 'done' ? 'earned' : 'rides');
+        });
+      case 'cart' || 'plate':
+        _begin(() {
+          final to = what == 'cart' ? Side.market : Side.food, was = store.side;
+          if (was != to) _settle(to);
+          _go(what, const [], was);
         });
       case 'my' || 'chat' || 'wallet':
         _begin(() {

@@ -11,6 +11,7 @@ import 'logic/search.dart';
 import 'logic/text.dart';
 import 'nav.dart';
 import 'theme.dart';
+import 'widgets/cards.dart';
 import 'widgets/choices.dart';
 import 'widgets/common.dart';
 import 'widgets/fields.dart';
@@ -63,7 +64,7 @@ class AddedSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = context.store, nav = context.nav, k = store.pick(id);
     final item = CartItem(id: id, colour: k.colour, size: k.size);
-    final choice = store.choiceText(item);
+    final choice = store.choiceText(item), shop = shops[products[id]!.shop]!;
     return SheetBody(
       title: 'Added to cart',
       titleIcon: 'chk',
@@ -78,6 +79,7 @@ class AddedSheet extends StatelessWidget {
           tx(choice.isEmpty ? shops[products[id]!.shop]!.name : choice, 16, 400, C.mute),
           tx(naira(products[id]!.price), 16.5, 650),
         ]),
+        if (!shop.open) ClosedNote(shop.id, shop.hours, pad: const EdgeInsets.only(top: 12)),
         const SizedBox(height: 10),
       ],
     );
@@ -302,40 +304,6 @@ class _RateSheetState extends PageState<RateSheet> with Fields {
           field('words', 'What did you like, or not?', tag: 'optional', max: 400),
         ],
       );
-}
-
-class OtherKitchenSheet extends StatelessWidget {
-  const OtherKitchenSheet(this.line, this.then, {super.key});
-  final FoodLine line;
-  final VoidCallback? then;
-
-  @override
-  Widget build(BuildContext context) {
-    final store = context.store, nav = context.nav, k = store.foodKitchen;
-    return SheetBody(
-      title: 'Start a new order?',
-      foot: [
-        Btn('Start a new order', onTap: () {
-          store.emptyFood();
-          nav.addLine(line, then: then);
-        }),
-        Btn('Keep what I have', style: BtnStyle.soft, onTap: nav.close),
-      ],
-      children: [
-        tx(
-          k == null
-              ? ''
-              : 'You already have food from ${k.name}. Each order is from one kitchen.',
-          16.5,
-          400,
-          C.soft,
-          0,
-          1.45,
-        ),
-        const SizedBox(height: 8),
-      ],
-    );
-  }
 }
 
 class ReportSheet extends StatefulWidget {

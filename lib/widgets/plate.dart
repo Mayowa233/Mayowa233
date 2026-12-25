@@ -421,7 +421,7 @@ class DishRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final can = context.store.canCook(dish), k = kitchens[dish.kitchen]!;
+    final can = !dish.gone, k = kitchens[dish.kitchen]!;
     final narrow = MediaQuery.sizeOf(context).width <= 350;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 14, 0),
@@ -435,13 +435,22 @@ class DishRow extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(dish.name, style: fs(20, w: 700, ls: -.2, lh: 1.15)),
                   const SizedBox(height: 4),
-                  ft(kitchen ? '${k.name}, ${uncap(k.time)}' : dish.about, 15, 400,
-                      F.mute, 1.35, null, 2),
+                  if (kitchen && !k.open)
+                    Says(
+                      TextSpan(children: [
+                        TextSpan(text: '${k.name}, '),
+                        TextSpan(text: uncap(k.opens!), style: const TextStyle(color: C.amber, fontWeight: FontWeight(600))),
+                      ]),
+                      style: ts(15, c: F.mute, lh: 1.35),
+                    )
+                  else
+                    ft(kitchen ? '${k.name}, ${uncap(k.time)}' : dish.about, 15, 400,
+                        F.mute, 1.35, null, 2),
                   const SizedBox(height: 7),
                   if (can)
                     ft(naira(dish.price), 17, 700)
                   else
-                    ft(dish.gone ? 'Finished for today' : naira(dish.price), 16, 600, C.amber),
+                    ft('Finished for today', 16, 600, C.amber),
                 ]),
               ),
               const SizedBox(width: 16),

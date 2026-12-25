@@ -6,26 +6,40 @@ import 'text.dart';
 
 /// Items from one shop, which are delivered or collected together.
 /// Large ones are on their own, because a bike can't carry those.
-typedef Group = ({Shop shop, bool large, List<CartItem> items});
+typedef Parcel = ({Shop shop, bool large, List<CartItem> items});
 
 enum AddResult { added, chooseSize }
+
+/// Shops that are closed, with the one that opens first on top.
+int byOpening(DateTime? a, DateTime? b) => a == null ? (b == null ? 0 : 1) : b == null ? -1 : a.compareTo(b);
 
 /// What's left to transfer for the payment called [id]. It's nothing when the wallet covered it.
 typedef Bought = ({int id, int sum});
 
 extension CartLogic on Store {
-  /// Items that will be charged for.
   List<CartItem> get live => [
     for (final i in cart)
       if (i.undo == null && !i.gone) i,
   ];
   int get cartCount => live.fold(0, (n, i) => n + i.quantity);
-  int priceOf(CartItem i) => products[i.id]!.price * i.quantity;
-  int get subtotal => live.fold(0, (n, i) => n + priceOf(i));
 
-  List<Group> groups([List<CartItem>? items]) {
+  /// What can be ordered now. The rest waits in the cart until its shop opens.
+  List<CartItem> get ready => [
+    for (final i in live)
+      if (shops[products[i.id]!.shop]!.open) i,
+  ];
+  int get readyCount => ready.fold(0, (n, i) => n + i.quantity);
+
+  List<Shop> get closedShops => {
+    for (final i in live) shops[products[i.id]!.shop]!,
+  }.where((s) => !s.open).toList()..sort((a, b) => byOpening(a.opensAt, b.opensAt));
+
+  int priceOf(CartItem i) => products[i.id]!.price * i.quantity;
+  int get subtotal => ready.fold(0, (n, i) => n + priceOf(i));
+
+  List<Parcel> groups([List<CartItem>? items]) {
     final by = <(String, bool), List<CartItem>>{};
-    for (final i in items ?? live) {
+    for (final i in items ?? ready) {
       final p = products[i.id]!;
       by.putIfAbsent((p.shop, p.large), () => []).add(i);
     }
@@ -34,7 +48,7 @@ extension CartLogic on Store {
     ];
   }
 
-  Way wayFor(Group g) => g.large
+  Way wayFor(Parcel g) => g.large
       ? Way.seller
       : ways[g.shop.id] == Way.pickup && g.shop.pickup
       ? Way.pickup
@@ -141,9 +155,11 @@ extension CartLogic on Store {
   /// How much of [sum] the wallet can cover.
   int fromWallet(int sum) => (mine?.wallet ?? 0) < sum ? mine?.wallet ?? 0 : sum;
 
-  /// Orders what's in the cart, with one part for each shop.
-  Future<Bought> buyCart({required bool wallet}) => _buy(total, wallet, [
-    for (final g in groups())
+  /// Orders what can be ordered now, with one part for each shop.
+  Future<Bought> buyCart({required bool wallet}) {
+    final now = groups(), paid = ready;
+    return buyParts(total, wallet, [
+    for (final g in now)
       {
         'shop': int.parse(g.shop.id),
         'way': wayFor(g).name,
@@ -153,32 +169,18 @@ extension CartLogic on Store {
             {'item': int.parse(i.id), 'label': i.size ?? '', 'qty': i.quantity},
         ],
       },
-  ], () {
-    cart = [];
-    ways = {};
-    form.note = null;
-  });
+    ], () {
+      cart.removeWhere(paid.contains);
+      ways.removeWhere((id, _) => now.any((g) => g.shop.id == id));
+      form.note = null;
+    });
+  }
 
-  /// The same for food.
-  Future<Bought> buyFood({
-    required bool wallet,
-    required String kitchen,
-    required bool bring,
-    required int total,
-    required List<Map<String, Object>> lines,
-  }) => _buy(total, wallet, [
-    {
-      'shop': int.parse(kitchen),
-      'way': (bring ? Way.delivery : Way.pickup).name,
-      'note': foodNote.trim(),
-      'lines': lines,
-    },
-  ], () {
-    food = [];
-    foodNote = '';
-  });
+  /// Asks the server to say when a closed shop opens, or not to.
+  Future<void> remind(String shop, {required bool on}) => send('buyer/remind', {'shop': int.parse(shop), 'on': on});
 
-  Future<Bought> _buy(int total, bool wallet, List<Map<String, Object>> parts, void Function() empty) async {
+  /// Pays for [parts], one for each shop, and then takes them away with [empty].
+  Future<Bought> buyParts(int total, bool wallet, List<Map<String, Object>> parts, void Function() empty) async {
     keepAddress();
     final r = await send('buy', {
       'name': form.name.trim(),

@@ -14,6 +14,9 @@ String naira(int n) {
 String cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 String uncap(String s) => s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);
 String plural(int n, String one, [String? many]) => '$n ${n == 1 ? one : many ?? '${one}s'}';
+
+/// Fola Wears, Kike Home and Tobi Gadgets
+String listed(List<String> l) => l.length < 2 ? l.join() : '${l.sublist(0, l.length - 1).join(', ')} and ${l.last}';
 String firstName(String? n) => (n ?? '').trim().split(RegExp(r'\s+')).first;
 
 /// Digits only, with 234 turned into a leading 0.

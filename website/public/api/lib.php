@@ -123,6 +123,7 @@ function ip(): string { return $_SERVER['REMOTE_ADDR'] ?? ''; }
 // ——— Who is asking
 
 const COOKIE = 'malete';
+/** A browser is logged out this long after its last visit. The app stays logged in until someone logs out. */
 const STAY_DAYS = 60;
 
 /** The app says what it is, and so do the pages of this website that it opens. */
@@ -130,9 +131,10 @@ function from_app(): bool { return str_contains($_SERVER['HTTP_USER_AGENT'] ?? '
 function start_session(int $user, bool $byCode = false): void {
     $token = bin2hex(random_bytes(32));
     insert('sessions', ['token' => hash('sha256', $token), 'user_id' => $user, 'seen' => now(), 'by_code' => $byCode ? now() : 0, 'app' => (int) from_app()]);
-    q('DELETE FROM sessions WHERE seen<?', [now() - STAY_DAYS * DAY_MS]);
-    session_cookie($token, time() + STAY_DAYS * 86400);
+    q('DELETE FROM sessions WHERE app=0 AND seen<?', [now() - STAY_DAYS * DAY_MS]);
+    session_cookie($token, stay());
 }
+function stay(): int { return time() + (from_app() ? 3650 : STAY_DAYS) * 86400; }
 function session_cookie(string $v, int $until): void {
     setcookie(COOKIE, $v, ['expires' => $until, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !config('debug')]);
 }
@@ -140,11 +142,11 @@ function me(bool $must = true): ?array {
     static $me = false;
     if ($me === false) {
         $token = $_COOKIE[COOKIE] ?? '';
-        $me = is_string($token) && $token !== '' ? one('SELECT u.*, s.token, s.seen, s.by_code FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.seen>?', [hash('sha256', $token), now() - STAY_DAYS * DAY_MS]) : null;
+        $me = is_string($token) && $token !== '' ? one('SELECT u.*, s.token, s.seen, s.by_code FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND (s.app=1 OR s.seen>?)', [hash('sha256', $token), now() - STAY_DAYS * DAY_MS]) : null;
         if ($me && $me['blocked']) $me = null;
         if ($me && now() - $me['seen'] > 36e5) {
-            q('UPDATE sessions SET seen=? WHERE token=?', [now(), $me['token']]);
-            session_cookie($token, time() + STAY_DAYS * 86400);
+            q('UPDATE sessions SET seen=?, app=GREATEST(app,?) WHERE token=?', [now(), (int) from_app(), $me['token']]);
+            session_cookie($token, stay());
         }
     }
     if (!$me && $must) fail('Log in again to carry on.', 401);

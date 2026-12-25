@@ -343,16 +343,41 @@ class OpenText extends StatelessWidget {
   Widget build(BuildContext context) => Says(
         TextSpan(children: [
           TextSpan(
-            text: shop.open ? 'Open now' : 'Closed',
+            text: shop.open ? 'Open now' : shop.opensAt == null && !shop.sample && hours ? 'Closed for now' : 'Closed',
             style: shop.open
                 ? const TextStyle(color: C.green, fontWeight: FontWeight(650))
                 : const TextStyle(color: C.mute),
           ),
-          if (hours)
+          if (hours && (shop.open || shop.sample || shop.opensAt != null))
             TextSpan(text: ', ${shop.hours.toLowerCase()}', style: const TextStyle(color: C.mute)),
         ]),
         style: ts(hours ? 15.5 : 14.5, lh: 1.35),
       );
+}
+
+/// When a closed shop opens again, and a way to hear about it. Its things wait until then.
+class ClosedNote extends StatelessWidget {
+  const ClosedNote(this.shop, this.opens, {super.key, this.pad = EdgeInsets.zero});
+  final String shop, opens;
+  final EdgeInsets pad;
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = context.nav, on = context.store.mine?.reminds.contains(shop) ?? false;
+    return Padding(
+      padding: pad,
+      child: Row(spacing: 9, children: [
+        const Ic('clock', size: 20, color: C.amber),
+        Expanded(child: tx(opens, 15.5, 600, C.amber, 0, 1.3)),
+        Pill(
+          on ? 'Reminder on' : 'Remind me',
+          on: on,
+          lead: Ic('bell', size: 18, color: on ? context.skin.link : null),
+          onTap: () => nav.remind(shop, on: !on),
+        ),
+      ]),
+    );
+  }
 }
 
 /// The shop's picture in a small square, for lists.
