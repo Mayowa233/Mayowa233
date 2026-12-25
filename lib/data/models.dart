@@ -14,8 +14,8 @@ class Shop {
     required this.verified,
     required this.replies,
     required this.since,
-    required this.display,
     required this.about,
+    this.photo,
   });
 
   final String id, name, kind, area, hours, replies, since, about;
@@ -23,8 +23,8 @@ class Shop {
   final int count;
   final bool open, verified;
 
-  /// Three product ids shown in the shop window.
-  final List<String> display;
+  /// The shop's own picture. Without one, it gets a drawing of a shop with its name on it.
+  final String? photo;
 }
 
 class Product {

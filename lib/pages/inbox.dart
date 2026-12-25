@@ -155,7 +155,6 @@ class _SavedPageState extends PageState<SavedPage> {
           onTap: () => nav.unfollow(id),
         ),
         details: [
-          OpenText(s),
           small(fresh > 0 ? '${plural(fresh, 'new item')} this week' : 'Nothing new this week'),
         ],
       ),

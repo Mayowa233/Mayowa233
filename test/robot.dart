@@ -42,6 +42,7 @@ class Robot {
     bool welcomed = true,
     Side? side = Side.market,
     bool member = false,
+    bool offline = false,
     SharedPreferences? prefs,
   }) async {
     t.view
@@ -57,6 +58,7 @@ class Robot {
     final store = Store(startAt: at ?? morning, prefs: prefs);
     if (welcomed) store.started = store.welcomed = true;
     store.side ??= side;
+    store.offline = offline;
     final r = Robot._(t, store);
     if (member) r.logIn();
     await t.pumpWidget(MaleteApp(store: store));

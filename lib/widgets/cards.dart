@@ -200,11 +200,47 @@ class _ProductCardState extends State<ProductCard> {
   }
 }
 
-/// A shop with three things from its window.
+/// The shop's own picture, or a drawing of a shop with its name on the sign.
+class ShopPhoto extends StatelessWidget {
+  const ShopPhoto(this.id, {super.key, required this.width, required this.height, this.r = 0});
+  final String id;
+  final double width, height, r;
+
+  static const _sign = Rect.fromLTRB(264, 128, 696, 205);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = shops[id]!, name = s.photo ?? 's-shop';
+    final k = FillPic.scale(name, width, height), all = imgSizes[name]! * k;
+    final photo = FillPic(name, width: width, height: height);
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: rounded(r),
+        child: s.photo != null || width < 150
+            ? photo
+            : Stack(children: [
+                photo,
+                Positioned.fromRect(
+                  rect: Rect.fromLTRB(_sign.left * k, _sign.top * k, _sign.right * k, _sign.bottom * k)
+                      .shift(Offset((width - all.width) / 2, (height - all.height) / 2))
+                      .deflate(8 * k),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(s.name, style: ts(64 * k, w: 750, ls: -1.2 * k, lh: 1, c: C.main), textScaler: TextScaler.noScaling),
+                  ),
+                ),
+              ]),
+      ),
+    );
+  }
+}
+
+/// A shop: its picture, its name and what buyers think of it.
 class ShopCard extends StatelessWidget {
-  const ShopCard(this.id, {super.key, this.width, this.details = const [], this.button});
+  const ShopCard(this.id, {super.key, this.width, this.height = 158, this.details = const [], this.button});
   final String id;
   final double? width;
+  final double height;
   final List<Widget> details;
   final Widget? button;
 
@@ -216,43 +252,31 @@ class ShopCard extends StatelessWidget {
     Widget part(Widget child) => button == null ? child : Tap(onTap: open, child: child);
     final card = Container(
       width: width,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: C.panel, borderRadius: rounded(20)),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: C.card,
+        borderRadius: rounded(22),
+        border: Border.all(color: C.line, width: 1.2),
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        ExcludeSemantics(
-          child: part(Row(spacing: 7, children: [
-            for (final d in s.display)
-              Expanded(
-                child: Tile(
-                  photo: products[d]!.photos().first,
-                  height: 100,
-                  r: 14,
-                  child: LayoutBuilder(
-                    builder: (_, b) => Pic(
-                      products[d]!.photos().first,
-                      maxW: b.maxWidth * math.min(products[d]!.width, 86) * .0086,
-                      maxH: 80,
-                      shadow: .16,
-                      drop: 4,
-                    ),
-                  ),
-                ),
-              ),
-          ])),
-        ),
+        LayoutBuilder(builder: (_, b) {
+          final photo = ShopPhoto(id, width: b.maxWidth, height: height);
+          return ExcludeSemantics(child: part(photo));
+        }),
         Padding(
-          padding: const EdgeInsets.fromLTRB(8, 14, 4, 6),
+          padding: const EdgeInsets.fromLTRB(16, 13, 12, 15),
           child: Row(children: [
             Expanded(
               child: part(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                ShopName(id, size: 19),
-                const SizedBox(height: 1),
-                small(s.kind, size: 15),
-                if (details.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 5),
-                    child: Wrap(spacing: 14, runSpacing: 2, children: details),
-                  ),
+                ShopName(id, size: 19.5),
+                const SizedBox(height: 4),
+                Wrap(spacing: 14, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Rate(s.rating, '${s.count} reviews', size: 15.5),
+                  OpenText(s),
+                ]),
+                const SizedBox(height: 3),
+                small('${s.kind}. ${s.area}.', size: 14.5),
+                for (final d in details) Padding(padding: const EdgeInsets.only(top: 3), child: d),
               ])),
             ),
             const SizedBox(width: 8),
@@ -301,23 +325,15 @@ class OpenText extends StatelessWidget {
       );
 }
 
-/// The shop's picture: one thing it sells, on a tile.
+/// The shop's picture in a small square, for lists.
 class ShopFace extends StatelessWidget {
   const ShopFace(this.id, {super.key, this.size = 56});
   final String id;
   final double size;
 
   @override
-  Widget build(BuildContext context) {
-    final photo = products[shops[id]!.display.first]!.photos().first;
-    return Tile(
-      photo: photo,
-      width: size,
-      height: size,
-      r: size * .28,
-      child: Pic(photo, maxW: size * .78, maxH: size * .76),
-    );
-  }
+  Widget build(BuildContext context) =>
+      ShopPhoto(id, width: size, height: size, r: size * .28);
 }
 
 /// Who a chat is with: a shop, the rider, or us.

@@ -215,7 +215,7 @@ class _TapState extends State<Tap> {
   }
 }
 
-enum BtnStyle { main, soft, white, danger, done }
+enum BtnStyle { main, soft, white, line, danger, done }
 
 /// The big button. Stretches to the width it is given.
 class Btn extends StatelessWidget {
@@ -248,6 +248,7 @@ class Btn extends StatelessWidget {
       _ when onTap == null => (skin.line, C.offInk),
       BtnStyle.main => (skin.main, skin.on),
       BtnStyle.soft || BtnStyle.white => (context.skin.wash, C.ink),
+      BtnStyle.line => (skin.raised, skin.link),
       BtnStyle.danger => (C.danger, C.on),
       BtnStyle.done => (skin.good, C.green),
     };
@@ -261,6 +262,7 @@ class Btn extends StatelessWidget {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: rounded(math.min(16, height * .3)),
+          border: style == BtnStyle.line ? Border.all(color: skin.link, width: 1.6) : null,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

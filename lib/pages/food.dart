@@ -395,28 +395,16 @@ class Cover extends StatelessWidget {
   final double width, height, radius;
 
   @override
-  Widget build(BuildContext context) {
-    // Wide enough to fill the space both ways.
-    final s = imgSizes[kitchen.cover]!, k = math.max(width / s.width, height / s.height);
-    return ClipRRect(
-      borderRadius: rounded(radius),
-      child: SizedBox(
-        width: width,
-        height: height,
-        child: ColorFiltered(
-          colorFilter: ColorFilter.mode(
-            kitchen.open ? const Color(0x1F4B1A1E) : const Color(0xA84B1A1E),
-            BlendMode.srcATop,
-          ),
-          child: OverflowBox(
-            maxWidth: double.infinity,
-            maxHeight: double.infinity,
-            child: Pic(kitchen.cover, maxW: s.width * k),
-          ),
-        ),
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: rounded(radius),
+    child: ColorFiltered(
+      colorFilter: ColorFilter.mode(
+        kitchen.open ? const Color(0x1F4B1A1E) : const Color(0xA84B1A1E),
+        BlendMode.srcATop,
       ),
-    );
-  }
+      child: FillPic(kitchen.cover, width: width, height: height),
+    ),
+  );
 }
 
 class FoodSearchPage extends StatefulWidget {

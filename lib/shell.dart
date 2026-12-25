@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' hide Thumb;
 
+import 'data/catalog.dart';
+import 'data/menu.dart';
 import 'data/models.dart' show Side;
 import 'data/terms.dart';
 import 'logic/cart.dart';
@@ -17,6 +19,7 @@ import 'pages/food_order.dart';
 import 'pages/home.dart';
 import 'pages/inbox.dart';
 import 'pages/login.dart';
+import 'pages/offline.dart';
 import 'pages/orders.dart';
 import 'pages/shopping.dart';
 import 'pages/welcome.dart';
@@ -88,6 +91,23 @@ Widget pageFor(Entry e, {required bool isTab}) {
   };
 }
 
+/// What the page is about, for the top of it while it waits for a connection.
+String _nameOf(Entry e) {
+  final a = e.arg(0);
+  return switch (e.name) {
+        'product' => products[a]?.name,
+        'shop' => shops[a]?.name,
+        'kitchen' => kitchens[a]?.name,
+        'dish' => dishes[a]?.name,
+        'list' => a,
+        'shops' => 'Shops',
+        'reviews' => 'Reviews',
+        'payment' || 'transfer' || 'fpay' => 'Payment',
+        _ => null,
+      } ??
+      '';
+}
+
 /// Draws the open pages of both sides, and the messages that appear over them.
 class Shell extends StatelessWidget {
   const Shell({super.key});
@@ -95,6 +115,10 @@ class Shell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nav = context.nav, store = context.store, mq = MediaQuery.of(context);
+    final banded = store.offline || store.backOnline;
+    if (!store.started && store.offline && !store.goOn) {
+      return const _Frame(child: NoInternetPage());
+    }
     if (!store.started) {
       void start([bool logIn = false]) {
         store.started = store.welcomed = true;
@@ -120,8 +144,10 @@ class Shell extends StatelessWidget {
       canPop: choosing || nav.atRoot,
       onPopInvokedWithResult: (popped, _) => popped ? null : nav.back(),
       child: _Frame(
-        dark: !choosing && now == Side.food,
-        child: Stack(fit: StackFit.expand, children: [
+        dark: banded || !choosing && now == Side.food,
+        child: NetBand(child: Builder(builder: (context) {
+          final mq = MediaQuery.of(context);
+          return Stack(fit: StackFit.expand, children: [
           if (choosing || crossing != null && crossing.from == null)
             KeyedSubtree(
               key: const ValueKey('choose'),
@@ -155,7 +181,8 @@ class Shell extends StatelessWidget {
           Positioned(left: 18, right: 18, top: mq.padding.top + 10,
             child: SkinScope(skin: skin, child: const _SampleText()),
           ),
-        ]),
+        ]);
+        })),
       ),
     );
   }
@@ -494,7 +521,10 @@ class _PageHostState extends State<_PageHost> with SingleTickerProviderStateMixi
       );
 
   @override
-  Widget build(BuildContext context) => Offstage(
+  Widget build(BuildContext context) {
+    final e = widget.entry;
+    if (!context.store.offline) e.waits = false;
+    return Offstage(
         offstage: !widget.shown,
         child: TickerMode(
           enabled: widget.shown,
@@ -516,7 +546,10 @@ class _PageHostState extends State<_PageHost> with SingleTickerProviderStateMixi
                   child: RepaintBoundary(
                     child: MediaQuery(
                       data: _inside(MediaQuery.of(context)),
-                      child: EntryScope(entry: widget.entry, child: _page),
+                      child: EntryScope(
+                        entry: e,
+                        child: e.waits ? OfflinePage(_nameOf(e)) : _page,
+                      ),
                     ),
                   ),
                 ),
@@ -525,6 +558,7 @@ class _PageHostState extends State<_PageHost> with SingleTickerProviderStateMixi
           ),
         ),
       );
+  }
 }
 
 const _tabsHeight = 64.0;

@@ -42,6 +42,13 @@ const imgSizes = <String, Size>{
   'f-spaghetti': Size(640, 638),
   'f-suya': Size(357, 640),
   'f-zobo': Size(512, 640),
+  // Shops start with s. The last is the drawing for a shop that hasn't added a photo.
+  's-campus': Size(960, 600),
+  's-fola': Size(960, 600),
+  's-home': Size(960, 600),
+  's-step': Size(960, 600),
+  's-tobi': Size(960, 600),
+  's-shop': Size(960, 600),
   'armchair': Size(584, 640),
   'backpack': Size(487, 640),
   'banana': Size(224, 640),
@@ -197,6 +204,30 @@ class Tile extends StatelessWidget {
       borderRadius: rounded(r),
     ),
     child: child,
+  );
+}
+
+/// A photo that fills its space, cut at the edges.
+class FillPic extends StatelessWidget {
+  const FillPic(this.name, {super.key, required this.width, required this.height});
+  final String name;
+  final double width, height;
+
+  /// How much larger than its file a photo is drawn, to fill the space both ways.
+  static double scale(String name, double width, double height) {
+    final s = imgSizes[name]!;
+    return math.max(width / s.width, height / s.height);
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: width,
+    height: height,
+    child: OverflowBox(
+      maxWidth: double.infinity,
+      maxHeight: double.infinity,
+      child: Pic(name, maxW: imgSizes[name]!.width * scale(name, width, height)),
+    ),
   );
 }
 

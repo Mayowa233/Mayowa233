@@ -228,7 +228,7 @@ void main() {
       expect(categories.map((c) => c.name), contains(p.cat));
     }
     for (final s in shops.values) {
-      expect(s.display.every(products.containsKey), isTrue, reason: s.id);
+      if (s.photo != null) expect(files, contains('assets/img/${s.photo}.webp'), reason: s.id);
     }
   });
 

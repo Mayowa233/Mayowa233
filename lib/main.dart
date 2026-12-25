@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'licences.dart';
+import 'logic/net.dart';
 import 'logic/store.dart';
 import 'nav.dart';
 import 'sheets.dart';
@@ -25,7 +26,10 @@ Future<void> main() async {
     // The app still works, it only forgets when closed.
     debugPrint('Nothing will be saved: $e');
   }
-  runApp(MaleteApp(store: Store(prefs: prefs)));
+  final store = Store(prefs: prefs);
+  // Known before the first page is drawn, so the right one opens.
+  await Net.watch(store);
+  runApp(MaleteApp(store: store));
 }
 
 class MaleteApp extends StatefulWidget {

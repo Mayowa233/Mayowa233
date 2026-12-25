@@ -177,8 +177,28 @@ class Store extends ChangeNotifier {
   /// Which chat is on screen, so replies elsewhere count as unread.
   bool Function(String id) isReading = (_) => false;
 
-  /// Pretends there is no network. Used by tests until there is a real server.
-  bool offline = false;
+  /// The phone isn't connected. [Net] keeps this right.
+  bool get offline => _offline;
+  bool _offline = false;
+  set offline(bool v) {
+    if (v == _offline) return;
+    _offline = v;
+    backOnline = !v;
+    if (!v) {
+      after(const Duration(milliseconds: 2200), () {
+        backOnline = false;
+        if (!_disposed) notifyListeners();
+      });
+    }
+    // Nothing to save.
+    if (!_disposed) notifyListeners();
+  }
+
+  /// For a moment after the connection returns.
+  bool backOnline = false;
+
+  /// Opened without a connection, and chose to look around anyway.
+  bool goOn = false;
 
   // Settings. [push] is null until the buyer answers.
   bool? push;

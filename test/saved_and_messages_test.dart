@@ -214,7 +214,7 @@ void main() {
 
   buyer('a guest logs in and lands in the chat', (r) async {
     await r.go('product', ['pack']);
-    await r.tap('Message Campus Bags');
+    await r.tap('Chat with seller');
     r.has(['Log in to message Campus Bags']);
     await r.tap('Log in');
     await r.fill('phone', '08030000005');
@@ -230,7 +230,7 @@ void main() {
 
   buyer('a guest signs up and lands in the chat', (r) async {
     await r.go('product', ['pack']);
-    await r.tap('Message Campus Bags');
+    await r.tap('Chat with seller');
     await r.tap('Create account');
     await r.fill('name', 'Tobi Ola');
     await r.fill('phone', '08030000006');
@@ -246,7 +246,7 @@ void main() {
 
   buyer('giving up on logging in does not open the chat later', (r) async {
     await r.go('product', ['pack']);
-    await r.tap('Message Campus Bags');
+    await r.tap('Chat with seller');
     await r.tap('Log in');
     expect(r.nav.nextTalk, isNotNull);
     await r.back();

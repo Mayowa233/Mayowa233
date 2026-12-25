@@ -55,6 +55,8 @@ class _HomePageState extends PageState<HomePage> {
           const CategoryRow(),
           const SizedBox(height: 20),
           _Feature(onTap: () => _list('Shoes')),
+          Hd('Shops in Malete', top: 30, link: 'See all', onTap: () => nav.go('shops')),
+          HRow([for (final s in const ['campus', 'fola', 'tobi', 'step']) ShopCard(s, width: 284)]),
           Hd('New today', top: 30, link: 'See all', onTap: () => _list('New today')),
           Grid2([
             for (final i in const ['cush', 'buds', 'mini', 'teal'])
@@ -65,8 +67,6 @@ class _HomePageState extends PageState<HomePage> {
             for (final i in const ['carrot', 'mug', 'orange', 'hat', 'case'])
               SizedBox(width: 138, child: ProductCard(i, height: 138, under: Under.nothing)),
           ]),
-          Hd('Shops in Malete', link: 'See all', onTap: () => nav.go('shops')),
-          HRow([for (final s in const ['campus', 'tobi', 'fola']) ShopCard(s, width: 300)]),
           const Hd('More to explore'),
           Grid2([
             for (final i in const ['head', 'sun', 'pack', 'navy'])

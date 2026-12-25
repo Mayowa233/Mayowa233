@@ -32,7 +32,7 @@ const shops = <String, Shop>{
     verified: true,
     replies: 'Replies within an hour',
     since: 'Selling here since March 2026',
-    display: ['slip', 'teal', 'hoodo'],
+    photo: 's-fola',
     about: 'We sell everyday clothes and canvas shoes for students. Come and try your size in the shop, or order and pick up the same day.',
   ),
   'campus': Shop(
@@ -47,7 +47,7 @@ const shops = <String, Shop>{
     verified: true,
     replies: 'Replies within 2 hours',
     since: 'Selling here since January 2026',
-    display: ['pack', 'purse', 'shoulder'],
+    photo: 's-campus',
     about: 'School bags, handbags and purses. We check every zip before it leaves the shop.',
   ),
   'tobi': Shop(
@@ -62,7 +62,7 @@ const shops = <String, Shop>{
     verified: true,
     replies: 'Replies within an hour',
     since: 'Selling here since January 2026',
-    display: ['head', 'pad', 'band'],
+    photo: 's-tobi',
     about: 'Earphones, speakers, phone cases and game accessories. Every gadget is tested in front of you.',
   ),
   'step': Shop(
@@ -77,7 +77,7 @@ const shops = <String, Shop>{
     verified: true,
     replies: 'Replies within 3 hours',
     since: 'Selling here since April 2026',
-    display: ['navy', 'olive', 'runner'],
+    photo: 's-step',
     about: 'Shoes only, sizes 37 to 46.',
   ),
   'home': Shop(
@@ -92,7 +92,7 @@ const shops = <String, Shop>{
     verified: true,
     replies: 'Replies within 2 hours',
     since: 'Selling here since May 2026',
-    display: ['cush', 'mug', 'cushw'],
+    photo: 's-home',
     about: 'Pillows, mugs and furniture that make a room feel like yours.',
   ),
   'kike': Shop(
@@ -107,7 +107,6 @@ const shops = <String, Shop>{
     verified: false,
     replies: 'Replies within a day',
     since: 'Selling here since September 2026',
-    display: ['wine', 'hat', 'polow'],
     about: 'Clean, fairly used clothes and shoes. Photos show the exact item you will get.',
   ),
 };

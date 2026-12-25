@@ -39,7 +39,7 @@ void addLicences() {
       'Free to use under the Pexels licence: https://www.pexels.com/license/',
     );
     yield const LicenseEntryWithLineBreaks(
-      ['Sample food photos: photographers on Pexels'],
+      ['Sample photos of food and shops: photographers on Pexels'],
       'Free to use under the Pexels licence: https://www.pexels.com/license/',
     );
     yield LicenseEntryWithLineBreaks(

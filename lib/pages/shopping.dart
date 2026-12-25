@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../actions.dart';
@@ -690,12 +688,14 @@ class _ProductPageState extends PageState<ProductPage> {
         ]),
       ])),
       bottom: Foot([
-        Tap(
-          label: 'Message ${s.name}',
-          onTap: () => nav.talkToShop(p.shop, About.product(p.id)),
-          child: const SizedBox.square(
-            dimension: 56,
-            child: Board(r: 16, child: Center(child: Ic('msg', size: 26))),
+        Expanded(
+          child: Btn(
+            'Chat with seller',
+            icon: 'msg',
+            style: BtnStyle.line,
+            size: 16,
+            pad: 8,
+            onTap: () => nav.talkToShop(p.shop, About.product(p.id)),
           ),
         ),
         Expanded(
@@ -891,8 +891,13 @@ class TabStrip extends StatelessWidget {
   final void Function(String) onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+        // Solid, because the page moves behind it.
+        decoration: BoxDecoration(
+          color: context.skin.page,
+          border: Border(bottom: BorderSide(color: context.skin.line)),
+        ),
         child: Board(
           child: Places(
             at: names.indexWhere((n) => n.$1 == at),
@@ -954,7 +959,12 @@ class _ShopPageState extends PageState<ShopPage> {
       body: CustomScrollView(primary: false, slivers: [
         SliverToBoxAdapter(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _window(s),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+              child: LayoutBuilder(
+                builder: (_, b) => ShopPhoto(id, width: b.maxWidth, height: b.maxWidth * .54, r: 22),
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -976,7 +986,7 @@ class _ShopPageState extends PageState<ShopPage> {
                 ]),
                 const SizedBox(height: 16),
                 Two([
-                  Btn('Message shop', height: 50, size: 16, onTap: () => nav.talkToShop(id)),
+                  Btn('Chat with seller', icon: 'msg', height: 50, size: 16, pad: 8, onTap: () => nav.talkToShop(id)),
                   Btn(
                     following ? 'Following' : 'Follow',
                     height: 50,
@@ -1011,30 +1021,6 @@ class _ShopPageState extends PageState<ShopPage> {
       ]),
     );
   }
-
-  /// Three things it sells.
-  Widget _window(Shop s) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
-        child: Row(spacing: 10, children: [
-          for (final d in s.display)
-            Expanded(
-              child: Tile(
-                photo: products[d]!.photos().first,
-                height: 128,
-                r: 20,
-                child: LayoutBuilder(
-                  builder: (_, b) => Pic(
-                    products[d]!.photos().first,
-                    maxW: b.maxWidth * math.min(products[d]!.width, 86) * .0092,
-                    maxH: 102,
-                    shadow: .17,
-                    drop: 6,
-                  ),
-                ),
-              ),
-            ),
-        ]),
-      );
 
   List<Widget> _items(List<Product> items) => [
         if ({for (final p in items) p.cat}.length > 1)
@@ -1128,11 +1114,7 @@ class _ShopsPageState extends State<ShopsPage> {
             for (final s in list)
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
-                child: ShopCard(s.id, details: [
-                  Rate(s.rating, '${s.count}', size: 15),
-                  OpenText(s),
-                  small(s.area),
-                ]),
+                child: ShopCard(s.id, height: 172),
               ),
           ]),
         ),
@@ -1190,27 +1172,5 @@ class LoadingPage extends StatelessWidget {
             },
           ),
         ),
-      );
-}
-
-/// No network. For when lists come from a server.
-class OfflinePage extends StatelessWidget {
-  const OfflinePage(this.name, {super.key});
-  final String name;
-
-  @override
-  Widget build(BuildContext context) => Pg(
-        top: Bar(name),
-        body: Scroll([
-          Empty(
-            top: 40,
-            art: const EmptyDoors(dashed: true),
-            title: 'You’re offline',
-            text:
-                'Check your data or Wi-Fi, then try again. Your cart and saved items are safe.',
-            buttons: [Btn('Try again', onTap: context.nav.back)],
-          ),
-          const Popular(['slip', 'navy'], title: 'Seen earlier'),
-        ]),
       );
 }

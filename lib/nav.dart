@@ -38,6 +38,12 @@ const _sharedPages = {
 /// Where the food order so far is shown at the bottom.
 const _withPlate = {'fhome', 'fsearch', 'kitchen'};
 
+/// Pages that have to be fetched. Without a connection, one that wasn't open before has to wait.
+const _fetched = {
+  'list', 'search', 'none', 'product', 'reviews', 'shop', 'shops', 'payment', 'transfer', //
+  'kitchen', 'dish', 'fpay', 'signup', 'login', 'code', 'reset', 'find',
+};
+
 /// Pages used to log in. Leaving them goes back to whatever came before.
 const authPages = {'signup', 'login', 'code', 'reset', 'newpass', 'exists', 'inside', 'find'};
 
@@ -65,6 +71,9 @@ class Entry {
 
   /// Replaced by the page above, and removed once that one has slid in.
   bool replaced = false;
+
+  /// Opened without a connection. It shows when there is one.
+  bool waits = false;
 
   /// Set by pages with a form, so Back can ask before losing changes.
   bool Function()? dirty;
@@ -189,9 +198,15 @@ class Nav extends ChangeNotifier {
     name = _here(name);
     _sideFor(name);
     stack.removeWhere((e) => e.leaving);
-    stack.add(Entry(name, args, slide: true));
+    final e = Entry(name, args, slide: true), what = '$name ${args.join(' ')}';
+    if (!store.offline) _had.add(what);
+    e.waits = store.offline && _fetched.contains(name) && !_had.contains(what);
+    stack.add(e);
     notifyListeners();
   }
+
+  /// Pages that were open while there was a connection.
+  final _had = <String>{};
 
   /// Opens a tab, with nothing over it.
   void tab(String name) {
