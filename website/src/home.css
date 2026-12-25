@@ -107,6 +107,7 @@ details p { max-width: 60ch; padding-bottom: 20px; color: var(--mute); }
 @media (max-width: 480px) { .brand { font-size: 16.500px; } .top nav { gap: 14px; } .pitch h1 { font-size: 38px; } .pitch .lead { margin-top: 12px; font-size: 17px; } .begin .btn, .close .btn { width: 100%; } }
 .plain { padding: clamp(30px, 6vw, 80px) 0; } .plain > * { max-width: 68ch; } .plain h1 { font-size: clamp(34px, 4.500vw, 58px); font-weight: 800; letter-spacing: -.04em; } .plain .lead { margin-top: 14px; font-size: 19px; color: var(--soft); } .plain h2 { margin: 44px 0 12px; font-size: 27px; } .plain li { margin-bottom: 12px; } .plain p + p { margin-top: 14px; }
 /* Pages of plain words */
+.plain h3 { margin: 30px 0 4px; font-size: 20px; scroll-margin-top: 20px; }
 .plain .dated { margin-top: 10px; color: var(--mute); font-size: 15.5px; } .plain ul { padding-left: 22px; } .plain ul > li { position: relative; } .plain ul > li::before { content: ''; position: absolute; left: -22px; top: .45em; width: 8px; height: 8px; border-radius: 50%; background: var(--main); } .plain ol { list-style: decimal; padding-left: 24px; }
 .plain .short { max-width: 74ch; margin-top: 34px; padding: clamp(20px, 3vw, 34px); border-radius: 24px; background: var(--peach); } .plain .short h2 { margin-top: 0; } .plain .short p { color: var(--soft); font-size: 15.5px; }
 .plain .jump { display: flex; flex-wrap: wrap; gap: 2px 22px; max-width: 74ch; margin-top: 28px; } .plain .jump a { padding: 9px 0; }

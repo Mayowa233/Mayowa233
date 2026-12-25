@@ -67,13 +67,16 @@ flutter test
 ## The website
 
 `website/` is https://maletemarketplace.tech. Sellers open a shop there, drivers apply and deliver at
-`/drive`, and the Malete team checks items, shops and drivers at `/team`. The pages are Preact and
+`/drive`, and the Malete team runs everything from the admin pages at `/vis-ghf1`. A shop is in the
+Marketplace (light pages) or a kitchen in Food (dark pages), and is asked which when it opens. The pages are Preact and
 TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
 
 | File | What's in it |
 | --- | --- |
 | `src/seller.tsx`, `src/pages` | The seller's shop |
-| `src/drive.tsx`, `src/team.tsx` | The drivers' and the team's pages |
+| `src/drive.tsx` | The drivers' pages |
+| `src/admin.tsx`, `src/admin` | The admin pages: sales and sums, orders, items, shops, customers, drivers, payments, emails, the team and settings. Managers see everything. Helpers only see orders, items, shops and drivers |
+| `src/art.ts`, `src/picture.tsx` | The picture a shop starts with, and changing it |
 | `src/film.tsx` | Filming an item once it's paid for |
 | `terms.html`, `privacy.html` | What everyone agrees to. `lib/data/terms.dart` has the buyers' short version, so change both. When a change matters, raise `TERMS` in `lib.php` and everyone is asked to agree again |
 | `public/api/index.php` | Every address the server answers |
@@ -86,14 +89,14 @@ TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
 
 1. The buyer sees the seller's price plus Malete's 12% fee, and pays ₦1,200 for a bike to each shop's
    order. There's no other fee. They pay by bank transfer, and Malete keeps the money. The app isn't connected yet, so for now
-   the team makes test orders at `/team/orders`.
-2. The seller films the item within 24 hours, or the order is cancelled and refunded. Drivers are told
+   the team makes test orders at `/vis-ghf1/orders`.
+2. The seller films the item within 24 hours (2 hours for food), or the order is cancelled and refunded. Drivers are told
    only when the seller has checked the video and sent it.
 3. A driver accepts it, compares the item with the video, and collects it.
 4. The buyer checks it, then gives the driver their 4-digit code.
 5. The seller is paid their full price after 2 days. A problem reported before then holds the money until the team decides.
 
-`/team/money` lists what to send to sellers and back to buyers. Sending it is done by hand until a
+`/vis-ghf1/money` lists what to send to sellers and back to buyers. Sending it is done by hand until a
 payment company is chosen.
 
 Items the seller marked as too big for a bike have no delivery fee and no driver. Once one is paid for,
@@ -106,7 +109,7 @@ Claude looks at the photos and words of a new item, and at a few pictures from e
 items that look too big for a bike, and videos that don't show what was sold. It never stops a seller:
 if they carry on anyway, the team gets an email and sees the note on the item or the order.
 
-It's off until someone on the team adds a Claude API key at `/team/ai`, where they also set the most
+It's off until someone on the team adds a Claude API key at `/vis-ghf1/ai`, where they also set the most
 checks in a day. Without it, a list of words (fridge, sofa, bed) catches large items, and drivers and the
 team check the rest. The key is kept beside the uploads on the server, not in this repository.
 

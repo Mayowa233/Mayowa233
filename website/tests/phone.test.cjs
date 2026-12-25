@@ -106,6 +106,7 @@ for (const [size, width, height] of phones) test(`${size}, ${width} by ${height}
     const c = await b.newContext({ viewport: { width, height }, isMobile: size !== 'computer', hasTouch: size !== 'computer', deviceScaleFactor: process.env.SHOTS ? 2 : 1, reducedMotion: 'reduce' });
     if (who) { const [name, value] = who.cookie.split('='); await c.addCookies([{ name, value, url: s.site }]); }
     const p = await c.newPage(); p.on('pageerror', (e) => errors.push(`${p.url()} ${e.message}`));
+    p.on('response', (r) => { if (r.status() >= 400 && !/\/api\//.test(r.url())) errors.push(`${r.status()} ${r.url()} on ${p.url()}`); });
     for (const at of all) {
       await p.goto(s.site + at); await p.locator('h1').first().waitFor({ timeout: 8000 }); await p.waitForTimeout(120);
       const bad = await p.evaluate(troubles); if (bad.length) found[at] = bad;
