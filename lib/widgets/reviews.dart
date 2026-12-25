@@ -1,24 +1,60 @@
 import 'package:flutter/widgets.dart';
 
 import '../data/models.dart';
+import '../logic/api.dart';
 import '../logic/search.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
 import 'common.dart';
-import 'pic.dart';
-import 'viewer.dart';
+
+/// Fetches what buyers said about an item or a shop, and hands it to [builder].
+class ReviewsFor extends StatefulWidget {
+  const ReviewsFor({super.key, this.item, this.shop, required this.builder});
+  final String? item, shop;
+  final List<Widget> Function(List<Review>) builder;
+  @override
+  State<ReviewsFor> createState() => _ReviewsForState();
+}
+
+class _ReviewsForState extends PageState<ReviewsFor> {
+  List<Review>? _all;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _load() : null);
+  }
+
+  Future<void> _load() async {
+    final item = widget.item, shop = widget.shop, id = item ?? shop!;
+    if (int.tryParse(id) == null) return setState(() => _all = const []);
+    try {
+      final r = await store.api.get('reviews?${item != null ? 'item' : 'shop'}=$id');
+      if (mounted) setState(() => _all = [for (final x in r.l('reviews')) Review.of(x)]);
+    } on Problem {
+      // Tried again when the page is opened next.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: widget.builder(_all ?? const []),
+  );
+}
 
 /// The big number and how many people gave each number of stars.
 class ReviewSummary extends StatelessWidget {
-  const ReviewSummary(this.product, {super.key, this.on = 0, required this.onStars});
+  const ReviewSummary(this.product, this.all, {super.key, this.on = 0, required this.onStars});
   final Product product;
+  final List<Review> all;
   final int on;
   final void Function(int) onStars;
 
   @override
   Widget build(BuildContext context) {
-    final p = product, counts = starCounts(p);
+    final p = product, counts = starCounts(all);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
       child: Row(children: [
@@ -29,7 +65,7 @@ class ReviewSummary extends StatelessWidget {
             const SizedBox(height: 6),
             Stars(p.rating),
             const SizedBox(height: 4),
-            small('${p.count} reviews'),
+            small(plural(p.count, 'review')),
           ]),
         ),
         const SizedBox(width: 16),
@@ -59,7 +95,7 @@ class ReviewSummary extends StatelessWidget {
                               color: C.line,
                               child: FractionallySizedBox(
                                 alignment: Alignment.centerLeft,
-                                widthFactor: counts[i]! / p.count,
+                                widthFactor: all.isEmpty ? 0 : counts[i]! / all.length,
                                 child: DecoratedBox(
                                   decoration: BoxDecoration(
                                     color: C.star,
@@ -88,71 +124,22 @@ class ReviewSummary extends StatelessWidget {
   }
 }
 
-/// Square photos from buyers.
-class BuyerPhotos extends StatelessWidget {
-  const BuyerPhotos(this.photos, {super.key, required this.all, this.pad = const EdgeInsets.symmetric(horizontal: 20)});
-  final List<String> photos, all;
-  final EdgeInsets pad;
-
-  @override
-  Widget build(BuildContext context) {
-    final nav = context.nav;
-    return HRow(gap: 8, pad: pad, [
-      for (final (i, n) in photos.indexed)
-        Tap(
-          onTap: () => showPhotos(nav, all, all.indexOf(n), 'Photos from buyers, swipe for more'),
-          label: 'Buyer photo ${i + 1}',
-          child: Tile(
-            photo: n,
-            width: 92,
-            height: 92,
-            r: 18,
-            child: Pic(n, maxW: 78, maxH: 70),
-          ),
-        ),
-    ]);
-  }
-}
-
 class ReviewCard extends StatelessWidget {
-  const ReviewCard(this.r, {super.key, required this.all});
+  const ReviewCard(this.r, {super.key});
   final Review r;
-
-  /// Every buyer photo on the page, so they can be swiped through together.
-  final List<String> all;
 
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.line))),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.skin.line))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [Expanded(child: tx(r.name, 16, 650)), small(r.date)]),
+          Row(children: [Expanded(child: tx(r.name, 16, 650)), small(context.store.whenShort(r.at))]),
           const SizedBox(height: 3),
           Stars(r.stars.toDouble()),
-          const SizedBox(height: 3),
-          small('Bought ${r.bought}'),
-          const SizedBox(height: 8),
-          tx(r.text, 16, 400, null, 0, 1.5),
-          if (r.photos.isNotEmpty)
-            BuyerPhotos(r.photos, all: all, pad: const EdgeInsets.only(top: 10)),
-          if (r.reply != null)
-            Container(
-              margin: const EdgeInsets.fromLTRB(14, 12, 0, 0),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: const BoxDecoration(
-                color: C.deep,
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(4),
-                  topRight: Radius.circular(16),
-                  bottomLeft: Radius.circular(16),
-                  bottomRight: Radius.circular(16),
-                ),
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                tx('Reply from Fola Wears', 15.5, 650, C.link, 0, 1.45),
-                tx(r.reply!, 15.5, 400, null, 0, 1.45),
-              ]),
-            ),
+          if (r.text.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            tx(r.text, 16, 400, null, 0, 1.5),
+          ],
         ]),
       );
 }

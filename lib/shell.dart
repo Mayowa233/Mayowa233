@@ -8,10 +8,14 @@ import 'data/menu.dart';
 import 'data/models.dart' show Side;
 import 'data/terms.dart';
 import 'logic/cart.dart';
+import 'logic/chats.dart';
+import 'logic/desk.dart';
 import 'nav.dart';
 import 'pages/account.dart';
+import 'pages/alerts.dart';
 import 'pages/buying.dart';
 import 'pages/choose.dart';
+import 'pages/desk.dart';
 import 'pages/dish.dart';
 import 'pages/eating.dart';
 import 'pages/food.dart';
@@ -21,7 +25,10 @@ import 'pages/inbox.dart';
 import 'pages/login.dart';
 import 'pages/offline.dart';
 import 'pages/orders.dart';
+import 'pages/record.dart';
+import 'pages/ride.dart';
 import 'pages/shopping.dart';
+import 'pages/wallet.dart';
 import 'pages/welcome.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
@@ -47,16 +54,13 @@ Widget pageFor(Entry e, {required bool isTab}) {
     'cart' => CartPage(isTab: isTab),
     'details' => const DetailsPage(),
     'payment' => const PaymentPage(),
-    'transfer' => const TransferPage(),
-    'placed' => const PlacedPage(),
-    'signup' => SignUpPage(fromOrder: a == 'order'),
-    'login' => const LogInPage(),
-    'code' => CodePage(a),
-    'exists' => const ExistsPage(),
-    'reset' => const ResetPage(),
-    'newpass' => const NewPasswordPage(),
-    'inside' => InsidePage(afterReset: a == 'reset'),
-    'find' => const FindOrderPage(),
+    'transfer' => TransferPage(int.tryParse(a) ?? 0),
+    'signup' => SignUpPage(a),
+    'login' => LogInPage(a),
+    'code' => CodePage(a, role: b),
+    'forgot' => ForgotPage(a),
+    'newpass' => NewPasswordPage(a),
+    'apply' => ApplyPage(a),
     'orders' => const OrdersPage(),
     'order' => OrderPage(a),
     'saved' => const SavedPage(),
@@ -65,12 +69,10 @@ Widget pageFor(Entry e, {required bool isTab}) {
     'notes' => const NotesPage(),
     'account' => const AccountPage(),
     'edit' => const EditProfilePage(),
-    'newphone' => const NewPhonePage(),
     'addresses' => const AddressesPage(),
     'addr' => AddressPage(id: e.arg(0)),
     'settings' => const SettingsPage(),
     'password' => const PasswordPage(),
-    'phones' => const PhonesPage(),
     'delacc' => const DeleteAccountPage(),
     'terms' => const WordsPage('What we all agree to', terms, 'terms'),
     'privacy' => const WordsPage('What we keep about you', privacy, 'privacy'),
@@ -83,8 +85,18 @@ Widget pageFor(Entry e, {required bool isTab}) {
     'dish' => DishPage(a, line: int.tryParse(b)),
     'plate' => const PlatePage(),
     'fwhere' => WherePage(pay: a == 'pay'),
-    'fpay' => const FoodPayPage(),
-    'track' => TrackPage(a),
+    'wallet' => const WalletPage(),
+    'cashout' => const CashOutPage(),
+    'alerts' => const AlertsPage(),
+    'today' => const TodayPage(),
+    'sales' => const SalesPage(),
+    'sale' => SalePage(a),
+    'record' => RecordPage(a),
+    'desk' => const DeskPage(),
+    'rides' => const RidesPage(),
+    'job' => JobPage(a),
+    'earned' => const EarnedPage(),
+    'rider' => const RiderPage(),
     'topic' => TopicPage(int.parse(a)),
     'answer' => AnswerPage((topic: int.parse(a), item: int.parse(b))),
     _ => throw ArgumentError('No page called ${e.name}'),
@@ -102,7 +114,8 @@ String _nameOf(Entry e) {
         'list' => a,
         'shops' => 'Shops',
         'reviews' => 'Reviews',
-        'payment' || 'transfer' || 'fpay' => 'Payment',
+        'payment' => 'Checkout',
+        'record' => 'Record it',
         _ => null,
       } ??
       '';
@@ -120,18 +133,18 @@ class Shell extends StatelessWidget {
       return const _Frame(child: NoInternetPage());
     }
     if (!store.started) {
-      void start([bool logIn = false]) {
+      void start([Side? work]) {
         store.started = store.welcomed = true;
         store.changed();
-        if (logIn) nav.go('login');
+        if (work != null) nav.work(work);
       }
 
       return _Frame(
         child: WelcomePage(
           onStart: start,
-          onLogIn: () => start(true),
+          onWork: start,
           back: store.welcomed,
-          name: store.user?.name,
+          name: store.who?.name,
         ),
       );
     }
@@ -146,7 +159,6 @@ class Shell extends StatelessWidget {
       child: _Frame(
         dark: banded || !choosing && now == Side.food,
         child: NetBand(child: Builder(builder: (context) {
-          final mq = MediaQuery.of(context);
           return Stack(fit: StackFit.expand, children: [
           if (choosing || crossing != null && crossing.from == null)
             KeyedSubtree(
@@ -177,9 +189,6 @@ class Shell extends StatelessWidget {
                   (const {'addresses', 'cart'}.contains(top.name) || nav.showsPlate(top) ? 72 : 0),
             ),
             child: SkinScope(skin: skin, child: const _Toast()),
-          ),
-          Positioned(left: 18, right: 18, top: mq.padding.top + 10,
-            child: SkinScope(skin: skin, child: const _SampleText()),
           ),
         ]);
         })),
@@ -573,7 +582,14 @@ class _Tabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nav = context.nav, count = context.store.cartCount, skin = context.skin;
+    final nav = context.nav, store = context.store, skin = context.skin;
+    int count(String tab) => switch (tab) {
+      'cart' => store.cartCount,
+      'messages' => store.unreadMessages,
+      'sales' => store.newSales.length,
+      'rides' => store.ride?.free.length ?? 0,
+      _ => 0,
+    };
     final tabs = tabsOf(side), at = math.max(0, tabs.indexWhere((t) => t.$1 == nav.tabOf(side)));
     final quick = calm(context), food = side == Side.food;
     final wide = food ? 54.0 : 34.0;
@@ -610,7 +626,7 @@ class _Tabs extends StatelessWidget {
                 for (final (i, (name, label, icon)) in tabs.indexed)
                   Expanded(
                     child: _tab(
-                      nav, name, label, icon, i == at, name == 'cart' ? count : 0, quick, skin),
+                      nav, name, label, icon, i == at, count(name), quick, skin),
                   ),
               ]),
             ]);
@@ -634,7 +650,7 @@ class _Tabs extends StatelessWidget {
     return Tap(
         tab: true,
         selected: on,
-        label: count > 0 ? '$label, ${count == 1 ? '1 item' : '$count items'}' : label,
+        label: count > 0 ? '$label, $count ${name == 'cart' ? count == 1 ? 'item' : 'items' : 'new'}' : label,
         onTap: () => nav.tab(name),
         child: SizedBox(
           height: _tabsHeight - 2,
@@ -747,54 +763,4 @@ class _Toast extends StatelessWidget {
       },
     );
   }
-}
-
-/// Stands in for the phone's own text message, so the app can be tried without one.
-class _SampleText extends StatelessWidget {
-  const _SampleText();
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-        valueListenable: context.nav.sms,
-        builder: (_, use, _) => use == null
-            ? const SizedBox()
-            : Play(
-                key: ObjectKey(use),
-                ms: 350,
-                curve: slideCurve,
-                builder: (_, t) => FractionalTranslation(
-                  translation: Offset(0, -1.6 * (1 - t)),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Tap(
-                      onTap: use,
-                      child: _Note(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-                          child: Row(spacing: 13, children: [
-                            const Ic('msg', size: 24),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  tx('Sample text message', 14, 700, null, 0, 1.35),
-                                  tx(
-                                    '482 915 is your Malete Marketplace code. Tap to use it.',
-                                    15,
-                                    450,
-                                    null,
-                                    0,
-                                    1.35,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ]),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-      );
 }

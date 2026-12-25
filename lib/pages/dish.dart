@@ -102,6 +102,7 @@ class _KitchenPageState extends PageState<KitchenPage> {
                 FoodFacts(kitchen, size: 16.5),
                 const SizedBox(height: 5),
                 ft('${kitchen.kind}. ${kitchen.area}.', 16, 400, F.mute, 1.45),
+                if (kitchen.sample) const Padding(padding: EdgeInsets.only(top: 9), child: SampleTag()),
               ]),
             ),
           ),
@@ -119,7 +120,7 @@ class _KitchenPageState extends PageState<KitchenPage> {
               ],
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 34, 20, 24),
-                child: ft('${kitchen.hours}. One order comes from one kitchen.', 15, 400, F.mute, 1.45),
+                child: ft('${kitchen.hours}.', 15, 400, F.mute, 1.45),
               ),
             ]),
           ),
@@ -309,6 +310,7 @@ class _DishPageState extends PageState<DishPage> {
               ]),
               const SizedBox(height: 9),
               ft(dish.about, 17, 400, F.soft, 1.45),
+              if (dish.sample) const Padding(padding: EdgeInsets.only(top: 12), child: SampleTag()),
               Tap(
                 onTap: () => nav.go('kitchen', [k.id]),
                 child: ConstrainedBox(

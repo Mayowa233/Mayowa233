@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../logic/account.dart';
+import '../logic/api.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
@@ -19,7 +20,7 @@ class PhoneFormat extends TextInputFormatter {
   }
 }
 
-enum FieldKind { text, name, phone, email, password, newPassword, address, number, plain }
+enum FieldKind { text, name, phone, email, password, newPassword, address, digits, plain }
 
 /// Text boxes, their errors, and moving from one to the next.
 ///
@@ -81,14 +82,31 @@ mixin Fields<T extends StatefulWidget> on PageState<T> {
     });
   }
 
-  /// Shows a spinner on the button for a moment, then carries on.
-  void wait(VoidCallback then, [int ms = 900]) {
+  /// Does something on the server, with a spinner on the button. What the server says is wrong with a box
+  /// is shown under it, and the rest near the bottom. True if it worked.
+  Future<bool> attempt(Future<void> Function() job) async {
+    if (busy) return false;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => busy = true);
-    after(ms, () {
-      setState(() => busy = false);
-      then();
-    });
+    try {
+      await job();
+      return true;
+    } on Problem catch (p) {
+      if (!mounted) return false;
+      // The website calls the email box "login".
+      final mine = {
+        for (final e in p.fields.entries)
+          if ((e.key == 'login' ? 'email' : e.key) case final k when fieldOrder.contains(k)) k: e.value,
+      };
+      if (mine.isEmpty) {
+        nav.toast(p.message);
+      } else {
+        check(mine);
+      }
+      return false;
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
   }
 
   Widget field(
@@ -154,6 +172,7 @@ mixin Fields<T extends StatefulWidget> on PageState<T> {
                 maxLength: max,
                 keyboardType: switch (kind) {
                   FieldKind.phone => TextInputType.phone,
+                  FieldKind.digits => TextInputType.number,
                   FieldKind.email => TextInputType.emailAddress,
                   FieldKind.address => TextInputType.streetAddress,
                   FieldKind.name => TextInputType.name,
@@ -162,7 +181,6 @@ mixin Fields<T extends StatefulWidget> on PageState<T> {
                 textCapitalization: switch (kind) {
                   FieldKind.name => TextCapitalization.words,
                   FieldKind.address || FieldKind.text => TextCapitalization.sentences,
-                  FieldKind.number => TextCapitalization.characters,
                   _ => TextCapitalization.none,
                 },
                 autofillHints: switch (kind) {

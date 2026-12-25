@@ -247,7 +247,8 @@ class Btn extends StatelessWidget {
       _ when busy => (skin.main, skin.on),
       _ when onTap == null => (skin.line, C.offInk),
       BtnStyle.main => (skin.main, skin.on),
-      BtnStyle.soft || BtnStyle.white => (context.skin.wash, C.ink),
+      BtnStyle.soft => (skin.wash, C.ink),
+      BtnStyle.white => (C.plate, C.plateInk),
       BtnStyle.line => (skin.raised, skin.link),
       BtnStyle.danger => (C.danger, C.on),
       BtnStyle.done => (skin.good, C.green),
@@ -533,8 +534,7 @@ class TabBarTitle extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           ?right,
-          const SizedBox(width: 9),
-          const SwitchBtn(),
+          if (context.nav.side.buying) ...const [SizedBox(width: 9), SwitchBtn()],
         ],
       ),
     ),
@@ -1502,4 +1502,39 @@ class CopyBtn extends StatelessWidget {
       child: Center(widthFactor: 1, child: tx('Copy', 15, 650)),
     ),
   );
+}
+
+/// Something to know, with a link beside it.
+class AskRow extends StatelessWidget {
+  const AskRow(this.title, this.text, this.link, {super.key, required this.onTap, this.top = 22});
+  final String title, text, link;
+  final VoidCallback onTap;
+  final double top;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(20, top, 20, 28),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              tx(title, 16, 650),
+              tx(text, 15, 400, C.mute),
+            ]),
+          ),
+          const SizedBox(width: 14),
+          Lk(link, onTap: onTap),
+        ]),
+      );
+}
+
+/// On things that aren't really for sale.
+class SampleTag extends StatelessWidget {
+  const SampleTag({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        decoration: BoxDecoration(color: const Color(0xE6FFFEFC), borderRadius: rounded(9)),
+        child: tx('Sample', 12.5, 650, C.plateInk, 0, 1.3),
+      );
 }

@@ -1,193 +1,168 @@
 import 'package:malete_marketplace/data/models.dart';
+import 'package:malete_marketplace/logic/api.dart';
 
 import 'robot.dart';
+import 'scenes.dart';
 
 String total(Robot r) => RegExp(r'Total\n(₦[\d,]+)').allMatches(r.text).last[1]!;
 
-Future<void> typeDetails(Robot r) async {
-  await r.fill('name', 'Aisha Bello');
-  await r.fill('phone', '08030000000');
-  await r.fill('address', 'Room 12, Unity Hostel');
-}
-
 void main() {
   buyer('cart sums, limits, removing and undoing', (r) async {
+    fillCart(r);
     await r.tab('Cart');
-    expect(total(r), '₦23,400');
-    await r.tap('One more Splash slip-ons');
-    expect(total(r), '₦32,900');
-    await r.tap('One more Splash slip-ons');
+    r.has(['Fola Footwear', 'Kike Home', 'Running shoes', 'Armchair', 'Coffee mug']);
+    expect(r.shows('Checkout, ₦104,900'), isTrue);
+    await r.tap('One more Running shoes');
+    await r.tap('One more Running shoes');
     r.has(['Only 3 left']);
-    expect(r.enabled('One more Splash slip-ons'), isFalse);
-    await r.tap('Remove Wireless earbuds');
-    expect(total(r), '₦29,700');
-    r.has(['Wireless earbuds removed']);
+    expect(r.enabled('One more Running shoes'), isFalse);
+    expect(r.shows('Checkout, ₦134,900'), isTrue);
+    await r.tap('Remove Armchair');
+    r.has(['Armchair removed']);
+    expect(r.shows('Checkout, ₦49,900'), isTrue);
     await r.tap('Undo');
-    expect(total(r), '₦42,400');
-    await r.tap('One less Splash slip-ons');
-    await r.tap('One less Splash slip-ons');
-    expect(r.enabled('One less Splash slip-ons'), isFalse);
-    await r.tap('Save Wireless earbuds for later');
-    r.has(['Wireless earbuds moved to saved']);
-    expect(total(r), '₦10,700');
-    expect(r.store.saved, contains('buds'));
-    await r.tap('Undo');
-    expect(total(r), '₦23,400');
-    expect(r.store.saved, isNot(contains('buds')));
+    expect(r.shows('Checkout, ₦134,900'), isTrue);
+    await r.tap('Save Armchair for later');
+    r.has(['Armchair moved to saved']);
+    expect(r.store.saved, contains('13'));
   });
 
-  buyer('a removed item is gone after leaving the cart', (r) async {
-    await r.tab('Cart');
-    await r.tap('Remove Wireless earbuds');
-    await r.tab('Home');
-    expect(r.store.cart, hasLength(1));
-  });
-
-  buyer('checkout finds mistakes, and pickup needs no address', (r) async {
+  buyer('a guest logs in on the way, and keeps the cart', (r) async {
+    fillCart(r);
     await r.tab('Cart');
     await r.tap('Checkout');
+    expect(r.page, 'login');
+    await r.fill('email', Server.email);
+    await r.fill('pw', Server.secret);
+    await r.tap('Log in', last: true);
     expect(r.page, 'details');
-    r.has(['2 hr 19 min', 'Today, 20 December, by 6 pm']);
-    await r.tap('Go to payment');
-    expect(r.page, 'details');
-    r.has(['Enter your full name', 'Enter an 11-digit number', 'Tell the driver where to bring it']);
-    await r.fill('name', 'Aisha Bello');
-    await r.fill('phone', '080300');
-    await r.tap('Go to payment');
-    r.hasNot(['Enter your full name']);
-    r.has(['Enter an 11-digit number']);
-    await r.tap('Pick up', at: 0);
-    expect(total(r), '₦22,200');
+    expect(r.store.cartCount, 3);
     expect(r.value('name'), 'Aisha Bello');
-    await r.tap('Pick up', at: 1);
-    expect(total(r), '₦21,000');
-    expect(r.field('address'), findsNothing);
-    r.has(['Who is collecting?']);
-    await r.tap('Delivery', at: 1);
-    await r.fill('phone', '+234 803 000 0000');
-    await r.fill('address', 'Room 12, Unity Hostel');
-    await r.tap('Add a note for the driver');
-    await r.fill('note', 'Call first <b>');
-    await r.enter();
-    expect(r.page, 'payment');
-    r.has(['Call first <b>']);
-    r.has(['Pay by bank transfer', '2 days after']);
-    r.hasNot(['card', 'on delivery']);
-    expect(total(r), '₦22,200');
-    await r.back();
-    expect(r.page, 'details');
-    expect(r.field('name'), findsNothing);
-    await r.tap('Go to payment');
-    await payByTransfer(r);
-    expect(r.page, 'placed');
-    r.has(['by transfer', '4821', 'Both shops have']);
-    await r.tap('Keep shopping');
-    expect(r.page, 'home');
-    expect(r.store.cartCount, 0);
-    await r.tab('Cart');
-    r.has(['Your cart is empty']);
   });
 
-  buyer('bank transfer', (r) async {
-    await r.tab('Cart');
-    await r.tap('Remove Splash slip-ons');
+  buyer('from the cart to the shop having the order', member: true, (r) async {
+    r.store.cart = [CartItem(id: '11', size: '41'), CartItem(id: '14')];
+    await r.open('cart');
     await r.tap('Checkout');
-    await typeDetails(r);
-    await r.tap('Go to payment');
-    await r.tap('Get account number');
-    expect(r.page, 'transfer');
-    r.has(['Send exactly', '₦12,700', '0123 456 789', 'Waiting for your transfer']);
-    final before = r.text;
-    await r.settle(2000);
-    expect(r.text, isNot(before), reason: 'The time left counts down');
-    await r.tap('I’ve sent the money');
-    r.has(['Checking with the bank']);
-    await r.settle(2000);
-    expect(r.page, 'placed');
-    r.has(['by transfer', 'The shop has']);
-  });
-
-  buyer('a slow bank', (r) async {
-    await r.open('cart', 'details');
-    await typeDetails(r);
-    await r.tap('Go to payment');
-    await r.tap('Get account number');
-    r.store.offline = true;
-    await r.tap('I’ve sent the money');
-    await r.settle(2000);
-    r.has(['We haven’t seen it yet', 'Get help']);
-    await r.tap('Check again');
-    await r.settle(2000);
-    expect(r.page, 'placed');
-  });
-
-  buyer('leaving while the bank is checked does not place the order', (r) async {
-    await r.open('cart', 'details');
-    await typeDetails(r);
-    await r.tap('Go to payment');
-    await r.tap('Get account number');
-    await r.tap('I’ve sent the money');
-    await r.back();
-    await r.settle(2500);
+    expect(r.page, 'details');
+    await r.fill('name', '');
+    await r.tap('Continue');
+    r.has(['Enter your full name', 'Say where the biker should bring it']);
+    await r.fill('name', 'Aisha Bello');
+    await r.fill('phone', '08030000000');
+    await r.fill('address', 'Room 12, Unity Hostel');
+    // Collected from one shop, brought from the other.
+    await r.tap('Pick up', at: 1);
+    expect(total(r), '₦18,700');
+    await r.tap('Continue');
     expect(r.page, 'payment');
-    expect(r.store.mine, isEmpty);
+    await r.tap('Pay ₦18,700');
+    expect(r.page, 'transfer');
+    r.has(['₦18,700', '5012345678', 'MM-20418', 'We’re keeping your order for']);
+    expect(r.store.cartCount, 0);
+
+    await r.tap('I’ve sent the money');
+    await r.fill('sender', 'A Bello');
+    await r.tap('Done', last: true);
+    r.has(['We’re looking for it']);
+    r.server.confirm();
+    await r.news();
+    r.has(['Order placed', 'Fola Footwear', 'Kike Home']);
+    await r.tap('Follow it');
+    expect(r.page, 'orders');
+    expect([for (final o in r.server.orders) o.way], ['pickup', 'delivery']);
+    expect(r.server.orders.every((o) => o.paid && o.answerBy > 0), isTrue);
   });
 
-  buyer('tapping twice makes one order', (r) async {
-    await r.open('cart', 'details');
-    await typeDetails(r);
-    await r.tap('Go to payment');
-    await r.tap('Get account number');
-    final b = r.button('I’ve sent the money');
+  buyer('the wallet pays for part of it', member: true, (r) async {
+    r.server.give(5000, 'Money back for MM-20001');
+    await r.store.pull();
+    r.store.cart = [CartItem(id: '14')];
+    fillForm(r);
+    await r.open('cart', 'payment');
+    r.has(['Use your wallet', 'You have ₦5,000']);
+    expect(r.shows('Pay from wallet'), isTrue);
+    await r.tap('Pay from wallet');
+    r.has(['Order placed']);
+    expect(r.server.wallet, 1300);
+
+    r.store.cart = [CartItem(id: '12', size: '40')];
+    await r.open('cart', 'payment');
+    r.has(['−₦1,300']);
+    await r.tap('Pay ₦11,900');
+    expect(r.page, 'transfer');
+    r.has(['and ₦1,300 came from your wallet']);
+    expect(r.server.wallet, 0);
+  });
+
+  buyer('not paying after all', member: true, (r) async {
+    r.store.cart = [CartItem(id: '14')];
+    fillForm(r);
+    await r.open('cart', 'payment');
+    await r.tap('Pay ₦3,700');
+    await r.tap('Cancel order');
+    if (r.sheetOpen) await r.tap('Cancel order', last: true);
+    expect(r.server.payments.single['status'], 'never');
+    expect(r.page, isNot('transfer'));
+  });
+
+  buyer('a price that changed is said before paying', member: true, (r) async {
+    r.store.cart = [CartItem(id: '14')];
+    fillForm(r);
+    await r.open('cart', 'payment');
+    r.server.items.firstWhere((i) => i['id'] == 14)['price'] = 2600;
+    await r.tap('Pay ₦3,700');
+    expect(r.toast, contains('A price has changed'));
+    expect(r.server.orders, isEmpty);
+    // The page now shows what it costs.
+    expect(r.shows('Pay ₦3,800'), isTrue);
+    expect(r.enabled('Pay ₦3,800'), isTrue);
+  });
+
+  buyer('tapping twice makes one order', member: true, (r) async {
+    r.store.cart = [CartItem(id: '14')];
+    fillForm(r);
+    await r.open('cart', 'payment');
+    final b = r.button('Pay ₦3,700');
     await r.t.tap(b);
     await r.t.tap(b, warnIfMissed: false);
-    await r.settle(2000);
-    await r.settle(2000);
-    expect(r.store.madeCount, 1);
-  });
-
-  buyer('an item that sold out is not charged, and can be replaced', (r) async {
-    r.store.cart.first.gone = true;
-    await r.tab('Cart');
-    expect(total(r), '₦12,700');
-    r.has(['Size 41 sold out']);
-    await r.tap('Choose another size');
-    await r.tap('42');
-    await r.tap('Add to cart');
-    await r.tap('View cart');
-    r.hasNot(['sold out']);
-    expect(total(r), '₦23,400');
-  });
-
-  buyer('emptying the cart during checkout goes back to the cart', (r) async {
-    await r.open('cart', 'details');
-    r.store.cart.clear();
-    r.store.changed();
     await r.settle();
-    await r.back();
-    expect(r.page, 'cart');
+    expect(r.server.orders, hasLength(1));
   });
 
-  buyer('after noon, delivery is tomorrow', at: DateTime(2026, 12, 20, 14, 10), (r) async {
+  buyer('no answer from the server keeps the cart', member: true, (r) async {
+    r.store.cart = [CartItem(id: '14')];
+    fillForm(r);
+    await r.open('cart', 'payment');
+    r.server.broken = const Problem('No connection');
+    await r.tap('Pay ₦3,700');
+    expect(r.page, 'payment');
+    expect(r.store.cartCount, 1);
+    expect(r.toast, isNotNull);
+    expect(r.enabled('Pay ₦3,700'), isTrue);
+  });
+
+  buyer('a large item has no delivery fee, and it’s agreed with the shop', member: true, (r) async {
+    await r.go('product', ['13']);
+    await r.tap('Add to cart');
     await r.open('cart', 'details');
-    r.has(['Tomorrow, 21 December, by 1 pm']);
-    r.hasNot(['Order in the next']);
+    r.has(['Too big for our bikes']);
+    await r.fill('address', 'Room 12, Unity Hostel');
+    expect(total(r), '₦85,000');
+    await r.tap('Continue');
+    await r.tap('Pay ₦85,000');
+    expect(r.server.orders.single.way, 'seller');
   });
 
-  buyer('over the new year', at: DateTime(2026, 12, 31, 19, 30), (r) async {
-    await r.open('cart', 'details');
-    r.has(['Tomorrow, 1 January, from 11 am']);
-  });
-
-  test('delivery is charged for each shop', () async {
-    expect(deliveryFee, 1200);
-    expect(Way.values, hasLength(3));
-  });
-
-  buyer('typing works in every box', (r) async {
-    await r.open('cart', 'details');
-    await typeDetails(r);
-    await r.enter(TextInputAction.next);
-    expect(r.value('phone'), '0803 000 0000');
+  buyer('something that sold out can be changed', (r) async {
+    r.store.cart = [CartItem(id: '11', size: '42')];
+    ((r.server.items.first['stock']! as List)[1] as Map)['left'] = 0;
+    await r.store.pullFront();
+    await r.tab('Cart');
+    r.has(['Size 42 is sold out']);
+    await r.tap('Choose another size');
+    await r.tap('41');
+    await r.tap('Add to cart');
+    expect(r.store.cart.where((i) => !i.gone).single.size, '41');
   });
 }

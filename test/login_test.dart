@@ -1,252 +1,200 @@
+import 'package:malete_marketplace/pages/login.dart';
+import 'package:malete_marketplace/pages/welcome.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'robot.dart';
 
-Future<void> signUp(Robot r, String name, String phone, String pw) async {
-  await r.fill('name', name);
-  await r.fill('phone', phone);
-  await r.fill('pw', pw);
-  await r.enter();
-  await r.sent();
-}
-
-Future<void> logIn(Robot r, String phone, String pw) async {
-  await r.fill('phone', phone);
-  await r.fill('pw', pw);
-  await r.enter();
-  await r.sent();
+/// Lets the page after "That's it" come in.
+Future<void> typeCode(Robot r, String code) async {
+  await r.t.enterText(r.within(find.byType(EditableText)).first, code);
+  await r.settle();
+  await r.settle(600);
+  await r.settle();
 }
 
 void main() {
-  buyer('signing up, from the first mistake to a working account', (r) async {
+  buyer('creating an account with an email and a password', (r) async {
+    r.server.user
+      ..['name'] = ''
+      ..['email'] = '';
     await r.tab('Account');
     await r.tap('Create account');
-    await r.tap('Create account');
-    r.has(['Enter your full name', 'Enter an 11-digit number', 'Choose a password']);
-    await signUp(r, 'Oluwadamilola Ade', '08030000001', 'short');
+    await r.tap('Create account', last: true);
+    r.has(['Enter your full name', 'Enter your email address']);
+    r.hasNot(['Phone', 'phone']);
+    await r.fill('name', 'Tobi Ola');
+    await r.fill('email', 'tobi@example.com');
+    await r.fill('pw', 'short');
+    await r.tap('Create account', last: true);
     expect(r.page, 'signup');
-    r.has(['Make it at least 8 characters', 'Oluwadamil.']);
-    expect(r.value('phone'), '0803 000 0001');
-    for (final w in ['password1', '12345678', 'aaaaaaaa', '08030000001']) {
-      await r.fill('pw', w);
-      r.has(['easy to guess']);
-      await r.enter();
-      expect(r.page, 'signup', reason: w);
-    }
-    await r.fill('pw', 'rice beans');
-    r.has(['Good password']);
-    bool hidden() => r.t.widget<TextField>(r.field('pw')).obscureText;
-    await r.tap('Show password');
-    expect(hidden(), isFalse);
-    await r.tap('Hide password');
-    expect(hidden(), isTrue);
-    await r.tap('Create account');
-    await r.sent();
+    await r.fill('pw', 'blue kettle 22');
+    await r.tap('Create account', last: true);
     expect(r.page, 'code');
-    r.has(['0803 000 0001']);
-    // Changing the number keeps everything typed.
-    await r.tap('Change number');
-    expect(r.page, 'signup');
-    expect(r.value('name'), 'Oluwadamilola Ade');
-    expect(r.value('pw'), 'rice beans');
-    await r.tap('Create account');
-    await r.sent();
-    await r.code('111111');
-    r.has(['not the right code']);
-    // The next digit starts again.
-    await r.fill('code', '1111114');
-    expect(r.value('code'), '4');
-    await r.code('48 2a915');
-    expect(r.page, 'inside');
-    r.has(['Welcome, Oluwadamilola']);
-    r.hasNot(['address']);
-    await r.tap('Start shopping');
-    expect(r.page, 'home');
-    await r.tab('Account');
-    r.has(['Oluwadamilola Ade']);
-    expect(r.store.user!.passwordHash, isNot(contains('rice')));
-    await r.tap('Log out');
-    r.has(['Create account']);
-
-    // The same number again finds the old account.
-    await r.tap('Create account');
-    await signUp(r, 'Someone Else', '+2348030000001', 'green table lamp');
-    expect(r.page, 'code');
-    for (var i = 0; i < 5; i++) {
-      await r.code('000000');
-    }
-    r.has(['Too many wrong codes']);
-    expect(r.t.widget<TextField>(r.field('code')).readOnly, isTrue);
-    await r.tap('Send a new code');
-    expect(r.t.widget<TextField>(r.field('code')).readOnly, isFalse);
-    r.has(['ask again']);
-    await r.settle(61000);
-    r.has(['Call me instead']);
-    await r.code('482915');
-    expect(r.page, 'exists');
-    r.has(['Oluwadamilola']);
-    await r.tap('Use a different number');
-    expect(r.page, 'signup');
-    expect(r.value('phone'), '');
-
-    // Logging in: nothing typed, wrong, then right.
-    await r.tap('Log in');
-    await r.settle();
-    expect(r.pages, ['account', 'login']);
-    await r.tap('Log in');
-    r.has(['Enter an 11-digit number', 'Enter your password']);
-    await logIn(r, '08030000001', 'wrong one here');
-    expect(r.page, 'login');
-    r.has(['don’t match']);
-    await logIn(r, '08030000001', 'rice beans');
+    r.has(['We emailed a 6-digit code to tobi@example.com']);
+    await typeCode(r, '111111');
+    r.has(['That’s not the code']);
+    expect(r.store.who, isNull);
+    await typeCode(r, '123456');
+    expect(r.store.who!.name, 'Tobi Ola');
     expect(r.page, 'account');
-    r.has(['Oluwadamilola Ade']);
+    r.has(['Tobi Ola', 'tobi@example.com']);
   });
 
-  buyer('five wrong passwords lock the password, but a code still works', (r) async {
-    r.logIn();
-    r.store.logOut();
-    await r.tab('Account');
-    await r.tap('Log in');
-    for (var i = 0; i < 5; i++) {
-      await logIn(r, phone, 'nope');
-      if (i == 3) r.has(['You have 1 more try.']);
-    }
-    r.has(['Too many tries']);
-    expect(r.enabled('Log in'), isFalse);
-    // Even the right password has to wait.
-    await logIn(r, phone, password);
-    expect(r.page, 'login');
-    await r.tap('Text me a code instead');
-    expect(r.page, 'code');
-    r.has(['If 0803 000 0000 has an account']);
-    await r.code('482915');
-    expect(r.page, 'account');
-    r.has(['Aisha Bello']);
+  buyer('an email that already has an account', (r) async {
+    await r.go('signup');
+    await r.fill('name', 'Aisha Bello');
+    await r.fill('email', Server.email);
+    await r.fill('pw', 'blue kettle 22');
+    await r.tap('Create account', last: true);
+    r.has(['This email has an account. Log in instead.']);
   });
 
-  buyer('resetting a password', (r) async {
-    r.logIn();
-    r.store.logOut();
-    await r.tab('Account');
-    await r.tap('Log in');
-    await r.fill('phone', phone);
+  buyer('logging in, wrong and then right', (r) async {
+    await r.go('login');
+    await r.tap('Log in', last: true);
+    r.has(['Enter your email address', 'Enter your password']);
+    await r.fill('email', Server.email);
+    await r.fill('pw', 'not it at all');
+    await r.tap('Log in', last: true);
+    r.has(['That email and password don’t match.']);
+    await r.fill('pw', Server.secret);
+    await r.enter();
+    expect(r.store.who!.email, Server.email);
+    expect(r.page, isNot('login'));
+  });
+
+  buyer('a forgotten password', (r) async {
+    await r.go('login');
     await r.tap('Forgot password?');
-    expect(r.page, 'reset');
-    expect(r.value('phone'), '0803 000 0000');
+    await r.fill('email', Server.email);
     await r.tap('Send code');
-    await r.sent();
-    await r.code('482915');
+    expect(r.page, 'code');
+    await typeCode(r, '123456');
     expect(r.page, 'newpass');
-    await r.back();
-    expect(r.page, 'reset');
-    await r.tap('Send code');
-    await r.sent();
-    await r.code('482915');
     await r.fill('pw', 'blue kettle 22');
     await r.tap('Save password');
-    await r.sent();
-    expect(r.page, 'inside');
-    r.has(['Password changed']);
-    expect(r.store.devices, isEmpty);
-    await r.tap('Start shopping');
-    await r.tab('Account');
-    await r.tap('Log out');
-    await r.tap('Log in');
-    await logIn(r, phone, password);
-    expect(r.page, 'login');
-    await logIn(r, phone, 'blue kettle 22');
-    expect(r.page, 'account');
+    expect(r.server.accounts[Server.email], 'blue kettle 22');
+    expect(r.store.who, isNotNull);
+    expect(r.page, isNot('newpass'));
   });
 
-  buyer('logging in at checkout fills the form in', (r) async {
-    await r.open('cart', 'details');
-    await r.tap('Log in to fill this in');
-    await logIn(r, '08030000002', 'longenough');
-    expect(r.page, 'details');
-    r.has(['Aisha Bello', 'Unity Hostel']);
-    r.hasNot(['Have an account']);
-    await r.tap('Go to payment');
-    expect(r.page, 'payment');
-    await payByTransfer(r);
-    expect(r.page, 'placed');
-    r.hasNot(['Create an account']);
+  buyer('no email yet: another code after a minute', (r) async {
+    await r.go('forgot');
+    await r.fill('email', Server.email);
+    await r.tap('Send code');
+    expect(r.shows('Send a new code'), isFalse);
+    for (var i = 0; i < 62; i++) {
+      await r.t.pump(const Duration(seconds: 1));
+    }
+    await r.tap('Send a new code');
+    expect(r.server.asked.where((a) => a == 'login/send'), hasLength(2));
+    expect(r.toast, 'New code sent');
   });
 
-  buyer('signing up at checkout keeps what was typed', (r) async {
-    await r.open('cart', 'details');
-    await r.fill('name', 'Tobi Ola');
-    await r.fill('phone', '08051234567');
-    await r.fill('address', 'Block C, room 4');
-    await r.tap('Log in to fill this in');
-    await r.tap('Create an account');
-    await r.settle();
-    await signUp(r, 'Tobi Ola', '08051234567', 'small red bus');
-    await r.code('482915');
-    r.has(['Block C, room 4']);
-    await r.tap('Back to checkout');
-    expect(r.page, 'details');
-    expect(r.value('address'), 'Block C, room 4');
+  group('Google', () {
+    buyer('it isn’t offered until it’s set up', (r) async {
+      await r.go('login');
+      expect(find.byType(GoogleBtn), findsNothing);
+      expect(r.shows('Log in'), isTrue);
+    });
+
+    for (final page in ['login', 'signup']) {
+      testWidgets('it comes first on $page, then email', (t) async {
+        final r = await Robot.start(t, server: Server()..google = 'x.apps.googleusercontent.com');
+        await r.go(page);
+        expect(find.byType(GoogleBtn), findsOneWidget);
+        expect(find.byType(TextField), findsNothing);
+        final other = t.getTopLeft(r.button('Use email'));
+        expect(other.dy, greaterThan(t.getTopLeft(find.byType(GoogleBtn)).dy));
+        await r.tap('Use email');
+        expect(r.field('email'), findsOneWidget);
+        expect(find.byType(GoogleBtn), findsOneWidget);
+      });
+    }
   });
 
-  buyer('after an order, only a password is missing', (r) async {
-    r.store.form
-      ..name = 'Aisha Bello'
-      ..phone = '0803 000 0000'
-      ..address = 'Room 12, Unity Hostel'
-      ..ready = true;
-    r.store.placeOrder();
-    await r.open('placed');
-    await r.tap('Create an account');
-    expect(r.within(find.byType(TextField)), findsOneWidget);
-    await r.tap('Change');
-    await r.settle();
-    expect(r.value('phone'), '0803 000 0000');
-    expect(r.value('name'), 'Aisha Bello');
-    await r.tap('Log in');
-    await r.settle();
-    await r.back();
-    expect(r.page, 'placed');
-    await r.tap('Create an account');
-    await r.fill('pw', 'rice beans plantain');
-    await r.tap('Create account');
-    await r.sent();
-    await r.code('482915');
-    await r.tap('Back to your order');
-    expect(r.page, 'placed');
-    r.hasNot(['Save your details']);
-    expect(r.store.orders, hasLength(2));
-  });
+  group('sellers and bikers', () {
+    Future<Robot> welcome(WidgetTester t, {Server? server}) async {
+      final r = await Robot.start(t, server: server, welcomed: false, side: null);
+      await r.settle(2500);
+      return r;
+    }
 
-  buyer('the sample text message fills the code in', (r) async {
-    r.store.auth.addAll({'name': 'A B', 'phone': '08030000009', 'hash': hashPassword(password)});
-    await r.open('account', 'code', ['signup']);
-    await r.settle(1900);
-    await r.t.tap(r.button('482 915', any: true));
-    await r.settle(950);
-    await r.settle(700);
-    expect(r.page, 'inside');
-  });
+    testWidgets('the welcome has a way in for each of them, and no other log in', (t) async {
+      await welcome(t);
+      expect(find.byType(WelcomePage), findsOneWidget);
+      double y(String s) => t.getTopLeft(find.text(s)).dy;
+      expect(y('Get started'), lessThan(y('Sign in as a seller')));
+      expect(y('Get started'), lessThan(y('Sign in as a biker')));
+      expect(find.textContaining('lready have'), findsNothing);
+      expect(find.text('Log in'), findsNothing);
+    });
 
-  buyer('the sample text goes away with the page', (r) async {
-    r.store.auth['phone'] = phone;
-    await r.open('account', 'code', ['login']);
-    await r.settle(1900);
-    expect(r.nav.sms.value, isNotNull);
-    await r.back();
-    await r.settle(300);
-    expect(r.nav.sms.value, isNull);
-  });
+    for (final (who, side, page) in const [('seller', Side.shop, 'today'), ('biker', Side.ride, 'rides')]) {
+      testWidgets('a $who signs in and lands at work', (t) async {
+        final s = Server();
+        who == 'seller' ? s.makeSeller() : s.makeBiker();
+        final r = await welcome(t, server: s);
+        await t.tap(find.text('Sign in as a $who'));
+        await r.settle(400);
+        expect(r.page, 'login');
+        r.has(['Sign in as a $who', 'Don’t have an account?', 'Sign up']);
+        await r.fill('email', Server.email);
+        await r.fill('pw', Server.secret);
+        await r.tap('Sign in', last: true);
+        await r.settle(900);
+        expect(r.store.side, side);
+        expect(r.page, page);
+      });
+    }
 
-  test('passwords that are easy to guess', () {
-    expect(easyToGuess('Aisha Bello 1', name: 'Aisha Bello'), isTrue);
-    expect(easyToGuess('0803 000 0000', phone: phone), isTrue);
-    expect(easyToGuess('two green mangoes'), isFalse);
-  });
+    for (final (who, path, side) in const [('seller', '/signup', Side.shop), ('biker', '/drive/join', Side.ride)]) {
+      testWidgets('a new $who signs up, comes back, and is already logged in', (t) async {
+        final r = await welcome(t);
+        await t.tap(find.text('Sign in as a $who'));
+        await r.settle(400);
+        // While they're away they make their account.
+        r.answers['site'] = {'pass': 'their-new-pass'};
+        who == 'seller' ? r.server.makeSeller() : r.server.makeBiker(status: 'waiting');
+        await r.tap('Sign up');
+        await r.settle(900);
+        final (_, sent) = r.asked.firstWhere((a) => a.$1 == 'site');
+        expect((sent! as Map)['path'], path);
+        expect(r.server.pass, 'their-new-pass');
+        expect(r.store.who!.name, 'Aisha Bello');
+        expect(r.store.side, side);
+        expect(r.page, who == 'seller' ? 'today' : 'rides');
+      });
+    }
 
-  test('the same password looks different for two people', () {
-    expect(hashPassword(password), isNot(hashPassword(password)));
-    expect(passwordMatches(sampleUser(phone, passwordHash: hashPassword(password)), password), isTrue);
-    expect(passwordMatches(sampleUser(phone, passwordHash: hashPassword(password)), 'Rice beans'), isFalse);
+    testWidgets('someone who came back without signing up is still here', (t) async {
+      final r = await welcome(t);
+      await t.tap(find.text('Sign in as a seller'));
+      await r.settle(400);
+      r.answers['site'] = {'pass': null, 'go': null};
+      await r.tap('Sign up');
+      expect(r.page, 'login');
+      expect(r.store.who, isNull);
+      await r.back();
+      await r.settle(400);
+      expect(find.byType(WelcomePage).evaluate().isNotEmpty || r.nav.choosing, isTrue);
+    });
+
+    testWidgets('a buyer signing in as a seller opens a shop first', (t) async {
+      final r = await welcome(t);
+      await t.tap(find.text('Sign in as a seller'));
+      await r.settle(400);
+      await r.fill('email', Server.email);
+      await r.fill('pw', Server.secret);
+      await r.tap('Sign in', last: true);
+      await r.settle(400);
+      expect(r.page, 'apply');
+      r.has(['Open your shop']);
+      r.server.makeSeller();
+      r.answers['site'] = {'pass': r.server.pass};
+      await r.tap('Open a shop');
+      await r.settle(900);
+      expect(r.page, 'today');
+    });
   });
 }

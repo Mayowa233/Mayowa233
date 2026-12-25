@@ -43,10 +43,13 @@ class Plate extends StatelessWidget {
       opacity: dim ? .45 : 1,
       child: BarePlate(
         size: size,
-        rim: kitchens[dish.kitchen]!.rim,
+        rim: (kitchens[dish.kitchen] ?? sampleKitchens[dish.kitchen]!).rim,
         child: Transform.rotate(
           angle: turn,
-          child: Pic(
+          child: fromServer(dish.picture)
+              // A seller's photo has its own plate, so it's cut to a circle that fills this one.
+              ? ClipOval(child: Cover(dish.picture, width: size * .84, height: size * .84))
+              : Pic(
             dish.picture,
             maxW: size * dish.big,
             maxH: size * dish.big,
@@ -55,6 +58,24 @@ class Plate extends StatelessWidget {
           ),
         ),
       ),
+    ),
+  );
+}
+
+/// A dish from an order. It's shown as it was, even if the kitchen has taken it off since.
+class PhotoPlate extends StatelessWidget {
+  const PhotoPlate(this.photo, {super.key, required this.size});
+  final String photo;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: BarePlate(
+      size: size,
+      rim: F.orange,
+      child: fromServer(photo)
+          ? ClipOval(child: Cover(photo, width: size * .84, height: size * .84))
+          : Pic(photo, maxW: size * .8, maxH: size * .8, shadow: .42, drop: size * .03),
     ),
   );
 }
@@ -305,14 +326,14 @@ class FoodFacts extends StatelessWidget {
     runSpacing: 2,
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
-      Rate(kitchen.rating, count ? '${kitchen.count}' : '', size: size),
+      if (kitchen.count > 0) Rate(kitchen.rating, count ? '${kitchen.count}' : '', size: size),
       if (kitchen.open)
         Row(mainAxisSize: MainAxisSize.min, spacing: 5, children: [
           const Ic('bike', size: 21, color: F.mute),
           ft(kitchen.time, size, 500, F.soft),
         ])
       else
-        ft(kitchen.opens!, size, 600, C.amber),
+        ft(kitchen.time, size, 600, C.amber),
     ],
   );
 }
@@ -414,7 +435,7 @@ class DishRow extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(dish.name, style: fs(20, w: 700, ls: -.2, lh: 1.15)),
                   const SizedBox(height: 4),
-                  ft(kitchen ? '${k.name}, ${k.open ? k.time : uncap(k.opens!)}' : dish.about, 15, 400,
+                  ft(kitchen ? '${k.name}, ${uncap(k.time)}' : dish.about, 15, 400,
                       F.mute, 1.35, null, 2),
                   const SizedBox(height: 7),
                   if (can)

@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 
 import '../data/catalog.dart';
 import '../data/models.dart';
-import '../logic/orders.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
@@ -120,24 +119,14 @@ class EmptyDoors extends StatelessWidget {
       );
 }
 
-/// The first photo of an item in the colour that was chosen.
-class ItemPic extends StatelessWidget {
-  const ItemPic(this.item, {super.key, this.maxW = 72, this.maxH = 66, this.shadow = 0, this.drop = 4});
-  final CartItem item;
-  final double maxW, maxH, shadow, drop;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = products[item.id]!;
-    return Pic(p.photos(item.colour).first, maxW: maxW, maxH: maxH, shadow: shadow, drop: drop);
-  }
-}
 
 /// Order placed: both doors draw themselves, then what was bought pops in.
 class PlacedDoors extends StatelessWidget {
   const PlacedDoors(this.first, this.second, {super.key});
-  final CartItem first;
-  final CartItem? second;
+
+  /// Photos of what was bought.
+  final String first;
+  final String? second;
 
   @override
   Widget build(BuildContext context) {
@@ -165,12 +154,12 @@ class PlacedDoors extends StatelessWidget {
                 drawPart(c, _leftFrame, a, _line(C.main, 25));
               }),
             ),
-            spot(24, 750, ItemPic(first, maxW: 84, maxH: 92, shadow: .18, drop: 6)),
+            spot(24, 750, Pic(first, maxW: 84, maxH: 92, shadow: .18, drop: 6)),
             spot(
               142,
               950,
               second != null
-                  ? ItemPic(second!, maxW: 78, maxH: 84, shadow: .18, drop: 6)
+                  ? Pic(second!, maxW: 78, maxH: 84, shadow: .18, drop: 6)
                   : const Padding(
                       padding: EdgeInsets.only(bottom: 30),
                       child: Ic('chk', size: 62, color: C.plateInk, width: 3),
@@ -294,7 +283,7 @@ class Street extends StatelessWidget {
     // With the keyboard up on a short phone, the doors make room for the form.
     final tight = mq.size.height - mq.viewInsets.bottom < 480;
     Widget item(String id, double w, double h) => Pic(
-          products[id]!.photos().first,
+          sampleProducts[id]!.photos().first,
           maxW: w * z,
           maxH: h * z,
           shadow: .18,
@@ -420,11 +409,11 @@ class _Door extends StatelessWidget {
       );
 }
 
-Widget _far(double w, double h) => Container(
+Widget _far(double w, double h, [Color color = C.far]) => Container(
       width: w,
       height: h,
       decoration: BoxDecoration(
-        color: C.far,
+        color: color,
         borderRadius: BorderRadius.vertical(top: Radius.circular(w / 2)),
       ),
     );
@@ -497,10 +486,13 @@ class PackedBag extends StatelessWidget {
 
 /// The rider on a motorbike, with turning wheels.
 class Rider extends StatelessWidget {
-  const Rider({super.key});
+  const Rider({super.key, this.moving = true});
+  final bool moving;
 
   @override
-  Widget build(BuildContext context) => Loop(
+  Widget build(BuildContext context) => !moving
+      ? Drawing(const Size(118, 104), (c) => _draw(c, 0, 0))
+      : Loop(
         ms: 4000,
         builder: (_, t) => Drawing(const Size(118, 104), (c) {
           final wheel = t * 5 % 1 * 2 * math.pi;
@@ -558,40 +550,24 @@ class Rider extends StatelessWidget {
     c.drawPath(svgPath('M62 21c0 5-3 7-7 7'), _line(const Color(0xFF8A5636), neck, round: true));
     c.drawPath(
       svgPath('M49 19a11.500 11.500 0 0 1 23-1l-1 5H56c-4 0-7-1-7-4z'),
-      Paint()..color = const Color(0xFFF7E8DC),
+      Paint()..color = const Color(0xFFEE8A4B),
     );
     c.drawPath(svgPath('M62 15h9.500l.500 5.500h-9z'), Paint()..color = C.door);
   }
 }
 
-/// The rider's face, for chats.
-class RiderFace extends StatelessWidget {
-  const RiderFace({super.key, required this.width});
-  final double width;
-
-  @override
-  Widget build(BuildContext context) => ClipRect(
-        child: Drawing(const Size(44, 40), width: width, (c) {
-          c.translate(-38, -4);
-          c.drawPath(
-            svgPath('M50 57l6-24'),
-            _line(const Color(0xFFCF9A42), 20, round: true),
-          );
-          Rider.head(c, neck: 7);
-        }),
-      );
-}
-
 /// The background colour of an order's street, also used behind the status bar.
-Color tripColor(Order o) => o.cancelled
+Color tripColor(Order o, Skin skin) => identical(skin, Skin.food)
+    ? skin.street
+    : o.cancelled
     ? C.field
     : o.stage == 3
-        ? C.sage
-        : o.late
-            ? C.sand
-            : o.delivery
-                ? C.dusk
-                : C.sky;
+    ? C.sage
+    : o.waitDay != null && o.stage == 0
+    ? C.sand
+    : o.delivery
+    ? C.dusk
+    : C.sky;
 
 /// The shop's door on the left, the buyer's on the right, and the order somewhere between them.
 class Trip extends StatelessWidget {
@@ -608,21 +584,20 @@ class Trip extends StatelessWidget {
     final narrow = MediaQuery.sizeOf(context).width <= 350;
     final k = compact ? .56 : narrow ? .62 : .74;
     final road = compact ? 20.0 : 26.0;
-    final riding = st == 2 && o.delivery;
-    Widget thing(double h, double w) => ItemPic(
-          o.items.first,
+    final riding = st == 2 && o.delivery, waiting = st == 1 && o.biker != null;
+    Widget thing(double h, double w) => Pic(
+          o.lines.first.photo,
           maxW: compact ? math.min(42, w) : w,
           maxH: compact ? math.min(50, h) : h,
           shadow: .2,
           drop: 3,
         );
-    final contact = context.store.contactOf(o);
-    final plate = plateName(contact.name);
+    final plate = plateName(o.name.isEmpty ? context.store.who?.name : o.name);
 
     return ExcludeSemantics(
       child: Container(
         height: compact ? 150 : 236,
-        decoration: BoxDecoration(color: tripColor(o)),
+        decoration: BoxDecoration(color: tripColor(o, context.skin)),
         clipBehavior: Clip.hardEdge,
         child: LayoutBuilder(builder: (_, box) {
           final mid = box.maxWidth / 2;
@@ -630,12 +605,12 @@ class Trip extends StatelessWidget {
             Positioned(
               left: mid - (compact ? 56 : 66),
               bottom: road,
-              child: compact ? _far(50, 66) : _far(62, 84),
+              child: compact ? _far(50, 66, context.skin.far) : _far(62, 84, context.skin.far),
             ),
             Positioned(
               left: mid + 4,
               bottom: road,
-              child: compact ? _far(50, 66) : _far(62, 84),
+              child: compact ? _far(50, 66, context.skin.far) : _far(62, 84, context.skin.far),
             ),
             Positioned(
               left: 20,
@@ -643,7 +618,8 @@ class Trip extends StatelessWidget {
               child: _Door(
                 k: k,
                 frame: C.window,
-                child: st == 0
+                // The biker is called while it's still cooking.
+                child: st == 0 || st == 1 && o.food && o.delivery
                     ? thing(66, 58)
                     : st == 1 || st == 2 && !o.delivery
                         ? PackedBag(width: compact ? 38 : 50)
@@ -655,7 +631,7 @@ class Trip extends StatelessWidget {
               bottom: road,
               child: _Door(
                 k: k,
-                frame: C.main,
+                frame: context.skin.frame,
                 leaf: home
                     ? Play(
                         ms: 900,
@@ -675,6 +651,17 @@ class Trip extends StatelessWidget {
               bottom: 0,
               child: _Road(height: road, moving: riding),
             ),
+            // At the shop, to get it.
+            if (waiting)
+              Positioned(
+                left: compact ? 62 : 84,
+                bottom: compact ? 10 : 14,
+                child: Transform.scale(
+                  scale: compact ? .7 : .84,
+                  alignment: Alignment.bottomLeft,
+                  child: const Rider(moving: false),
+                ),
+              ),
             if (riding)
               Positioned(
                 left: mid - 59,

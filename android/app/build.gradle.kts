@@ -34,6 +34,12 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // For testing with a server on this computer: SITE=http://10.0.2.2:8000
+        buildConfigField("String", "SITE", "\"${System.getenv("SITE") ?: "https://maletemarketplace.tech"}\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     signingConfigs {

@@ -60,7 +60,9 @@ abstract final class C {
   static const door = Color(0xFF7A2229);
   static const knob = Color(0xFFFFC24B);
   static const plate = Color(0xFFFFFEFC);
-  static const plateInk = Color(0xFF35211E);
+
+  /// Not quite [ink], which turns light in Food. This is on something white there too.
+  static const plateInk = Color(0xFF35211F);
 }
 
 /// Food's own colours: ground pepper, with ripe orange for the main button.

@@ -1,0 +1,138 @@
+import 'dart:typed_data';
+
+import '../data/models.dart';
+import 'server.dart';
+import 'store.dart';
+import 'text.dart';
+
+/// Running a shop.
+extension DeskLogic on Store {
+  Order? saleBy(String id) => desk?.orders.where((o) => o.id == id).firstOrNull;
+
+  /// Orders the shop hasn't answered yet, with the one that runs out first on top.
+  List<Order> get newSales => [
+    for (final o in desk?.orders ?? const <Order>[])
+      if (o.open && o.stage == 0 && o.accepted == null && o.waitDay == null) o,
+  ]..sort((a, b) => (a.answerBy ?? a.at).compareTo(b.answerBy ?? b.at));
+
+  /// Accepted, and still to be recorded or cooked.
+  List<Order> get toPack => [
+    for (final o in desk?.orders ?? const <Order>[])
+      if (o.open && o.stage == 0 && o.accepted != null) o,
+  ]..sort((a, b) => (a.recordBy ?? a.at).compareTo(b.recordBy ?? b.at));
+
+  /// The buyer has been asked to wait for these.
+  List<Order> get waitingSales => [
+    for (final o in desk?.orders ?? const <Order>[])
+      if (o.open && o.stage == 0 && o.accepted == null && o.waitDay != null) o,
+  ]..sort((a, b) => a.waitDay!.compareTo(b.waitDay!));
+
+  /// With a biker, or ready to collect.
+  List<Order> get leavingSales => [
+    for (final o in desk?.orders ?? const <Order>[])
+      if (o.open && o.stage > 0) o,
+  ];
+  List<Order> get endedSales => [
+    for (final o in desk?.orders ?? const <Order>[])
+      if (!o.open) o,
+  ];
+
+  List<Order> get _sold => [
+    for (final o in desk?.orders ?? const <Order>[])
+      if (o.done && !o.test) o,
+  ];
+  int get soldToday => desk?.days.lastOrNull ?? 0;
+  int get soldThisWeek => (desk?.days ?? const []).fold(0, (a, b) => a + b);
+  int get salesToday {
+    final t = midnight(now());
+    return _sold.where((o) => !(o.finished ?? o.at).isBefore(t)).length;
+  }
+
+  int _gets(Iterable<Order> l) => l.fold(0, (n, o) => n + o.gets);
+
+  /// Sold, and still to be sent to the shop's bank: what's kept for 2 days, and what's ready.
+  int get moneyComing => _gets(_sold.where((o) => !o.settled && o.report.isEmpty && (o.dueAt?.isAfter(now()) ?? false)));
+  int get moneyReady => _gets(_sold.where((o) => !o.settled && o.report.isEmpty && !(o.dueAt?.isAfter(now()) ?? false)));
+
+  /// The steps, and how far it is.
+  (List<String>, int) saleSteps(Order o) => (
+    [
+      'New',
+      o.food ? 'Cooking' : 'Accepted',
+      ...switch (o.way) {
+        Way.delivery => const ['On its way', 'Delivered'],
+        Way.pickup => const ['Ready', 'Collected'],
+        Way.seller => const ['Arrange it', 'Received'],
+      },
+    ],
+    o.stage > 1
+        ? o.stage
+        : o.accepted != null
+        ? 1
+        : 0,
+  );
+
+  /// What it's waiting for.
+  String saleSays(Order o) {
+    if (o.cancelled) return 'Cancelled';
+    if (o.done) return o.delivery ? 'Delivered' : 'Collected';
+    if (o.returning) return 'Coming back to you';
+    if (o.stage == 0) {
+      if (o.accepted != null) return o.food ? 'Cook it' : 'Record it';
+      return o.waitDay == null ? 'Accept it' : 'You’ll have it ${dayOf(o.waitDay!)}';
+    }
+    if (o.stage == 1) return o.biker == null ? 'Finding a biker' : '${o.biker!.first} is coming';
+    return o.delivery ? 'With the biker' : o.large ? 'Agree on delivery' : 'Ready to collect';
+  }
+
+  // ---- things a seller can do ----
+
+  Future<void> acceptSale(Order o) => send('seller/order/accept', {'id': o.id});
+  Future<void> haveItIn(Order o, int days) => send('seller/order/days', {'id': o.id, 'days': days});
+  Future<void> foodReady(Order o) => send('seller/order/ready', {'id': o.id});
+  Future<void> handOver(Order o, String code) => send('seller/order/hand', {'id': o.id, 'code': code});
+  Future<void> cancelSale(Order o, String why) => send('seller/order/cancel', {'id': o.id, 'why': why});
+  Future<void> notTaken(Order o, String why) => send('seller/order/untaken', {'id': o.id, 'why': why});
+  Future<void> gotBack(Order o) => send('seller/order/returned', {'id': o.id});
+  Future<void> openShop(bool open) => send('seller/open', {'open': open});
+
+  /// Sends the recording. Gives back what looks wrong in it, or nothing once the biker has been called.
+  Future<List<String>> sendRecording(Order o, String video, List<String> frames, {bool sure = false}) async {
+    final r = await send('seller/order/film', {'id': o.id, 'video': '/private/$video', 'frames': frames, 'sure': sure});
+    return r.words('ask');
+  }
+
+  Future<String> uploadRecording(Uint8List bytes, void Function(double) tell) => api.video(bytes, tell);
+}
+
+/// Delivering.
+extension RideLogic on Store {
+  Job? jobBy(String id) => [...?ride?.mine, ...?ride?.free].where((j) => j.id == id).firstOrNull;
+  bool hasJob(String id) => ride?.mine.any((j) => j.id == id) ?? false;
+
+  List<PastJob> get _done => [
+    for (final p in ride?.past ?? const <PastJob>[])
+      if (!p.test) p,
+  ];
+  List<PastJob> get doneToday => [
+    for (final p in _done)
+      if (!p.at.isBefore(midnight(now()))) p,
+  ];
+  int get earnedToday => doneToday.fold(0, (n, p) => n + p.pay);
+
+  /// Not sent to the biker's bank yet.
+  int get owedToBiker => _done.where((p) => !p.paid).fold(0, (n, p) => n + p.pay);
+
+  Future<void> goOnDuty(bool on) => send('driver/duty', {'on': on});
+  Future<void> takeJob(Job j) => send('driver/take', {'id': j.id});
+  Future<void> dropJob(Job j) => send('driver/drop', {'id': j.id});
+  Future<void> atShop(Job j) => send('driver/here', {'id': j.id});
+  Future<void> atDoor(Job j) => send('driver/here', {'id': j.id, 'door': true});
+  Future<void> collect(Job j) => send('driver/collect', {'id': j.id});
+  Future<void> notTheSame(Job j) => send('driver/mismatch', {'id': j.id});
+  Future<void> tooBig(Job j) => send('driver/too-big', {'id': j.id});
+  Future<void> bringBack(Job j, String why) => send('driver/back', {'id': j.id, 'why': why});
+  Future<void> handToBuyer(Job j, String code) => send('driver/done', {'id': j.id, 'code': code});
+  Future<void> jobProblem(Job j, String what) => send('driver/problem', {'id': j.id, 'what': what});
+}
+

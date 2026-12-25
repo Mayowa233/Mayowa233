@@ -93,9 +93,9 @@ class Choices extends StatelessWidget {
               child: missing
                   ? Semantics(
                       liveRegion: true,
-                      child: tx('Choose your size first', 16, 650, C.red),
+                      child: tx(p.sized ? 'Choose your size first' : 'Choose one first', 16, 650, C.red),
                     )
-                  : rich(['Size: ', B(k.size ?? 'choose one')], style: ts(16)),
+                  : rich([p.sized ? 'Size: ' : 'Which one: ', B(k.size ?? 'choose')], style: ts(16)),
             ),
             if (help != null) Lk(helpOpen ? 'Hide size help' : 'Size help', onTap: help),
           ]),
@@ -112,7 +112,7 @@ class Choices extends StatelessWidget {
         if (soldOutNote && p.out.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: small('Size ${p.out.join(', ')} is sold out'),
+            child: small('${p.sized ? 'Size ' : ''}${p.out.join(', ')} ${p.out.length == 1 ? 'is' : 'are'} sold out'),
           ),
         if (helpOpen) ...[
           Table3(const [

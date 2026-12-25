@@ -1,86 +1,12 @@
 import 'dart:io';
-import 'dart:math' as math;
-import 'dart:typed_data';
-import 'dart:ui' as ui;
 
-import 'package:flutter/rendering.dart';
 import 'package:malete_marketplace/theme.dart';
-import 'package:malete_marketplace/widgets/board.dart';
 import 'package:malete_marketplace/widgets/pic.dart';
-import 'package:malete_marketplace/widgets/plate.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'layout_test.dart' show fillForm, memberPages, pages;
+import 'checks.dart';
 import 'robot.dart';
-
-double _light(Color c) => c.computeLuminance();
-double contrast(Color a, Color b) {
-  final x = _light(a), y = _light(b);
-  return (math.max(x, y) + .05) / (math.min(x, y) + .05);
-}
-
-/// Words that don't stand out enough from what is really behind them on screen.
-Future<List<String>> faint(Robot r) async {
-  final bad = <String>[], view = r.t.view.physicalSize;
-  final layer = r.t.binding.renderViews.first.debugLayer! as OffsetLayer;
-  late final ByteData px;
-  await r.t.runAsync(() async {
-    final image = await layer.toImage(Offset.zero & view);
-    px = (await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba))!;
-    image.dispose();
-  });
-  final w = view.width.round(), h = view.height.round();
-
-  /// The usual colour along one row, just above or below the letters.
-  Color row(int y, int x1, int x2) {
-    final seen = <int, int>{};
-    for (var x = x1; x < x2; x++) {
-      final c = px.getUint32((y * w + x) * 4);
-      seen[c] = (seen[c] ?? 0) + 1;
-    }
-    final c = seen.entries.reduce((a, b) => b.value > a.value ? b : a).key;
-    return Color.fromARGB(255, c >> 24 & 255, c >> 16 & 255, c >> 8 & 255);
-  }
-
-  // The tabs, and the food order over them.
-  final bars = [
-    for (final f in [find.byType(Places), find.byType(PlateBar)])
-      for (final b in f.evaluate()) r.t.getRect(find.byElementPredicate((e) => e == b)),
-  ];
-  for (final e in r.within(find.byType(RichText)).evaluate()) {
-    final p = e.renderObject! as RenderParagraph;
-    final at = p.localToGlobal(Offset.zero) & p.size, words = p.text.toPlainText().trim();
-    if (words.isEmpty || at.width < 4 || at.height < 6) continue;
-    if (at.left < 0 || at.top < 0 || at.right > w || at.bottom > h) continue;
-    // Words scrolled under a bar can't be seen, or only partly.
-    if (bars.any((b) => b.overlaps(at) && !b.contains(at.topLeft))) continue;
-    if (!r.t.hitTestOnBinding(at.center).path.any((t) => t.target == p)) continue;
-    final x1 = at.left.ceil(), x2 = at.right.floor();
-    final behind = [row(at.top.ceil(), x1, x2), row(at.bottom.floor() - 1, x1, x2)];
-    p.text.visitChildren((s) {
-      if (s is! TextSpan) return true;
-      final style = s.style, words = s.text?.trim() ?? '';
-      final color = style?.color ?? p.text.style?.color;
-      if (words.isEmpty || color == null) return true;
-      final size = style?.fontSize ?? p.text.style?.fontSize ?? 14;
-      final bold = (style?.fontWeight ?? p.text.style?.fontWeight ?? FontWeight.w400).value >= 600;
-      final need = size >= 24 || size >= 18.5 && bold ? 3 : 4.5;
-      for (final b in behind) {
-        final c = contrast(color, b);
-        if (c < need) {
-          String hex(Color c) => c.toARGB32().toRadixString(16);
-          bad.add('${c.toStringAsFixed(2)} "$words" ${hex(color)} on ${hex(b)}');
-          break;
-        }
-      }
-      return true;
-    });
-  }
-  return bad;
-}
-
-/// Pages of someone's account that Food opens as well.
-const inFood = {'edit', 'newphone', 'addresses', 'addr', 'password', 'phones', 'delacc', 'inside', 'chat'};
+import 'scenes.dart';
 
 void main() {
   test('words can be read on every background they are used on', () {
@@ -108,7 +34,7 @@ void main() {
 
   test('nothing is pure black or white', () {
     for (final c in [C.ink, F.page, F.bar]) {
-      expect(_light(c), greaterThan(.004));
+      expect(light(c), greaterThan(.004));
     }
     for (final c in [C.page, C.card, C.bar, C.on, F.ink]) {
       expect(c, isNot(const Color(0xFFFFFFFF)));
@@ -142,7 +68,7 @@ void main() {
   test('the shop is light and Food is dark', () {
     for (final s in [Skin.market, Skin.food]) {
       for (final c in [s.page, s.panel, s.card, s.field, s.bar, s.raised, s.chosen, s.good, s.warn, s.street]) {
-        expect(_light(c), s == Skin.market ? greaterThan(.75) : lessThan(.12), reason: '$c');
+        expect(light(c), s == Skin.market ? greaterThan(.75) : lessThan(.12), reason: '$c');
       }
     }
   });
@@ -175,7 +101,7 @@ void main() {
     for (final f in Directory('assets/img').listSync()) {
       final c = tintOf(f.uri.pathSegments.last.split('.').first);
       // Light enough for dark things, and dark enough for white ones.
-      expect(_light(c), inInclusiveRange(.6, .9), reason: f.path);
+      expect(light(c), inInclusiveRange(.6, .9), reason: f.path);
       // The heart, the dots and an icon on it.
       expect(contrast(C.tileInk, c), greaterThan(7));
     }
@@ -200,43 +126,25 @@ void main() {
     expect(contrast(C.main, C.plate), greaterThan(4.5));
   });
 
-  // The same words are dark on the shop and light on Food.
-  for (final e in memberPages.entries.where((e) => inFood.contains(e.key.split(' ').first))) {
-    testWidgets('${e.key} can be read in Food too', (t) async {
-      final r = await Robot.start(t, size: const Size(390, 2400), member: true);
-      final [name, ...args] = e.key.split(' ');
-      await r.open('faccount', name, [for (final a in args) if (a.isNotEmpty) a]);
-      await r.settle(400);
-      expect(await faint(r), isEmpty);
-    });
-  }
-
   for (final p in ['home', 'fhome']) {
     testWidgets('a message over $p can be read', (t) async {
       final r = await Robot.start(t);
       await r.open(p);
       r.nav.toast('Saved for later', action: 'Undo');
-      r.nav.sms.value = () {};
       await r.settle(400);
       expect(find.text('Saved for later'), findsOneWidget);
       expect(await faint(r), isEmpty);
-      r.nav
-        ..hideToast()
-        ..sms.value = null;
+      r.nav.hideToast();
       await r.settle(400);
     });
   }
 
-  for (final member in [false, true]) {
-    for (final e in {...pages, if (member) ...memberPages}.entries) {
-      testWidgets('${e.key} can be read${member ? ', logged in' : ''}', (t) async {
-        // Tall, so that the whole page is on screen.
-        final r = await Robot.start(t, size: const Size(390, 2400), member: member);
-        if (e.key == 'payment') fillForm(r);
-        await e.value(r);
-        await r.settle(400);
-        expect(await faint(r), isEmpty);
-      });
-    }
+  for (final s in scenes) {
+    testWidgets('${s.name} can be read', (t) async {
+      // Tall, so that the whole page is on screen.
+      final r = await s.show(t, size: const Size(390, 2400));
+      await r.settle(400);
+      expect(await faint(r), isEmpty);
+    });
   }
 }

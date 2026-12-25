@@ -1,0 +1,433 @@
+import 'dart:typed_data';
+
+import 'package:malete_marketplace/data/models.dart';
+import 'package:malete_marketplace/logic/camera.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:video_player/video_player.dart';
+
+import 'robot.dart';
+
+/// One page as somebody would see it, with what has to be true before it's opened.
+class Scene {
+  const Scene(this.name, this.open, {this.side = Side.market, this.member = false, this.before});
+  final String name;
+  final Side side;
+  final bool member;
+  final void Function(Server s)? before;
+  final Future<void> Function(Robot r) open;
+
+  /// Opens the app on this page.
+  Future<Robot> show(WidgetTester t, {Size size = const Size(390, 844), double textScale = 1, bool motion = false}) async {
+    openCamera = NoCamera.new;
+    final server = Server();
+    before?.call(server);
+    final r = await Robot.start(t, server: server, side: side, member: member, size: size, textScale: textScale, motion: motion);
+    await open(r);
+    await r.settle(100);
+    return r;
+  }
+}
+
+/// Takes pictures of nothing.
+class NoCamera extends Recorder {
+  static bool allowed = true;
+  @override
+  Future<bool> open() async => allowed;
+  @override
+  Widget preview() => const ColoredBox(color: Color(0xFF6B5A50));
+  @override
+  Future<void> start() async {}
+  @override
+  Future<String> stop() async => 'recording.mp4';
+  @override
+  Future<void> close() async {}
+  @override
+  Future<Uint8List> read(String path) async => Uint8List(4000);
+  @override
+  VideoPlayerController player(String path) => VideoPlayerController.networkUrl(Uri.parse('https://example.com/$path'));
+}
+
+void fillForm(Robot r) => r.store.form
+  ..name = 'Aisha Bello'
+  ..phone = '0803 000 0000'
+  ..address = 'Room 12, Unity Hostel'
+  ..ready = true;
+
+/// Two shops, and one of them sells something large as well as something small.
+void fillCart(Robot r) => r.store.cart = [
+      CartItem(id: '11', size: '41'),
+      CartItem(id: '13'),
+      CartItem(id: '14'),
+    ];
+
+void fillPlate(Robot r) => r.store.food = [
+      FoodLine(dish: '21', quantity: 2),
+      FoodLine(dish: '22', picks: {'Large'}),
+      FoodLine(dish: '23'),
+    ];
+
+/// The buyer's own order, paid for.
+Sale mine(Server s, {int shop = 1, List<(int, String, int)> what = const [(11, '41', 1)], String way = 'delivery'}) =>
+    s.sell(shop: shop, what: what, way: way, name: 'Aisha Bello', place: 'Room 12, Unity Hostel')..payment = 99;
+
+Scene _page(String name, [List<String> args = const []]) => Scene('$name ${args.join(' ')}'.trim(), (r) {
+      r.store.auth['email'] = 'aisha@example.com';
+      return r.go(name, args);
+    }, member: name == 'apply');
+
+/// A page about one order, at every step it can be on.
+Scene _order(String what, void Function(Server s, Sale o) then, {int shop = 1, List<(int, String, int)> lines = const [(11, '41', 1)], String way = 'delivery'}) =>
+    Scene(
+      'order, $what',
+      (r) => r.go('order', ['MM-20418']),
+      member: true,
+      side: shop > 3 ? Side.food : Side.market,
+      before: (s) => then(s, mine(s, shop: shop, what: lines, way: way)),
+    );
+
+Scene _sale(String what, void Function(Server s, Sale o) then,
+        {int shop = 1, List<(int, String, int)> lines = const [(11, '41', 1)], String way = 'delivery', String page = 'sale', String note = ''}) =>
+    Scene(
+      page == 'sale' ? 'sale, $what' : what,
+      (r) => page == 'sale' || page == 'record' ? r.go(page, ['MM-20418']) : r.open(page),
+      side: Side.shop,
+      before: (s) {
+        s.makeSeller(id: shop);
+        then(s, s.sell(shop: shop, what: lines, way: way, note: note));
+      },
+    );
+
+Scene _job(String what, void Function(Server s, Sale o) then, {int shop = 1, List<(int, String, int)> lines = const [(11, '41', 1)]}) =>
+    Scene(
+      'job, $what',
+      (r) => r.go('job', ['MM-20418']),
+      side: Side.ride,
+      before: (s) {
+        s.makeBiker();
+        final o = s.sell(shop: shop, what: lines, note: 'Call me when you’re at the gate');
+        s
+          ..accept(o)
+          ..ready(o)
+          ..take(o, other: false);
+        then(s, o);
+      },
+    );
+
+/// A shop that has been busy for a while.
+void _busyShop(Server s, {int shop = 1}) {
+  s.makeSeller(id: shop);
+  final food = shop > 3;
+  final what = food ? const [(21, '', 2), (23, '', 1)] : const [(11, '41', 1)];
+  for (var i = 0; i < 7; i++) {
+    final o = s.sell(shop: shop, what: what, name: ['Grace Ade', 'Sola Musa', 'Bola Kareem'][i % 3]);
+    s
+      ..accept(o)
+      ..ready(o)
+      ..take(o)
+      ..collect(o)
+      ..finish(o);
+    o.done = now - (i * i % 7) * day;
+    if (i > 3) o.settled = now;
+  }
+  final cook = s.sell(shop: shop, what: what, name: 'Kemi Alabi');
+  s.accept(cook);
+  if (!food) s.sell(shop: shop, name: 'Ife Bamidele').waitDay = now + 3 * day;
+  final way = s.sell(shop: shop, what: what);
+  s
+    ..accept(way)
+    ..ready(way)
+    ..take(way)
+    ..collect(way);
+  s.sell(shop: shop, what: food ? what : const [(12, '40', 2)], name: 'Musa Ibrahim', note: 'Please call before you come');
+}
+
+void _news(Server s) {
+  s
+    ..tell('Your order will be ready in 3 days', 'Fola Footwear will have Running shoes on 28 December.', '/my/MM-20418')
+    ..tell('Sani is at your door', 'Check your order, then give Sani your code.', '/my/MM-20418', 'door')
+    ..tell('Fola Footwear', 'Yes, we have size 42.', '/chat/1', 'message');
+}
+
+void _chats(Server s, {bool theirs = false}) {
+  final c = s.chat(shop: 1, item: 11, theirs: theirs);
+  s.write(c, 'Good morning');
+  (c['messages']! as List).add({'me': true, 'text': 'Good morning. Do you have size 42?', 'auto': false, 'at': now});
+  s.write(c, 'Yes, we have it in white and in black.');
+}
+
+final scenes = <Scene>[
+  // Looking around
+  for (final p in const ['home', 'categories', 'saved', 'cart', 'account']) Scene(p, (r) => r.open(p)),
+  for (final (name, args) in const <(String, List<String>)>[
+    ('list', ['Shoes']),
+    ('list', ['Results', 'shoe']),
+    ('search', []),
+    ('search', ['', 'sh']),
+    ('none', ['drone']),
+    ('product', ['11']),
+    ('product', ['13']),
+    ('product', ['16']),
+    ('product', ['17']),
+    ('reviews', ['11']),
+    ('shop', ['1']),
+    ('shop', ['3']),
+    ('shops', []),
+    ('terms', []),
+    ('privacy', []),
+    ('settings', []),
+    ('help', []),
+    ('topic', ['0']),
+    ('answer', ['3', '1']),
+    ('signup', []),
+    ('login', []),
+    ('login', ['shop']),
+    ('login', ['ride']),
+    ('code', ['signup']),
+    ('forgot', []),
+    ('newpass', []),
+    ('apply', ['shop']),
+    ('apply', ['ride']),
+    ('orders', []),
+    ('messages', []),
+    ('notes', []),
+    ('wallet', []),
+  ])
+    _page(name, args),
+  Scene('with Google, login', (r) => r.go('login'), before: (s) => s.google = 'x.apps.googleusercontent.com'),
+  Scene('only samples, home', (r) => r.open('home'), before: _empty),
+  Scene('only samples, product', (r) => r.go('product', ['slip']), before: _empty),
+  Scene('only samples, fhome', (r) => r.open('fhome'), side: Side.food, before: _empty),
+  Scene('only samples, dish', (r) => r.go('dish', ['egusi']), side: Side.food, before: _empty),
+
+  // Buying
+  for (final p in const ['cart', 'details', 'payment'])
+    Scene('buying, $p', (r) async {
+      fillCart(r);
+      if (p == 'payment') fillForm(r);
+      await r.open('cart', p == 'cart' ? null : p);
+    }, member: p != 'cart'),
+  Scene('buying, payment with a wallet', (r) async {
+    fillCart(r);
+    fillForm(r);
+    await r.open('cart', 'payment');
+  }, member: true, before: (s) => s.give(20000, 'Money back for MM-20001')),
+  for (final p in const ['transfer', 'checking', 'placed', 'called off'])
+    Scene('buying, $p', (r) async {
+      fillCart(r);
+      fillForm(r);
+      await r.open('cart', 'payment');
+      await r.tap('Pay ');
+      if (p == 'checking' || p == 'placed') {
+        r.server.payments.first
+          ..['status'] = 'said'
+          ..['sender'] = 'Aisha Bello';
+      }
+      if (p == 'placed') r.server.confirm();
+      if (p == 'called off') {
+        r.server.payments.first['status'] = 'never';
+        for (final o in r.server.orders) {
+          o.cancelled = 'You didn’t pay for it.';
+        }
+      }
+      await r.news();
+    }, member: true),
+
+  // Following an order
+  _order('new', (s, o) {}),
+  _order('asked to wait', (s, o) => o.waitDay = now + 4 * day),
+  _order('waiting', (s, o) => o
+    ..waitDay = now + 4 * day
+    ..waitOk = true),
+  _order('accepted', (s, o) => s.accept(o)),
+  _order('finding a biker', (s, o) => s
+    ..accept(o)
+    ..ready(o)),
+  _order('biker going to the shop', (s, o) => s
+    ..accept(o)
+    ..ready(o)
+    ..take(o)),
+  _order('on the way', (s, o) => s
+    ..accept(o)
+    ..ready(o)
+    ..take(o)
+    ..collect(o)),
+  _order('delivered', (s, o) => s
+    ..accept(o)
+    ..ready(o)
+    ..take(o)
+    ..finish(o)),
+  _order('cancelled', (s, o) => s.cancel(o, 'The shop didn’t answer within an hour.')),
+  _order('ready to collect', (s, o) => s
+    ..accept(o)
+    ..ready(o), way: 'pickup'),
+  _order('large', (s, o) => s
+    ..accept(o)
+    ..ready(o), shop: 2, lines: const [(13, '', 1)], way: 'seller'),
+  _order('food, new', (s, o) {}, shop: 4, lines: const [(21, '', 2), (23, '', 1)]),
+  _order('food, cooking', (s, o) => s.accept(o), shop: 4, lines: const [(21, '', 2)]),
+  _order('food, on the way', (s, o) => s
+    ..accept(o)
+    ..take(o)
+    ..collect(o), shop: 4, lines: const [(21, '', 2)]),
+  _order('food, ready to collect', (s, o) => s
+    ..accept(o)
+    ..ready(o), shop: 4, lines: const [(21, '', 2)], way: 'pickup'),
+  for (final side in const [Side.market, Side.food])
+    Scene('many orders, ${side.name}', (r) => side == Side.food ? r.open('forders') : r.go('orders'), side: side, member: true, before: (s) {
+      final a = mine(s, shop: 4, what: const [(21, '', 2)]), b = mine(s), c = mine(s, shop: 3, what: const [(15, '', 1)], way: 'pickup');
+      final d = mine(s, shop: 4, what: const [(22, 'Large', 1)]);
+      s
+        ..accept(a)
+        ..accept(b)
+        ..ready(b)
+        ..take(b)
+        ..collect(b)
+        ..accept(c)
+        ..ready(c)
+        ..finish(c)
+        ..cancel(d, 'It’s sold out');
+    }),
+
+  // A member's own pages
+  for (final p in const ['home', 'account', 'orders', 'messages', 'notes', 'wallet', 'cashout', 'edit', 'addresses', 'addr', 'password', 'delacc', 'settings'])
+    Scene('member, $p', (r) => p == 'home' || p == 'account' ? r.open(p) : r.go(p), member: true, before: (s) {
+      mine(s);
+      s
+        ..give(16200, 'Money back for MM-20031')
+        ..give(-4000, 'Paid for MM-20077');
+      _news(s);
+      _chats(s);
+    }),
+  Scene('member, chat', (r) => r.go('chat', ['1']), member: true, before: _chats),
+  Scene('member, alerts', (r) => r.go('alerts'), member: true),
+
+  // Food
+  for (final p in const ['fhome', 'fsearch', 'forders', 'faccount']) Scene(p, (r) => r.open(p), side: Side.food),
+  for (final (name, args) in const <(String, List<String>)>[
+    ('kitchen', ['4']),
+    ('kitchen', ['5']),
+    ('dish', ['21']),
+    ('dish', ['22']),
+    ('dish', ['24']),
+    ('plate', []),
+    ('login', []),
+    ('wallet', []),
+    ('settings', []),
+  ])
+    Scene('food, $name ${args.join(' ')}'.trim(), (r) => r.go(name, args), side: Side.food),
+  for (final p in const ['fhome', 'kitchen', 'plate', 'fwhere'])
+    Scene('a full plate, $p', (r) async {
+      fillPlate(r);
+      if (p == 'plate') fillForm(r);
+      await r.open('fhome', p == 'fhome' ? null : p, [if (p == 'kitchen') '4']);
+    }, side: Side.food, member: true),
+  Scene('food, transfer', (r) async {
+    fillPlate(r);
+    fillForm(r);
+    await r.open('fhome', 'plate');
+    await r.tap('Pay ');
+  }, side: Side.food, member: true),
+
+  // Selling
+  for (final p in const ['today', 'sales', 'messages', 'desk'])
+    Scene('shop, $p', (r) => r.open(p), side: Side.shop, before: (s) {
+      _busyShop(s);
+      _chats(s, theirs: true);
+    }),
+  for (final p in const ['today', 'sales', 'desk']) Scene('kitchen, $p', (r) => r.open(p), side: Side.shop, before: (s) => _busyShop(s, shop: 4)),
+  for (final p in const ['today', 'sales', 'messages']) Scene('a new shop, $p', (r) => r.open(p), side: Side.shop),
+  Scene('shop, chat', (r) => r.go('chat', ['1']), side: Side.shop, before: (s) {
+    s.makeSeller();
+    _chats(s, theirs: true);
+  }),
+  Scene('shop, alerts', (r) => r.go('alerts'), side: Side.shop),
+  _sale('new', (s, o) {}, note: 'Please call before you come'),
+  _sale('waiting', (s, o) => o
+    ..waitDay = now + 3 * day
+    ..waitOk = true),
+  _sale('to record', (s, o) => s.accept(o)),
+  _sale('to record again', (s, o) {
+    s.accept(o);
+    o.problem = 'The biker said the item doesn’t match your video.';
+  }),
+  _sale('finding a biker', (s, o) => s
+    ..accept(o)
+    ..ready(o)),
+  _sale('biker coming', (s, o) => s
+    ..accept(o)
+    ..ready(o)
+    ..take(o)),
+  _sale('on the way', (s, o) => s
+    ..accept(o)
+    ..ready(o)
+    ..take(o)
+    ..collect(o)),
+  _sale('coming back', (s, o) => s
+    ..accept(o)
+    ..ready(o)
+    ..take(o)
+    ..collect(o)
+    ..by('MM-20418').back = 'It’s damaged'),
+  _sale('collecting', (s, o) => s
+    ..accept(o)
+    ..ready(o), way: 'pickup'),
+  _sale('large', (s, o) => s
+    ..accept(o)
+    ..ready(o), shop: 2, lines: const [(13, '', 1)], way: 'seller'),
+  _sale('sold', (s, o) => s
+    ..accept(o)
+    ..ready(o)
+    ..finish(o)),
+  _sale('cancelled', (s, o) => s.cancel(o, 'The buyer cancelled it.')),
+  _sale('food, new', (s, o) {}, shop: 4, lines: const [(21, '', 2), (23, '', 1)]),
+  _sale('food, cooking', (s, o) => s.accept(o), shop: 4, lines: const [(21, '', 2)]),
+  _sale('food, collecting', (s, o) => s.accept(o), shop: 4, lines: const [(21, '', 2)], way: 'pickup'),
+  _sale('record', (s, o) => s.accept(o), page: 'record'),
+
+  // Delivering
+  for (final p in const ['rides', 'earned', 'rider'])
+    Scene('biker, $p', (r) => r.open(p), side: Side.ride, before: (s) {
+      s.makeBiker();
+      for (var i = 0; i < 5; i++) {
+        final o = s.sell(shop: i.isEven ? 1 : 4, what: i.isEven ? const [(11, '41', 1)] : const [(21, '', 1)]);
+        s
+          ..accept(o)
+          ..ready(o)
+          ..take(o, other: false)
+          ..collect(o)
+          ..finish(o);
+        o.done = now - i * day;
+        if (i > 1) o.settled = now;
+      }
+      final a = s.sell(shop: 4, what: const [(21, '', 2)]), b = s.sell(name: 'Grace Ade', place: 'Al-Furqan Lodge, behind the market');
+      s
+        ..accept(a)
+        ..accept(b)
+        ..ready(b);
+      final c = s.sell(shop: 3, what: const [(15, '', 1)]);
+      s
+        ..accept(c)
+        ..ready(c)
+        ..take(c, other: false);
+    }),
+  Scene('biker off work, rides', (r) => r.open('rides'), side: Side.ride, before: (s) => s.makeBiker(duty: false)),
+  for (final (status, note) in const [('waiting', ''), ('fix', 'The photo of your ID isn’t clear.'), ('declined', 'We have enough bikers in Malete now.'), ('paused', 'Call us about MM-20031.')])
+    Scene('biker $status, rides', (r) => r.open('rides'), side: Side.ride, before: (s) => s.makeBiker(status: status, note: note)),
+  Scene('biker, alerts', (r) => r.go('alerts'), side: Side.ride),
+  _job('to the shop', (s, o) {}),
+  _job('comparing', (s, o) => o.here = true),
+  _job('food, collecting', (s, o) => o.here = true, shop: 4, lines: const [(21, '', 2)]),
+  _job('to the buyer', (s, o) => s.collect(o)),
+  _job('at the door', (s, o) => s
+    ..collect(o)
+    ..by('MM-20418').here = true),
+  _job('going back', (s, o) => s
+    ..collect(o)
+    ..by('MM-20418').back = 'It’s damaged'),
+];
+
+/// Nothing real is on sale yet.
+void _empty(Server s) {
+  s.shops.clear();
+  s.items.clear();
+}

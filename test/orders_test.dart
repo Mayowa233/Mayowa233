@@ -1,169 +1,194 @@
-import 'package:malete_marketplace/data/models.dart';
+import 'package:malete_marketplace/widgets/doors.dart';
 
 import 'robot.dart';
+import 'scenes.dart';
 
-void guestForm(Robot r) => r.store.form
-  ..name = 'Tobi Ola'
-  ..phone = '0805 123 4567'
-  ..address = 'Block C, room 4'
-  ..ready = true;
+/// The app, with one paid order in it.
+Future<(Robot, Sale)> bought(WidgetTester t, {int shop = 1, List<(int, String, int)> what = const [(11, '41', 1)], String way = 'delivery'}) async {
+  final s = Server(), food = shop > 3;
+  final o = mine(s, shop: shop, what: what, way: way);
+  final r = await Robot.start(t, server: s, member: true, side: food ? Side.food : Side.market);
+  await r.go('order', [o.ref]);
+  return (r, o);
+}
 
 void main() {
-  buyer('following every kind of order', member: true, (r) async {
-    await r.tab('Account');
-    r.has(['3 still to come']);
-    await r.tap('My orders');
-    r.has([
-      'Arriving today, by 10:30 am', 'Pullover hoodie', 'Check it, then give this code', 'Ready to collect', //
-      'Running late', 'Now arriving today, by 2 pm', 'Delivered 11 December', 'and 1 more',
-      '₦11,500', 'Cancelled 20 November', 'Refunded ₦13,200',
-    ]);
+  testWidgets('following a delivery from the shop to the door', (t) async {
+    final (r, o) = await bought(t);
+    r.has(['Sent to Fola Footwear', 'They’ll answer before', 'Paid', 'Accepted', 'On its way', 'Delivered']);
+    expect(find.byType(Rider), findsNothing);
 
-    // On its way: it can be called, not cancelled.
-    await r.tap('Pullover hoodie');
-    r.has(['Check your item first', '7\n3\n6\n5', 'can’t be cancelled now']);
+    r.server.accept(o);
+    await r.news();
+    r.has(['Fola Footwear is packing it', 'Your code', '4\n8\n2\n1']);
+
+    r.server.ready(o);
+    await r.news();
+    r.has(['Finding a biker']);
+
+    r.server.take(o);
+    await r.news();
+    r.has(['Sani is going to the shop', 'KWL 214 QA']);
+    expect(find.byType(Rider), findsOneWidget);
+    expect(r.shows('Call'), isTrue);
+
+    r.server.collect(o);
+    await r.news();
+    r.has(['Sani is bringing it']);
+    expect(find.byType(Rider), findsOneWidget);
+
+    r.server.finish(o);
+    await r.news();
+    await r.settle(2500);
+    r.has(['Enjoy it', 'Something wrong? Report it before']);
+    expect(r.shows('Call'), isFalse);
+    await r.tap('Rate it');
+    await r.tap('5 stars');
+    await r.tap('Send');
+    expect(o.stars, 5);
+  });
+
+  for (final (what, shop, item) in const [('market', 1, (11, '41', 1)), ('food', 4, (21, '', 1))]) {
+    testWidgets('$what: an order can be cancelled until it’s accepted', (t) async {
+      final (r, o) = await bought(t, shop: shop, what: [item]);
+      expect(r.shows('Cancel order'), isTrue);
+      r.server.accept(o);
+      await r.news();
+      expect(r.shows('Cancel order'), isFalse);
+    });
+
+    testWidgets('$what: money from a cancelled order goes to the wallet', (t) async {
+      final (r, o) = await bought(t, shop: shop, what: [item]);
+      final paid = '₦${(o.goods + o.fee) ~/ 1000},${'${(o.goods + o.fee) % 1000}'.padLeft(3, '0')}';
+      await r.tap('Cancel order');
+      r.has(['$paid goes to your wallet right away']);
+      await r.tap('Cancel order', last: true);
+      expect(o.cancelled, isNotEmpty);
+      r.has(['Order cancelled', '$paid is in your wallet']);
+      await r.tap('See wallet');
+      r.has(['Wallet', paid, 'Money back for ${o.ref}']);
+    });
+
+    testWidgets('$what: no answer within the hour cancels it, and says so', (t) async {
+      final (r, o) = await bought(t, shop: shop, what: [item]);
+      r.server
+        ..cancel(o, 'The shop didn’t answer within an hour.')
+        ..tell('Your order was cancelled', 'Your money is in your wallet.', '/my/${o.ref}', 'problem');
+      await r.news();
+      r.has(['Order cancelled', 'The shop didn’t answer within an hour.', 'is in your wallet']);
+      expect(r.store.unreadBells, 1);
+    });
+  }
+
+  testWidgets('cancelling just after the shop accepted is refused', (t) async {
+    final (r, o) = await bought(t);
+    r.server.accept(o);
+    await r.tap('Cancel order');
+    await r.tap('Cancel order', last: true);
+    expect(o.cancelled, isEmpty);
+    expect(r.toast, contains('has accepted this order'));
     expect(r.shows('Cancel order'), isFalse);
-    await r.tap('Call Musa');
-    expect(r.toast, 'Calling Musa');
-    await r.tap('Show the next step');
-    r.has(['Delivered today, 9:41 am', 'keeping your money until', 'Paid by transfer']);
-    r.hasNot(['Check your item first']);
-    expect(r.shows('Buy again'), isTrue);
+  });
 
-    // Something is wrong, so the shop isn't paid.
+  testWidgets('a shop that needs days: waiting, then cancelling', (t) async {
+    final (r, o) = await bought(t);
+    o
+      ..waitDay = now + 3 * day
+      ..answerBy = 0;
+    await r.news();
+    r.has(['Can you wait until', 'or cancel and get your money back']);
+    await r.tap('I’ll wait');
+    expect(o.waitOk, isTrue);
+    expect(r.shows('I’ll wait'), isFalse);
+    r.has(['Coming']);
+    // They can still change their mind, because the shop hasn't accepted it.
+    await r.tap('Cancel order');
+    await r.tap('Cancel order', last: true);
+    expect(o.cancelled, isNotEmpty);
+    expect(r.server.wallet, 16200);
+  });
+
+  testWidgets('the shop needs more time than it said', (t) async {
+    final (r, o) = await bought(t);
+    o
+      ..waitDay = now + 2 * day
+      ..waitOk = true;
+    await r.news();
+    expect(r.shows('I’ll wait'), isFalse);
+    o
+      ..waitDay = now + 5 * day
+      ..waitOk = false;
+    await r.news();
+    expect(r.shows('I’ll wait'), isTrue);
+    expect(r.shows('Cancel order'), isTrue);
+    r.server.accept(o);
+    await r.news();
+    expect(r.shows('I’ll wait'), isFalse);
+    expect(r.shows('Cancel order'), isFalse);
+  });
+
+  testWidgets('collecting it from the shop', (t) async {
+    final (r, o) = await bought(t, way: 'pickup');
+    r.server
+      ..accept(o)
+      ..ready(o);
+    await r.news();
+    r.has(['Ready to collect', 'Your code', 'Collected']);
+    expect(r.shows('Call the shop'), isTrue);
+    r.server.finish(o);
+    await r.news();
+    r.has(['You got it']);
+  });
+
+  testWidgets('food: cooked, brought, eaten, with nothing recorded', (t) async {
+    final (r, o) = await bought(t, shop: 4, what: const [(21, '', 2), (23, '', 1)]);
+    r.has(['Sent to Iya Basira Kitchen', 'Sent', 'Cooking', 'On its way', 'Delivered']);
+    r.server.accept(o);
+    await r.news();
+    r.has(['Cooking now']);
+    r.server
+      ..take(o)
+      ..collect(o);
+    await r.news();
+    r.has(['Sani is bringing it']);
+    r.server.finish(o);
+    await r.news();
+    await r.settle(2500);
+    r
+      ..has(['Enjoy it'])
+      ..hasNot(['video', 'record']);
+  });
+
+  testWidgets('reporting a problem', (t) async {
+    final (r, o) = await bought(t);
+    r.server
+      ..accept(o)
+      ..ready(o)
+      ..take(o)
+      ..finish(o);
+    await r.news();
+    await r.settle(2500);
     await r.tap('Report a problem');
-    expect(r.enabled('Report it'), isFalse);
     await r.tap('It’s damaged');
     await r.tap('Report it');
-    r.has(['We’re looking into it', 'We haven’t paid Fola Wears', 'You reported a problem: It’s damaged']);
-    expect(r.shows('Report a problem'), isFalse);
-    await r.back();
-    r.has(['Delivered today']);
-
-    // To collect: the code shows, and collecting needs no confirming.
-    await r.tap('Leather clutch purse');
-    r.has(['Check it at the shop first', 'Free', '4\n8\n2\n1']);
-    await r.tap('Show the next step');
-    r.has(['Collected today']);
-    r.hasNot(['Check it at the shop first']);
-    await r.back();
-
-    // Late: it can still be cancelled, and the refund stays on the page.
-    await r.tap('Knit running shoes');
-    r.has(['It was due yesterday, by 6 pm']);
-    await r.tap('Cancel order');
-    r.has(['₦16,200 goes back']);
-    r.hasNot(['other shop']);
-    await r.tap('I changed my mind');
-    await r.tap('Keep order');
-    r.hasNot(['Order cancelled']);
-    await r.tap('Cancel order');
-    await r.tap('Cancel order');
-    r.has(['Order cancelled', 'by tomorrow, 9:41 am', 'Being refunded']);
-    r.hasNot(['Delivering to']);
-    await r.back();
-    r.hasNot(['Still to come']);
-    r.has(['Refund of ₦16,200']);
-    await r.back();
-    r.hasNot(['still to come']);
+    expect(o.report, contains('damaged'));
+    r.has(['We’re looking into it']);
   });
 
-  buyer('an old order can be bought again but not reported', member: true, (r) async {
-    await r.open('account', 'order', ['d']);
-    r.has(['ended on 13 December', 'We paid Fola Wears']);
-    expect(r.shows('Report a problem'), isFalse);
-    final n = r.store.cartCount;
-    await r.tap('Buy again');
-    expect(r.page, 'cart');
-    expect(r.store.cartCount, n + 2);
-  });
-
-  buyer('an order from two shops, as a guest', (r) async {
-    guestForm(r);
-    r.store.setWay('tobi', Way.pickup);
-    r.store.placeOrder();
-    await r.open('placed');
-    await r.tap('Track order');
-    expect(r.page, 'orders');
-    r.has(['Splash slip-ons', 'Wireless earbuds']);
-    await r.tap('Splash slip-ons');
-    r.has([
-      'Arrives today, by 6 pm', 'Block C, room 4', '₦10,700', 'MM-20418', 'Also in this order', //
-    ]);
-    await r.tap('Wireless earbuds');
-    await r.settle();
-    r.has(['Collect today, from 12 pm', 'Your code', '₦11,500']);
-    expect(r.pages, ['placed', 'orders', 'order']);
-    for (final step in ['has filmed it', 'Ready to collect', 'Collected today']) {
-      await r.tap('Show the next step');
-      r.has([step]);
-    }
-    await r.back();
-    await r.tap('Splash slip-ons');
-    await r.tap('Cancel order');
-    r.has(['other shop']);
-    await r.tap('Cancel order');
-    r.has(['Order cancelled']);
-
-    // Signing up with that number moves the orders into the account.
-    r.store.auth.addAll({
-      'name': 'Tobi Ola', 'phone': '0805 123 4567', 'hash': hashPassword(password), //
-    });
-    await r.open('account', 'code', ['signup']);
-    await r.code('482915');
-    expect(r.page, 'inside');
-    await r.open('account', 'orders');
-    r.has(['Splash slip-ons']);
-    r.hasNot(['Pullover']);
-    r.store.logOut();
-    await r.open('account', 'orders');
-    r.has(['No orders on this phone']);
-
-    // The next order has the next number, and its own code.
-    r.store.cart = [CartItem(id: 'mug')];
-    guestForm(r);
-    r.store.placeOrder();
-    await r.open('placed');
-    r.has(['MM-20419']);
-    await r.tap('Track order');
-    expect(r.page, 'order');
-    r.has(['Only give it to the driver after']);
-    await r.tap('Cancel order');
-    r.has(['₦4,400 goes back']);
-    await r.tap('Cancel order');
-    r.has(['Being refunded']);
-    await r.back();
-    expect(r.page, 'placed');
-  });
-
-  buyer('finding an order with its number', (r) async {
+  testWidgets('news arrives with the page open somewhere else', (t) async {
+    final s = Server(), o = mine(s);
+    final r = await Robot.start(t, server: s, member: true);
     await r.tab('Account');
-    await r.tap('Find an order');
-    await r.tap('Find order');
-    r.has(['Enter the order number', '11-digit']);
-    await r.fill('no', '12');
-    await r.fill('phone', '080');
-    await r.tap('Find order');
-    r.has(['look like MM-20397']);
-    await r.fill('no', 'mm 20397');
-    await r.fill('phone', phone);
-    await r.enter();
-    await r.sent();
-    expect(r.page, 'code');
-    r.has(['was used for that order']);
-    await r.code('482915');
+    r.has(['Sent to Fola Footwear']);
+    s
+      ..accept(o)
+      ..tell('Fola Footwear accepted your order', 'We’ll tell you when it’s on the way.', '/my/${o.ref}');
+    await r.news();
+    r.has(['Fola Footwear is packing it']);
+    await r.go('notes');
+    r.has(['Fola Footwear accepted your order']);
+    await r.tap('Fola Footwear accepted your order');
     expect(r.page, 'order');
-    r.has(['MM-20397']);
-    await r.back();
-    expect(r.page, 'account');
-    r.has(['See your orders']);
-  });
-
-  buyer('a new account has no orders', (r) async {
-    r.store.enter(User(name: 'New Person', phone: '08030000001'));
-    await r.open('account', 'orders');
-    r.has(['No orders yet']);
-    await r.tap('Start shopping');
-    expect(r.page, 'home');
+    expect(r.store.unreadBells, 0);
   });
 }

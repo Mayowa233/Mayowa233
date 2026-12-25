@@ -120,7 +120,7 @@ class NoInternetPage extends StatelessWidget {
                 heading('No internet connection', 29, ls: -1, lh: 1.12, align: TextAlign.center),
                 const SizedBox(height: 10),
                 tx(
-                  'Turn on your mobile data or Wi-Fi to see the shops. This page goes away by itself when you’re connected.',
+                  'Turn on your mobile data or Wi-Fi to see the shops.',
                   16.5,
                   400,
                   C.mute,
@@ -132,7 +132,7 @@ class NoInternetPage extends StatelessWidget {
                 const _GetBack(),
                 const SizedBox(height: 6),
                 Center(
-                  child: Lk('Look around without it', pad: 12, onTap: () {
+                  child: Lk('Look around anyway', pad: 12, onTap: () {
                     store
                       ..goOn = true
                       ..changed();
@@ -164,7 +164,7 @@ class OfflinePage extends StatelessWidget {
           heading('You’re offline', 27, ls: -.9, lh: 1.15, align: TextAlign.center),
           const SizedBox(height: 8),
           tx(
-            'This page opens when you’re connected again. Your cart and saved items are safe.',
+            'This page opens when you’re connected again.',
             16,
             400,
             C.mute,

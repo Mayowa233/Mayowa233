@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../actions.dart';
 import '../data/models.dart';
 import '../logic/account.dart';
 import '../logic/food.dart';
@@ -10,7 +11,7 @@ import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/icons.dart';
 import '../widgets/plate.dart';
-import 'buying.dart' show TransferPage;
+import 'buying.dart' show Buys;
 import 'eating.dart' show EmptyPlate;
 import 'food.dart' show pickWhere;
 
@@ -21,7 +22,7 @@ class PlatePage extends StatefulWidget {
   State<PlatePage> createState() => _PlatePageState();
 }
 
-class _PlatePageState extends PageState<PlatePage> with Fields {
+class _PlatePageState extends PageState<PlatePage> with Fields, Buys {
   @override
   List<String> get fieldOrder => const ['note'];
 
@@ -60,7 +61,7 @@ class _PlatePageState extends PageState<PlatePage> with Fields {
         ]),
       );
     }
-    final f = store.form, bring = store.foodBring, missing = store.foodMissing;
+    final f = store.form, bring = store.foodBrought, missing = store.foodMissing, total = store.foodTotal;
     final more = store.goesWith().take(6).toList();
     return Pg(
       top: const Bar('Your order'),
@@ -84,7 +85,7 @@ class _PlatePageState extends PageState<PlatePage> with Fields {
           HRow(gap: 16, [for (final d in more) DishBit(d, width: 104)]),
         ],
         const FoodHd('How do you want it?', top: 30),
-        Padding(
+        if (k.pickup) Padding(
           padding: formPad,
           child: PickOne(
             const ['Bring it to me', 'I’ll collect it'],
@@ -139,19 +140,24 @@ class _PlatePageState extends PageState<PlatePage> with Fields {
             },
           ),
         ),
+        walletRow(total),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 26),
           child: Money([
             ('Food', naira(store.foodSubtotal)),
             (bring ? 'Delivery' : 'You collect', bring ? naira(store.foodFee) : 'Free'),
-          ], 'Total', naira(store.foodTotal)),
+            ...walletLine(total),
+          ], 'To pay', naira(total - walletPart(total))),
         ),
       ]),
       bottom: Foot([
         Expanded(
           child: Btn(
-            'Pay ${naira(store.foodTotal)} by transfer',
-            onTap: () => missing.isEmpty ? nav.go('fpay') : nav.go('fwhere', ['pay']),
+            missing.isEmpty ? payText(total) : 'Continue',
+            busy: buying,
+            onTap: () => nav.loggedIn(() => missing.isEmpty
+                ? buy(() => store.orderFood(wallet: fromWallet), after: 'forders')
+                : nav.go('fwhere', ['pay'])),
           ),
         ),
       ]),
@@ -199,7 +205,7 @@ class _Line extends StatelessWidget {
 class WherePage extends StatefulWidget {
   const WherePage({super.key, this.pay = false});
 
-  /// Goes on to paying afterwards.
+  /// It's for the order on the plate.
   final bool pay;
   @override
   State<WherePage> createState() => _WherePageState();
@@ -207,7 +213,7 @@ class WherePage extends StatefulWidget {
 
 class _WherePageState extends PageState<WherePage> with Fields {
   /// Collecting it needs no address, but one can still be saved from the home page.
-  bool get _needsAddress => store.foodBring || !widget.pay && store.food.isEmpty;
+  bool get _needsAddress => store.foodBrought || !widget.pay && store.food.isEmpty;
 
   @override
   List<String> get fieldOrder => ['name', 'phone', if (_needsAddress) ...['address', 'landmark']];
@@ -218,7 +224,7 @@ class _WherePageState extends PageState<WherePage> with Fields {
     final ok = check({
       'name': name.length > 1 ? null : 'Enter your full name',
       'phone': phoneOk(tel) ? null : phoneMessage,
-      if (_needsAddress) 'address': address.length > 3 ? null : 'Tell the rider where to bring it',
+      if (_needsAddress) 'address': address.length > 3 ? null : 'Say where the biker should bring it',
     });
     if (!ok) return;
     f
@@ -232,7 +238,7 @@ class _WherePageState extends PageState<WherePage> with Fields {
         ..ready = true;
     }
     store.changed();
-    widget.pay ? nav.swap('fpay') : nav.back();
+    nav.back();
   }
 
   @override
@@ -245,15 +251,12 @@ class _WherePageState extends PageState<WherePage> with Fields {
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
           child: AutofillGroup(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              field('name', 'Full name', kind: FieldKind.name, start: f.name),
+              field('name', 'Full name', kind: FieldKind.name, start: f.name.isEmpty ? store.who?.name ?? '' : f.name),
               field(
                 'phone',
                 'Phone number',
                 kind: FieldKind.phone,
-                start: f.phone,
-                hint: _needsAddress
-                    ? 'The rider calls this number when they’re close.'
-                    : 'The kitchen calls this number when it’s ready.',
+                start: f.phone.isEmpty ? phoneText(store.who?.phone ?? '') : f.phone,
               ),
               if (_needsAddress) ...[
                 field('address', 'Hostel or house address', kind: FieldKind.address, start: f.address),
@@ -268,35 +271,9 @@ class _WherePageState extends PageState<WherePage> with Fields {
             ]),
           ),
         ),
-        if (store.user == null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, children: [
-              ft('Have an account?', 16, 400, F.mute),
-              Lk('Log in to fill this in', size: 16, onTap: () => nav.go('login')),
-            ]),
-          ),
       ]),
-      bottom: Foot([Expanded(child: Btn(widget.pay ? 'Go to payment' : 'Save', onTap: submit))]),
+      bottom: Foot([Expanded(child: Btn('Save', onTap: submit))]),
     );
   }
 }
 
-/// The same bank transfer as the marketplace, for the food order.
-class FoodPayPage extends StatelessWidget {
-  const FoodPayPage({super.key});
-
-  @override
-  Widget build(BuildContext context) => TransferPage(
-    total: context.store.foodTotal,
-    onPaid: (context) {
-      final store = context.store, nav = context.nav;
-      // Tapped twice, quickly.
-      if (store.food.isEmpty) return;
-      final o = store.placeFood();
-      nav
-        ..tab('forders')
-        ..go('track', [o.number]);
-    },
-  );
-}

@@ -6,9 +6,10 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/catalog.dart';
+import '../data/menu.dart';
 import '../data/models.dart';
-import 'food.dart';
-import 'samples.dart';
+import '../data/stock.dart';
+import 'api.dart';
 import 'text.dart';
 
 /// What was typed at checkout.
@@ -62,80 +63,104 @@ class Pick {
   String? size;
 }
 
-class Device {
-  const Device(this.name, this.note);
-  final String name, note;
-  bool get isComputer => name.contains('omputer');
+/// What a buyer has on the server: their wallet, orders, chats and notifications.
+class Mine {
+  Mine.of(this.json)
+    : who = Who.of(json),
+      wallet = json.j('wallet').n('sum'),
+      moves = [for (final w in json.j('wallet').l('lines')) WalletLine.of(w)],
+      cashouts = [for (final c in json.j('wallet').l('cashouts')) Cashout.of(c)],
+      orders = [for (final o in json.l('orders')) Order.of(o)],
+      payments = [for (final p in json.l('payments')) Payment.of(p)],
+      bank = json.maybe('bank') == null ? null : Bank.of(json.j('bank')),
+      chats = [for (final c in json.l('chats')) Chat.of(c)],
+      bells = [for (final b in json.l('bells')) Bell.of(b)];
+  final J json;
+  final Who who;
+  final int wallet;
+  final List<WalletLine> moves;
+  final List<Cashout> cashouts;
+  final List<Order> orders;
+  final List<Payment> payments;
+
+  /// Where buyers send their transfers.
+  final Bank? bank;
+  final List<Chat> chats;
+  final List<Bell> bells;
 }
 
-/// One shop's part of an order that was just placed.
-typedef PlacedPart = ({
-  String shop,
-  List<CartItem> items,
-  Way way,
-  String when,
-  String code,
-});
+/// What a seller has: their shop, its orders and its chats.
+class Desk {
+  Desk.of(this.json)
+    : shop = json.j('shop'),
+      items = json.l('items'),
+      orders = [
+        for (final o in json.l('orders'))
+          Order.of(o, side: json.j('shop').s('side') == 'food' ? Side.food : Side.market),
+      ],
+      chats = [for (final c in json.l('chats')) Chat.of(c)],
+      days = json.numbers('days');
+  final J json, shop;
+  final List<J> items;
+  final List<Order> orders;
+  final List<Chat> chats;
 
-class PlacedOrder {
-  const PlacedOrder({
-    required this.number,
-    required this.name,
-    required this.phone,
-    required this.total,
-    required this.delivery,
-    required this.parts,
-  });
-  final String number, name, phone;
-  final int total;
-  final bool delivery;
-  final List<PlacedPart> parts;
+  /// What was sold on each of the last 7 days, today last.
+  final List<int> days;
+  String get name => shop.s('name');
+  bool get food => shop.s('side') == 'food';
+  bool get open => shop.b('open');
+
+  /// The most days a buyer can be asked to wait.
+  int get most => json.n('most') == 0 ? 7 : json.n('most');
 }
 
-/// Everything the app remembers. The work is split by subject:
-/// cart.dart, account.dart, orders.dart and chats.dart extend this class.
-///
-/// There is no server yet, so accounts, orders and replies live on this phone only.
+/// What a biker has: the deliveries they can take, the ones they've got, and the ones they've done.
+class Ride {
+  Ride.of(this.json)
+    : biker = json.j('driver'),
+      free = [for (final o in json.l('free')) Job.of(o)],
+      mine = [for (final o in json.l('mine')) Job.of(o)],
+      past = [for (final o in json.l('past')) PastJob.of(o)];
+  final J json, biker;
+  final List<Job> free, mine;
+  final List<PastJob> past;
+
+  /// waiting, fix, approved, declined or paused. Empty if they never applied.
+  String get status => biker.s('status');
+  bool get duty => biker.b('duty');
+  int get pay => json.n('pay');
+}
+
+/// Everything the app remembers. The work is split by subject: server.dart, cart.dart, food.dart,
+/// account.dart, orders.dart, chats.dart, desk.dart and ride.dart extend this class.
 class Store extends ChangeNotifier {
-  Store({this.prefs, DateTime? startAt}) {
-    final real = clock.now();
-    // Opened at night, the samples run on a morning clock, so nothing is delivered at 2 am.
-    _shift = startAt != null
-        ? startAt.difference(real)
-        : real.hour > 7 && real.hour < 17
-        ? Duration.zero
-        : DateTime(real.year, real.month, real.day, 9, 41).difference(real);
-    opened = now();
-    sampleOrders = makeSampleOrders(this);
-    sampleChats = makeSampleChats(this);
-    sampleNotes = makeSampleNotes(this);
-    sampleFood = makeSampleFood(this);
+  Store({this.prefs, required this.api}) {
+    api.pass = prefs?.getString(passKey);
+    api.onPass = (v) => v == null ? prefs?.remove(passKey) : prefs?.setString(passKey, v);
     _load();
   }
 
   final SharedPreferences? prefs;
-  late final Duration _shift;
-  late final DateTime opened;
-  DateTime now() => clock.now().add(_shift);
+  final Api api;
+  DateTime now() => clock.now();
 
   /// Someone has been past the welcome page on this phone before.
   bool welcomed = false;
 
-  /// Past the welcome page since the app was opened. This and [side] aren't kept, so opening the
-  /// app always starts with the welcome page and then the choice.
+  /// Past the welcome page since the app was opened. This isn't kept, so opening the app starts with
+  /// the welcome page and then the choice. People at work go straight to their orders.
   bool started = false;
 
-  /// Marketplace or Food. Null until the buyer has picked one.
+  /// Marketplace, Food, a shop's own pages or a biker's. Null until one has been picked.
   Side? side;
 
   // Shopping
-  List<CartItem> cart = [CartItem(id: 'slip', colour: 1, size: '41'), CartItem(id: 'buds')];
+  List<CartItem> cart = [];
   Map<String, Way> ways = {};
   CheckoutForm form = CheckoutForm();
-  Set<String> saved = {'cush', 'head'};
-  Set<String> following = {};
-  Set<String> tellMe = {};
-  List<String> recent = ['Backpack', 'Phone case', 'Size 42 shoes'];
+  Set<String> saved = {}, following = {};
+  List<String> recent = [];
   final picks = <String, Pick>{};
   Pick pick(String id) => picks.putIfAbsent(id, Pick.new);
 
@@ -145,36 +170,39 @@ class Store extends ChangeNotifier {
 
   /// Said to the kitchen.
   String foodNote = '';
-  List<FoodOrder> ownFood = [];
-  int foodMade = 0;
-  late final FoodOrder sampleFood;
   List<String> foodRecent = [];
 
-  // Account
-  User? user;
-  Map<String, User> known = {};
+  /// Which orders a seller is looking at.
+  String? salesTab;
 
-  /// What is being typed on the sign up and log in pages: name, phone, no.
+  // From the server
+  Mine? mine;
+  Desk? desk;
+  Ride? ride;
+  Who? who;
+
+  /// The website can send emails. Without them, nobody is asked for a code.
+  bool mailOn = true;
+
+  /// The shops have arrived at least once, now or on another day.
+  bool stocked = false;
+  int deliveryFee = 1200;
+
+  /// Transfers can be paid into an account.
+  bool canPay = false;
+
+  /// Lets Google tell the server who someone is. Null until it's set up.
+  String? google;
+
+  List<Address> addresses = [];
+
+  /// Typed on one log in page and needed on the next.
   final auth = <String, String>{};
-  int wrongPasswords = 0;
-  DateTime? lockedUntil;
-  List<Device> devices = const [
-    Device('Tecno Spark 10', 'Malete, last used 14 December'),
-    Device('Chrome on a computer', 'Ilorin, last used 2 December'),
-  ];
 
-  // Orders
-  List<Order> mine = [];
-  int madeCount = 0;
-  PlacedOrder? placed;
-  late final List<Order> sampleOrders;
+  /// Messages that haven't reached the server, by chat.
+  final unsent = <String, List<Message>>{};
 
-  // Messages and notifications
-  List<Chat> ownChats = [];
-  late final List<Chat> sampleChats;
-  late final List<Note> sampleNotes;
-
-  /// Which chat is on screen, so replies elsewhere count as unread.
+  /// Which chat is on screen, so it isn't counted as unread.
   bool Function(String id) isReading = (_) => false;
 
   /// The phone isn't connected. [Net] keeps this right.
@@ -185,6 +213,7 @@ class Store extends ChangeNotifier {
     _offline = v;
     backOnline = !v;
     if (!v) {
+      onBack?.call();
       after(const Duration(milliseconds: 2200), () {
         backOnline = false;
         if (!_disposed) notifyListeners();
@@ -194,34 +223,34 @@ class Store extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
+  /// Fetches what was missed.
+  VoidCallback? onBack;
+
   /// For a moment after the connection returns.
   bool backOnline = false;
 
   /// Opened without a connection, and chose to look around anyway.
   bool goOn = false;
 
-  // Settings. [push] is null until the buyer answers.
-  bool? push;
-  Map<String, bool> tellAbout = {
-    'orders': true,
-    'messages': true,
-    'saved': true,
-    'shops': false,
-    'quiet': true,
-  };
+  /// Use less data.
   bool lite = false;
 
   final _timers = <Timer>{};
   bool _disposed = false, _saving = false;
+  bool get closed => _disposed;
 
-  /// Runs [then] later, unless the app has closed.
-  void after(Duration d, VoidCallback then) {
+  /// Runs [then] later, unless the app has closed. Gives back a way to stop it.
+  VoidCallback after(Duration d, VoidCallback then) {
     late Timer t;
     t = Timer(d, () {
       _timers.remove(t);
       then();
     });
     _timers.add(t);
+    return () {
+      t.cancel();
+      _timers.remove(t);
+    };
   }
 
   /// Call after any change: redraws the screens and saves.
@@ -250,10 +279,12 @@ class Store extends ChangeNotifier {
     super.dispose();
   }
 
-  static const _key = 'malete.v1';
+  /// MainActivity and the alerts read [passKey] too.
+  static const _key = 'malete.v2', _frontKey = 'malete.front', passKey = 'malete.pass';
 
   Map<String, dynamic> _toJson() => {
     'welcomed': welcomed,
+    'work': side?.buying ?? true ? null : side!.name,
     'cart': [
       for (final i in cart)
         if (i.undo == null) i.toJson(),
@@ -262,96 +293,109 @@ class Store extends ChangeNotifier {
     'form': form.toJson(),
     'saved': [...saved],
     'following': [...following],
-    'tellMe': [...tellMe],
     'recent': recent,
-    'user': user?.phone,
-    'known': [for (final u in known.values) u.toJson()],
-    'mine': [for (final o in mine) o.toJson()],
-    'made': madeCount,
-    'chats': [for (final c in ownChats) c.toJson()],
-    'push': push,
-    'tellAbout': tellAbout,
+    'addresses': [for (final a in addresses) a.toJson()],
+    'mine': mine?.json,
+    'who': who?.json,
+    'desk': desk?.json,
+    'ride': ride?.json,
     'lite': lite,
-    'devices': [
-      for (final d in devices) [d.name, d.note],
-    ],
-    'locked': lockedUntil?.millisecondsSinceEpoch,
-    'wrong': wrongPasswords,
     'food': [for (final l in food) l.toJson()],
     'foodBring': foodBring,
     'foodNote': foodNote,
-    'foodMine': [for (final o in ownFood) o.toJson()],
-    'foodMade': foodMade,
     'foodRecent': foodRecent,
   };
 
   void _load() {
-    final text = prefs?.getString(_key);
-    if (text == null) return;
+    useSamples();
+    // Saved before there was a server.
+    prefs?.remove('malete.v1');
     try {
-      _fromJson(jsonDecode(text));
+      final front = prefs?.getString(_frontKey);
+      if (front != null) _stock(J.of(jsonDecode(front)));
+      final text = prefs?.getString(_key);
+      if (text != null) _fromJson(J.of(jsonDecode(text)));
     } catch (e, s) {
       // Saved by a different version, or damaged. Start fresh rather than not open at all.
       debugPrint('Could not read what was saved: $e\n$s');
-      prefs!.remove(_key);
+      prefs!
+        ..remove(_key)
+        ..remove(_frontKey);
     }
   }
 
-  void _fromJson(Map<String, dynamic> j) {
+  void _fromJson(J j) {
     // Read everything first, so damaged data never leaves the app half loaded.
-    final items = [for (final i in j['cart']) CartItem.fromJson(i)]
-      ..removeWhere((i) => !products.containsKey(i.id));
+    final items = [for (final i in j.l('cart')) CartItem.fromJson(i.map)];
     final wayMap = {
-      for (final e in (j['ways'] as Map).entries) e.key as String: Way.values.byName(e.value),
+      for (final e in j.j('ways').map.entries) e.key: Way.values.byName(e.value as String),
     };
-    final f = CheckoutForm.fromJson(j['form']);
-    final accounts = [for (final u in j['known']) User.fromJson(u)];
-    final orders = [for (final o in j['mine']) Order.fromJson(o)];
-    final chats = [for (final c in j['chats']) Chat.fromJson(c)];
-    final phones = [for (final d in j['devices']) Device(d[0], d[1])];
-    final savedIds = {...(j['saved'] as List).cast<String>()}
-      ..removeWhere((i) => !products.containsKey(i));
-    final follows = {...(j['following'] as List).cast<String>()}
-      ..removeWhere((i) => !shops.containsKey(i));
+    final f = CheckoutForm.fromJson(j.j('form').map);
+    final places = [for (final a in j.l('addresses')) Address.fromJson(a.map)];
+    final plates = [for (final l in j.l('food')) FoodLine.fromJson(l.map)];
+    final me = j.maybe('who') == null ? null : Who.of(j.j('who'));
+    final my = j.maybe('mine') == null ? null : Mine.of(j.j('mine'));
+    final shop = j.maybe('desk') == null ? null : Desk.of(j.j('desk'));
+    final road = j.maybe('ride') == null ? null : Ride.of(j.j('ride'));
 
-    // Not there if it was saved before Food was added.
-    bool onMenu(FoodLine l) => dishes.containsKey(l.dish);
-    final plates = [for (final l in j['food'] ?? const []) FoodLine.fromJson(l)]
-      ..retainWhere(onMenu);
-    final eaten = [for (final o in j['foodMine'] ?? const []) FoodOrder.fromJson(o)]
-      ..retainWhere((o) => kitchens.containsKey(o.kitchen) && o.lines.every(onMenu));
-
-    welcomed = j['welcomed'];
-    food = plates;
-    foodBring = j['foodBring'] ?? true;
-    foodNote = j['foodNote'] ?? '';
-    ownFood = eaten;
-    foodMade = j['foodMade'] ?? 0;
-    foodRecent = ((j['foodRecent'] ?? const []) as List).cast<String>();
+    welcomed = j.b('welcomed');
     cart = items;
     ways = wayMap;
     form = f;
-    saved = savedIds;
-    following = follows;
-    tellMe = {...(j['tellMe'] as List).cast<String>()};
-    recent = (j['recent'] as List).cast<String>();
-    known = {for (final u in accounts) u.phone: u};
-    user = known[j['user']];
-    mine = orders;
-    madeCount = j['made'];
-    ownChats = chats;
-    push = j['push'];
-    tellAbout = {...tellAbout, ...(j['tellAbout'] as Map).cast<String, bool>()};
-    lite = j['lite'];
-    devices = phones;
-    final l = j['locked'];
-    lockedUntil = l == null ? null : DateTime.fromMillisecondsSinceEpoch(l);
-    wrongPasswords = j['wrong'];
-
-    // A promise made yesterday would read oddly today, so sample orders get a new time.
-    for (final o in mine) {
-      if (o.open && o.due != null && o.due!.isBefore(now())) o.due = nextSlot(o.shop, o.way);
+    saved = {...j.words('saved')};
+    following = {...j.words('following')};
+    recent = j.words('recent');
+    addresses = places;
+    if (api.pass != null) {
+      who = me;
+      mine = my;
+      desk = shop;
+      ride = road;
     }
+    lite = j.b('lite');
+    food = plates;
+    foodBring = j.map['foodBring'] ?? true;
+    foodNote = j.s('foodNote');
+    foodRecent = j.words('foodRecent');
+    final work = j.s('work');
+    if (who != null && work.isNotEmpty) {
+      side = Side.values.byName(work);
+      started = true;
+    }
+    tidy();
+  }
+
+  /// The shops and what they sell, fresh from the server.
+  void stock(J front) {
+    if (_stock(front)) prefs?.setString(_frontKey, jsonEncode(front));
+    tidy();
+    changed();
+  }
+
+  J? _front;
+  bool _stock(J j) {
+    if (identical(j, _front)) return false;
+    _front = j;
+    stocked = true;
+    deliveryFee = j.n('delivery') == 0 ? 1200 : j.n('delivery');
+    canPay = j.b('transfer');
+    google = j.has('google') ? j.s('google') : null;
+    stockShops(j);
+    stockKitchens(j);
+    return true;
+  }
+
+  /// Lets go of things that aren't sold any more.
+  void tidy() {
+    cart.removeWhere((i) => !products.containsKey(i.id) || products[i.id]!.sample);
+    for (final i in cart) {
+      final p = products[i.id]!;
+      i.gone = p.sold || i.size != null && (p.out.contains(i.size) || !p.sizes.contains(i.size));
+      if (!i.gone && i.quantity > p.maxOf(i.size)) i.quantity = p.maxOf(i.size);
+    }
+    saved.removeWhere((i) => !products.containsKey(i));
+    following.removeWhere((i) => !shops.containsKey(i));
+    food.removeWhere((l) => !dishes.containsKey(l.dish) || dishes[l.dish]!.sample);
   }
 
   // ---- days and times, as the buyer reads them ----
@@ -379,40 +423,4 @@ class Store extends ChangeNotifier {
     'tomorrow' => 'Tomorrow',
     _ => '${t.day}$nb${months[t.month - 1].substring(0, 3)}',
   };
-
-  /// [minutes] from now, rounded up to the next [step] minutes.
-  DateTime soon(int minutes, [int step = 30]) {
-    final t = now();
-    final m = t.hour * 60 + t.minute + t.second / 60 + minutes;
-    return DateTime(t.year, t.month, t.day, 0, (m / step).ceil() * step);
-  }
-
-  static const cutOffHour = 12;
-
-  /// When something ordered now would arrive, or be ready to collect.
-  DateTime nextSlot(String shop, Way way) {
-    final t = now();
-    final open = shops[shop]!.open;
-    DateTime at(int day, int minute) => DateTime(t.year, t.month, t.day + day, 0, minute);
-    if (way != Way.pickup) {
-      return open && t.hour < cutOffHour ? at(0, 18 * 60) : at(1, 13 * 60);
-    }
-    final m = ((t.hour * 60 + t.minute + 120) / 30).ceil() * 30;
-    final h = m ~/ 60;
-    return !open || h >= 18 || h < 9 ? at(1, 11 * 60) : at(0, m);
-  }
-
-  /// Today, 20 December, by 6 pm
-  String slotText(String shop, Way way) {
-    final t = nextSlot(shop, way);
-    return '${cap(dayOf(t))}, ${dayMonth(t)}, ${way == Way.delivery ? 'by' : 'from'}$nb${clock12(t)}';
-  }
-
-  /// How long is left to order for delivery today, or null after the cut-off.
-  String? timeLeftToday() {
-    final t = now();
-    final m = cutOffHour * 60 - t.hour * 60 - t.minute;
-    if (m <= 0) return null;
-    return '${m >= 60 ? '${m ~/ 60} hr ' : ''}${m % 60} min';
-  }
 }

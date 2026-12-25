@@ -22,6 +22,7 @@ const _marks = <String, String>{
 /// `b` is filled, `s` is filled softly, `x` is cut out of the layer before it, and `B` and `S` are
 /// lines, with how thick they are.
 const _pictures = <String, List<String>>{
+  'play': ['b M8 5.200a1.200 1.200 0 0 1 1.850-1l10.300 6.800a1.200 1.200 0 0 1 0 2L9.850 19.800a1.200 1.200 0 0 1-1.850-1z'],
   'home': [
     's M4.800 10.500h14.400v9a1.800 1.800 0 0 1-1.800 1.800H6.600a1.800 1.800 0 0 1-1.800-1.800z',
     'b M9.400 21.300v-4.100a2.600 2.600 0 0 1 5.200 0v4.100z',

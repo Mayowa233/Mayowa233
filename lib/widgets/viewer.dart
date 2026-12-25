@@ -84,7 +84,9 @@ class _ViewerState extends State<_Viewer> {
                           child: SizedBox(
                             width: b.maxWidth,
                             height: b.maxHeight,
-                            child: Center(
+                            child: fromServer(n)
+                                ? Cover(n, whole: true, label: 'Photo ${i + 1}')
+                                : Center(
                               child: Pic(
                                 n,
                                 maxW: b.maxWidth * (n.endsWith('2') ? .72 : .92),

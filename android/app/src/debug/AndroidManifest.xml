@@ -4,4 +4,6 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- A server on the same computer has no certificate. -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

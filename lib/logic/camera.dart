@@ -1,0 +1,71 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:camera/camera.dart';
+import 'package:flutter/widgets.dart';
+import 'package:video_player/video_player.dart';
+
+/// Records an item before it's sent. Tests replace [openCamera], because they don't have one.
+abstract class Recorder {
+  /// False if the phone won't let us use the camera, or doesn't have one.
+  Future<bool> open();
+  Widget preview();
+  Future<void> start();
+
+  /// Where the recording is.
+  Future<String> stop();
+  Future<void> close();
+  Future<Uint8List> read(String path) => File(path).readAsBytes();
+  VideoPlayerController player(String path) => VideoPlayerController.file(File(path));
+}
+
+Recorder Function() openCamera = _Camera.new;
+
+class _Camera extends Recorder {
+  CameraController? _c;
+
+  @override
+  Future<bool> open() async {
+    try {
+      final all = await availableCameras();
+      if (all.isEmpty) return false;
+      final back = all.where((c) => c.lensDirection == CameraLensDirection.back).firstOrNull ?? all.first;
+      // Clear enough to read a label, and small enough to send on a slow connection.
+      final c = _c = CameraController(back, ResolutionPreset.high, enableAudio: false, videoBitrate: 2200000);
+      await c.initialize();
+      return true;
+    } on CameraException {
+      await close();
+      return false;
+    }
+  }
+
+  @override
+  Widget preview() {
+    final c = _c;
+    if (c == null || !c.value.isInitialized) return const SizedBox.expand();
+    final s = c.value.previewSize!;
+    // Fills its space, and what doesn't fit is cut off at the edges.
+    return FittedBox(
+      fit: BoxFit.cover,
+      clipBehavior: Clip.hardEdge,
+      child: SizedBox(width: s.shortestSide, height: s.longestSide, child: CameraPreview(c)),
+    );
+  }
+
+  @override
+  Future<void> start() async {
+    await _c!.prepareForVideoRecording();
+    await _c!.startVideoRecording();
+  }
+
+  @override
+  Future<String> stop() async => (await _c!.stopVideoRecording()).path;
+
+  @override
+  Future<void> close() async {
+    final c = _c;
+    _c = null;
+    await c?.dispose();
+  }
+}

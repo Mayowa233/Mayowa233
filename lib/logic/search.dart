@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import '../data/catalog.dart';
 import '../data/help.dart';
 import '../data/models.dart';
+import '../data/stock.dart';
 
 const priceBands = [
   ('Under ₦5,000', 0, 4999),
@@ -15,11 +16,27 @@ const priceBands = [
 ];
 const sorts = ['Most popular', 'Newest first', 'Lowest price', 'Highest price', 'Best rated'];
 
-const searchWords = [
+const _commonWords = [
   'sneakers', 'slip-ons', 'slippers', 'shoes', 'running shoes', 'backpack', 'handbag', 'purse', //
   'earbuds', 'headphones', 'speakers', 'phone case', 'hoodie', 'polo shirt', 'tee', 'juice',
   'pillow', 'mug', 'watch', 'sunglasses', 'hat', 'yoga mat', 'controller',
 ];
+
+/// Words worth suggesting: common ones, and what the shops sell.
+List<String> get searchWords => [
+  ..._commonWords,
+  if (!samplesInShop) ...{for (final p in products.values) p.name.toLowerCase()},
+];
+
+/// What people buy most, and can buy now.
+List<Product> favourites(int n, {Set<String> not = const {}}) =>
+    ([...products.values.where((p) => !p.sold && !not.contains(p.id))]..sort((a, b) => b.count.compareTo(a.count)))
+        .take(n)
+        .toList();
+
+/// What came in last.
+List<Product> newest(int n) =>
+    ([...products.values.where((p) => !p.sold)]..sort((a, b) => a.rank.compareTo(b.rank))).take(n).toList();
 
 class Filters {
   Filters({
@@ -79,8 +96,7 @@ void toggle<T>(Set<T> set, T v) => set.remove(v) || set.add(v);
 List<Product> sorted(Iterable<Product> items, String sort) {
   final l = items.toList();
   final index = {for (final (i, p) in l.indexed) p.id: i};
-  int popular(Product a, Product b) =>
-      a.id == 'slip' ? -1 : (b.id == 'slip' ? 1 : b.count.compareTo(a.count));
+  int popular(Product a, Product b) => b.count.compareTo(a.count);
   int by(Product a, Product b) => switch (sort) {
     'Newest first' => a.rank.compareTo(b.rank),
     'Lowest price' => a.price.compareTo(b.price),
@@ -123,18 +139,19 @@ List<Product> _hits(String q) {
   }).toList();
 }
 
-final _words = <String>{
-  ...searchWords,
-  for (final p in products.values)
-    ...'${p.name} ${p.keywords}'.toLowerCase().split(RegExp(r'[\s,]+')).where((w) => w.length > 3),
-};
-
 /// One "sneaker" as well as "sneakers", so either can be misspelt.
-final _vocabulary = <String>{
-  ..._words,
-  for (final w in _words)
-    if (w.length > 4 && w.endsWith('s')) w.substring(0, w.length - 1),
-};
+Set<String> _vocabulary() {
+  final words = {
+    ...searchWords,
+    for (final p in products.values)
+      ...'${p.name} ${p.keywords}'.toLowerCase().split(RegExp(r'[^a-z0-9’-]+')).where((w) => w.length > 3),
+  };
+  return {
+    ...words,
+    for (final w in words)
+      if (w.length > 4 && w.endsWith('s')) w.substring(0, w.length - 1),
+  };
+}
 
 class Found {
   const Found(this.items, [this.corrected]);
@@ -151,7 +168,7 @@ Found search(String q, [String scope = '']) {
   if (direct.isNotEmpty) return Found(direct.where(within).toList());
   var best = '';
   var bestDistance = 1 << 30;
-  for (final w in _vocabulary) {
+  for (final w in _vocabulary()) {
     final d = editDistance(q.toLowerCase(), w);
     if (d < bestDistance) (best, bestDistance) = (w, d);
   }
@@ -196,39 +213,14 @@ List<Product> itemsIn(String name) => products.values
           ? p.cat == name
           : name == 'Under ₦5,000'
           ? p.price < 5000
-          : p.rank <= 5,
+          : p.rank <= (p.sample ? 5 : 40),
     )
     .toList();
 
 /// How many reviews gave each number of stars.
-Map<int, int> starCounts(Product p) {
-  if (p.id == 'slip') return const {5: 27, 4: 8, 3: 2, 2: 0, 1: 1};
-  final d = ((5 - p.rating) * p.count).round();
-  final x = math.min((p.count * .06).round(), d >> 1);
-  return {5: p.count - d + x, 4: d - 2 * x, 3: x, 2: 0, 1: 0};
-}
-
-List<Review> reviewsOf(Product p) {
-  if (p.id == 'slip') return slipReviews;
-  final bought = p.condition == 'New' ? 'it new' : 'it fairly used';
-  return [
-    Review(
-      name: 'Aisha B.',
-      stars: 5,
-      date: '10 December',
-      bought: bought,
-      text: 'Exactly like the photos. The shop replied fast and I picked it up the same day.',
-      photos: [p.photos().first],
-    ),
-    Review(
-      name: 'Yusuf A.',
-      stars: 4,
-      date: '2 December',
-      bought: bought,
-      text: 'Good for the price. I would buy from this shop again.',
-    ),
-  ];
-}
+Map<int, int> starCounts(List<Review> l) => {
+  for (var n = 5; n > 0; n--) n: l.where((r) => r.stars == n).length,
+};
 
 /// A help question and where to find it.
 typedef HelpHit = ({int topic, int item});

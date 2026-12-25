@@ -1,7 +1,8 @@
+import 'dart:math' as math;
+
 import '../data/menu.dart';
 import '../data/models.dart';
-import 'account.dart';
-import 'cart.dart' show deliveryFee;
+import 'cart.dart';
 import 'search.dart' show editDistance;
 import 'store.dart';
 import 'text.dart';
@@ -29,7 +30,10 @@ extension FoodLogic on Store {
   int priceOfLine(FoodLine l) => eachOf(l) * l.quantity;
   int sumOf(List<FoodLine> l) => l.fold(0, (n, x) => n + priceOfLine(x));
   int get foodSubtotal => sumOf(food);
-  int get foodFee => foodBring ? deliveryFee : 0;
+
+  /// A kitchen may not let people come for their food.
+  bool get foodBrought => foodBring || !(foodKitchen?.pickup ?? true);
+  int get foodFee => foodBrought ? deliveryFee : 0;
   int get foodTotal => foodSubtotal + foodFee;
 
   /// Eba, beef, plenty of pepper
@@ -63,13 +67,14 @@ extension FoodLogic on Store {
     if (same == null) {
       food.add(l);
     } else {
-      same.quantity = (same.quantity + l.quantity).clamp(1, mostOfOne);
+      same.quantity = (same.quantity + l.quantity).clamp(1, mostOf(same));
     }
     changed();
     return true;
   }
 
   static const mostOfOne = 20;
+  int mostOf(FoodLine l) => math.min(mostOfOne, dishes[l.dish]!.left ?? mostOfOne);
 
   /// Puts [to] where [from] was, and joins it with a line that's now the same.
   void changeFood(FoodLine from, FoodLine to) {
@@ -80,14 +85,14 @@ extension FoodLogic on Store {
     if (same == null) {
       food.insert(i, to);
     } else {
-      same.quantity = (same.quantity + to.quantity).clamp(1, mostOfOne);
+      same.quantity = (same.quantity + to.quantity).clamp(1, mostOf(same));
     }
     changed();
   }
 
   /// One more or one less. Taking away the last one removes the line.
   void stepFood(FoodLine l, int by) {
-    l.quantity = (l.quantity + by).clamp(0, mostOfOne);
+    l.quantity = (l.quantity + by).clamp(0, mostOf(l));
     if (l.quantity == 0) food.remove(l);
     changed();
   }
@@ -113,9 +118,9 @@ extension FoodLogic on Store {
     ]..sort((a, b) => a.price - b.price);
   }
 
-  /// What still has to be filled in before a rider can find you.
+  /// What still has to be filled in before a biker can find you.
   List<String> get foodMissing => [
-    for (final k in foodBring ? const ['name', 'phone', 'address'] : const ['name', 'phone'])
+    for (final k in foodBrought ? const ['name', 'phone', 'address'] : const ['name', 'phone'])
       if (!switch (k) {
         'name' => form.name.trim().length > 1,
         'phone' => phoneOk(form.phone),
@@ -124,89 +129,31 @@ extension FoodLogic on Store {
         k,
   ];
 
-  // ---- after paying ----
+  Future<Bought> orderFood({required bool wallet}) => buyFood(
+    wallet: wallet,
+    kitchen: foodKitchen!.id,
+    bring: foodBrought,
+    total: foodTotal,
+    lines: [
+      for (final l in food)
+        {'item': int.parse(l.dish), 'label': l.picks.firstOrNull ?? dishes[l.dish]!.label, 'qty': l.quantity},
+    ],
+  );
 
-  FoodOrder placeFood() {
-    const codes = ['3915', '6048', '2771'];
-    final o = FoodOrder(
-      number: 'MF-${1206 + foodMade}',
-      kitchen: foodKitchen!.id,
-      lines: [for (final l in food) l.copy()],
-      bring: foodBring,
-      times: [now()],
-      code: codes[foodMade % 3],
-      contact: Contact(
-        name: form.name.trim(),
-        phone: phoneText(form.phone),
-        address: form.address,
-        landmark: form.landmark,
-      ),
-      note: foodNote.trim(),
-      owner: user?.phone ?? '',
-    );
-    foodMade++;
-    ownFood.insert(0, o);
-    food = [];
-    foodNote = '';
-    changed();
-    return o;
-  }
-
-  /// Newest first: this buyer's own, and one from yesterday on a sample account.
-  List<FoodOrder> get foodOrders => [
-    ...ownFood.where((o) => o.owner.isEmpty || user != null && o.owner == user!.phone),
-    if (user?.sample ?? false) sampleFood,
-  ];
-  FoodOrder? foodOrderBy(String number) =>
-      foodOrders.where((o) => o.number == number).firstOrNull;
-
-  /// The one still being made or brought.
-  FoodOrder? get foodComing => foodOrders.where((o) => o.open).firstOrNull;
-
-  int totalOfFood(FoodOrder o) => sumOf(o.lines) + (o.bring ? deliveryFee : 0);
-
-  void nextFoodStage(FoodOrder o) {
-    if (!o.open) return;
-    o.stage++;
-    o.times.add(now());
-    changed();
-  }
-
-  /// Roughly how many minutes are left.
-  int minutesLeft(FoodOrder o) {
-    final m = kitchens[o.kitchen]!.minutes;
-    return o.bring
-        ? switch (o.stage) { 0 => m + 5, 1 => m - 3, 2 => 9, _ => 0 }
-        : switch (o.stage) { 0 => m - 5, 1 => m - 8, _ => 0 };
-  }
-
-  /// The headline and the sentence under it.
-  (String, String) aboutFood(FoodOrder o) {
-    final k = kitchens[o.kitchen]!;
-    return switch (o.stage) {
-      0 => ('Sent to the kitchen', '${k.name} has your order and your payment.'),
-      1 => ('Cooking now', '${k.name} is making it fresh.'),
-      2 when o.bring => ('On the way', '${o.rider} has it and is coming to ${o.contact.address}.'),
-      2 => ('Ready for you', 'Collect it from ${k.name}, ${uncap(k.area)}.'),
-      _ => ('Enjoy your food', o.bring ? 'Brought ${whenShort(o.times.last)}.' : 'Collected ${whenShort(o.times.last)}.'),
-    };
-  }
-
-  /// Smoky jollof rice and 2 more
-  String foodName(List<FoodLine> l) {
-    final rest = l.length - 1;
-    return dishes[l.first.dish]!.name + (rest > 0 ? ' and $rest more' : '');
-  }
-
-  /// Fills the order with the same things again. Returns what can't be made now.
-  List<Dish> foodAgain(FoodOrder o) {
-    final gone = <Dish>[], can = <FoodLine>[];
+  /// Fills the order with the same things again. Returns what can't be had now.
+  List<Line> foodAgain(Order o) {
+    final gone = <Line>[], can = <FoodLine>[];
     for (final l in o.lines) {
-      canCook(dishes[l.dish]!) ? can.add(l.copy()) : gone.add(dishes[l.dish]!);
+      final d = dishes[l.item];
+      if (d == null || !canCook(d) || l.label.isNotEmpty && d.mustChoose && !d.asks.first.options.any((x) => x.$1 == l.label)) {
+        gone.add(l);
+      } else {
+        can.add(FoodLine(dish: d.id, picks: {if (d.mustChoose) l.label}, quantity: l.quantity));
+      }
     }
     if (can.isNotEmpty) {
       food = can;
-      foodBring = o.bring;
+      foodBring = o.delivery;
       changed();
     }
     return gone;
@@ -269,28 +216,4 @@ extension FoodLogic on Store {
     foodRecent = [t, ...foodRecent.where((r) => r.toLowerCase() != t.toLowerCase())].take(5).toList();
     keep();
   }
-}
-
-/// Eaten yesterday, for the sample account.
-FoodOrder makeSampleFood(Store s) {
-  final t = s.opened;
-  DateTime at(int h, int m) => DateTime(t.year, t.month, t.day - 1, h, m);
-  return FoodOrder(
-    number: 'MF-1188',
-    kitchen: 'iya',
-    lines: [
-      FoodLine(dish: 'jollof', picks: {'Chicken'}, pepper: Pepper.plenty),
-      FoodLine(dish: 'dodo'),
-    ],
-    bring: true,
-    times: [at(13, 5), at(13, 8), at(13, 24), at(13, 36)],
-    code: '5520',
-    contact: const Contact(
-      name: 'Aisha Bello',
-      phone: '0803 000 0000',
-      address: sampleAddress,
-      landmark: sampleLandmark,
-    ),
-    stage: 3,
-  );
 }

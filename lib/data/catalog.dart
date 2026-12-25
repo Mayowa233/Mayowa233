@@ -1,5 +1,5 @@
-/// Sample catalogue from the design: shops, products, categories and reviews.
-/// Replace with data from a server before launch.
+/// The shops and what they sell. Real ones come from the server. Until a side has any, the ones
+/// written here fill its shelves, marked as samples.
 library;
 
 import 'models.dart';
@@ -19,7 +19,10 @@ const colourHex = <String, int>{
   'Purple': 0xFFB77BE0,
 };
 
-const shops = <String, Shop>{
+final shops = <String, Shop>{};
+final products = <String, Product>{};
+
+const sampleShops = <String, Shop>{
   'fola': Shop(
     id: 'fola',
     name: 'Fola Wears',
@@ -30,7 +33,6 @@ const shops = <String, Shop>{
     hours: 'Closes 7 pm',
     open: true,
     verified: true,
-    replies: 'Replies within an hour',
     since: 'Selling here since March 2026',
     photo: 's-fola',
     about: 'We sell everyday clothes and canvas shoes for students. Come and try your size in the shop, or order and pick up the same day.',
@@ -45,7 +47,6 @@ const shops = <String, Shop>{
     hours: 'Closes 6 pm',
     open: true,
     verified: true,
-    replies: 'Replies within 2 hours',
     since: 'Selling here since January 2026',
     photo: 's-campus',
     about: 'School bags, handbags and purses. We check every zip before it leaves the shop.',
@@ -60,7 +61,6 @@ const shops = <String, Shop>{
     hours: 'Closes 8 pm',
     open: true,
     verified: true,
-    replies: 'Replies within an hour',
     since: 'Selling here since January 2026',
     photo: 's-tobi',
     about: 'Earphones, speakers, phone cases and game accessories. Every gadget is tested in front of you.',
@@ -75,7 +75,6 @@ const shops = <String, Shop>{
     hours: 'Closes 7 pm',
     open: true,
     verified: true,
-    replies: 'Replies within 3 hours',
     since: 'Selling here since April 2026',
     photo: 's-step',
     about: 'Shoes only, sizes 37 to 46.',
@@ -90,7 +89,6 @@ const shops = <String, Shop>{
     hours: 'Closes 6 pm',
     open: true,
     verified: true,
-    replies: 'Replies within 2 hours',
     since: 'Selling here since May 2026',
     photo: 's-home',
     about: 'Pillows, mugs and furniture that make a room feel like yours.',
@@ -105,13 +103,12 @@ const shops = <String, Shop>{
     hours: 'Opens 10 am tomorrow',
     open: false,
     verified: false,
-    replies: 'Replies within a day',
     since: 'Selling here since September 2026',
     about: 'Clean, fairly used clothes and shoes. Photos show the exact item you will get.',
   ),
 };
 
-const products = <String, Product>{
+const sampleProducts = <String, Product>{
   'slip': Product(
     id: 'slip',
     name: 'Splash slip-ons',
@@ -540,7 +537,7 @@ const products = <String, Product>{
     name: 'Yoga mat',
     price: 9500,
     shop: 'home',
-    cat: 'Sports',
+    cat: 'Home',
     images: ['mat'],
     width: 58,
     rating: 4.5,
@@ -608,7 +605,7 @@ const products = <String, Product>{
 };
 
 const categories = <Category>[
-  Category('Shoes', 'white', 74, 'Sneakers, slip‑ons, lace‑ups', [
+  Category('Shoes', 'white', 74, 'Sneakers, slip-ons, lace-ups', [
     'Slip-ons',
     'Lace-ups',
     'Running',
@@ -635,7 +632,6 @@ const categories = <Category>[
     'Hats',
     'Watches',
   ]),
-  Category('Sports', 'mat', 48, 'Exercise and gym', []),
 ];
 
 const subKeyword = <String, String>{
@@ -658,46 +654,3 @@ const subKeyword = <String, String>{
   'Hats': 'hat',
   'Watches': 'watch',
 };
-
-const slipReviews = <Review>[
-  Review(
-    name: 'Aisha B.',
-    stars: 5,
-    date: '12 December',
-    bought: 'in yellow, size 39',
-    text:
-        'They look even better in person. Light, soft inside and I wore them all day for lectures.',
-    photos: ['slip-y2', 'slip-y3'],
-  ),
-  Review(
-    name: 'Tunde O.',
-    stars: 5,
-    date: '9 December',
-    bought: 'in blue, size 43',
-    text: 'True to size. Picked them up the same afternoon at the shop.',
-    photos: ['slip-b1'],
-  ),
-  Review(
-    name: 'Blessing E.',
-    stars: 1,
-    date: '4 December',
-    bought: 'in yellow, size 40',
-    text: 'The shoe is fine but mine came with a loose thread at the back, and I had to go back to the shop.',
-    reply: 'Sorry about that, Blessing. We changed your pair the same day and now check the stitching on every pair before it goes out.',
-  ),
-  Review(
-    name: 'Yusuf A.',
-    stars: 4,
-    date: '28 November',
-    bought: 'in green, size 42',
-    text: 'Good shoe for the price. The white sole gets dirty quickly, so keep a cloth near you.',
-    photos: ['slip-g3'],
-  ),
-  Review(
-    name: 'Chiamaka N.',
-    stars: 5,
-    date: '21 November',
-    bought: 'in yellow, size 38',
-    text: 'My second pair from this shop. Very comfortable.',
-  ),
-];

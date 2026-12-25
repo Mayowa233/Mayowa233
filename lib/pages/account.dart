@@ -3,14 +3,14 @@ import 'package:material_ui/material_ui.dart' hide Thumb;
 import '../actions.dart';
 import '../data/help.dart';
 import '../data/models.dart';
-import '../data/terms.dart' show Section, website;
+import '../data/terms.dart' show Section;
 import '../logic/account.dart';
 import '../logic/chats.dart';
 import '../logic/orders.dart';
 import '../logic/search.dart';
+import '../logic/server.dart';
 import '../logic/text.dart';
 import '../nav.dart';
-import '../sheets.dart';
 import '../theme.dart';
 import '../widgets/cards.dart';
 import '../widgets/common.dart';
@@ -19,6 +19,7 @@ import '../widgets/fields.dart';
 import '../widgets/board.dart';
 import '../widgets/icons.dart';
 import '../widgets/motion.dart';
+import 'orders.dart' show linePic;
 import 'shopping.dart' show SearchBox;
 
 /// The order most worth showing: on its way first, then the furthest along.
@@ -35,8 +36,7 @@ class AccountPage extends StatelessWidget {
   const AccountPage({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      context.store.user == null ? const _Guest() : const _Member();
+  Widget build(BuildContext context) => context.store.who == null ? const _Guest() : const _Member();
 }
 
 /// Icon, bold line and explanation. Used to say what an account is good for.
@@ -71,7 +71,7 @@ class _Guest extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nav = context.nav, store = context.store;
+    final nav = context.nav;
     return Pg(
       top: const TabBarTitle('Account'),
       body: Scroll([
@@ -83,9 +83,9 @@ class _Guest extends StatelessWidget {
           ),
         ),
         const _Why([
-          ('pin', 'Skip the form', 'Your address is filled in when you order'),
-          ('truck', 'Follow your orders', 'See when they leave the shop and arrive'),
-          ('heart', 'Keep what you save', 'Your saved items, on any phone'),
+          ('truck', 'Follow your orders', 'See where they are, from the shop to your door'),
+          ('msg', 'Chat with shops', 'Ask about size, colour or price'),
+          ('cash', 'Your wallet', 'Money from cancelled orders comes back here'),
         ]),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
@@ -94,15 +94,11 @@ class _Guest extends StatelessWidget {
             Btn('Log in', style: BtnStyle.soft, onTap: () => nav.go('login')),
           ]),
         ),
-        small('You can shop and order without one.', size: 13.5, align: TextAlign.center),
-        Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 22, children: [
-          Lk(
-            store.openOrders.isNotEmpty ? 'See your orders' : 'Find an order',
-            onTap: () => nav.go(store.orders.isEmpty ? 'find' : 'orders'),
-          ),
-          Lk('Help', onTap: () => nav.go('help')),
+        Group([
+          RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
+          RowLink('Help', icon: 'ask', onTap: () => nav.go('help')),
         ]),
-        const SizedBox(height: 8),
+        const Working(),
       ]),
     );
   }
@@ -113,8 +109,9 @@ class _Member extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nav = context.nav, store = context.store, u = store.user!;
-    final open = store.openOrders, o = _nearest(open), saved = store.saved.length;
+    final nav = context.nav, store = context.store, u = store.who!;
+    final open = store.ordersOf(food: false).where((o) => o.open).toList(), o = _nearest(open);
+    final saved = store.saved.length;
     return Pg(
       top: const TabBarTitle('Account'),
       body: Scroll([
@@ -138,7 +135,7 @@ class _Member extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 5),
-              FittedBox(fit: BoxFit.scaleDown, child: tx(phoneText(u.phone), 16, 400, C.soft)),
+              FittedBox(fit: BoxFit.scaleDown, child: tx(u.email, 16, 400, C.soft)),
               const SizedBox(height: 9),
               Tap(
                 onTap: () => nav.go('edit'),
@@ -162,7 +159,7 @@ class _Member extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
             child: Tap(
-              onTap: () => nav.go('order', [o.key]),
+              onTap: () => nav.go('order', [o.id]),
               child: Container(
                 padding: const EdgeInsets.fromLTRB(14, 14, 18, 14),
                 decoration: BoxDecoration(
@@ -170,7 +167,7 @@ class _Member extends StatelessWidget {
                   borderRadius: rounded(20),
                 ),
                 child: Row(spacing: 14, children: [
-                  Thumb(o.items.first, w: 56, h: 62),
+                  Thumb(o.lines.first.photo, w: 56, h: 62),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       tx(store.aboutOrder(o).$1, 17, 700, null, -.3, 1.25),
@@ -191,6 +188,7 @@ class _Member extends StatelessWidget {
             sub: open.isEmpty ? null : '${open.length} still to come',
             onTap: () => nav.go('orders'),
           ),
+          RowLink('Wallet', icon: 'cash', sub: naira(store.mine?.wallet ?? 0), onTap: () => nav.go('wallet')),
           RowLink(
             'Messages',
             icon: 'msg',
@@ -213,19 +211,31 @@ class _Member extends StatelessWidget {
         Group([
           RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
           RowLink('Help', icon: 'ask', onTap: () => nav.go('help')),
-          RowLink('Log out', icon: 'out', arrow: false, onTap: () {
-            store.logOut();
-            nav.tab('account');
-            nav.toast('You’re logged out');
-          }),
+          RowLink('Log out', icon: 'out', arrow: false, onTap: nav.logOut),
         ]),
+        const Working(),
       ]),
     );
   }
 }
 
+/// The ways in for sellers and bikers.
+class Working extends StatelessWidget {
+  const Working({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = context.nav, w = context.store.who;
+    return Group([
+      RowLink(w?.shop ?? false ? 'My shop' : 'Sell on Malete', icon: 'shop', onTap: () => nav.work(Side.shop)),
+      RowLink(w?.biker == null ? 'Deliver as a biker' : 'My deliveries', icon: 'bike', onTap: () => nav.work(Side.ride)),
+    ]);
+  }
+}
+
 /// The bar at the bottom of a form. The button is grey until something changes.
-Widget _saveBar(String text, VoidCallback? onTap) => Foot([Expanded(child: Btn(text, onTap: onTap))]);
+Widget _saveBar(String text, VoidCallback? onTap, {bool busy = false}) =>
+    Foot([Expanded(child: Btn(text, busy: busy, onTap: onTap))]);
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
@@ -234,15 +244,14 @@ class EditProfilePage extends StatefulWidget {
 }
 
 class _EditProfilePageState extends PageState<EditProfilePage> with Fields {
-  static final _email = RegExp(r'^\S+@\S+\.\S{2,}$');
-
   @override
-  List<String> get fieldOrder => const ['name', 'mail'];
+  List<String> get fieldOrder => const ['name', 'phone'];
 
   bool get _changed {
-    final u = store.user;
+    final u = store.who;
     return u != null &&
-        (text('name', u.name).text.trim() != u.name || text('mail', u.email).text.trim() != u.email);
+        (text('name', u.name).text.trim() != u.name ||
+            text('phone', phoneText(u.phone)).text.trim() != phoneText(u.phone));
   }
 
   @override
@@ -254,28 +263,23 @@ class _EditProfilePageState extends PageState<EditProfilePage> with Fields {
   }
 
   @override
-  void submit() {
+  Future<void> submit() async {
     if (!_changed) return;
-    final u = store.user!, name = value('name'), mail = value('mail');
-    final ok = check({
+    final name = value('name'), phone = value('phone');
+    if (!check({
       'name': name.length > 1 ? null : 'Enter your full name',
-      'mail': mail.isEmpty || _email.hasMatch(mail)
-          ? null
-          : 'Check the email. It should look like name@example.com',
-    });
-    if (!ok) return;
-    if (store.form.name == u.name) store.form.name = name;
-    u
-      ..name = name
-      ..email = mail;
-    store.changed();
+      'phone': phoneOk(phone) ? null : phoneMessage,
+    })) {
+      return;
+    }
+    if (!await attempt(() => store.editMe(name, phone))) return;
     nav.back(drop: true);
-    nav.toast('Profile saved');
+    nav.toast('Saved');
   }
 
   @override
   Widget build(BuildContext context) {
-    final u = store.user;
+    final u = store.who;
     if (u == null) return const SizedBox();
     final typed = text('name', u.name).text.trim();
     return Pg(
@@ -286,119 +290,24 @@ class _EditProfilePageState extends PageState<EditProfilePage> with Fields {
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
           child: AutofillGroup(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              field(
-                'name',
-                'Full name',
-                kind: FieldKind.name,
-                hint: 'Shops and drivers see your first name.',
-              ),
-              tx('Phone number', 15.5, 600),
+              field('name', 'Full name', kind: FieldKind.name, start: u.name),
+              field('phone', 'Phone number', kind: FieldKind.phone, start: phoneText(u.phone)),
+              tx('Email', 15.5, 600),
               const SizedBox(height: 6),
               Container(
                 constraints: const BoxConstraints(minHeight: 56),
-                padding: const EdgeInsets.fromLTRB(18, 4, 8, 4),
-                decoration:
-                    BoxDecoration(color: context.skin.field, borderRadius: BorderRadius.circular(20)),
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                decoration: BoxDecoration(color: context.skin.field, borderRadius: rounded(16)),
                 child: Row(children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      tx(phoneText(u.phone), 17),
-                      Row(spacing: 4, children: [
-                        const Ic('chk', size: 16, width: 3, color: C.green),
-                        tx('Confirmed', 14, 600, C.green),
-                      ]),
-                    ]),
-                  ),
-                  Lk(
-                    'Change',
-                    pad: 12,
-                    label: 'Change phone number',
-                    onTap: () => nav.go('newphone'),
-                  ),
+                  Expanded(child: tx(u.email, 17, 400, C.soft)),
+                  const Ic('lock', size: 18, color: C.mute),
                 ]),
-              ),
-              const SizedBox(height: 16),
-              field(
-                'mail',
-                'Email',
-                tag: 'optional',
-                kind: FieldKind.email,
-                start: u.email,
-                hint: 'For receipts only. We don’t send adverts.',
               ),
             ]),
           ),
         ),
       ]),
-      bottom: _saveBar('Save changes', _changed ? submit : null),
-    );
-  }
-}
-
-class NewPhonePage extends StatefulWidget {
-  const NewPhonePage({super.key});
-  @override
-  State<NewPhonePage> createState() => _NewPhonePageState();
-}
-
-class _NewPhonePageState extends PageState<NewPhonePage> with Fields {
-  @override
-  List<String> get fieldOrder => const ['phone'];
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Set by the code page when the new number turns out to have an account.
-    if (store.auth.remove('taken') != null) {
-      errors['phone'] = 'This number already has an account. Log out and log in to that one.';
-    }
-  }
-
-  @override
-  void submit() {
-    final v = text('phone').text;
-    final ok = check({
-      'phone': phoneDigits(v) == store.user!.phone
-          ? 'That’s the number you’re using now'
-          : phoneOk(v)
-              ? null
-              : phoneMessage,
-    });
-    if (!ok) return;
-    store.auth['phone'] = v;
-    wait(() => nav.go('code', ['phone']));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final u = store.user;
-    if (u == null) return const SizedBox();
-    return Pg(
-      top: const Bar(''),
-      body: Scroll([
-        Intro(
-          'Change your phone number',
-          top: 4,
-          text: rich([
-            'You’re using ',
-            B(phoneText(u.phone)),
-            ' now. You’ll log in with the new one from today.',
-          ]),
-        ),
-        Padding(
-          padding: formPad,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            field(
-              'phone',
-              'New phone number',
-              kind: FieldKind.phone,
-              hint: 'We’ll text you a code to check it’s yours.',
-            ),
-            const SizedBox(height: 4),
-            Btn(busy ? 'Sending your code' : 'Send code', busy: busy, onTap: submit),
-          ]),
-        ),
-      ]),
+      bottom: _saveBar('Save changes', _changed ? submit : null, busy: busy),
     );
   }
 }
@@ -430,17 +339,13 @@ class AddressesPage extends StatelessWidget {
           ? const [
               Empty(
                 title: 'No addresses yet',
-                text:
-                    'Add one now for a quicker checkout. We also save the one you use when you order.',
+                text: 'Add one for a quicker checkout.',
               ),
             ]
           : [
               const SizedBox(height: 4),
               for (final a in list) _AddressCard(a, key: ValueKey(a.id)),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                child: small('An address you type at checkout is saved here too.'),
-              ),
+              const SizedBox(height: 12),
             ]),
       bottom: Padding(
         padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.paddingOf(context).bottom + 4),
@@ -541,7 +446,7 @@ class _AddressPageState extends PageState<AddressPage> with Fields {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_ready || store.user == null) return;
+    if (_ready) return;
     _ready = true;
     final list = store.addresses;
     final a = _a = list.where((x) => '${x.id}' == widget.id).firstOrNull;
@@ -566,7 +471,7 @@ class _AddressPageState extends PageState<AddressPage> with Fields {
     setState(() => _noLabel = _label.isEmpty);
     final ok = check({
       if (_label == 'Other') 'lab': value('lab').length > 1 ? null : 'Give this place a name',
-      'addr': value('addr').length > 3 ? null : 'Tell the driver where to bring it',
+      'addr': value('addr').length > 3 ? null : 'Say where the biker should bring it',
       if (_forOther) ...{
         'who': value('who').length > 1 ? null : 'Enter their full name',
         'phone': phoneOk(value('phone')) ? null : phoneMessage,
@@ -603,7 +508,7 @@ class _AddressPageState extends PageState<AddressPage> with Fields {
 
   @override
   Widget build(BuildContext context) {
-    if (store.user == null || !_ready) return const SizedBox();
+    if (!_ready) return const SizedBox();
     final a = _a, alone = store.addresses.isEmpty;
     return Pg(
       top: Bar(a == null ? 'Add an address' : 'Edit address'),
@@ -639,12 +544,12 @@ class _AddressPageState extends PageState<AddressPage> with Fields {
               'mark',
               'Nearest landmark',
               tag: 'optional',
-              hint: 'A shop, gate or mosque helps the driver find you.',
+              placeholder: 'Such as a shop, gate or mosque',
             ),
             Divider(height: 1, color: context.skin.line),
             Toggle(
               'Someone else will receive it',
-              'The driver calls them, not you',
+              'The biker calls them, not you',
               on: _forOther,
               onTap: () {
                 setState(() => _forOther = !_forOther);
@@ -658,7 +563,6 @@ class _AddressPageState extends PageState<AddressPage> with Fields {
                 'phone',
                 'Their phone number',
                 kind: FieldKind.phone,
-                hint: 'The driver calls this number.',
               ),
             ],
             if (!alone && !(a?.main ?? false)) ...[
@@ -689,49 +593,25 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final store = context.store, nav = context.nav, member = store.user != null;
-    final on = ['orders', 'messages', 'saved', 'shops'].where((k) => store.tellAbout[k]!).length;
+    final store = context.store, nav = context.nav, member = store.who != null;
     return Pg(
       top: const Bar('Settings'),
       body: Scroll([
         const SizedBox(height: 6),
         Group([
-          RowLink(
-            'Notifications',
-            icon: 'bell',
-            sub: store.push == true ? 'On, for $on of 4 things' : 'Off on this phone',
-            onTap: () => nav.sheet((_) => const NotifySheet()),
-          ),
+          RowLink('Notifications', icon: 'bell', onTap: () => nav.go('alerts')),
           Toggle('Use less data', 'Load smaller photos', icon: 'data', on: store.lite, onTap: () {
             store.lite = !store.lite;
             store.changed();
           }),
+          if (member) RowLink('Change password', icon: 'lock', onTap: () => nav.go('password')),
         ]),
-        if (member)
-          Group([
-            RowLink('Change password', icon: 'lock', onTap: () => nav.go('password')),
-            RowLink(
-              'Phones logged in',
-              icon: 'phone',
-              sub: store.devices.isEmpty
-                  ? 'Only this one'
-                  : 'This one and ${store.devices.length} more',
-              onTap: () => nav.go('phones'),
-            ),
-          ]),
         Group([
           RowLink('Terms', icon: 'doc', onTap: () => nav.go('terms')),
           RowLink('Privacy policy', icon: 'shield', onTap: () => nav.go('privacy')),
         ]),
         if (member)
-          Group([
-            RowLink(
-              'Delete account',
-              icon: 'bin',
-              color: C.red,
-              onTap: () => nav.go('delacc'),
-            ),
-          ]),
+          Group([RowLink('Delete account', icon: 'bin', color: C.red, onTap: () => nav.go('delacc'))]),
         const SizedBox(height: 6),
         small('Malete Marketplace, version 1.0', size: 13.5, align: TextAlign.center),
         Center(
@@ -759,31 +639,25 @@ class PasswordPage extends StatefulWidget {
 
 class _PasswordPageState extends PageState<PasswordPage> with Fields {
   @override
-  List<String> get fieldOrder => const ['now', 'pw'];
+  List<String> get fieldOrder => const ['old', 'pw'];
   @override
-  String? get passwordPhone => store.user?.phone;
+  String? get passwordPhone => store.who?.phone;
   @override
-  String? get passwordName => store.user?.name;
+  String? get passwordName => store.who?.name;
 
   @override
-  void submit() {
-    final u = store.user!, now = text('now').text, pw = text('pw').text;
-    final ok = check({
-      'now': now.isEmpty
-          ? 'Enter the password you use now'
-          // Logging in with a code leaves nothing to compare with.
-          : u.passwordHash.isNotEmpty && !passwordMatches(u, now)
-              ? 'That’s not the password you use now'
-              : null,
-      'pw': newPasswordError(pw, phone: u.phone, name: u.name) ??
-          (pw == now ? 'Choose one that’s different from the old one' : null),
-    });
-    if (!ok) return;
-    wait(() {
-      store.setPassword(u, pw);
-      nav.back(drop: true);
-      nav.toast('Password changed');
-    });
+  Future<void> submit() async {
+    final old = text('old').text, pw = text('pw').text;
+    if (!check({
+      'old': old.isEmpty ? 'Enter the password you use now' : null,
+      'pw': newPasswordError(pw, phone: passwordPhone, name: passwordName) ??
+          (pw == old ? 'Choose one that’s different from the old one' : null),
+    })) {
+      return;
+    }
+    if (!await attempt(() => store.send('password', {'old': old, 'password': pw}))) return;
+    nav.back(drop: true);
+    nav.toast('Password changed');
   }
 
   @override
@@ -793,99 +667,22 @@ class _PasswordPageState extends PageState<PasswordPage> with Fields {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              field('now', 'Password you use now', kind: FieldKind.password),
-              field(
-                'pw',
-                'New password',
-                kind: FieldKind.newPassword,
-                hint: passwordHint,
-                strength: true,
-              ),
+              field('old', 'Password you use now', kind: FieldKind.password),
+              field('pw', 'New password', kind: FieldKind.newPassword, hint: passwordHint, strength: true),
               Align(
                 alignment: Alignment.centerLeft,
                 child: Transform.translate(
                   offset: const Offset(0, -8),
-                  child: Lk('I don’t remember my password', onTap: () => nav.go('reset')),
+                  child: Lk('I don’t remember my password', onTap: () => nav.go('forgot')),
                 ),
               ),
-              Btn(busy ? 'Saving' : 'Save password', busy: busy, onTap: submit),
+              Btn('Save password', busy: busy, onTap: submit),
               const SizedBox(height: 16),
-              small('This logs you out on any other phone.'),
+              small('You’ll be logged out on your other phones.'),
             ]),
           ),
         ]),
       );
-}
-
-class PhonesPage extends StatelessWidget {
-  const PhonesPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final store = context.store, nav = context.nav, list = store.devices;
-    Widget row(String icon, String name, String note, [Widget? right]) => Container(
-          margin: formPad,
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.skin.line))),
-          child: Row(children: [
-            _DoorIcon(icon),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                tx(name, 16.5, 600, null, 0, 1.35),
-                small(note),
-              ]),
-            ),
-            ?right,
-          ]),
-        );
-    void logOut(List<dynamic> left, String message) {
-      store.devices = left.cast();
-      store.changed();
-      nav.toast(message);
-    }
-
-    return Pg(
-      top: const Bar('Phones logged in'),
-      body: Scroll([
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-          child: tx(
-            'If you don’t know one of these, log it out and change your password.',
-            15.5,
-            400,
-            C.soft,
-          ),
-        ),
-        row('phone', 'This phone', 'Malete, using it now'),
-        for (final d in list)
-          row(
-            d.isComputer ? 'lap' : 'phone',
-            d.name,
-            d.note,
-            Lk(
-              'Log out',
-              label: 'Log out ${d.name}',
-              onTap: () => logOut([...list]..remove(d), '${d.name} is logged out'),
-            ),
-          ),
-        if (list.length > 1)
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Btn(
-              'Log out everywhere else',
-              style: BtnStyle.soft,
-              onTap: () => logOut(const [], 'Logged out everywhere else'),
-            ),
-          ),
-        if (list.isEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-            child: tx('You’re not logged in anywhere else.', 15.5, 400, C.mute),
-          ),
-      ]),
-    );
-  }
 }
 
 class DeleteAccountPage extends StatefulWidget {
@@ -896,84 +693,36 @@ class DeleteAccountPage extends StatefulWidget {
 
 class _DeleteAccountPageState extends PageState<DeleteAccountPage> with Fields {
   @override
-  List<String> get fieldOrder => const ['pw'];
+  List<String> get fieldOrder => const [];
 
   @override
-  void submit() {
-    final u = store.user!, pw = text('pw').text;
-    final ok = check({
-      'pw': pw.isEmpty
-          ? 'Enter your password'
-          : u.passwordHash.isNotEmpty && !passwordMatches(u, pw)
-              ? 'That’s not your password'
-              : null,
-    });
-    if (!ok) return;
-    wait(() {
-      store.deleteAccount();
-      nav.tab('account');
-      nav.toast('Your account is deleted');
-    });
+  Future<void> submit() async {
+    if (!await attempt(store.deleteAccount)) return;
+    nav.tab('account');
+    nav.toast('Your account is deleted');
   }
 
   @override
   Widget build(BuildContext context) {
-    if (store.user == null) return const SizedBox();
-    final open = store.openOrders, n = open.length;
+    if (store.who == null) return const SizedBox();
     return Pg(
       top: const Bar('Delete account'),
-      body: Scroll(n > 0
-          ? [
-              Intro(
-                'You still have ${n == 1 ? 'an order' : '$n orders'} to come',
-                top: 12,
-                text: rich([
-                  'You can delete your account once ${n == 1 ? 'it has' : 'they have'} arrived or been cancelled.',
-                ]),
-              ),
-              for (final o in open)
-                RowLink(
-                  store.orderName(o),
-                  lead: Thumb(o.items.first, w: 54, h: 60),
-                  sub: store.aboutOrder(o).$1,
-                  onTap: () => nav.go('order', [o.key]),
-                ),
-            ]
-          : [
-              const Intro('What will happen', top: 12),
-              const _Why(gap: 18, [
-                ('bin', 'Gone for good', 'Your profile, addresses, saved items and messages'),
-                (
-                  'doc',
-                  'Kept for our records',
-                  'Your past orders and payments, for refunds and tax',
-                ),
-                (
-                  'ret',
-                  'You can’t undo this',
-                  'You’re welcome to make a new account with the same number',
-                ),
-              ]),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  field(
-                    'pw',
-                    'Your password',
-                    kind: FieldKind.password,
-                    hint: 'So we know it’s you.',
-                  ),
-                  Btn(
-                    busy ? 'Deleting' : 'Delete my account',
-                    busy: busy,
-                    style: BtnStyle.danger,
-                    onTap: submit,
-                  ),
-                  const SizedBox(height: 10),
-                  Btn('Keep my account', style: BtnStyle.soft, onTap: nav.back),
-                ]),
-              ),
-            ]),
+      body: Scroll([
+        const Intro('What will happen', top: 12),
+        const _Why(gap: 18, [
+          ('bin', 'Gone for good', 'Your profile, addresses, saved items and messages'),
+          ('doc', 'Kept for our records', 'Your past orders and payments'),
+          ('ret', 'You can’t undo this', 'You can make a new account with the same email'),
+        ]),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 26, 20, 20),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Btn('Delete my account', busy: busy, style: BtnStyle.danger, onTap: submit),
+            const SizedBox(height: 10),
+            Btn('Keep my account', style: BtnStyle.soft, onTap: nav.back),
+          ]),
+        ),
+      ]),
     );
   }
 }
@@ -993,44 +742,24 @@ class _Question extends StatelessWidget {
 
 Widget _questions(Iterable<HelpHit> hits) => Group([for (final h in hits) _Question(h)]);
 
-/// The box with two ways to reach a person.
+/// The way to reach a person.
 class _TalkToUs extends StatelessWidget {
   const _TalkToUs(this.title);
   final String title;
 
   @override
-  Widget build(BuildContext context) {
-    final nav = context.nav;
-    final buttons = [
-      Btn('Chat with us', icon: 'msg', pad: 8, onTap: nav.talkToUs),
-      Btn(
-        'Call us',
-        icon: 'call',
-        pad: 8,
-        style: BtnStyle.white,
-        onTap: () => nav.call('Malete Marketplace'),
-      ),
-    ];
-    return Box(
-      color: context.skin.chosen,
-      margin: const EdgeInsets.fromLTRB(20, 14, 20, 4),
-      pad: const EdgeInsets.all(20),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        heading(title, 19, ls: -.4, lh: 1.3),
-        const SizedBox(height: 3),
-        tx('A person replies every day, 8 am to 8 pm.', 15.5, 400, C.soft),
-        const SizedBox(height: 14),
-        if (MediaQuery.sizeOf(context).width <= 350)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 10,
-            children: buttons,
-          )
-        else
-          Two(buttons),
-      ]),
-    );
-  }
+  Widget build(BuildContext context) => Box(
+        color: context.skin.chosen,
+        margin: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+        pad: const EdgeInsets.all(20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          heading(title, 19, ls: -.4, lh: 1.3),
+          const SizedBox(height: 3),
+          tx('Someone on our team answers every day.', 15.5, 400, C.soft),
+          const SizedBox(height: 14),
+          Btn('Email us', icon: 'send', onTap: context.nav.writeToUs),
+        ]),
+      );
 }
 
 class HelpPage extends StatefulWidget {
@@ -1087,13 +816,13 @@ class _HelpPageState extends PageState<HelpPage> {
   }
 
   List<Widget> _start() {
-    final o = _nearest(store.openOrders);
+    final o = _nearest(store.ordersOf(food: store.side == Side.food).where((o) => o.open).toList());
     return [
       if (o != null) _aboutOrder(o),
       const Hd('People often ask', top: 18),
       _questions(const [
-        (topic: 0, item: 1),
-        (topic: 0, item: 4),
+        (topic: 0, item: 0),
+        (topic: 0, item: 6),
         (topic: 1, item: 1),
         (topic: 2, item: 0),
       ]),
@@ -1107,8 +836,8 @@ class _HelpPageState extends PageState<HelpPage> {
   }
 
   Widget _aboutOrder(Order o) {
-    void open() => nav.go('order', [o.key]);
-    final rider = o.rider;
+    void open() => nav.openOrder(o.id);
+    final biker = o.biker;
     Widget pill(String s, VoidCallback onTap) =>
         Pill(s, toggles: false, onTap: onTap);
     return Box(
@@ -1119,7 +848,7 @@ class _HelpPageState extends PageState<HelpPage> {
           store.aboutOrder(o).$1,
           bold: true,
           pad: 14,
-          lead: Thumb(o.items.first, w: 54, h: 60),
+          lead: linePic(o, size: 54),
           sub: store.orderName(o),
           onTap: open,
         ),
@@ -1129,11 +858,9 @@ class _HelpPageState extends PageState<HelpPage> {
             pill('Where is it?', open),
             if (o.canCancel)
               pill('Cancel it', open)
-            else if (rider != null && o.stage == 2)
-              pill('Call $rider', () => nav.call(rider))
-            else
-              pill('Cancel it', () => nav.go('answer', ['0', '4'])),
-            pill('Ask us', nav.talkToUs),
+            else if (biker != null)
+              pill('Call ${biker.first}', () => nav.call(biker.phone)),
+            pill('Ask us', () => nav.writeToUs('Order ${o.id}')),
           ]),
         ),
       ]),
@@ -1172,9 +899,9 @@ class _AnswerPageState extends PageState<AnswerPage> {
 
   void _open(String target) {
     final [kind, name] = target.split(':');
-    if (kind == 'talk') return nav.talkToUs();
+    if (kind == 'talk') return nav.writeToUs();
     // Only for people with an account.
-    nav.go(name == 'edit' && store.user == null ? 'login' : name);
+    nav.go(name == 'edit' && store.who == null ? 'login' : name);
   }
 
   @override
@@ -1265,14 +992,9 @@ class WordsPage extends StatelessWidget {
                 ]),
               ),
           ],
-          Tip(
-            icon: 'doc',
-            size: 21,
-            margin: const EdgeInsets.fromLTRB(20, 18, 20, 26),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              tx('Shops and drivers have their own parts, on our website:', 15, 400, null, 0, 1.35),
-              Lk('Copy $website/$at', onTap: () => context.nav.copy('https://$website/$at', 'Address')),
-            ]),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 26),
+            child: Btn('Read the full page', style: BtnStyle.soft, onTap: () => context.nav.openSite('/$at', title: title)),
           ),
         ]),
       );

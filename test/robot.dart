@@ -1,48 +1,67 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:malete_marketplace/data/models.dart' show Side;
-import 'package:malete_marketplace/logic/account.dart';
+import 'package:malete_marketplace/logic/phone.dart';
+import 'package:malete_marketplace/logic/server.dart';
 import 'package:malete_marketplace/logic/store.dart';
 import 'package:malete_marketplace/logic/text.dart';
 import 'package:malete_marketplace/main.dart';
 import 'package:malete_marketplace/nav.dart';
 import 'package:malete_marketplace/widgets/common.dart';
+import 'package:malete_marketplace/widgets/pic.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'server.dart';
 
 export 'package:flutter_test/flutter_test.dart';
 export 'package:malete_marketplace/data/models.dart' show Side;
 export 'package:malete_marketplace/logic/account.dart';
 export 'package:malete_marketplace/logic/cart.dart';
 export 'package:malete_marketplace/logic/chats.dart';
+export 'package:malete_marketplace/logic/desk.dart';
+export 'package:malete_marketplace/logic/food.dart';
 export 'package:malete_marketplace/logic/orders.dart';
+export 'package:malete_marketplace/logic/server.dart';
 
-final morning = DateTime(2026, 12, 20, 9, 41);
-const phone = '08030000000', password = 'rice beans';
-
-/// From the payment page to the end, with a bank that answers.
-Future<void> payByTransfer(Robot r) async {
-  await r.tap('Get account number');
-  await r.tap('I’ve sent the money');
-  await r.settle(2000);
-}
+export 'server.dart';
 
 /// Uses the app the way a buyer does: reads what is on screen, taps and types.
 class Robot {
-  Robot._(this.t, this.store);
+  Robot._(this.t, this.store, this.server);
   final WidgetTester t;
   final Store store;
+  final Server server;
   late Nav nav;
+
+  /// What the app asked the phone to do, in order.
+  final asked = <(String, Object?)>[];
+
+  /// What the phone answers.
+  final answers = <String, Object?>{
+    'askAlerts': true,
+    'alerts': {'allowed': true, 'battery': true, 'maker': 'google'},
+    'frames': ['one', 'two', 'three'],
+  };
+
+  /// Something happens on the phone, such as an alert that's tapped.
+  Future<void> phone(String what, [Object? with_]) async {
+    final m = const StandardMethodCodec().encodeMethodCall(MethodCall(what, with_));
+    await t.binding.defaultBinaryMessenger.handlePlatformMessage(Phone.channel.name, m, (_) {});
+    await settle(400);
+  }
 
   static Future<Robot> start(
     WidgetTester t, {
     Size size = const Size(390, 844),
-    DateTime? at,
+    Server? server,
     bool motion = false,
     double textScale = 1,
     bool welcomed = true,
     Side? side = Side.market,
     bool member = false,
     bool offline = false,
+    bool live = false,
     SharedPreferences? prefs,
   }) async {
     t.view
@@ -55,13 +74,22 @@ class Robot {
       ..accessibilityFeaturesTestValue = FakeAccessibilityFeatures(disableAnimations: !motion);
     addTearDown(t.view.reset);
     addTearDown(t.platformDispatcher.clearAllTestValues);
-    final store = Store(startAt: at ?? morning, prefs: prefs);
+    NetPhoto.keep = false;
+    server ??= Server();
+    if (side == Side.shop && server.shop == null) server.makeSeller();
+    if (side == Side.ride && server.biker == null) server.makeBiker();
+    final store = Store(api: server, prefs: prefs);
+    if (member || side != null && !side.buying) server.enter();
     if (welcomed) store.started = store.welcomed = true;
     store.side ??= side;
     store.offline = offline;
-    final r = Robot._(t, store);
-    if (member) r.logIn();
-    await t.pumpWidget(MaleteApp(store: store));
+    final r = Robot._(t, store, server);
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(Phone.channel, (c) async {
+      r.asked.add((c.method, c.arguments));
+      return r.answers[c.method];
+    });
+    if (!offline) await store.refresh();
+    await t.pumpWidget(MaleteApp(store: store, live: live));
     r.nav = t.state<MaleteAppState>(find.byType(MaleteApp)).nav;
     addTearDown(() async {
       await t.pumpWidget(const SizedBox());
@@ -71,8 +99,11 @@ class Robot {
     return r;
   }
 
-  /// The sample account from the design.
-  void logIn() => store.enter(sampleUser(phone, passwordHash: hashPassword(password)));
+  /// Hears what changed on the server.
+  Future<void> news() async {
+    await store.pull();
+    await settle();
+  }
 
   Future<void> settle([int ms = 60]) async {
     await t.pump(Duration(milliseconds: ms));
@@ -196,18 +227,6 @@ class Robot {
     if (name != null) await go(name, args);
   }
 
-  /// Types the code and waits for it to be checked.
-  Future<void> code(String v) async {
-    // A digit after a wrong code starts a new one, as on a phone.
-    if (value('code') == v) await fill('code', '$v${v[0]}');
-    await fill('code', v);
-    await settle(950);
-    await settle(700);
-  }
-
-  /// Lets a form finish sending.
-  Future<void> sent() => settle(950);
-
   void has(Iterable<String> all) {
     final now = text;
     for (final s in all) {
@@ -228,10 +247,10 @@ void buyer(
   String what,
   Future<void> Function(Robot r) body, {
   Size size = const Size(390, 844),
-  DateTime? at,
+  Side side = Side.market,
   bool member = false,
   bool motion = false,
 }) =>
     testWidgets(what, (t) async {
-      await body(await Robot.start(t, size: size, at: at, member: member, motion: motion));
+      await body(await Robot.start(t, size: size, side: side, member: member, motion: motion));
     });

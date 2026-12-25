@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/models.dart';
 import 'logic/cart.dart';
-import 'logic/chats.dart';
+import 'logic/orders.dart';
+import 'logic/phone.dart';
 import 'logic/store.dart';
 import 'theme.dart';
 
@@ -22,17 +23,36 @@ const foodTabs = [
   ('forders', 'Orders', 'bill'),
   ('faccount', 'Account', 'me'),
 ];
-List<(String, String, String)> tabsOf(Side s) => s == Side.food ? foodTabs : tabs;
-
-/// Pages that are only in Food.
-const foodPages = {
-  'fhome', 'fsearch', 'forders', 'faccount', 'kitchen', 'dish', 'plate', 'fwhere', 'fpay', 'track', //
+const shopTabs = [
+  ('today', 'Today', 'home'),
+  ('sales', 'Orders', 'bag'),
+  ('messages', 'Messages', 'msg'),
+  ('desk', 'Account', 'me'),
+];
+const rideTabs = [
+  ('rides', 'Deliveries', 'bike'),
+  ('earned', 'Earnings', 'cash'),
+  ('rider', 'Account', 'me'),
+];
+List<(String, String, String)> tabsOf(Side s) => switch (s) {
+  Side.market => tabs,
+  Side.food => foodTabs,
+  Side.shop => shopTabs,
+  Side.ride => rideTabs,
 };
 
-/// Pages both sides use. They open on the side you're on, in its colours.
+/// Pages that are only in one place. The rest are the marketplace's.
+const _only = {
+  Side.food: {'fhome', 'fsearch', 'forders', 'faccount', 'kitchen', 'dish', 'plate', 'fwhere'},
+  Side.shop: {'today', 'sales', 'sale', 'record', 'desk'},
+  Side.ride: {'rides', 'job', 'earned', 'rider'},
+};
+
+/// Pages that open wherever you are, in its colours.
 const _sharedPages = {
-  'edit', 'newphone', 'addresses', 'addr', 'settings', 'password', 'phones', 'delacc', 'help', //
-  'topic', 'answer', 'chat', 'messages', ...wordPages, ...authPages,
+  'edit', 'addresses', 'addr', 'settings', 'password', 'delacc', 'help', 'topic', 'answer', //
+  'chat', 'messages', 'notes', 'wallet', 'cashout', 'order', 'transfer', 'alerts', //
+  ...wordPages, ...authPages,
 };
 
 /// Where the food order so far is shown at the bottom.
@@ -40,17 +60,17 @@ const _withPlate = {'fhome', 'fsearch', 'kitchen'};
 
 /// Pages that have to be fetched. Without a connection, one that wasn't open before has to wait.
 const _fetched = {
-  'list', 'search', 'none', 'product', 'reviews', 'shop', 'shops', 'payment', 'transfer', //
-  'kitchen', 'dish', 'fpay', 'signup', 'login', 'code', 'reset', 'find',
+  'list', 'search', 'none', 'product', 'reviews', 'shop', 'shops', 'payment', 'cashout', //
+  'kitchen', 'dish', 'signup', 'login', 'code', 'forgot', 'record',
 };
 
 /// Pages used to log in. Leaving them goes back to whatever came before.
-const authPages = {'signup', 'login', 'code', 'reset', 'newpass', 'exists', 'inside', 'find'};
+const authPages = {'signup', 'login', 'code', 'forgot', 'newpass', 'apply'};
 
 const _withoutTabs = {
-  'search', 'product', 'reviews', 'details', 'payment', 'transfer', 'placed', 'order', 'chat', //
-  'edit', 'newphone', 'addr', 'password', 'delacc', ...wordPages, ...authPages, //
-  'kitchen', 'dish', 'plate', 'fwhere', 'fpay', 'track',
+  'search', 'product', 'reviews', 'details', 'payment', 'transfer', 'order', 'chat', //
+  'edit', 'addr', 'password', 'delacc', 'wallet', 'cashout', 'alerts', ...wordPages, ...authPages, //
+  'kitchen', 'dish', 'plate', 'fwhere', 'sale', 'record', 'job',
 };
 
 /// Can be read half way through joining.
@@ -110,17 +130,15 @@ class Nav extends ChangeNotifier {
   final root = GlobalKey<NavigatorState>();
 
   /// Each side keeps its own pages, so switching back returns to the same spot.
-  final _stacks = {
-    Side.market: [Entry('home', const [])],
-    Side.food: [Entry('fhome', const [])],
-  };
+  final _stacks = {for (final s in Side.values) s: [Entry(tabsOf(s).first.$1, const [])]};
   final _visited = <Side>{};
   Side get side => store.side ?? Side.market;
   List<Entry> get stack => stackOf(side);
   List<Entry> stackOf(Side s) => _stacks[s]!;
 
   /// Sides that have been opened. The other one isn't built until it's needed.
-  bool visited(Side s) => _visited.contains(s) || s == side;
+  /// Work is only there while someone is at it.
+  bool visited(Side s) => s == side || s.buying && _visited.contains(s);
 
   /// Set when the food search is opened to type in it straight away.
   bool typing = false;
@@ -130,13 +148,10 @@ class Nav extends ChangeNotifier {
   Crossing? crossing;
 
   final toastNow = ValueNotifier<ToastMessage?>(null);
-
-  /// The sample text message with a code. Tapping it runs the callback.
-  final sms = ValueNotifier<VoidCallback?>(null);
   Timer? _toastTimer;
 
-  /// A chat to open after logging in.
-  ({String shop, About? about})? nextTalk;
+  /// What to do after logging in, such as opening a chat or paying.
+  VoidCallback? next;
 
   Entry get top => topOf(side);
   Entry topOf(Side s) => stackOf(s).lastWhere((e) => !e.leaving);
@@ -155,17 +170,16 @@ class Nav extends ChangeNotifier {
   bool showsPlate(Entry e) => _withPlate.contains(e.name) && store.food.isNotEmpty;
 
   /// Home and Account are different pages on each side.
-  String _here(String name) => side == Side.food
-      ? switch (name) { 'home' => 'fhome', 'account' => 'faccount', _ => name }
-      : name;
+  String _here(String name) => switch (name) {
+    'home' => tabsOf(side).first.$1,
+    'account' => tabsOf(side).last.$1,
+    _ => name,
+  };
 
   /// Moves to the side a page belongs to, if it's the other one.
   void _sideFor(String name) {
-    final to = foodPages.contains(name)
-        ? Side.food
-        : _sharedPages.contains(name) || store.side == null
-        ? side
-        : Side.market;
+    final own = Side.values.where((s) => _only[s]?.contains(name) ?? false).firstOrNull;
+    final to = own ?? (_sharedPages.contains(name) || store.side == null ? side : Side.market);
     if (to != side) _settle(to);
   }
 
@@ -238,7 +252,7 @@ class Nav extends ChangeNotifier {
     if (stack.where((e) => !e.leaving).length < 2) return tab('home');
     if (top.name == 'cart') store.tidyCart();
     top.leaving = true;
-    if (!authPages.contains(top.name) && !wordPages.contains(top.name)) nextTalk = null;
+    if (!authPages.contains(top.name) && !wordPages.contains(top.name)) next = null;
     if (const {'payment', 'details'}.contains(top.name) && store.live.isEmpty) return tab('cart');
     if (top.name == 'plate' && store.food.isEmpty) return tab('fhome');
     notifyListeners();
@@ -253,7 +267,7 @@ class Nav extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Done logging in: back to where the buyer was.
+  /// Done logging in: back to where they were, and on with what they wanted to do.
   void leave([String? message]) {
     _unfocus();
     stack.removeWhere((e) => e.leaving || e.replaced);
@@ -268,12 +282,77 @@ class Nav extends ChangeNotifier {
     }
     notifyListeners();
     if (message != null) toast(message);
-    final t = nextTalk;
-    if (t != null) {
-      nextTalk = null;
-      final name = store.startShopChat(t.shop, t.about);
-      go('chat', [name]);
+    final go = next;
+    next = null;
+    go?.call();
+  }
+
+  /// Opens someone's shop or their deliveries, or the page that gets them there.
+  void work(Side s) {
+    final w = store.who;
+    if (w == null) return go('login', [s.name]);
+    if (s == Side.shop ? !w.shop : w.biker == null) return go('apply', [s.name]);
+    // The page for logging in shouldn't be waiting on the side they came from.
+    stack.removeWhere((e) => authPages.contains(e.name));
+    if (stack.isEmpty) stack.add(Entry(_here('home'), const []));
+    _stacks[s] = [Entry(tabsOf(s).first.$1, const [])];
+    store.started = store.welcomed = true;
+    cross(s);
+    Phone.askAlerts().ignore();
+  }
+
+  /// Opens the page an alert or a link is about. Addresses are the website's, so both can use them.
+  void openUrl(String url) {
+    Phone.hush();
+    final u = Uri.tryParse(url);
+    if (u == null) return;
+    // malete://orders/MM-1 has "orders" where a website's name would be.
+    final parts = [if (u.scheme == 'malete' && u.host.isNotEmpty) u.host, ...u.pathSegments]
+      ..removeWhere((p) => p.isEmpty);
+    final what = parts.firstOrNull ?? '', id = parts.length > 1 ? parts[1] : null;
+    final w = store.who;
+    if (w == null) {
+      if (const {'orders', 'chats', 'sales', 'today', 'items', 'verify'}.contains(what)) return _begin(() => work(Side.shop));
+      if (what == 'drive') return _begin(() => work(Side.ride));
+      return;
     }
+    switch (what) {
+      case 'orders' || 'chats' || 'sales' || 'today' || 'items' || 'verify' when w.shop:
+        _begin(() {
+          if (side != Side.shop) work(Side.shop);
+          tab(what == 'orders' ? 'sales' : what == 'chats' ? 'messages' : 'today');
+          if (id != null) go(what == 'orders' ? 'sale' : 'chat', [id]);
+        });
+      case 'drive' when w.biker != null:
+        _begin(() {
+          if (side != Side.ride) work(Side.ride);
+          tab(id == 'done' ? 'earned' : 'rides');
+        });
+      case 'my' || 'chat' || 'wallet':
+        _begin(() {
+          if (what == 'my' && id != null) return openOrder(id);
+          if (!(store.side?.buying ?? false)) _settle(Side.market);
+          go(what, [?id]);
+        });
+    }
+  }
+
+  void _begin(VoidCallback then) {
+    if (!store.started) {
+      store.started = store.welcomed = true;
+      store.changed();
+    }
+    then();
+  }
+
+  void seeOrders(List<Order> l) =>
+      l.length == 1 ? openOrder(l.first.id) : l.first.food ? tab('forders') : go('orders');
+
+  /// Opens an order on the side it was made on.
+  void openOrder(String id) {
+    final o = store.orderBy(id), to = (o?.food ?? false) ? Side.food : Side.market;
+    if (store.side != to) _settle(to);
+    go('order', [id]);
   }
 
   /// A page finished sliding in or out.
@@ -334,7 +413,6 @@ class Nav extends ChangeNotifier {
   void dispose() {
     _toastTimer?.cancel();
     toastNow.dispose();
-    sms.dispose();
     super.dispose();
   }
 }

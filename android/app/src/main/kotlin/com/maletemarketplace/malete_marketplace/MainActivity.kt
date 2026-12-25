@@ -9,19 +9,25 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.KeyEvent
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
-/** Tells the app whether the phone is connected. lib/logic/net.dart is the other end. */
+/**
+ * The app. Also tells it whether the phone is connected: lib/logic/net.dart is the other end of that,
+ * and [PhoneCalls] has the rest.
+ */
 class MainActivity : FlutterActivity() {
+    private var phone: PhoneCalls? = null
     private val networks by lazy { getSystemService(ConnectivityManager::class.java) }
     private var watching: ConnectivityManager.NetworkCallback? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        phone = PhoneCalls(this, messenger).also { it.first = page(intent) }
         MethodChannel(messenger, "malete/net").setMethodCallHandler { call, result ->
             when (call.method) {
                 "connected" -> result.success(connected())
@@ -33,6 +39,42 @@ class MainActivity : FlutterActivity() {
             override fun onListen(arguments: Any?, events: EventChannel.EventSink) = watch(events)
             override fun onCancel(arguments: Any?) = stopWatching()
         })
+    }
+
+    /** The page an alert or a link is about, or null when the app was simply opened. */
+    private fun page(i: Intent?): String? {
+        if (i?.data?.scheme != "malete") return null
+        // Opened again from the list of recent apps, long after the alert.
+        if (i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+        Ringer.hush(this)
+        return i.dataString!!.removePrefix("malete:/")
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        page(intent)?.let { phone?.open(it) }
+    }
+
+    @Deprecated("Flutter's plugins use it too")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (phone?.closed(requestCode, data) == true) return
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        if (phone?.answered(requestCode, grantResults) == true) return
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
+    /** Any of the volume buttons stops the ringing. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val volume = event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
+        if (volume && Ringer.ringing) {
+            Ringer.hush(this)
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     private fun connected(): Boolean {
@@ -83,6 +125,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         stopWatching()
+        phone?.close()
         super.onDestroy()
     }
 }

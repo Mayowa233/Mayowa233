@@ -1,8 +1,131 @@
+import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme.dart';
+import 'icons.dart';
+
+/// Fetches a photo from the server. Set when the app starts.
+Future<Uint8List> Function(String url) loadPhoto = (url) async => throw StateError('No server for $url');
+
+/// Photos taken by sellers have an address. The rest come with the app and have a name.
+bool fromServer(String name) => name.startsWith('/');
+
+/// A photo from the server. It's kept on the phone, so it only uses data once.
+@immutable
+class NetPhoto extends ImageProvider<NetPhoto> {
+  const NetPhoto(this.url, {this.width});
+  final String url;
+
+  /// How wide it's drawn, in dots.
+  final int? width;
+
+  /// Off in tests, which have no phone to keep them on.
+  static bool keep = true;
+
+  @override
+  Future<NetPhoto> obtainKey(ImageConfiguration configuration) => SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(NetPhoto key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(_load(decode));
+
+  Future<ImageInfo> _load(ImageDecoderCallback decode) async {
+    try {
+      final buffer = await ui.ImmutableBuffer.fromUint8List(await _bytes());
+      final codec = await decode(
+        buffer,
+        getTargetSize: (w, _) => ui.TargetImageSize(width: width == null ? w : math.min(w, width!)),
+      );
+      return ImageInfo(image: (await codec.getNextFrame()).image, scale: 1);
+    } catch (_) {
+      // So it's tried again next time it's on screen.
+      PaintingBinding.instance.imageCache.evict(this);
+      rethrow;
+    }
+  }
+
+  Future<Uint8List> _bytes() async {
+    if (!keep) return loadPhoto(url);
+    final file = File('${Directory.systemTemp.path}/photos/${url.split('/').last}');
+    if (file.existsSync() && file.lengthSync() > 0) return file.readAsBytes();
+    final bytes = await loadPhoto(url);
+    try {
+      await file.create(recursive: true);
+      await file.writeAsBytes(bytes, flush: true);
+    } on FileSystemException {
+      // No room for it. It's fetched again next time.
+    }
+    return bytes;
+  }
+
+  @override
+  bool operator ==(Object other) => other is NetPhoto && other.url == url && other.width == width;
+  @override
+  int get hashCode => Object.hash(url, width);
+}
+
+/// A photo that covers the space it's given.
+class Cover extends StatelessWidget {
+  const Cover(this.name, {super.key, this.width, this.height, this.r = 0, this.label, this.whole = false});
+  final String name;
+  final double? width, height;
+  final double r;
+  final String? label;
+
+  /// Shows all of it, with space around it if it has another shape.
+  final bool whole;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: rounded(r),
+    child: SizedBox(
+      width: width,
+      height: height,
+      child: LayoutBuilder(builder: (context, b) {
+        final dots = b.biggest.longestSide * MediaQuery.devicePixelRatioOf(context) * (LiteMode.of(context) ? .5 : 1);
+        final fit = whole ? BoxFit.contain : BoxFit.cover;
+        if (!fromServer(name)) {
+          return SizedBox.expand(
+            child: Image.asset(
+              'assets/img/$name.webp',
+              fit: fit,
+              gaplessPlayback: true,
+              semanticLabel: label,
+              excludeFromSemantics: label == null,
+            ),
+          );
+        }
+        // The server keeps a small copy too.
+        final url = dots.isFinite && dots <= 460 ? name.replaceFirst(RegExp(r'\.jpg$'), '-s.jpg') : name;
+        return SizedBox.expand(
+          child: ColoredBox(
+            color: whole ? const Color(0x00000000) : C.tile,
+            child: Image(
+              image: NetPhoto(url, width: dots.isFinite ? math.max(dots.ceil(), 48) : null),
+              fit: fit,
+              gaplessPlayback: true,
+              filterQuality: FilterQuality.medium,
+              semanticLabel: label,
+              excludeFromSemantics: label == null,
+              frameBuilder: (_, child, frame, now) => now || calm(context)
+                  ? child
+                  : AnimatedOpacity(
+                      opacity: frame == null ? 0 : 1,
+                      duration: const Duration(milliseconds: 220),
+                      child: child,
+                    ),
+              errorBuilder: (_, _, _) => const Center(child: Ic('cam', color: C.mute)),
+            ),
+          ),
+        );
+      }),
+    ),
+  );
+}
 
 /// Pixel size of every photo, so a photo has its shape before it has loaded.
 const imgSizes = <String, Size>{
@@ -220,7 +343,7 @@ class FillPic extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox(
+  Widget build(BuildContext context) => fromServer(name) ? Cover(name, width: width, height: height) : SizedBox(
     width: width,
     height: height,
     child: OverflowBox(
@@ -251,6 +374,8 @@ class Pic extends StatelessWidget {
   final String? label;
 
   static Size sizeFor(String name, double? maxW, double? maxH) {
+    // Sellers' photos fill the space there is.
+    if (fromServer(name)) return Size(maxW ?? maxH ?? 80, maxH ?? maxW ?? 80);
     final s = imgSizes[name]!;
     final k = math.min((maxW ?? double.infinity) / s.width, (maxH ?? double.infinity) / s.height);
     return k.isFinite ? s * k : s;
@@ -259,6 +384,7 @@ class Pic extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = sizeFor(name, maxW, maxH);
+    if (fromServer(name)) return Cover(name, width: s.width, height: s.height, r: math.min(14, s.shortestSide * .16), label: label);
     final px = MediaQuery.devicePixelRatioOf(context) * (LiteMode.of(context) ? .5 : 1);
     final natural = imgSizes[name]!.width;
     final photo = Image.asset(

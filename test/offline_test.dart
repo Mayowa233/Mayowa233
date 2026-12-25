@@ -1,25 +1,24 @@
-import 'package:malete_marketplace/data/catalog.dart';
 import 'package:malete_marketplace/pages/offline.dart';
 import 'package:malete_marketplace/pages/shopping.dart';
 import 'package:malete_marketplace/pages/welcome.dart';
 import 'package:malete_marketplace/theme.dart';
 import 'package:malete_marketplace/widgets/cards.dart';
-import 'package:malete_marketplace/widgets/common.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'robot.dart';
 
+const _net = MethodChannel('malete/net');
+
 void main() {
   /// Answers for the phone.
   void phone(WidgetTester t, {required bool Function() on, void Function()? switches}) {
-    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('malete/net'), (c) async {
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(_net, (c) async {
       if (c.method == 'connected') return on();
       switches?.call();
       return true;
     });
-    addTearDown(() => t.binding.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('malete/net'), null));
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(_net, null));
   }
 
   testWidgets('opened without internet, the app says so and opens when it returns', (t) async {
@@ -44,19 +43,21 @@ void main() {
     await r.settle(2500);
   });
 
-  testWidgets('trying again works once there is internet', (t) async {
+  testWidgets('trying again works once there is internet, and brings the shops', (t) async {
     phone(t, on: () => true);
-    final r = await Robot.start(t, welcomed: false, side: null, offline: true);
+    final r = await Robot.start(t, welcomed: false, side: null, offline: true, live: true);
+    r.server.asked.clear();
     await t.tap(find.text('Try again'));
     await r.settle(700);
     expect(r.store.offline, isFalse);
     expect(find.byType(WelcomePage), findsOneWidget);
     await r.settle(2500);
+    expect(r.server.asked, contains('front'));
   });
 
   testWidgets('someone can look around without internet', (t) async {
     final r = await Robot.start(t, welcomed: false, side: null, offline: true);
-    await t.tap(find.text('Look around without it'));
+    await t.tap(find.text('Look around anyway'));
     await r.settle();
     expect(find.byType(WelcomePage), findsOneWidget);
     r.store
@@ -68,8 +69,8 @@ void main() {
   });
 
   for (final (side, seen, fresh) in const [
-    (Side.market, ('product', 'slip'), ('product', 'mug')),
-    (Side.food, ('kitchen', 'iya'), ('kitchen', 'suya')),
+    (Side.market, ('product', '12'), ('product', '14')),
+    (Side.food, ('kitchen', '4'), ('kitchen', '5')),
   ]) {
     testWidgets('losing the internet on ${side.name}', (t) async {
       final r = await Robot.start(t, side: side);
@@ -116,23 +117,16 @@ void main() {
   }
 
   testWidgets('shops are shown by their own picture and rating', (t) async {
-    final r = await Robot.start(t);
+    await Robot.start(t);
     final card = find.byType(ShopCard).first;
     expect(find.descendant(of: card, matching: find.byType(ShopPhoto)), findsOneWidget);
-    expect(find.descendant(of: card, matching: find.byType(Rate)), findsOneWidget);
-    // Someone who hasn't added a photo gets a drawing with their name on the sign.
-    await r.go('shop', ['kike']);
-    expect(shops['kike']!.photo, isNull);
-    expect(
-      find.descendant(of: find.byType(ShopPhoto).last, matching: find.text('Kike Thrift')),
-      findsOneWidget,
-    );
+    expect(find.descendant(of: card, matching: find.text('Fola Footwear')), findsWidgets);
   });
 
   testWidgets('nothing shows through what stays at the top while a page moves', (t) async {
     final r = await Robot.start(t);
-    r.store.saved.addAll(['slip', 'mug']);
-    for (final (page, args) in const [('shop', ['home']), ('saved', <String>[])]) {
+    r.store.saved.addAll(['11', '14']);
+    for (final (page, args) in const [('shop', ['1']), ('saved', <String>[])]) {
       await r.go(page, args);
       final strip = t.widget<Container>(
         find.descendant(of: find.byType(TabStrip).last, matching: find.byType(Container)).first,

@@ -66,14 +66,7 @@ class ChoosePage extends StatelessWidget {
             ]);
           }),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(32, 10, 32, 22),
-          child: PopIn(
-            from: 1,
-            delay: 620,
-            child: small('You can switch any time, from the top of the app.', align: TextAlign.center),
-          ),
-        ),
+        const SizedBox(height: 18),
       ]),
     ),
   );
@@ -209,7 +202,7 @@ class _Table extends StatelessWidget {
         left: d * .15,
         child: Loop(
           ms: 90000,
-          builder: (_, t) => Plate(dishes['jollof']!, size: d * .61, turn: t * 2 * math.pi),
+          builder: (_, t) => Plate(sampleDishes['jollof']!, size: d * .61, turn: t * 2 * math.pi),
         ),
       ),
       Positioned(

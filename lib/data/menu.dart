@@ -1,29 +1,48 @@
 import 'dart:ui' show Color;
 
-/// Sample kitchens and what they cook. Real ones will come from the server.
+/// Somewhere that cooks. Real ones come from the server.
 class Kitchen {
   const Kitchen({
     required this.id,
     required this.name,
     required this.kind,
     required this.rim,
-    required this.rating,
-    required this.count,
+    required this._rating,
+    required this._count,
     required this.minutes,
     required this.area,
     required this.hours,
     required this.known,
     this.opens,
+    this.photo,
+    this.until = '',
+    this.pickup = true,
+    this.verified = false,
+    this.about = '',
   });
 
-  final String id, name, kind, area, hours;
+  final String id, name, kind, area, hours, about;
+
+  /// Its own picture, if it has one.
+  final String? photo;
+
+  /// When it closes: 9 pm.
+  final String until;
+
+  /// [pickup]: buyers can come for their food. [verified]: we've been there.
+  final bool pickup, verified;
 
   /// The colour around the edge of its plates.
   final Color rim;
-  final double rating;
+  final double _rating;
+  final int _count;
 
-  /// [count] is how many people have rated it. [minutes] is the least a delivery takes.
-  final int count, minutes;
+  /// Nobody has eaten from a sample, so it has no reviews.
+  double get rating => sample ? 0 : _rating;
+  int get count => sample ? 0 : _count;
+
+  /// The least a delivery takes, or 0 if we don't know.
+  final int minutes;
 
   /// The dish it's known for.
   final String known;
@@ -32,10 +51,13 @@ class Kitchen {
   final String? opens;
 
   bool get open => opens == null;
-  String get cover => 'c-$id';
 
-  /// How long until it arrives: 25–35 min
-  String get time => '$minutes–${minutes + 10} min';
+  /// One of ours, to show what it will look like.
+  bool get sample => int.tryParse(id) == null;
+  String? get cover => sample ? 'c-$id' : photo;
+
+  /// How long until it arrives, until when it's open, or when it opens again.
+  String get time => opens ?? (minutes > 0 ? '$minutes–${minutes + 10} min' : 'Open until $until');
 }
 
 /// Something to decide about a dish.
@@ -66,6 +88,10 @@ class Dish {
     this.small = false,
     this.big = .7,
     this.words = '',
+    this.left,
+    this.label = '',
+    this.rating = 0,
+    this.count = 0,
   });
 
   final String id, name, kitchen, section, about, words;
@@ -85,7 +111,16 @@ class Dish {
   /// How much of the plate it covers.
   final double big;
 
-  String get picture => 'f-${photo ?? id}';
+  /// How many can still be ordered.
+  final int? left;
+
+  /// The size it comes in, when there's only one and it has a name.
+  final String label;
+  final double rating;
+  final int count;
+
+  bool get sample => int.tryParse(id) == null;
+  String get picture => sample ? 'f-${photo ?? id}' : photo!;
 
   /// Something has to be chosen before it can be cooked.
   bool get mustChoose => asks.any((a) => a.must);
@@ -122,7 +157,10 @@ const foodKinds = [
   ('Drinks', 'zobo'),
 ];
 
-const kitchens = <String, Kitchen>{
+final kitchens = <String, Kitchen>{};
+final dishes = <String, Dish>{};
+
+const sampleKitchens = <String, Kitchen>{
   'iya': Kitchen(
     id: 'iya',
     name: 'Iya Moji Kitchen',
@@ -199,7 +237,7 @@ const kitchens = <String, Kitchen>{
 };
 
 /// In the order each kitchen shows them.
-final Map<String, Dish> dishes = {for (final d in _dishes) d.id: d};
+final Map<String, Dish> sampleDishes = {for (final d in _dishes) d.id: d};
 
 const _dishes = [
   Dish(

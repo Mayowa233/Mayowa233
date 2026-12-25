@@ -69,7 +69,7 @@ class CategoriesPage extends StatelessWidget {
             pad: const EdgeInsets.symmetric(horizontal: 4),
             child: RowLink(
               'Browse by shop',
-              sub: 'See every seller in Malete',
+              sub: plural(shops.length, 'shop'),
               bold: true,
               minHeight: 72,
               onTap: () => nav.go('shops'),
@@ -365,7 +365,7 @@ class _SearchPageState extends PageState<SearchPage> {
               ),
             ]),
         ],
-        _label('People in Malete are searching for'),
+        _label('Popular searches'),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
           child: Wrap(spacing: 8, runSpacing: 8, children: [
@@ -549,7 +549,7 @@ class NoResultsPage extends StatelessWidget {
           child: tx('Browse instead', 15, 650, C.mute),
         ),
         const CategoryRow(pad: EdgeInsets.fromLTRB(20, 10, 20, 0)),
-        const Popular(['head', 'pack', 'runner', 'buds']),
+        Popular([for (final p in favourites(4)) p.id]),
       ]),
     );
   }
@@ -576,6 +576,7 @@ class _ProductPageState extends PageState<ProductPage> {
   }
 
   void _add() {
+    if (!nav.canBuy(p)) return;
     if (store.addPicked(p.id) == AddResult.added) {
       setState(() => _missing = false);
       nav.sheet((_) => AddedSheet(p.id));
@@ -594,8 +595,7 @@ class _ProductPageState extends PageState<ProductPage> {
   Widget build(BuildContext context) {
     final s = shops[p.shop]!, k = store.pick(p.id), saved = store.saved.contains(p.id);
     final photos = p.photos(k.colour);
-    final reviews = reviewsOf(p);
-    final buyerPhotos = [for (final r in reviews) ...r.photos];
+    final similar = products.values.where((x) => x.cat == p.cat && x != p).take(4).toList();
     if (_photo >= photos.length) _photo = 0;
     return Pg(
       body: _floating(saved, Scroll([
@@ -609,24 +609,26 @@ class _ProductPageState extends PageState<ProductPage> {
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                tx(naira(p.price), 25, 700, null, -.7),
+                Price(p, size: 25),
                 Tap(
-                  onTap: () => nav.go('reviews', [p.id]),
+                  onTap: p.count == 0 ? null : () => nav.go('reviews', [p.id]),
                   child: SizedBox(
                     height: 44,
-                    child: Center(widthFactor: 1, child: Rate(p.rating, '${p.count} reviews')),
+                    child: Center(widthFactor: 1, child: Rated(p.rating, p.count)),
                   ),
                 ),
               ],
             ),
             if (p.sold) tx('Sold out for now', 16, 600),
-            if (p.condition != 'New')
-              tx('${p.condition}. The photos show the exact item.', 16, 600),
+            if (p.sample)
+              tx('A sample of what shops sell here', 16, 600)
+            else if (p.condition != 'New')
+              tx(p.condition, 16, 600),
             Choices(
               p.id,
               sizeKey: _sizes,
               missing: _missing && k.size == null,
-              help: p.cat == 'Shoes' && p.sizes.isNotEmpty
+              help: p.cat == 'Shoes' && p.sized
                   ? () => setState(() => _help = !_help)
                   : null,
               helpOpen: _help,
@@ -634,58 +636,51 @@ class _ProductPageState extends PageState<ProductPage> {
           ]),
         ),
         Facts([
-          if (p.large) ...[
-            (
-              'truck',
-              'Too big for our bikes',
-              'You don’t pay us for delivery. When you’ve bought it, we ask the shop in your chat if they can bring it.',
-            ),
-            ('bag', 'Or pick it up yourself', s.area),
-          ] else ...[
-            (
-              'truck',
-              'Delivery in Malete for ${naira(deliveryFee)}',
-              '${naira(p.price + deliveryFee)} in total. Arrives today or tomorrow.',
-            ),
-            ('bag', 'Free pickup', '${s.area}, ready in 2 hours'),
+          if (p.large)
+            ('truck', 'The shop arranges delivery', 'Or pick it up yourself in ${s.area}')
+          else ...[
+            ('truck', 'Delivery in Malete for ${naira(store.deliveryFee)}', '${naira(p.price + store.deliveryFee)} in total'),
+            if (s.pickup) ('bag', 'Free pickup', s.area),
           ],
-          ('shield', 'We keep your money safe', 'The shop is paid 2 days after you get it'),
+          ('shield', 'Your money is safe', 'The shop is paid 2 days after you get your order'),
         ]),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
           child: ShopStrip(p.shop, button: 'Visit', onTap: () => nav.go('shop', [p.shop])),
         ),
-        const Hd('About this item'),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: tx(
-            p.about ??
-                'In good condition and ready to go. Message the shop if you want more photos or a short video before you buy.',
-            16,
-            400,
-            C.soft,
-            0,
-            1.55,
+        if (p.about?.isNotEmpty ?? false) ...[
+          const Hd('About this item'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: tx(p.about!, 16, 400, C.soft, 0, 1.55),
           ),
-        ),
+        ],
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
           child: Table3(heading: false, [
             ['Condition', p.condition],
-            if (p.sizes.isNotEmpty)
+            if (p.sized)
               ['Sizes', p.sizes.length > 1 ? '${p.sizes.first} to ${p.sizes.last}' : p.sizes.first],
-            [p.colours.length > 1 ? 'Colours' : 'Colour', p.colours.join(', ')],
-            if (p.id == 'slip') ['Material', 'Canvas, rubber sole'],
+            if (p.colours.isNotEmpty)
+              [p.colours.length > 1 ? 'Colours' : 'Colour', p.colours.join(', ')],
           ]),
         ),
-        Hd('Reviews', link: 'See all ${p.count}', onTap: () => nav.go('reviews', [p.id])),
-        ReviewSummary(p, onStars: (n) => nav.go('reviews', [p.id, '$n'])),
-        ReviewCard(reviews.first, all: buyerPhotos),
+        ReviewsFor(
+          key: ValueKey('reviews ${p.id}'),
+          item: p.id,
+          builder: (l) => l.isEmpty
+              ? const []
+              : [
+                  Hd('Reviews', link: 'See all ${p.count}', onTap: () => nav.go('reviews', [p.id])),
+                  ReviewSummary(p, l, onStars: (n) => nav.go('reviews', [p.id, '$n'])),
+                  ReviewCard(l.first),
+                ],
+        ),
+        if (similar.isNotEmpty) ...[
         Hd(p.cat == 'Shoes' ? 'Similar shoes' : 'Similar items'),
         HRow(pad: const EdgeInsets.fromLTRB(20, 0, 20, 26), [
-          for (final x in products.values.where((x) => x.cat == p.cat && x != p).take(4))
-            SizedBox(width: 164, child: ProductCard(x.id, height: 164)),
-        ]),
+          for (final x in similar) SizedBox(width: 164, child: ProductCard(x.id, height: 164)),
+        ])] else const SizedBox(height: 26),
       ])),
       bottom: Foot([
         Expanded(
@@ -695,15 +690,12 @@ class _ProductPageState extends PageState<ProductPage> {
             style: BtnStyle.line,
             size: 16,
             pad: 8,
-            onTap: () => nav.talkToShop(p.shop, About.product(p.id)),
+            onTap: () => nav.talkToShop(p.shop, item: p.id),
           ),
         ),
         Expanded(
           child: p.sold
-              ? Btn(
-                  store.tellMe.contains(p.id) ? 'We’ll tell you' : 'Tell me when it’s back',
-                  onTap: () => nav.tellMeWhenBack(p.id),
-                )
+              ? const Btn('Sold out', onTap: null)
               : Btn('Add to cart', onTap: _add),
         ),
       ]),
@@ -755,11 +747,7 @@ class _ProductPageState extends PageState<ProductPage> {
                   onTap: () => showPhotos(nav, photos, _photo),
                   child: SizedBox.expand(
                     child: p.full
-                        ? Image.asset(
-                            'assets/img/$n.webp',
-                            fit: BoxFit.cover,
-                            semanticLabel: p.name,
-                          )
+                        ? Cover(n, label: '${p.name}, photo ${i + 1}')
                         : LayoutBuilder(
                             builder: (_, b) => Padding(
                               // Clear of the buttons at the top.
@@ -835,46 +823,35 @@ class _ReviewsPageState extends State<ReviewsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final p = products[widget.id]!, all = reviewsOf(p);
-    final photos = [for (final r in all) ...r.photos];
-    final shown = all.where((r) => _stars == 0 || r.stars == _stars).toList();
+    final p = products[widget.id]!;
     return Pg(
       top: const Bar('Reviews'),
       body: Scroll([
-        ReviewSummary(
-          p,
-          on: _stars,
-          onStars: (n) => setState(() => _stars = _stars == n ? 0 : n),
-        ),
-        if (p.cat == 'Shoes')
-          Box(
-            margin: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-            pad: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-            child: Row(children: [
-              tx('Fit', 15),
-              const SizedBox(width: 12),
-              Expanded(
-                child: tx('${(p.count * .82).round()} of ${p.count} say true to size', 15, 650, null,
-                    0, 1.4, TextAlign.right),
+        ReviewsFor(
+          item: p.id,
+          builder: (all) {
+            final shown = all.where((r) => _stars == 0 || r.stars == _stars).toList();
+            return [
+              ReviewSummary(
+                p,
+                all,
+                on: _stars,
+                onStars: (n) => setState(() => _stars = _stars == n ? 0 : n),
               ),
-            ]),
-          ),
-        if (photos.isNotEmpty) ...[const Hd('Photos from buyers'), BuyerPhotos(photos, all: photos)],
-        Hd(
-          _stars > 0 ? '$_stars-star reviews' : 'Newest reviews',
-          link: 'Show all',
-          onTap: _stars > 0 ? () => setState(() => _stars = 0) : null,
-        ),
-        for (final r in shown) ReviewCard(r, all: photos),
-        if (shown.isEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-            child: tx('No written reviews with $_stars stars yet.', 15.5),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-          child: small('Only people who bought this item can review it.',
-              size: 13.5, align: TextAlign.center),
+              Hd(
+                _stars > 0 ? '$_stars-star reviews' : 'Newest reviews',
+                link: 'Show all',
+                onTap: _stars > 0 ? () => setState(() => _stars = 0) : null,
+              ),
+              for (final r in shown) ReviewCard(r),
+              if (shown.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                  child: tx(_stars > 0 ? 'No reviews with $_stars stars yet.' : 'No reviews yet.', 15.5),
+                ),
+              const SizedBox(height: 24),
+            ];
+          },
         ),
       ]),
     );
@@ -973,12 +950,12 @@ class _ShopPageState extends PageState<ShopPage> {
                 tx(s.kind, 16, 400, C.mute),
                 const SizedBox(height: 10),
                 Wrap(spacing: 18, runSpacing: 4, children: [
-                  Rate(s.rating, '${s.count} reviews'),
+                  Rated(s.rating, s.count),
                   OpenText(s, hours: true),
                 ]),
                 const SizedBox(height: 5),
                 Wrap(spacing: 18, runSpacing: 4, children: [
-                  for (final (i, t) in [('pin', s.area), ('msg', s.replies)])
+                  for (final (i, t) in [('pin', s.area), if (s.pickup) ('bag', 'Pickup')])
                     Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [
                       Ic(i, size: 18),
                       Flexible(child: tx(t, 15.5, 400, null, 0, 1.3)),
@@ -1012,7 +989,7 @@ class _ShopPageState extends PageState<ShopPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: switch (_tab) {
               'Items' => _items(items),
-              'Reviews' => _reviews(s, items),
+              'Reviews' => [ReviewsFor(shop: id, builder: (l) => _reviews(s, l))],
               _ => _about(s, items),
             },
           ),
@@ -1035,41 +1012,33 @@ class _ShopPageState extends PageState<ShopPage> {
         ]),
       ];
 
-  List<Widget> _reviews(Shop s, List<Product> items) {
-    final list = s.id == 'fola' ? slipReviews.take(3).toList() : reviewsOf(items.first);
-    final photos = [for (final r in list) ...r.photos];
-    return [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
-        child: Wrap(spacing: 4, children: [
-          Rate(s.rating, '${s.count} reviews'),
-          tx('from people who bought from this shop', 15.5),
-        ]),
-      ),
-      for (final r in list) ReviewCard(r, all: photos),
-      const SizedBox(height: 20),
-    ];
-  }
+  List<Widget> _reviews(Shop s, List<Review> list) => [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+          child: Align(alignment: Alignment.centerLeft, child: Rated(s.rating, s.count)),
+        ),
+        for (final r in list) ReviewCard(r),
+        const SizedBox(height: 20),
+      ];
 
   List<Widget> _about(Shop s, List<Product> items) => [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-          child: tx(s.about, 16, 400, C.soft, 0, 1.55),
-        ),
+        if (s.about.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+            child: tx(s.about, 16, 400, C.soft, 0, 1.55),
+          ),
         Facts([
           ('pin', s.area, 'Malete, Kwara'),
           ('clock', s.open ? 'Open now' : 'Closed', s.hours),
-          s.verified
-              ? ('chk', 'Verified shop', 'We checked the owner’s ID and visited the shop')
-              : ('shop', 'Not verified yet', 'Pay only when you collect the item'),
-          ('bag', s.since, '${items.length} items for sale'),
+          if (s.verified) ('chk', 'Verified shop', 'We checked the owner’s ID and visited the shop'),
+          ('bag', s.since, '${plural(items.length, 'item')} for sale'),
         ]),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
           child: Align(
             alignment: Alignment.centerLeft,
             child: Lk('Report this shop',
-                color: C.red, onTap: () => nav.later('Reporting a shop')),
+                color: C.red, onTap: () => nav.writeToUs('Report a shop: ${s.name}')),
           ),
         ),
       ];

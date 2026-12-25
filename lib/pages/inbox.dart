@@ -4,21 +4,24 @@ import 'package:material_ui/material_ui.dart' hide Thumb;
 
 import '../actions.dart';
 import '../data/catalog.dart';
+import '../data/menu.dart';
 import '../data/models.dart';
 import '../logic/chats.dart';
 import '../logic/orders.dart';
-import '../logic/samples.dart';
+import '../logic/phone.dart';
+import '../logic/search.dart';
+import '../logic/server.dart';
+import '../logic/store.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../sheets.dart';
 import '../theme.dart';
 import '../widgets/cards.dart';
 import '../widgets/common.dart';
+import '../widgets/fetching.dart';
 import '../widgets/board.dart';
 import '../widgets/icons.dart';
 import '../widgets/motion.dart';
-import '../widgets/pic.dart';
-import '../widgets/viewer.dart';
 import 'orders.dart';
 import 'shopping.dart';
 
@@ -79,7 +82,7 @@ class _SavedPageState extends PageState<SavedPage> {
               ),
               const TextSpan(
                 text:
-                    ' on anything you like. It waits for you here, and we’ll show you if the price drops.',
+                    ' on anything you like to keep it here.',
               ),
             ]),
             textAlign: TextAlign.center,
@@ -87,10 +90,10 @@ class _SavedPageState extends PageState<SavedPage> {
           ),
           buttons: [Btn('Start shopping', onTap: () => nav.tab('home'))],
         ),
-        const Popular(['runner', 'pack']),
+        Popular([for (final p in favourites(2)) p.id]),
       ];
     }
-    final dropped = all.where((p) => oldPrices.containsKey(p.id)).toList();
+    final dropped = all.where((p) => p.was > p.price).toList();
     final cats = {for (final p in all) p.cat};
     // The chosen group may have just lost its last item.
     final show = _show == _dropped && dropped.isNotEmpty || cats.contains(_show) ? _show : 'All';
@@ -112,14 +115,6 @@ class _SavedPageState extends PageState<SavedPage> {
         stretch: true,
         [for (final p in list) SavedCard(p.id, key: ValueKey(p.id))],
       ),
-      if (store.user == null)
-        AskRow(
-          'Saved on this phone',
-          'Log in to see them on any phone.',
-          'Log in',
-          top: 8,
-          onTap: () => nav.go('login'),
-        ),
     ];
   }
 
@@ -167,36 +162,56 @@ class MessagesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final store = context.store, nav = context.nav, member = store.user != null;
-    final chats = store.chats.where((c) => c.messages.isNotEmpty).toList();
+    final store = context.store, nav = context.nav, selling = store.side == Side.shop;
+    final chats = store.chats.where((c) => store.wordsIn(c).isNotEmpty).toList();
+    final inside = store.who != null;
     return Pg(
-      top: const Bar('Messages'),
-      body: Scroll(chats.isEmpty
-          ? [
-              Empty(
-                title: member ? 'No messages yet' : 'Log in to see your messages',
-                text: member
-                    ? 'Ask a shop about size, colour or price before you buy. Their replies show up here.'
-                    : 'Your chats with shops and drivers stay on your account.',
-                buttons: member
-                    ? [Btn('See shops in Malete', onTap: () => nav.go('shops'))]
-                    : [
-                        Btn('Log in', onTap: () => nav.go('login')),
-                        Btn('Get help', style: BtnStyle.soft, onTap: nav.talkToUs),
-                      ],
-              ),
-            ]
-          : [
-              for (final c in chats) _ChatRow(c, key: ValueKey(c.id)),
-              AskRow(
-                'Need help from us?',
-                'We reply every day, 8 am to 8 pm.',
-                'Get help',
-                onTap: nav.talkToUs,
-              ),
-            ]),
+      top: selling ? const TabBarTitle('Messages') : const Bar('Messages'),
+      body: Scroll([
+        if (chats.isEmpty)
+          Empty(
+            title: inside ? 'No messages yet' : 'Log in to see your messages',
+            text: selling
+                ? 'When a buyer writes to you, it shows here.'
+                : inside
+                    ? 'Ask a shop about size, colour or price.'
+                    : null,
+            buttons: [
+              if (!inside)
+                Btn('Log in', onTap: () => nav.go('login'))
+              else if (!selling)
+                Btn('See shops in Malete', onTap: () => nav.go('shops')),
+            ],
+          ),
+        for (final c in chats) _ChatRow(c, key: ValueKey(c.id)),
+        const SizedBox(height: 20),
+      ]),
     );
   }
+}
+
+/// The picture of what a chat is about.
+String? _photoOf(Store store, Chat c) {
+  final o = c.order == null ? null : store.chatOrder(c);
+  if (o != null) return o.lines.firstOrNull?.photo;
+  final sold = store.desk?.items.where((i) => i.s('id') == c.item).firstOrNull;
+  return store.side == Side.shop
+      ? sold?.words('photos').firstOrNull
+      : products[c.item]?.images.first ?? dishes[c.item]?.photo;
+}
+
+/// A shop's own picture, or the first letter of the name.
+class ChatFace extends StatelessWidget {
+  const ChatFace(this.c, {super.key, this.size = 52});
+  final Chat c;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Face(
+    context.store.side == Side.shop ? '' : shops[c.shop]?.photo ?? kitchens[c.shop]?.photo ?? '',
+    c.name,
+    size: size,
+  );
 }
 
 /// One line of text that ends in … if it is too long.
@@ -208,9 +223,9 @@ class _ChatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final store = context.store, last = c.messages.last, unread = c.unread > 0;
+    final store = context.store, last = store.wordsIn(c).last, unread = c.unread > 0;
     final narrow = MediaQuery.sizeOf(context).width <= 350;
-    final thumb = narrow ? null : context.thumbFor(c.about);
+    final photo = narrow ? null : _photoOf(store, c);
     return Tap(
       onTap: () => context.nav.go('chat', [c.id]),
       child: Container(
@@ -246,13 +261,13 @@ class _ChatRow extends StatelessWidget {
                 const SizedBox(width: 8),
                 if (unread)
                   Semantics(label: '${c.unread} new', child: CountDot(c.unread, size: 20))
-                else if (last.status == Sent.failed)
+                else if (last.failed)
                   const CountDot('!', size: 20, color: C.danger),
               ]),
               _line(store.chatSubject(c), 14, 400, C.mute),
             ]),
           ),
-          if (thumb != null) ...[const SizedBox(width: 13), thumb],
+          if (photo != null) ...[const SizedBox(width: 13), Thumb(photo, w: 46, h: 50)],
         ]),
       ),
     );
@@ -269,7 +284,7 @@ class _ChatName extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
         Flexible(child: _line(c.name, size, w, C.ink)),
-        if (c.kind == ChatKind.shop && shops[c.id]!.verified) const Verified(),
+        if (context.store.side != Side.shop && (shops[c.shop]?.verified ?? false)) const Verified(),
       ]);
 }
 
@@ -284,6 +299,9 @@ class _ChatPageState extends PageState<ChatPage> {
   final _text = TextEditingController();
   final _focus = FocusNode();
   final _scroll = ScrollController();
+
+  /// The last thing they sent had an account number in it.
+  bool _hid = false;
 
   @override
   void initState() {
@@ -309,28 +327,26 @@ class _ChatPageState extends PageState<ChatPage> {
     super.dispose();
   }
 
-  void _say(Chat c, {String text = '', String? photo}) {
-    store.sendMessage(c, text: text, photo: photo);
+  Future<void> _say(Chat c, String text, {Message? again}) async {
     if (_scroll.hasClients) _scroll.jumpTo(0);
+    var hid = false;
+    if (await nav.attempt(() async => hid = await store.sendMessage(c, text, again: again)) && mounted) {
+      setState(() => _hid = hid);
+      await store.pull();
+    }
   }
 
   void _send(Chat c) {
     final t = _text.text.trim();
     if (t.isEmpty) return;
     _text.clear();
-    _say(c, text: t);
+    _say(c, t);
   }
-
-  void _photo(Chat c) => nav.sheet((_) => SendPhotoSheet(onPick: () {
-        nav.close();
-        _say(c, photo: 'slip-b3');
-        nav.toast('Sample photo sent');
-      }));
 
   @override
   Widget build(BuildContext context) {
     final c = store.chatBy(widget.id);
-    if (c == null) return const Pg(top: Bar('Messages'), body: SizedBox());
+    if (c == null) return const Fetching('Messages');
     final quick = store.quickReplies(c);
     return Pg(
       top: Column(children: [_top(c), ?_about(c)]),
@@ -352,7 +368,7 @@ class _ChatPageState extends PageState<ChatPage> {
           children: [
             if (_text.text.trim().isEmpty && quick.isNotEmpty)
               HRow(gap: 8, pad: const EdgeInsets.fromLTRB(16, 10, 16, 0), [
-                for (final q in quick) Pill(q, toggles: false, onTap: () => _say(c, text: q)),
+                for (final q in quick) Pill(q, toggles: false, onTap: () => _say(c, q)),
               ]),
             _composer(c),
           ],
@@ -361,20 +377,22 @@ class _ChatPageState extends PageState<ChatPage> {
     );
   }
 
+  bool get _selling => store.side == Side.shop;
+
   Widget _top(Chat c) {
-    final s = shops[c.id];
-    final note = switch (c.kind) {
-      ChatKind.rider => 'Bringing your order',
-      ChatKind.help => 'Usually replies in a few minutes',
-      ChatKind.shop => s!.open ? s.replies : 'Closed, ${uncap(s.hours)}',
-    };
+    final s = _selling ? null : shops[c.shop], k = _selling ? null : kitchens[c.shop];
+    final note = s != null ? s.hours : k != null ? k.time : store.chatSubject(c);
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
       child: Row(spacing: 9, children: [
         const BackBtn(),
         Expanded(
           child: Tap(
-            onTap: s == null ? null : () => nav.go('shop', [c.id]),
+            onTap: s != null
+                ? () => nav.go('shop', [c.shop])
+                : k != null
+                    ? () => nav.go('kitchen', [c.shop])
+                    : null,
             child: Row(children: [
               ChatFace(c, size: 44),
               const SizedBox(width: 10),
@@ -387,26 +405,20 @@ class _ChatPageState extends PageState<ChatPage> {
             ]),
           ),
         ),
-        if (c.kind != ChatKind.help)
-          Ib('call', 'Call ${c.name}', size: 23, onTap: () => nav.call(c.name)),
-        if (c.kind == ChatKind.shop)
-          Ib(
-            'more',
-            'More',
-            size: 24,
-            width: 3.2,
-            onTap: () => nav.sheet((_) => ChatMenuSheet(c)),
-          ),
+        if (!_selling) Ib('more', 'More', size: 24, width: 3.2, onTap: () => nav.sheet((_) => ChatMenuSheet(c))),
       ]),
     );
   }
 
   /// What the chat is about, with a way to buy it or follow it.
   Widget? _about(Chat c) {
-    final p = products[c.about?.product];
-    final o = c.about?.order == null ? null : store.orderBy(c.about!.order!);
-    if (p == null && o == null) return null;
-    void open() => p != null ? nav.go('product', [p.id]) : nav.go('order', [o!.key]);
+    final o = store.chatOrder(c), p = _selling || o != null ? null : products[c.item], photo = _photoOf(store, c);
+    if (o == null && p == null) return null;
+    void open() => p != null
+        ? nav.go('product', [p.id])
+        : _selling
+            ? nav.go('sale', [o!.id])
+            : nav.go('order', [o!.id]);
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 9, 12, 9),
       decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: context.skin.line))),
@@ -415,12 +427,12 @@ class _ChatPageState extends PageState<ChatPage> {
           child: Tap(
             onTap: open,
             child: Row(children: [
-              ?context.thumbFor(c.about),
+              if (photo != null) Thumb(photo, w: 46, h: 50),
               const SizedBox(width: 11),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  tx(p?.name ?? store.aboutOrder(o!).$1, 15.5, 600, null, 0, 1.25),
-                  small(p != null ? naira(p.price) : store.orderName(o!)),
+                  tx(p?.name ?? store.orderName(o!), 15.5, 600, null, 0, 1.25),
+                  small(p != null ? naira(p.price) : 'Order ${o!.id}'),
                 ]),
               ),
             ]),
@@ -432,7 +444,7 @@ class _ChatPageState extends PageState<ChatPage> {
           child: IntrinsicWidth(
             child: p != null
                 ? BuyBtn(p.id)
-                : Btn('View order', style: BtnStyle.soft, height: 44, size: 15, onTap: open),
+                : Btn('See order', style: BtnStyle.soft, height: 44, size: 15, onTap: open),
           ),
         ),
       ]),
@@ -440,8 +452,7 @@ class _ChatPageState extends PageState<ChatPage> {
   }
 
   Widget _messages(Chat c) {
-    final s = shops[c.id], m = c.messages, fresh = m.isEmpty && s != null;
-    final last = m.lastOrNull;
+    final s = _selling ? null : shops[c.shop], m = store.wordsIn(c), fresh = m.isEmpty && s != null;
     return LayoutBuilder(
       builder: (context, box) => SingleChildScrollView(
         controller: _scroll,
@@ -456,7 +467,7 @@ class _ChatPageState extends PageState<ChatPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisAlignment: fresh ? MainAxisAlignment.spaceBetween : MainAxisAlignment.end,
             children: [
-              if (s != null)
+              if (!_selling)
                 Container(
                   margin: const EdgeInsets.only(bottom: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
@@ -466,7 +477,7 @@ class _ChatPageState extends PageState<ChatPage> {
                     const Ic('shield', size: 20, color: C.soft),
                     Expanded(
                       child: small(
-                        'Pay only on the checkout page, so we can help if anything goes wrong.',
+                        'Never pay a shop yourself. We can’t get that money back for you.',
                         size: 14,
                       ),
                     ),
@@ -475,15 +486,11 @@ class _ChatPageState extends PageState<ChatPage> {
               if (fresh) ...[_intro(c, s), const SizedBox(height: 10)],
               for (final (i, x) in m.indexed) ...[
                 if (i == 0 || midnight(m[i - 1].at) != midnight(x.at)) _note(cap(store.dayOf(x.at))),
-                if (x.system) _note(x.text) else _bubble(c, i),
+                _bubble(c, m, i),
               ],
-              if (m.isEmpty && c.kind == ChatKind.help)
-                const _Bubble(mine: false, end: true, text: 'Hello. What do you need help with?'),
-              if (c.typing) _Typing(c.name),
-              if (s != null && !s.open && (last?.mine ?? false) && last!.status != Sent.failed)
-                _note(
-                  '${s.name} is closed now. They’ll see this when they open at${s.hours.replaceFirst('Opens', '')}.',
-                ),
+              if (_hid) _warning(),
+              if (s != null && !s.open && (m.lastOrNull?.mine ?? false))
+                _note('${s.name} is closed now. ${s.hours}.'),
             ],
           ),
         ),
@@ -502,65 +509,34 @@ class _ChatPageState extends PageState<ChatPage> {
           ChatFace(c, size: 84),
           const SizedBox(height: 12),
           heading(s.name, 21, ls: -.5, align: TextAlign.center),
-          Rate(s.rating, '${s.count} reviews'),
-          tx(
-            s.verified
-                ? 'We checked the owner’s ID and visited the shop'
-                : 'Not verified yet. We still keep your money until 2 days after you get your order.',
-            15,
-            400,
-            C.mute,
-            0,
-            1.4,
-            TextAlign.center,
-          ),
+          if (s.count > 0) Rate(s.rating, plural(s.count, 'review')),
+          tx(s.verified ? 'Verified shop in ${s.area}' : s.area, 15, 400, C.mute, 0, 1.4, TextAlign.center),
         ]),
       );
 
-  Widget _bubble(Chat c, int i) {
-    final list = c.messages, m = list[i], next = list.elementAtOrNull(i + 1);
+  Widget _bubble(Chat c, List<Message> list, int i) {
+    final m = list[i], next = list.elementAtOrNull(i + 1);
     final end = next == null ||
         next.mine != m.mine ||
-        next.system ||
         next.at.difference(m.at) > const Duration(minutes: 5);
-    final failed = m.status == Sent.failed;
     return Column(
       key: ObjectKey(m),
       crossAxisAlignment: m.mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
       children: [
-        _Bubble(
-          message: m,
-          mine: m.mine,
-          end: end,
-          text: m.text,
-          onPhoto: m.photo == null
-              ? null
-              : () {
-                  final all = [for (final x in list) ?x.photo];
-                  showPhotos(nav, all, all.indexOf(m.photo!), 'Photos in this chat');
-                },
-        ),
-        if (failed)
+        _Bubble(m, end: end),
+        if (m.failed)
           Row(mainAxisSize: MainAxisSize.min, children: [
             tx('Not sent.', 13, 550, C.red),
-            Lk('Try again', color: C.red, size: 13, pad: 8, onTap: () => store.retryMessage(c, m)),
+            Lk('Try again', color: C.red, size: 13, pad: 8, onTap: () => _say(c, m.text, again: m)),
           ])
         else if (end || m.auto)
           Padding(
             padding: const EdgeInsets.fromLTRB(5, 3, 5, 9),
             child: small(
-              m.status == Sent.waiting
-                  ? 'Sending'
-                  : clock12(m.at) +
-                      (m.auto
-                          ? ', sent automatically'
-                          : m.mine && m.status != null
-                              ? ', sent'
-                              : ''),
+              m.sending ? 'Sending' : clock12(m.at),
               size: 13,
             ),
           ),
-        if (m.hidesAccount) _warning(),
       ],
     );
   }
@@ -573,15 +549,15 @@ class _ChatPageState extends PageState<ChatPage> {
           const Ic('shield', size: 25, color: C.amber),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              tx('Don’t pay outside the app', 16.5, 650),
+              tx('We hid the account number', 16.5, 650),
               tx(
-                'If you send money straight to someone’s account, we can’t help you get it back. We’ve hidden the number.',
+                _selling
+                    ? 'Buyers pay on the order, and we pay you 2 days after they get it.'
+                    : 'If you pay a shop yourself, we can’t get that money back for you.',
                 15,
                 400,
                 C.soft,
               ),
-              Lk('Report this shop',
-                  color: C.amber, onTap: () => nav.later('Report a problem')),
             ]),
           ),
         ]),
@@ -597,11 +573,7 @@ class _ChatPageState extends PageState<ChatPage> {
         child: Padding(
           padding: const EdgeInsets.all(6),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Tap(
-              label: 'Send a photo',
-              onTap: () => _photo(c),
-              child: const SizedBox.square(dimension: 48, child: Center(child: Ic('cam', size: 24))),
-            ),
+            const SizedBox(width: 8),
             Expanded(
               child: Semantics(
                 label: 'Message ${c.name}',
@@ -650,82 +622,43 @@ class _ChatPageState extends PageState<ChatPage> {
   }
 }
 
-/// One message. A new one springs up from its corner.
+/// One message. One that was just sent springs up from its corner.
 class _Bubble extends StatefulWidget {
-  const _Bubble({required this.mine, required this.end, required this.text, this.message, this.onPhoto});
-  final Message? message;
-  final bool mine, end;
-  final String text;
-  final VoidCallback? onPhoto;
+  const _Bubble(this.message, {required this.end});
+  final Message message;
+  final bool end;
   @override
   State<_Bubble> createState() => _BubbleState();
 }
 
 class _BubbleState extends State<_Bubble> {
-  late final bool _springs = widget.message?.fresh ?? false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (_springs) widget.message!.fresh = false;
-  }
+  late final bool _springs = widget.message.sending;
 
   @override
   Widget build(BuildContext context) {
-    final m = widget.message, mine = widget.mine, failed = m?.status == Sent.failed;
-    final color = failed ? context.skin.chosen : mine ? context.skin.main : context.skin.field;
-    final fg = mine && !failed ? context.skin.on : failed ? C.link : C.ink;
+    final m = widget.message, mine = m.mine;
+    final color = m.failed ? context.skin.chosen : mine ? context.skin.main : context.skin.field;
+    final fg = mine && !m.failed ? context.skin.on : m.failed ? C.link : C.ink;
     const big = Radius.circular(22), tail = Radius.circular(5);
-    final photo = m?.photo;
-    final Widget body = photo != null
-        ? Tap(
-            label: 'Open photo',
-            onTap: widget.onPhoto,
-            child: Tile(
-              photo: photo,
-              width: 212,
-              height: 200,
-              r: 22,
-              child: Pic(photo, maxW: 174, maxH: 176),
-            ),
-          )
-        : Container(
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.only(
-                topLeft: big,
-                topRight: big,
-                bottomLeft: !mine && widget.end ? tail : big,
-                bottomRight: mine && widget.end ? tail : big,
-              ),
-            ),
-            child: Says(
-              TextSpan(children: [
-                TextSpan(text: widget.text),
-                if (m?.hidesAccount ?? false)
-                  WidgetSpan(
-                    alignment: PlaceholderAlignment.middle,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: context.skin.raised,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: tx('account number hidden', 15, 400, C.soft),
-                    ),
-                  ),
-              ]),
-              style: ts(16.5, c: fg, lh: 1.35),
-            ),
-          );
     final placed = Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: math.min(560, MediaQuery.sizeOf(context).width - 32) * .8,
         ),
-        child: body,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.only(
+              topLeft: big,
+              topRight: big,
+              bottomLeft: !mine && widget.end ? tail : big,
+              bottomRight: mine && widget.end ? tail : big,
+            ),
+          ),
+          child: tx(m.text, 16.5, 400, fg, 0, 1.35),
+        ),
       ),
     );
     return Padding(
@@ -744,205 +677,99 @@ class _BubbleState extends State<_Bubble> {
   }
 }
 
-/// Three dots that hop one after the other.
-class _Typing extends StatelessWidget {
-  const _Typing(this.name);
-  final String name;
+/// What an alert is about, as a small picture.
+const _bellIcons = {
+  'market': 'bag', 'food': 'pot', 'pickup': 'truck', 'door': 'door', 'hurry': 'clock', 'problem': 'ask', //
+  'message': 'msg', 'order': 'truck', 'money': 'cash',
+};
 
-  static double _hop(double t) {
-    if (t < 0) t += 1;
-    if (t < .3) return -5 * Curves.easeInOut.transform(t / .3);
-    if (t < .6) return -5 * (1 - Curves.easeInOut.transform((t - .3) / .3));
-    return 0;
+class NotesPage extends StatefulWidget {
+  const NotesPage({super.key});
+  @override
+  State<NotesPage> createState() => _NotesPageState();
+}
+
+class _NotesPageState extends PageState<NotesPage> {
+  /// The ones that were new when the page was opened stay marked while it's open.
+  Set<int>? _fresh;
+  bool _allowed = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_fresh != null) return;
+    _fresh = {for (final b in store.bells) if (!b.seen) b.id};
+    Phone.alerts().then((a) => mounted ? setState(() => _allowed = a.allowed) : null);
+    if (_fresh!.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => nav.attempt(store.readBells));
+  }
+
+  Future<void> _allow() async {
+    final on = await Phone.askAlerts();
+    if (mounted) setState(() => _allowed = on);
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        liveRegion: true,
-        label: '$name is typing',
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: Container(
-            margin: const EdgeInsets.only(top: 3),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-            decoration: BoxDecoration(
-              color: context.skin.field,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(19),
-                topRight: Radius.circular(19),
-                bottomRight: Radius.circular(19),
-                bottomLeft: Radius.circular(5),
-              ),
-            ),
-            child: Loop(
-              ms: 1100,
-              builder: (_, t) => Row(mainAxisSize: MainAxisSize.min, spacing: 5, children: [
-                for (var i = 0; i < 3; i++)
-                  Transform.translate(
-                    offset: Offset(0, _hop(t - i * .15 / 1.1)),
-                    child: SizedBox.square(
-                      dimension: 8,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: context.skin.tint(C.mute),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                  ),
-              ]),
-            ),
-          ),
-        ),
-      );
-}
-
-class NotesPage extends StatelessWidget {
-  const NotesPage({super.key});
-
-  @override
   Widget build(BuildContext context) {
-    final store = context.store, nav = context.nav, all = store.notes;
+    final all = store.bells;
     final today = all.where((n) => store.dayOf(n.at) == 'today').toList();
     final earlier = all.where((n) => !today.contains(n)).toList();
     return Pg(
       top: Bar('Notifications', right: [
-        Ib(
-          'gear',
-          'Choose what we tell you about',
-          size: 24,
-          onTap: () => nav.sheet((_) => const NotifySheet()),
-        ),
+        Ib('gear', 'Settings for notifications', size: 24, onTap: () => nav.go('alerts')),
       ]),
       body: Scroll([
-        if (store.push == null) const _AskPush(),
+        if (!_allowed)
+          AskRow('Notifications are off', 'Turn them on to hear about your orders.', 'Turn on', top: 8, onTap: _allow),
         if (all.isEmpty)
-          const Empty(
+          Empty(
             top: 34,
             title: 'Nothing new',
-            text:
-                'Order updates, replies from shops and price drops on things you saved will show up here.',
+            text: store.who == null ? 'Log in to see news about your orders.' : 'News about your orders shows here.',
+            buttons: [if (store.who == null) Btn('Log in', onTap: () => nav.go('login'))],
           ),
-        if (today.isNotEmpty) ...[
-          Hd(
-            'Today',
-            top: 14,
-            link: 'Mark all as read',
-            onTap: store.unreadNotes == 0
-                ? null
-                : () {
-                    store.readAllNotes();
-                    nav.toast('All marked as read');
-                  },
-          ),
-          for (final n in today) _NoteRow(n),
-        ],
-        if (earlier.isNotEmpty) ...[
-          const Hd('Earlier'),
-          for (final n in earlier) _NoteRow(n),
-        ],
+        if (today.isNotEmpty) const Hd('Today', top: 14),
+        for (final n in today) _BellRow(n, fresh: _fresh!.contains(n.id)),
+        if (earlier.isNotEmpty) Hd('Earlier', top: today.isEmpty ? 14 : 24),
+        for (final n in earlier) _BellRow(n, fresh: _fresh!.contains(n.id)),
         const SizedBox(height: 24),
       ]),
     );
   }
 }
 
-class _AskPush extends StatelessWidget {
-  const _AskPush();
-
-  @override
-  Widget build(BuildContext context) {
-    final store = context.store, nav = context.nav;
-    void answer(bool on) {
-      store.push = on;
-      store.changed();
-      if (on) nav.toast('Notifications are on');
-    }
-
-    return Box(
-      color: context.skin.chosen,
-      margin: const EdgeInsets.fromLTRB(20, 8, 20, 6),
-      pad: const EdgeInsets.all(20),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              heading('Know when your order is close', 19, ls: -.4, lh: 1.2),
-              const SizedBox(height: 4),
-              tx(
-                'We’ll tell you when the driver sets off and when a shop replies.',
-                15.5,
-                400,
-                C.soft,
-              ),
-            ]),
-          ),
-          const SizedBox(width: 14),
-          const Padding(
-            padding: EdgeInsets.only(top: 4, right: 6),
-            child: Ic('bell', size: 30, color: C.link),
-          ),
-        ]),
-        const SizedBox(height: 14),
-        Two([
-          Btn('Turn on', onTap: () => answer(true)),
-          Btn('Not now', style: BtnStyle.white, onTap: () => answer(false)),
-        ]),
-      ]),
-    );
-  }
-}
-
-class _NoteRow extends StatelessWidget {
-  const _NoteRow(this.n);
-  final Note n;
+class _BellRow extends StatelessWidget {
+  const _BellRow(this.n, {required this.fresh});
+  final Bell n;
+  final bool fresh;
 
   @override
   Widget build(BuildContext context) => Tap(
-        onTap: () => context.nav.openNote(n),
+        onTap: () => context.nav.openUrl(n.url),
         child: Container(
           margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
           padding: const EdgeInsets.fromLTRB(12, 14, 14, 14),
           decoration: BoxDecoration(
-            color: n.unread ? context.skin.panel : context.skin.page,
-            borderRadius: BorderRadius.circular(26),
+            color: fresh ? context.skin.panel : context.skin.page,
+            borderRadius: rounded(20),
           ),
-          child: Row(spacing: 14, children: [
-            Stack(clipBehavior: Clip.none, children: [
-              context.thumbFor(n.about, w: 58, h: 64) ?? const SizedBox(width: 58, height: 64),
-              Positioned(
-                right: -6,
-                bottom: -5,
-                child: Container(
-                  width: 27,
-                  height: 27,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: C.main,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: context.skin.page, width: 2),
-                  ),
-                  child: Ic(n.icon, size: 15, width: 2.2, color: C.on),
-                ),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 14, children: [
+            Container(
+              width: 46,
+              height: 46,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: fresh ? context.skin.main : context.skin.chosen,
+                shape: BoxShape.circle,
               ),
-            ]),
+              child: Ic(_bellIcons[n.kind] ?? 'bell', size: 23, color: fresh ? context.skin.on : C.link),
+            ),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                tx(n.title, 16.5, n.unread ? 700 : 550, null, 0, 1.35),
-                tx(n.text(), 15, 400, C.soft, 0, 1.35),
+                tx(n.title, 16.5, fresh ? 700 : 550, null, 0, 1.35),
+                if (n.text.isNotEmpty) tx(n.text, 15, 400, C.soft, 0, 1.35),
                 small(cap(context.store.when(n.at)), size: 14),
               ]),
             ),
-            if (n.unread)
-              Semantics(
-                label: 'New',
-                child: const SizedBox.square(
-                  dimension: 10,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(color: C.link, shape: BoxShape.circle),
-                  ),
-                ),
-              ),
           ]),
         ),
       );

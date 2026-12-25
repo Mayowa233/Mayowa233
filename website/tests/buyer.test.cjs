@@ -164,13 +164,16 @@ test('a shop that doesn’t answer in an hour loses the order, and the money is 
 });
 
 test('a seller can say how many days it takes, and the buyer waits or cancels', async () => {
+  s.sql("UPDATE orders SET cancelled='Before' WHERE stage<3 AND cancelled=''"); assert.equal((await rings(zee)).duty, 'none');
   const id = await bought(), last = (await rings(zee)).last;
+  assert.deepEqual([(await rings(zee)).duty, (await rings(seller)).duty], ['buyer', 'seller'], 'their phones listen with the app closed');
   for (const days of [0, 8]) assert.equal((await seller.post('seller/order/days', { id, days })).status, 400);
   await seller.post('seller/order/days', { id, days: 3 });
   let o = await orderOf(id);
   const day = new Date(Date.now() + 3 * DAY).toLocaleDateString('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric' });
   assert.equal(new Date(o.waitDay).toLocaleDateString('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric' }), day);
   assert.deepEqual([o.waitOk, o.canCancel, o.answerBy - o.waitDay], [false, true, DAY]);
+  assert.equal((await rings(zee)).duty, 'none', 'nothing happens for days');
   assert.equal((await rings(zee, last)).bells.at(-1).title, 'Your order will be ready in 3 days');
   assert.equal((await zee.post('buy/wait', { id })).mine.orders[0].waitOk, true);
   assert.equal((await rings(seller, 1)).bells.at(-1).title, 'Zainab Musa will wait');
@@ -184,7 +187,7 @@ test('a seller can say how many days it takes, and the buyer waits or cancels', 
   o = await orderOf(id); assert.deepEqual([o.waitOk, o.canCancel], [false, true]);
   // The seller has it early.
   await seller.post('seller/order/accept', { id });
-  o = await orderOf(id); assert.deepEqual([o.accepted > 0, o.canCancel], [true, false]);
+  o = await orderOf(id); assert.deepEqual([o.accepted > 0, o.canCancel], [true, false]); assert.equal((await rings(zee)).duty, 'buyer');
   // A day that passes without an answer ends it too.
   const b = await bought(); await seller.post('seller/order/days', { id: b, days: 1 });
   s.sql(`UPDATE orders SET answer_by=1 WHERE id=${num(b)}`); await sweep();
@@ -215,7 +218,7 @@ test('a buyer can cancel until the shop accepts, and never after', async () => {
 });
 
 test('every biker’s phone rings, and stops when one of them takes it', async () => {
-  await ada.post('driver/duty', { on: true });
+  await ada.post('driver/duty', { on: true }); assert.equal((await rings(ada)).duty, 'biker');
   s.sql("UPDATE orders SET cancelled='Before' WHERE stage<3 AND cancelled=''");
   const id = await bought(), order = num(id);
   const r = await rings(seller, 1), b = r.bells.at(-1);

@@ -1,16 +1,20 @@
 import 'package:flutter/foundation.dart';
 import 'package:malete_marketplace/data/help.dart';
-import 'package:malete_marketplace/data/models.dart';
+import 'package:malete_marketplace/data/terms.dart' as words;
 
 import 'robot.dart';
+import 'scenes.dart';
 
 void main() {
   buyer('every row on the account page leads somewhere', member: true, (r) async {
+    mine(r.server);
+    await r.news();
     await r.tab('Account');
-    r.has(['Aisha Bello', 'Arriving today, by 10:30 am', '3 still to come', 'Room 12, Unity Hostel']);
+    r.has(['Aisha Bello', 'Sent to Fola Footwear', '1 still to come']);
     for (final (row, page) in [
-      ('Arriving today', 'order'),
+      ('Sent to Fola Footwear', 'order'),
       ('My orders', 'orders'),
+      ('Wallet', 'wallet'),
       ('Messages', 'messages'),
       ('My addresses', 'addresses'),
       ('Settings', 'settings'),
@@ -26,18 +30,28 @@ void main() {
     expect(r.page, 'saved');
   });
 
+  for (final (row, side) in const [('Sell on Malete', 'shop'), ('Deliver as a biker', 'ride')]) {
+    buyer('$row: for a guest, and for someone with an account', (r) async {
+      await r.tab('Account');
+      await r.tap(row);
+      expect(r.page, 'login');
+      expect(r.nav.top.args, [side]);
+      r.server.enter();
+      await r.store.refresh();
+      await r.open('account');
+      await r.tap(row);
+      expect(r.page, 'apply');
+    });
+  }
+
   buyer('editing the profile', member: true, (r) async {
     await r.open('account', 'edit');
     expect(r.enabled('Save changes'), isFalse);
-    await r.back();
-    expect(r.page, 'account');
-    await r.go('edit');
+    expect((r.value('name'), r.value('phone')), ('Aisha Bello', '0803 000 0000'));
     await r.fill('name', '');
-    await r.fill('mail', 'aisha@');
     await r.tap('Save changes');
-    r.has(['Enter your full name', 'Check the email']);
+    r.has(['Enter your full name']);
     await r.fill('name', 'Zainab Musa');
-    r.has(['Zainab\n']);
     // Back asks first, and Back again only closes the question.
     await r.back();
     r.has(['Save your changes?']);
@@ -50,85 +64,36 @@ void main() {
     r.has(['Aisha Bello']);
     await r.go('edit');
     await r.fill('name', 'Zainab Musa');
-    await r.back();
-    await r.tap('Save');
+    await r.tap('Save changes');
     expect(r.page, 'account');
     r.has(['Zainab Musa']);
-    expect(r.toast, 'Profile saved');
-  });
-
-  buyer('changing the phone number', member: true, (r) async {
-    await r.open('account', 'edit');
-    await r.fill('mail', 'z@mail.com');
-    await r.tap('Change phone number');
-    await r.fill('phone', phone);
-    await r.tap('Send code');
-    r.has(['using now']);
-    r.store.known['08031112222'] = User(name: 'Else', phone: '08031112222');
-    await r.fill('phone', '08031112222');
-    await r.tap('Send code');
-    await r.sent();
-    r.has(['We texted']);
-    await r.code('482915');
-    expect(r.page, 'newphone');
-    r.has(['already has an account']);
-    await r.fill('phone', '08091234567');
-    await r.tap('Send code');
-    await r.sent();
-    await r.code('482915');
-    expect(r.page, 'edit');
-    r.has(['0809 123 4567']);
-    expect(r.value('mail'), 'z@mail.com');
-    await r.tap('Save changes');
-    r.has(['0809 123 4567']);
-    await r.tap('Log out');
-    await r.tap('Log in');
-    await r.fill('phone', '08091234567');
-    await r.fill('pw', password);
-    await r.enter();
-    await r.sent();
-    expect(r.page, 'account');
-    r.has(['Aisha']);
+    expect(r.server.user['name'], 'Zainab Musa');
   });
 
   buyer('addresses', member: true, (r) async {
     await r.open('account', 'addresses');
-    expect(r.text.indexOf('Hostel'), lessThan(r.text.indexOf('Shop')));
-    await r.tap('Use Shop first');
-    expect(r.store.mainAddress!.label, 'Shop');
-    expect(r.store.form.name, 'Mrs Bello');
-    await r.tap('Edit Hostel');
-    expect(r.enabled('Save changes'), isFalse);
-    await r.fill('addr', 'Room 14, Unity Hostel');
-    await r.tap('Save changes');
-    expect(r.page, 'addresses');
-    r.has(['Room 14']);
-    await r.tap('Edit Shop');
-    await r.tap('Delete this address');
-    expect(r.store.addresses, hasLength(1));
-    expect(r.store.mainAddress!.label, 'Hostel');
-    await r.tapToast();
-    expect(r.store.addresses, hasLength(2));
-    expect(r.store.mainAddress!.label, 'Shop');
-
+    r.has(['No addresses yet']);
     await r.tap('Add an address');
     await r.tap('Save address');
-    r.has(['Choose one', 'where to bring it']);
-    await r.tap('Other');
+    r.has(['Say where the biker should bring it']);
+    await r.tap('Hostel');
+    await r.fill('addr', 'Room 12, Unity Hostel');
     await r.tap('Save address');
-    r.has(['Give this place a name']);
-    await r.fill('lab', 'Aunty <b>Bisi</b>');
+    expect(r.page, 'addresses');
+    await r.tap('Add an address');
+    await r.tap('Other');
     await r.fill('addr', '12 Oke Street');
     await r.tap('Someone else will receive it');
     await r.tap('Save address');
-    r.has(['Enter their full name', '11-digit']);
+    r.has(['Give this place a name', 'Enter their full name']);
+    await r.fill('lab', 'Aunty <b>Bisi</b>');
     await r.fill('who', 'Bisi Ola');
     await r.fill('phone', '08055556666');
     await r.tap('Use this address first');
     await r.tap('Save address');
     expect(r.page, 'addresses');
     r.has(['For Bisi Ola, 0805 555 6666', '<b>']);
-    expect(r.store.addresses.where((a) => a.main), hasLength(1));
+    expect(r.store.addresses.where((a) => a.main).single.label, 'Aunty <b>Bisi</b>');
 
     // Leaving a half-typed address asks first.
     await r.tap('Add an address');
@@ -136,110 +101,45 @@ void main() {
     await r.back();
     r.has(['Save your changes?']);
     await r.tap('Don’t save');
-    expect(r.store.addresses, hasLength(3));
-    for (var i = 0; i < 3; i++) {
-      await r.tap('Edit ');
-      r.nav.hideToast(); // It covers the link for five seconds.
-      await r.tap('Delete this address');
-    }
-    r.has(['No addresses yet']);
-    await r.back();
-    r.has(['Add one for quicker checkout']);
+    await r.tap('Edit Hostel');
+    await r.tap('Delete this address');
+    expect(r.store.addresses, hasLength(1));
+    await r.tapToast();
+    expect(r.store.addresses, hasLength(2));
   });
 
-  buyer('checkout uses saved addresses and keeps new ones', member: true, (r) async {
-    await r.open('cart', 'details');
-    r.has(['Room 12']);
-    await r.tap('Change');
-    r.has(['Where should it go?']);
-    await r.tap('Shop');
-    r.has(['Bello Provisions', 'Mrs Bello']);
-    await r.tap('Change');
-    await r.tap('Add an address');
-    await r.tap('Work');
-    await r.fill('addr', 'Lecture Theatre 2');
-    await r.tap('Save address');
-    expect(r.page, 'details');
-    r.has(['Lecture Theatre 2', 'Aisha Bello']);
-    await r.tap('Go to payment');
-    expect(r.page, 'payment');
-    r.has(['Lecture Theatre 2']);
-    await payByTransfer(r);
-    expect(r.store.addresses, hasLength(3));
-  });
-
-  buyer('the first address typed at checkout is saved', (r) async {
-    r.store.enter(User(name: 'New One', phone: '08030000007'));
-    await r.open('cart', 'details');
-    await r.fill('address', 'Block C, room 4');
-    await r.tap('Go to payment');
-    await payByTransfer(r);
-    await r.open('account', 'addresses');
-    r.has(['Block C, room 4', 'Used first']);
-  });
-
-  buyer('settings, phones and passwords', member: true, (r) async {
+  buyer('changing the password, and deleting the account', member: true, (r) async {
     await r.open('account', 'settings');
-    r.has(['Off on this phone']);
-    await r.tap('Notifications');
-    await r.tap('Turn on');
-    await r.back();
-    r.has(['On, for 3 of 4 things']);
     await r.tap('Use less data');
     expect(r.store.lite, isTrue);
-    await r.tap('Phones logged in');
-    await r.tap('Log out Tecno Spark 10');
-    r.hasNot(['Tecno']);
-    r.has(['Chrome']);
-    await r.back();
-    r.has(['This one and 1 more']);
     await r.tap('Change password');
-    await r.tap('Save password');
-    r.has(['Enter the password you use now', 'Choose a password']);
-    await r.fill('now', 'wrong');
+    await r.fill('old', 'wrong');
     await r.fill('pw', 'blue kettle 22');
     await r.tap('Save password');
-    r.has(['not the password you use now']);
-    await r.fill('now', password);
-    await r.fill('pw', password);
+    r.has(['That’s not your password.']);
+    await r.fill('old', Server.secret);
     await r.tap('Save password');
-    r.has(['different from the old one']);
-    await r.fill('pw', 'blue kettle 22');
-    await r.tap('Save password');
-    await r.sent();
     expect(r.page, 'settings');
-    r.has(['Only this one']);
+    expect(r.server.accounts[Server.email], 'blue kettle 22');
 
-    // Deleting waits for orders to arrive, then needs the password.
-    await r.tap('Delete account');
-    r.has(['You still have 3 orders to come']);
-    expect(r.shows('Delete my account'), isFalse);
-    await r.back();
-    for (final o in r.store.openOrders) {
-      while (o.open) {
-        r.store.nextStage(o);
-      }
-    }
+    // Money in the wallet has to go to a bank first.
+    r.server.give(500, 'Money back for MM-20001');
     await r.tap('Delete account');
     await r.tap('Delete my account');
-    r.has(['Enter your password']);
-    await r.fill('pw', 'nope');
-    await r.tap('Delete my account');
-    r.has(['not your password']);
+    expect(r.store.who, isNotNull);
+    expect(r.toast, contains('Send it to your bank first'));
     await r.tap('Keep my account');
     expect(r.page, 'settings');
+    r.server.give(-500, 'Sent to GTBank');
     await r.tap('Delete account');
-    await r.fill('pw', 'blue kettle 22');
     await r.tap('Delete my account');
-    await r.sent();
-    expect(r.page, 'account');
-    r.has(['Create account']);
-    expect(r.store.known, isEmpty);
-    expect(r.store.saved, isEmpty);
+    await r.settle(300);
+    expect(r.store.who, isNull);
+    expect(r.server.pass, isNull);
   });
 
   buyer('the licences page opens', (r) async {
-    await r.open('home', 'settings');
+    await r.go('settings');
     await r.tap('licences');
     await r.settle(300);
     expect(r.sheetOpen, isTrue);
@@ -248,37 +148,23 @@ void main() {
     expect(r.page, 'settings');
   });
 
-  buyer('searching help', member: true, (r) async {
-    await r.open('account', 'help');
-    r.has(['Pullover hoodie', 'Call Musa', 'Talk to us']);
+  buyer('searching help', (r) async {
+    await r.go('help');
     for (final (typed, answer) in [
-      ('refund', 'When do I get my money back?'),
+      ('refund', 'money'),
       ('cancel', 'How do I cancel an order?'),
-      ('scam', 'A shop asked me to pay outside the app'),
-      ('pickup', 'Can I collect it myself?'),
-      ('password', 'I forgot my password'),
-      ('transferred', 'I sent the money'),
+      ('password', 'password'),
       ('delivery fee', 'How much is delivery?'),
+      ('wallet', 'allet'),
     ]) {
       await r.t.enterText(r.within(find.byKey(const ValueKey('search'))), typed);
       await r.settle();
       r.has([answer]);
+      r.hasNot(['Nothing for']);
     }
     await r.t.enterText(r.within(find.byKey(const ValueKey('search'))), 'zzz <i>');
     await r.settle();
-    r.has(['Nothing for “zzz <i>”', 'Chat with us']);
-    await r.t.enterText(r.within(find.byKey(const ValueKey('search'))), '');
-    await r.settle();
-    await r.tap('I sent the money');
-    r.has(['up to 10 minutes']);
-    await r.tap('No');
-    r.has(['Let’s sort it out']);
-    await r.tap('Chat with us');
-    expect(r.page, 'chat');
-    await r.back();
-    await r.tap('How can I pay?');
-    await r.tap('Yes');
-    r.has(['Thanks']);
+    r.has(['Nothing for “zzz <i>”']);
   });
 
   buyer('every help answer opens, and its button leads somewhere', member: true, (r) async {
@@ -288,16 +174,40 @@ void main() {
         r.has([q.question]);
         if (q.target.isEmpty) continue;
         await r.tap(q.link);
+        if (q.target.startsWith('talk')) {
+          expect(r.asked.last.$1, 'mail', reason: q.question);
+          continue;
+        }
         expect(r.page, isNot('answer'), reason: q.question);
       }
     }
   });
 
-  buyer('help about a profile asks a guest to log in', (r) async {
-    final i = helpTopics.indexWhere((t) => t.items.any((q) => q.target == 'go:edit'));
-    final j = helpTopics[i].items.indexWhere((q) => q.target == 'go:edit');
-    await r.go('answer', ['$i', '$j']);
-    await r.tap('Edit profile');
-    expect(r.page, 'login');
+  buyer('the terms can be read from Settings and while joining', (r) async {
+    await r.go('settings');
+    await r.tap('Terms');
+    r.has(['What we all agree to', '12% fee', '₦1,200', 'You can cancel until the shop accepts your order']);
+    await r.back();
+    await r.tap('Privacy policy');
+    r.has(['What we keep about you']);
+    await r.open('account', 'signup');
+    await r.fill('name', 'Aisha Bello');
+    await r.tap('Terms');
+    expect(r.page, 'terms');
+    await r.back();
+    expect(r.page, 'signup');
+    expect(r.value('name'), 'Aisha Bello');
+  });
+
+  test('prices written in the terms and in help are the real ones', () {
+    final all = [
+      for (final s in [...words.terms, ...words.privacy]) ...s.points,
+      for (final t in helpTopics)
+        for (final i in t.items) ...i.answer,
+    ];
+    final prices = {
+      for (final s in all) ...RegExp(r'₦[\d,]+').allMatches(s).map((m) => m[0]!),
+    };
+    expect(prices.difference({'₦1,200', '₦100'}), isEmpty);
   });
 }

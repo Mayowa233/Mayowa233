@@ -11,9 +11,9 @@ import 'logic/search.dart';
 import 'logic/text.dart';
 import 'nav.dart';
 import 'theme.dart';
-import 'widgets/cards.dart';
 import 'widgets/choices.dart';
 import 'widgets/common.dart';
+import 'widgets/fields.dart';
 import 'widgets/icons.dart';
 
 Widget _heading(String s, {bool first = false}) => Padding(
@@ -84,34 +84,6 @@ class AddedSheet extends StatelessWidget {
   }
 }
 
-class LogInToChatSheet extends StatelessWidget {
-  const LogInToChatSheet(this.shop, this.about, {super.key});
-  final String shop;
-  final About? about;
-
-  @override
-  Widget build(BuildContext context) {
-    final nav = context.nav;
-    void to(String page) {
-      nav.go(page);
-      nav.nextTalk = (shop: shop, about: about);
-    }
-
-    return SheetBody(
-      title: 'Log in to message ${shops[shop]!.name}',
-      stackFoot: true,
-      foot: [
-        Btn('Log in', onTap: () => to('login')),
-        Btn('Create account', style: BtnStyle.soft, onTap: () => to('signup')),
-      ],
-      children: [
-        tx('That way their reply can reach you, even if you change phones.', 16.5, 400, C.soft),
-        const SizedBox(height: 14),
-      ],
-    );
-  }
-}
-
 class FilterSheet extends StatefulWidget {
   const FilterSheet({super.key, required this.items, required this.start, required this.within, required this.onApply});
   final List<Product> items;
@@ -131,7 +103,7 @@ class _FilterSheetState extends PageState<FilterSheet> {
   @override
   Widget build(BuildContext context) {
     final all = widget.items;
-    final sizes = {for (final p in all) ...p.sizes}.toList()
+    final sizes = {for (final p in all) if (p.sized) ...p.sizes}.toList()
       ..sort((a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0));
     final colours = {for (final p in all) ...p.colours};
     final sellers = {for (final p in all) p.shop};
@@ -173,14 +145,14 @@ class _FilterSheetState extends PageState<FilterSheet> {
             onTap: (z) => setState(() => toggle(_f.sizes, z)),
           ),
         ],
-        _heading('Colour'),
+        if (colours.isNotEmpty) ...[_heading('Colour'),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final c in colours)
             Pill(
               c,
               on: _f.colours.contains(c),
               onTap: () => setState(() => toggle(_f.colours, c)),
-              lead: Container(
+              lead: colourHex[c] == null ? null : Container(
                 width: 18,
                 height: 18,
                 decoration: BoxDecoration(
@@ -190,7 +162,7 @@ class _FilterSheetState extends PageState<FilterSheet> {
                 ),
               ),
             ),
-        ]),
+        ])],
         _heading('Condition'),
         for (final c in const ['New', 'Fairly used'])
           check(_f.conditions, c, c, Filters(conditions: {c})),
@@ -229,76 +201,109 @@ class SortSheet extends StatelessWidget {
   }
 }
 
-class CancelSheet extends StatefulWidget {
+class CancelSheet extends StatelessWidget {
   const CancelSheet(this.order, {super.key, required this.onCancel});
   final Order order;
   final VoidCallback onCancel;
-  @override
-  State<CancelSheet> createState() => _CancelSheetState();
-}
-
-class _CancelSheetState extends PageState<CancelSheet> {
-  String? _why;
 
   @override
   Widget build(BuildContext context) {
-    final o = widget.order;
-    final others = store.partsOf(o).any((x) => !x.cancelled);
-    final also = others ? ' The other shop’s part of this order stays as it is.' : '';
+    final o = order, nav = context.nav;
     return SheetBody(
       title: 'Cancel this order?',
       foot: [
-        Btn('Keep order', style: BtnStyle.soft, onTap: nav.close),
+        Btn('Keep it', style: BtnStyle.soft, onTap: nav.close),
         Btn('Cancel order', style: BtnStyle.danger, onTap: () {
           nav.close();
-          widget.onCancel();
+          onCancel();
         }),
       ],
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 4, bottom: 14),
-          child: Row(children: [
-            Thumb(o.items.first, w: 52, h: 56),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                tx(store.orderName(o), 15.5, 400, null, 0, 1.3),
-                small(shops[o.shop]!.name, size: 14),
-              ]),
-            ),
-            tx(naira(store.totalOf(o)), 15.5, 650),
-          ]),
-        ),
-        Tip(
-          icon: 'ret',
-          margin: EdgeInsets.zero,
-          child: rich(
-            [
-              B(naira(store.totalOf(o))),
-              ' goes back to the account you paid from, within 24 hours.$also',
-            ],
-            style: tipStyle,
-          ),
-        ),
-        _heading('Why are you cancelling? (optional)'),
-        for (final w in const [
-          'Wrong size, colour or item',
-          'It will take too long',
-          'I found it somewhere else',
-          'I changed my mind',
-        ])
-          CheckRow(
-            w,
-            round: true,
-            on: _why == w,
-            onTap: () => setState(() => _why = _why == w ? null : w),
-          ),
+        rich([B(naira(o.total)), ' goes to your wallet right away.'], style: ts(16.5, c: C.soft, lh: 1.45)),
+        const SizedBox(height: 14),
       ],
     );
   }
 }
 
-/// Something is wrong with an order the buyer already has.
+/// The name on the account the money came from, so it can be found.
+class SentSheet extends StatefulWidget {
+  const SentSheet(this.payment, {super.key});
+  final Payment payment;
+  @override
+  State<SentSheet> createState() => _SentSheetState();
+}
+
+class _SentSheetState extends PageState<SentSheet> with Fields {
+  @override
+  List<String> get fieldOrder => const ['sender'];
+
+  @override
+  Future<void> submit() async {
+    final name = value('sender');
+    if (!check({'sender': name.length > 1 ? null : 'Enter the name on the account'})) return;
+    if (await attempt(() => store.saySent(widget.payment, name))) nav.close();
+  }
+
+  @override
+  Widget build(BuildContext context) => SheetBody(
+        title: 'Whose account did you send it from?',
+        foot: [Btn('Done', busy: busy, onTap: submit)],
+        children: [
+          const SizedBox(height: 6),
+          field('sender', 'Name on the account', kind: FieldKind.name, start: store.who?.name ?? ''),
+        ],
+      );
+}
+
+/// Stars and a few words about an order.
+class RateSheet extends StatefulWidget {
+  const RateSheet(this.order, {super.key});
+  final Order order;
+  @override
+  State<RateSheet> createState() => _RateSheetState();
+}
+
+class _RateSheetState extends PageState<RateSheet> with Fields {
+  int _stars = 0;
+
+  @override
+  List<String> get fieldOrder => const ['words'];
+
+  @override
+  Future<void> submit() async {
+    if (_stars == 0) return;
+    if (await attempt(() => store.rate(widget.order, _stars, value('words')))) {
+      nav.close();
+      nav.toast('Thank you');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SheetBody(
+        title: 'How was it?',
+        foot: [Btn('Send', busy: busy, onTap: _stars == 0 ? null : submit)],
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 18),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              for (var i = 1; i < 6; i++)
+                Tap(
+                  onTap: () => setState(() => _stars = i),
+                  label: plural(i, 'star'),
+                  selected: i <= _stars,
+                  child: Padding(
+                    padding: const EdgeInsets.all(7),
+                    child: StarIcon(size: 38, amount: i <= _stars ? 1 : 0),
+                  ),
+                ),
+            ]),
+          ),
+          field('words', 'What did you like, or not?', tag: 'optional', max: 400),
+        ],
+      );
+}
+
 class OtherKitchenSheet extends StatelessWidget {
   const OtherKitchenSheet(this.line, this.then, {super.key});
   final FoodLine line;
@@ -320,7 +325,7 @@ class OtherKitchenSheet extends StatelessWidget {
         tx(
           k == null
               ? ''
-              : 'You already have food from ${k.name}. One order comes from one kitchen, so it all reaches you hot.',
+              : 'You already have food from ${k.name}. Each order is from one kitchen.',
           16.5,
           400,
           C.soft,
@@ -359,8 +364,7 @@ class _ReportSheetState extends PageState<ReportSheet> {
           Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 8),
             child: tx(
-              'We won’t pay ${shops[widget.order.shop]!.name} until this is sorted out. '
-              'We’ll compare it with the shop’s video and call you.',
+              'Keep it. We’ll call you, and ${widget.order.shopName} isn’t paid until this is sorted out.',
               16,
               400,
               C.soft,
@@ -368,13 +372,15 @@ class _ReportSheetState extends PageState<ReportSheet> {
               1.45,
             ),
           ),
-          for (final w in const [
-            'It’s the wrong item',
-            'It’s damaged',
-            'It doesn’t work',
-            'It isn’t what the shop described',
-            'Something is missing',
-          ])
+          for (final w in widget.order.food
+              ? const ['It’s the wrong food', 'Something is missing', 'It’s cold or spoilt', 'It spilled']
+              : const [
+                  'It’s the wrong item',
+                  'It’s damaged',
+                  'It doesn’t work',
+                  'It isn’t what the shop described',
+                  'Something is missing',
+                ])
             CheckRow(w, round: true, on: _what == w, onTap: () => setState(() => _what = w)),
         ],
       );
@@ -411,80 +417,24 @@ class AddressSheet extends StatelessWidget {
   }
 }
 
-class NotifySheet extends StatelessWidget {
-  const NotifySheet({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final store = context.store;
-    return SheetBody(title: 'Tell me about', children: [
-      if (store.push != true)
-        Container(
-          margin: const EdgeInsets.only(top: 4, bottom: 8),
-          padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-          decoration: BoxDecoration(color: context.skin.warn, borderRadius: BorderRadius.circular(20)),
-          child: Row(children: [
-            Expanded(child: tx('Notifications are off on this phone', 15, 400, null, 0, 1.35)),
-            Lk('Turn on', pad: 10, onTap: () {
-              store.push = true;
-              store.changed();
-            }),
-          ]),
-        ),
-      for (final (k, t, x) in const [
-        ('orders', 'Your orders', 'Packed, on the way and delivered'),
-        ('messages', 'Messages', 'Replies from shops and drivers'),
-        ('saved', 'Things you saved', 'Price drops and back in stock'),
-        ('shops', 'Shops you follow', 'When they add something new'),
-        ('quiet', 'Quiet at night', 'Only deliveries from 10 pm to 7 am'),
-      ])
-        Toggle(t, x, on: store.tellAbout[k]!, onTap: () {
-          store.tellAbout[k] = !store.tellAbout[k]!;
-          store.changed();
-        }),
-    ]);
-  }
-}
-
-class SendPhotoSheet extends StatelessWidget {
-  const SendPhotoSheet({super.key, required this.onPick});
-  final VoidCallback onPick;
-
-  @override
-  Widget build(BuildContext context) => SheetBody(title: 'Send a photo', pad: 0, children: [
-        RowLink('Take a photo', icon: 'cam', arrow: false, onTap: onPick),
-        RowLink('Choose from your phone', icon: 'zoom', arrow: false, onTap: onPick),
-      ]);
-}
-
 class ChatMenuSheet extends StatelessWidget {
   const ChatMenuSheet(this.chat, {super.key});
   final Chat chat;
 
   @override
   Widget build(BuildContext context) {
-    final nav = context.nav, store = context.store;
+    final nav = context.nav, food = kitchens.containsKey(chat.shop);
     return SheetBody(title: chat.name, pad: 0, children: [
-      RowLink('Visit shop', icon: 'shop', arrow: false, onTap: () => nav.go('shop', [chat.id])),
       RowLink(
-        chat.muted ? 'Tell me about new messages' : 'Mute this chat',
-        icon: chat.muted ? 'bell' : 'mute',
+        food ? 'See the kitchen' : 'See the shop',
+        icon: food ? 'pot' : 'shop',
         arrow: false,
-        onTap: () {
-          chat.muted = !chat.muted;
-          store.changed();
-          nav.close();
-          nav.toast(chat.muted
-              ? 'Muted. Messages still arrive here.'
-              : 'You’ll hear about new messages');
-        },
+        onTap: () => nav.go(food ? 'kitchen' : 'shop', [chat.shop]),
       ),
-      RowLink(
-        'Report this shop',
-        icon: 'shield',
-        arrow: false,
-        onTap: () => nav.later('Report a problem'),
-      ),
+      RowLink('Report this shop', icon: 'shield', arrow: false, onTap: () {
+        nav.close();
+        nav.writeToUs('Report ${chat.name}');
+      }),
     ]);
   }
 }

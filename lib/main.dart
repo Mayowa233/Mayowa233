@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'licences.dart';
+import 'logic/api.dart';
+import 'logic/live.dart';
 import 'logic/net.dart';
 import 'logic/store.dart';
 import 'nav.dart';
@@ -26,15 +28,20 @@ Future<void> main() async {
     // The app still works, it only forgets when closed.
     debugPrint('Nothing will be saved: $e');
   }
-  final store = Store(prefs: prefs);
+  // Another server, for testing.
+  const at = String.fromEnvironment('SITE', defaultValue: siteUrl);
+  final store = Store(prefs: prefs, api: HttpApi(at: at));
   // Known before the first page is drawn, so the right one opens.
   await Net.watch(store);
-  runApp(MaleteApp(store: store));
+  runApp(MaleteApp(store: store, live: true));
 }
 
 class MaleteApp extends StatefulWidget {
-  const MaleteApp({super.key, required this.store});
+  const MaleteApp({super.key, required this.store, this.live = false});
   final Store store;
+
+  /// Keeps asking the server for news.
+  final bool live;
   @override
   State<MaleteApp> createState() => MaleteAppState();
 }
@@ -43,8 +50,18 @@ class MaleteAppState extends State<MaleteApp> {
   late final Nav nav = Nav(widget.store)
     ..askToSave = () => nav.sheet((_) => const SaveChangesSheet());
 
+  late final Live _live = Live(widget.store, nav);
+
+  @override
+  void initState() {
+    super.initState();
+    loadPhoto = widget.store.api.file;
+    if (widget.live) _live.start();
+  }
+
   @override
   void dispose() {
+    if (widget.live) _live.stop();
     nav.dispose();
     super.dispose();
   }

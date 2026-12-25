@@ -1,0 +1,622 @@
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart';
+import 'package:malete_marketplace/logic/api.dart';
+
+const hour = 3600000, day = 24 * hour;
+int get now => clock.now().millisecondsSinceEpoch;
+DateTime get _midnight => DateTime(clock.now().year, clock.now().month, clock.now().day);
+
+/// One order, as the server keeps it. Everyone gets their own view of it.
+class Sale {
+  Sale(this.id, this.shop, this.way, this.lines, this.name, this.phone, this.place, this.note);
+  final int id;
+  final Map<String, Object?> shop;
+  final String way, name, phone, place, note;
+  final List<Map<String, Object?>> lines;
+  final int at = now;
+  final String code = '4821';
+  bool paid = false, waitOk = false, here = false, test = false;
+  int payment = 0, stage = 0, accepted = 0, answerBy = 0, waitDay = 0, recordBy = 0, packed = 0;
+  int taken = 0, collected = 0, done = 0, settled = 0, refunded = 0, stars = 0;
+  String cancelled = '', back = '', problem = '', report = '', video = '';
+  bool biker = false;
+
+  /// A biker has it who isn't the one using the app.
+  bool other = false;
+  bool get food => shop['side'] == 'food';
+  String get ref => 'MM-$id';
+  int get goods => lines.fold(0, (n, l) => n + (l['price']! as int) * (l['qty']! as int));
+  int get gets => lines.fold(0, (n, l) => n + (l['gets']! as int) * (l['qty']! as int));
+  int get fee => way == 'delivery' ? 1200 : 0;
+}
+
+/// Our server, from memory. It follows the same rules as website/public/api, so what the app sends
+/// is checked the way it would be. test/real_test.dart asks the real one.
+class Server extends Api {
+  Server({bool stocked = true}) {
+    if (stocked) stock();
+  }
+
+  static const secret = 'rice beans', email = 'aisha@example.com';
+
+  /// The one person who uses the app, and what they can do.
+  final user = <String, Object?>{'name': 'Aisha Bello', 'email': email, 'phone': '0803 000 0000'};
+  Map<String, Object?>? shop, biker;
+  final Map<String, String> accounts = {email: secret};
+
+  /// Everything that was asked, in order.
+  final asked = <String>[];
+
+  /// What the next question gets instead of an answer.
+  Problem? broken;
+  bool mail = true, bank = true;
+  String? google;
+  int waitFor = 0;
+
+  final shops = <Map<String, Object?>>[], items = <Map<String, Object?>>[];
+  final orders = <Sale>[];
+  final payments = <Map<String, Object?>>[], moves = <Map<String, Object?>>[], cashouts = <Map<String, Object?>>[];
+  final bells = <Map<String, Object?>>[], chats = <Map<String, Object?>>[], reviews = <Map<String, Object?>>[];
+
+  /// What our check says about the next recording.
+  List<String> ask = const [];
+  int _next = 20418;
+
+  // ---- what's on sale ----
+
+  void stock() {
+    addShop(1, 'Fola Footwear', kind: 'Shoes', photo: 's-fola');
+    addShop(2, 'Kike Home', kind: 'Home', photo: 's-home', area: 'Oke-Odo');
+    addShop(3, 'Tobi Gadgets', kind: 'Gadgets');
+    addShop(4, 'Iya Basira Kitchen', kind: 'Local food', food: true, photo: 'c-iya');
+    addShop(5, 'The Oven Boys', kind: 'Pizza', food: true, photo: 'c-oven', open: false);
+    addItem(11, 1, 'Running shoes', 'Shoes', 15000, ['runner', 'white'], sizes: {'41': 3, '42': 1, '43': 0});
+    addItem(12, 1, 'Classic slip-on', 'Shoes', 12000, ['slip-b3', 'slip-b1'], sizes: {'40': 5, '41': 5});
+    addItem(13, 2, 'Armchair', 'Home', 85000, ['armchair'], large: true);
+    addItem(14, 2, 'Coffee mug', 'Home', 2500, ['mug'], left: 9);
+    addItem(15, 3, 'Headphones', 'Gadgets', 22000, ['headphones'], left: 4, was: 26000);
+    addItem(16, 3, 'Smart watch', 'Gadgets', 30000, ['watch'], left: 0);
+    addItem(17, 3, 'Game controller for phones and laptops, with a very long name', 'Gadgets', 18500, ['game-controller'], left: 2, used: true);
+    addItem(21, 4, 'Smoky jollof rice', 'Rice', 2200, ['f-jollof'], left: 20);
+    addItem(22, 4, 'Egusi and pounded yam', 'Swallow', 2800, ['f-egusi'], sizes: {'Small': 5, 'Large': 5});
+    addItem(23, 4, 'Fried plantain', 'Sides', 800, ['f-dodo'], left: 30);
+    addItem(24, 5, 'Pepperoni pizza', 'Pizza', 6500, ['f-pizza'], left: 6);
+    review(item: 11, shop: 1, name: 'Musa', stars: 5, words: 'Very comfortable, and it came the same day.');
+    review(item: 11, shop: 1, name: 'Grace', stars: 4, words: 'Good shoe. A little tight at first.');
+  }
+
+  void addShop(int id, String name, {required String kind, bool food = false, String? photo, String area = 'Under G', bool open = true, bool pickup = true}) =>
+      shops.add({
+        'id': id, 'name': name, 'side': food ? 'food' : 'market', 'kind': kind, 'photo': _photo(photo), 'area': area, //
+        'about': 'Good things at a fair price.', 'open': open, 'pickup': pickup, 'badge': id == 1, 'since': now - 90 * day,
+        'hours': {'days': 'Every day', 'opens': '8 am', 'closes': '8 pm'},
+      });
+
+  void addItem(int id, int shop, String name, String kind, int price, List<String> photos,
+          {Map<String, int>? sizes, int left = 5, bool large = false, bool used = false, int was = 0}) =>
+      items.add({
+        'id': id, 'shop': shop, 'name': name, 'kind': kind, 'price': price, 'was': was, 'large': large, 'used': used, //
+        'about': 'It’s in good shape, and it works well.', 'photos': [for (final p in photos) _photo(p)], 'at': now - id * hour,
+        'stock': [for (final e in (sizes ?? {'': left}).entries) {'label': e.key, 'left': e.value}],
+      });
+
+  void review({required int item, required int shop, required String name, required int stars, required String words}) =>
+      reviews.add({'item': item, 'shop': shop, 'name': name, 'stars': stars, 'words': words, 'at': now - 3 * day});
+
+  static String? _photo(String? name) => name == null ? null : '/media/$name.webp';
+
+  Map<String, Object?> _rated(Iterable<Map<String, Object?>> l) => {
+        'count': l.length,
+        'rating': l.isEmpty ? 0 : l.fold(0, (n, r) => n + (r['stars']! as int)) / l.length,
+      };
+
+  Map<String, Object?> get _front => {
+        'shops': [
+          for (final s in shops)
+            if (items.any((i) => i['shop'] == s['id'])) {...s, ..._rated(reviews.where((r) => r['shop'] == s['id']))},
+        ],
+        'items': [for (final i in items) {...i, ..._rated(reviews.where((r) => r['item'] == i['id']))}],
+        'delivery': 1200,
+        'transfer': bank,
+        'google': google,
+      };
+
+  // ---- the people ----
+
+  /// Logs in without the pages for it.
+  void enter() => pass = 'let-me-in';
+
+  void makeSeller({int id = 1}) => shop = shops.firstWhere((s) => s['id'] == id);
+  void makeBiker({String status = 'approved', bool duty = true, String note = ''}) => biker = {
+        'status': status, 'note': note, 'duty': duty, 'byEmail': false, 'vehicle': 'Motorcycle', 'plate': 'KWL 214 QA', //
+        'area': 'Malete', 'face': null, 'bank': {'bank': 'GTBank', 'number': '0123456789', 'name': 'AISHA BELLO'},
+      };
+
+  Map<String, Object?> get _who => {'user': user, 'shop': shop != null, 'driver': biker?['status']};
+
+  int get wallet => moves.fold(0, (n, m) => n + (m['sum']! as int));
+  void give(int sum, String why) => moves.insert(0, {'id': moves.length + 1, 'sum': sum, 'why': why, 'at': now});
+  void tell(String title, String body, String url, [String kind = 'order']) => bells.insert(0, {
+        'id': bells.length + 1, 'kind': kind, 'title': title, 'body': body, 'url': url, 'seen': false, 'at': now, //
+      });
+
+  // ---- orders ----
+
+  Sale by(String ref) => orders.firstWhere((o) => o.ref == ref);
+
+  /// An order from somebody else, already paid for.
+  Sale sell({
+    int shop = 1,
+    List<(int item, String label, int qty)> what = const [(11, '41', 1)],
+    String way = 'delivery',
+    String name = 'Musa Ibrahim',
+    String place = 'Room 4, Al-Amin Hostel',
+    String note = '',
+  }) {
+    final s = shops.firstWhere((s) => s['id'] == shop);
+    final o = Sale(_next++, s, way, [for (final w in what) _line(w.$1, w.$2, w.$3)], name, '0806 111 2222',
+        way == 'pickup' ? '' : place, note);
+    orders.insert(0, o);
+    pay(o);
+    return o;
+  }
+
+  Map<String, Object?> _line(int item, String label, int qty) {
+    final i = items.firstWhere((i) => i['id'] == item);
+    return {
+      'item': item, 'name': i['name'], 'photo': (i['photos']! as List).first, 'label': label, 'qty': qty, //
+      'price': i['price'], 'gets': ((i['price']! as int) / 1.12).round(),
+    };
+  }
+
+  void pay(Sale o) => o
+    ..paid = true
+    ..answerBy = now + hour;
+
+  void cancel(Sale o, String why) {
+    o
+      ..cancelled = why
+      ..refunded = o.goods + o.fee;
+    if (o.payment > 0) give(o.refunded, 'Money back for ${o.ref}');
+  }
+
+  void accept(Sale o) {
+    o
+      ..accepted = now
+      ..waitDay = 0;
+    if (o.food) {
+      if (o.way == 'delivery') o.stage = 1;
+    } else {
+      o.recordBy = now + day;
+    }
+  }
+
+  /// The recording is there, or the food is ready to collect.
+  void ready(Sale o) => o
+    ..video = o.food ? '' : '/private/video1'
+    ..problem = ''
+    ..packed = now
+    ..stage = o.way == 'delivery' ? 1 : 2;
+
+  void take(Sale o, {bool other = true}) => o
+    ..biker = true
+    ..other = other
+    ..taken = now;
+
+  void collect(Sale o) => o
+    ..stage = 2
+    ..here = false
+    ..collected = now;
+
+  void finish(Sale o) => o
+    ..stage = 3
+    ..done = now;
+
+  Map<String, Object?>? _card(Sale o) => !o.biker || o.stage > 2
+      ? null
+      : {'name': 'Sani Garba', 'phone': '0805 222 3333', 'vehicle': 'Motorcycle', 'plate': 'KWL 214 QA', 'face': null};
+
+  bool _canCancel(Sale o) => o.paid && o.cancelled == '' && o.stage == 0 && o.accepted == 0;
+
+  Map<String, Object?> _toBuyer(Sale o) => {
+        'id': o.ref, 'shop': o.shop['id'], 'shopName': o.shop['name'], 'side': o.shop['side'], 'area': o.shop['area'], //
+        'shopPhone': o.way == 'delivery' ? null : '0807 444 5555', 'way': o.way, 'name': o.name, 'phone': o.phone,
+        'place': o.place, 'note': o.note, 'lines': o.lines, 'fee': o.fee, 'total': o.goods + o.fee, 'paid': o.paid,
+        'payment': o.payment, 'stage': o.stage, 'accepted': o.accepted, 'answerBy': o.answerBy, 'waitDay': o.waitDay,
+        'waitOk': o.waitOk, 'code': o.paid && o.cancelled == '' ? o.code : '', 'canCancel': _canCancel(o),
+        'cancelled': o.cancelled == '' ? null : o.cancelled, 'back': o.refunded, 'coming': o.back != '', 'at': o.at,
+        'packed': o.packed, 'taken': o.taken, 'collected': o.collected, 'done': o.done,
+        'dueAt': o.done == 0 ? 0 : o.done + 2 * day, 'report': o.report == '' ? null : o.report, 'stars': o.stars,
+        'test': o.test, 'driver': _card(o),
+      };
+
+  Map<String, Object?> _toSeller(Sale o) => {
+        'id': o.ref, 'buyer': o.name, 'way': o.way, 'place': o.way == 'pickup' ? 'Collecting from your shop' : o.place, //
+        'phone': o.way == 'seller' ? o.phone : null, 'paid': o.paid, 'stage': o.stage, 'accepted': o.accepted,
+        'answerBy': o.answerBy, 'waitDay': o.waitDay, 'waitOk': o.waitOk, 'packedAt': o.packed, 'collectedAt': o.collected,
+        'doneAt': o.done, 'lines': [for (final l in o.lines) {...l, 'option': l['label']}],
+        'cancelled': o.cancelled == '' ? null : o.cancelled, 'at': o.at, 'note': o.note == '' ? null : o.note,
+        'video': o.video, 'filmBy': o.recordBy, 'back': o.back == '' ? null : o.back,
+        'report': o.report == '' ? null : o.report, 'dueAt': o.stage == 3 ? o.done + 2 * day : 0, 'settledAt': o.settled,
+        'pay': 700, 'test': o.test, 'problem': o.problem == '' ? null : o.problem, 'driver': _card(o),
+      };
+
+  Map<String, Object?> _toBiker(Sale o, {required bool mine}) => {
+        'id': o.ref, 'shop': o.shop['name'], 'area': o.shop['area'], 'place': o.place, 'pay': 700, //
+        'count': o.lines.fold<int>(0, (n, l) => n + (l['qty']! as int)), 'side': o.shop['side'], 'photo': o.lines.first['photo'],
+        'packed': o.packed, 'test': o.test, 'stage': o.stage,
+        if (mine) ...{
+          'shopPhone': '0807 444 5555', 'buyer': o.name, 'buyerPhone': o.phone, 'note': o.note, 'video': o.video, //
+          'look': const <String>[], 'back': o.back, 'problem': o.problem, 'here': o.here,
+          'lines': [for (final l in o.lines) {...l, 'option': l['label']}],
+        },
+      };
+
+  // ---- what each page asks for ----
+
+  Map<String, Object?> _mine() => {
+        'mine': {
+          ..._who,
+          'wallet': {'sum': wallet, 'lines': moves, 'cashouts': cashouts},
+          'orders': [for (final o in orders) if (o.payment > 0 && (o.paid || o.cancelled == '')) _toBuyer(o)],
+          'payments': [for (final p in payments) if (p['status'] == 'waiting' || p['status'] == 'said') p],
+          'bank': bank ? {'bank': 'Moniepoint', 'number': '5012345678', 'name': 'MALETE MARKETPLACE'} : null,
+          'chats': [for (final c in chats) if (c['theirs'] != true) c],
+          'bells': bells,
+        },
+      };
+
+  Map<String, Object?> _shopState() {
+    final own = shop!, mine = [for (final o in orders) if (o.shop == own && o.paid) o];
+    final sold = List.filled(7, 0);
+    for (final o in mine) {
+      if (o.stage != 3 || o.cancelled != '' || o.test) continue;
+      final ago = _midnight.difference(DateTime.fromMillisecondsSinceEpoch(o.done)).inHours / 24;
+      final back = ago <= 0 ? 0 : ago.ceil();
+      if (back < 7) sold[6 - back] += o.gets;
+    }
+    return {
+      'state': {
+        'user': user, 'shop': own, 'orders': [for (final o in mine) _toSeller(o)], //
+        'items': [for (final i in items) if (i['shop'] == own['id']) {...i, 'status': 'live'}],
+        'chats': [for (final c in chats) if (c['theirs'] == true) c], 'days': sold, 'most': 7, 'bells': bells,
+        'bank': {'bank': 'GTBank', 'number': '0123456789', 'name': 'AISHA BELLO'},
+      },
+    };
+  }
+
+  Map<String, Object?> _bikerState() {
+    final d = biker!, free = d['duty'] == true && d['status'] == 'approved';
+    bool open(Sale o) => o.way == 'delivery' && o.cancelled == '' && o.paid;
+    return {
+      'state': {
+        'user': user, 'driver': d, 'pay': 700, 'bells': bells, //
+        'free': [if (free) for (final o in orders) if (open(o) && o.stage == 1 && !o.biker) _toBiker(o, mine: false)],
+        'mine': [
+          for (final o in orders)
+            if (open(o) && o.biker && !o.other && (o.stage == 1 || o.stage == 2)) _toBiker(o, mine: true),
+        ],
+        'past': [
+          for (final o in orders)
+            if (o.biker && !o.other && o.stage == 3)
+              {'id': o.ref, 'shop': o.shop['name'], 'place': o.place, 'at': o.done, 'back': false, 'pay': 700, 'paid': o.settled > 0, 'test': o.test},
+        ],
+      },
+    };
+  }
+
+  // ---- answering ----
+
+  Never fail(String s, {int status = 400, Map<String, String> fields = const {}}) =>
+      throw Problem(s, status: status, fields: fields);
+
+  void check(Map<String, String?> all) {
+    final bad = {for (final e in all.entries) if (e.value != null) e.key: e.value!};
+    if (bad.isNotEmpty) fail(bad.values.first, status: 422, fields: bad);
+  }
+
+  Future<J> _answer(String at, Map<String, Object?> Function() job) async {
+    asked.add(at);
+    if (waitFor > 0) await Future<void>.delayed(Duration(milliseconds: waitFor));
+    final b = broken;
+    if (b != null) {
+      broken = null;
+      throw b;
+    }
+    return J(Map<String, dynamic>.from(job()));
+  }
+
+  void _in() {
+    if (pass == null) fail('Log in first.', status: 401);
+  }
+
+  @override
+  Future<J> get(String at) => _answer(at, () {
+        if (at == 'front') return _front;
+        if (at == 'me') return {'mail': mail, if (pass != null) 'who': _who};
+        if (at.startsWith('reviews')) {
+          final q = Uri.parse(at).queryParameters;
+          return {
+            'reviews': [
+              for (final r in reviews)
+                if ('${r['item']}' == q['item'] || '${r['shop']}' == q['shop']) r,
+            ],
+          };
+        }
+        _in();
+        return switch (at) {
+          'buyer/state' => _mine(),
+          'seller/state' => _shopState(),
+          'driver/state' => _bikerState(),
+          _ => fail('Nothing at $at', status: 404),
+        };
+      });
+
+  @override
+  Future<J> post(String at, [Map<String, Object?> body = const {}]) => _answer(at, () => _post(at, J(Map.from(body))));
+
+  void _enter() {
+    pass = 'let-me-in';
+    onPass?.call(pass);
+  }
+
+  Map<String, Object?> _post(String at, J b) {
+    switch (at) {
+      case 'signup':
+        if (accounts.containsKey(b.s('email'))) fail('', status: 422, fields: {'email': 'This email has an account. Log in instead.'});
+        user
+          ..['name'] = b.s('name')
+          ..['email'] = b.s('email')
+          ..['phone'] = '';
+        accounts[b.s('email')] = b.s('password');
+        if (mail) return {'sent': true};
+        _enter();
+        return {'who': _who};
+      case 'login':
+        if (accounts[b.s('login')] != b.s('password')) {
+          fail('', status: 422, fields: {'pw': 'That email and password don’t match.'});
+        }
+        _enter();
+        return {'who': _who};
+      case 'login/send':
+        return {'sent': true};
+      case 'signup/code' || 'login/code':
+        if (b.s('code') != '123456') fail('', status: 422, fields: {'code': 'That’s not the code. Check the email again.'});
+        _enter();
+        return {'who': _who};
+      case 'google':
+        _enter();
+        return {'who': _who};
+      case 'logout':
+        return const {};
+    }
+    _in();
+    if (at.startsWith('seller/') && !at.startsWith('seller/chat')) return _seller(at, b);
+    if (at.startsWith('driver/')) return _biker(at, b);
+    return _buyer(at, b);
+  }
+
+  Map<String, Object?> _buyer(String at, J b) {
+    switch (at) {
+      case 'me/edit':
+        user
+          ..['name'] = b.s('name')
+          ..['phone'] = b.s('phone');
+        return {'who': _who};
+      case 'me/delete':
+        if (wallet > 0) fail('There’s still money in your wallet. Send it to your bank first.');
+        return const {};
+      case 'password':
+        if (b.has('old') && b.s('old') != accounts[user['email']]) {
+          fail('', status: 422, fields: {'old': 'That’s not your password.'});
+        }
+        accounts['${user['email']}'] = b.s('password');
+        return const {};
+      case 'bells/read':
+        for (final n in bells) {
+          n['seen'] = true;
+        }
+        return const {};
+      case 'buy':
+        return _buy(b);
+      case 'buy/sent' || 'buy/off':
+        final p = payments.firstWhere((p) => p['id'] == b.n('payment'));
+        if (at == 'buy/off') {
+          p['status'] = 'never';
+          for (final o in orders.where((o) => o.payment == p['id'])) {
+            o.cancelled = 'You didn’t pay for it.';
+          }
+        } else {
+          check({'sender': b.s('sender').length < 2 ? 'Enter the name on the account you sent it from' : null});
+          p
+            ..['status'] = 'said'
+            ..['sender'] = b.s('sender');
+        }
+      case 'buy/cancel':
+        final o = by(b.s('id'));
+        if (o.accepted > 0) fail('The shop has accepted this order, so it can’t be cancelled now.', status: 409);
+        cancel(o, 'The buyer cancelled it.');
+      case 'buy/wait':
+        by(b.s('id')).waitOk = true;
+      case 'buy/report':
+        by(b.s('id')).report = b.s('what');
+      case 'buy/rate':
+        by(b.s('id')).stars = b.n('stars');
+      case 'wallet/cashout':
+        check({
+          'number': b.s('number').length == 10 ? null : 'Enter the 10 digits',
+          'sum': b.n('sum') < 100 ? 'Enter at least ₦100' : b.n('sum') > wallet ? 'You don’t have that much in your wallet' : null,
+        });
+        cashouts.insert(0, {
+          'id': cashouts.length + 1, 'sum': b.n('sum'), 'status': 'waiting', 'note': '', 'at': now, 'done': 0, //
+          'bank': {'bank': b.s('bank'), 'number': b.s('number'), 'name': b.s('holder')},
+        });
+        give(-b.n('sum'), 'Sent to ${b.s('bank')}');
+      case 'buyer/chat':
+        final o = b.s('order').isEmpty ? null : by(b.s('order'));
+        final s = shops.firstWhere((s) => s['id'] == (o?.shop['id'] ?? b.n('shop')));
+        final c = chat(shop: s['id']! as int, order: o?.ref, item: b.has('item') ? b.n('item') : null);
+        return {'chat': c['id'], ..._mine()};
+      case 'buyer/chat/send' || 'seller/chat/send':
+        if (b.s('text').isEmpty) fail('Write a message first.');
+        final c = chats.firstWhere((c) => c['id'] == b.s('id'));
+        (c['messages']! as List).add({'me': true, 'text': b.s('text'), 'auto': false, 'at': now});
+      case 'buyer/chat/read' || 'seller/chat/read':
+        chats.firstWhere((c) => c['id'] == b.s('id'))['unread'] = 0;
+      case 'seller/chat/start':
+        final o = by(b.s('id').isEmpty ? b.s('order') : b.s('id'));
+        final c = chat(shop: shop!['id']! as int, order: o.ref, theirs: true, buyer: o.name);
+        return {'chat': c['id'], ..._shopState()};
+      default:
+        fail('Nothing at $at', status: 404);
+    }
+    return at.startsWith('seller') ? _shopState() : _mine();
+  }
+
+  /// A conversation. The seller's own ones are "theirs".
+  Map<String, Object?> chat({required int shop, String? order, int? item, bool theirs = false, String buyer = 'Musa Ibrahim'}) {
+    final had = chats.where((c) => c['shop'] == shop && c['order'] == order && (c['theirs'] == true) == theirs).firstOrNull;
+    if (had != null) return had;
+    final c = <String, Object?>{
+      'id': '${chats.length + 1}', 'shop': shop, 'item': item, 'order': order, 'unread': 0, 'messages': <Object?>[], //
+      if (theirs) ...{'theirs': true, 'buyer': buyer} else 'shopName': shops.firstWhere((s) => s['id'] == shop)['name'],
+    };
+    chats.insert(0, c);
+    return c;
+  }
+
+  /// The other side writes.
+  void write(Map<String, Object?> chat, String text) {
+    (chat['messages']! as List).add({'me': false, 'text': text, 'auto': false, 'at': now});
+    chat['unread'] = (chat['unread']! as int) + 1;
+  }
+
+  Map<String, Object?> _buy(J b) {
+    final parts = b.l('parts');
+    final far = parts.any((p) => p.s('way') != 'pickup');
+    check({
+      'name': b.s('name').length < 2 ? 'Enter your full name' : null,
+      'phone': b.s('phone').replaceAll(RegExp(r'\D'), '').length == 11 ? null : 'Enter an 11-digit number, like 0803 000 0000',
+      'place': far && b.s('place').length < 4 ? 'Say where to bring it' : null,
+    });
+    final made = <Sale>[];
+    for (final p in parts) {
+      final s = shops.firstWhere((s) => '${s['id']}' == p.s('shop'));
+      if (s['open'] != true && s['side'] == 'food') fail('${s['name']} isn’t taking orders right now.');
+      made.add(Sale(
+        _next++, s, p.s('way'), //
+        [for (final l in p.l('lines')) _line(l.n('item'), l.s('label'), l.n('qty'))],
+        b.s('name'), b.s('phone'), p.s('way') == 'pickup' ? '' : b.s('place'), p.s('note'),
+      ));
+    }
+    final total = made.fold(0, (n, o) => n + o.goods + o.fee);
+    if (total != b.n('total')) fail('A price has changed since you opened this page. Look at it again.', status: 409);
+    final use = b.b('wallet') ? math.min(total, wallet) : 0, rest = total - use;
+    final p = <String, Object?>{
+      'id': payments.length + 1, 'ref': made.first.ref, 'sum': rest, 'wallet': use, 'sender': '', 'at': now, //
+      'status': rest == 0 ? 'paid' : 'waiting', 'until': now + hour,
+    };
+    payments.insert(0, p);
+    for (final o in made) {
+      o.payment = p['id']! as int;
+      if (rest == 0) pay(o);
+      orders.insert(0, o);
+    }
+    if (use > 0) give(-use, 'Paid for ${made.map((o) => o.ref).join(', ')}');
+    return {'payment': p, ..._mine()};
+  }
+
+  /// The team has seen the money.
+  void confirm([Object? id]) {
+    final p = payments.firstWhere((p) => id == null || p['id'] == id)..['status'] = 'paid';
+    orders.where((o) => o.payment == p['id']).forEach(pay);
+  }
+
+  Map<String, Object?> _seller(String at, J b) {
+    if (at == 'seller/open') {
+      shop!['open'] = b.b('open');
+      return _shopState();
+    }
+    final o = by(b.s('id'));
+    if (o.shop != shop) fail('We can’t find that order.', status: 404);
+    switch (at) {
+      case 'seller/order/accept':
+        if (o.accepted > 0) fail('This order has moved on.', status: 409);
+        accept(o);
+      case 'seller/order/days':
+        if (o.food) fail('Food has to be made today.');
+        if (b.n('days') < 1 || b.n('days') > 7) fail('Choose from 1 to 7 days.');
+        o
+          ..waitDay = _midnight.add(Duration(days: b.n('days'))).millisecondsSinceEpoch
+          ..waitOk = false
+          ..answerBy = 0;
+      case 'seller/order/ready':
+        ready(o);
+      case 'seller/order/film':
+        if (o.accepted == 0) fail('Accept the order first.');
+        if (ask.isNotEmpty && !b.b('sure')) return {'ask': ask};
+        ready(o);
+      case 'seller/order/hand':
+        check({'code': b.s('code') == o.code ? null : 'That’s not the code for this order.'});
+        finish(o);
+      case 'seller/order/cancel' || 'seller/order/untaken':
+        cancel(o, b.s('why'));
+      case 'seller/order/returned':
+        cancel(o, o.back);
+      default:
+        fail('Nothing at $at', status: 404);
+    }
+    return _shopState();
+  }
+
+  Map<String, Object?> _biker(String at, J b) {
+    if (at == 'driver/duty') {
+      biker!['duty'] = b.b('on');
+      return _bikerState();
+    }
+    final o = by(b.s('id'));
+    if (at == 'driver/take') {
+      if (o.biker) throw Problem('Another biker got this one first.', status: 409, data: J(Map.from(_bikerState())));
+      take(o, other: false);
+      return _bikerState();
+    }
+    if (!o.biker || o.other) fail('This delivery has moved on. Pull down to refresh.', status: 409);
+    switch (at) {
+      case 'driver/drop':
+        o.biker = false;
+      case 'driver/here':
+        o.here = true;
+      case 'driver/collect':
+        collect(o);
+      case 'driver/mismatch' || 'driver/too-big':
+        o
+          ..biker = false
+          ..stage = 0
+          ..problem = 'The biker said the item doesn’t match your video.';
+      case 'driver/back':
+        o.back = b.s('why');
+      case 'driver/done':
+        check({'code': b.s('code') == o.code ? null : 'That’s not the code for this order. Ask the buyer to check it.'});
+        finish(o);
+      case 'driver/problem':
+        o.problem = b.s('what');
+      default:
+        fail('Nothing at $at', status: 404);
+    }
+    return _bikerState();
+  }
+
+  @override
+  Future<String> video(Uint8List bytes, void Function(double done) tell) async {
+    asked.add('upload/video');
+    tell(1);
+    return 'video1';
+  }
+
+  /// The pictures are the app's own.
+  @override
+  Future<Uint8List> file(String url) => SynchronousFuture(File('assets/img/${url.split('/').last}').readAsBytesSync());
+}

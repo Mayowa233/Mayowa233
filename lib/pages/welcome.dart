@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../data/models.dart' show Side;
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/pic.dart';
@@ -14,11 +15,14 @@ class WelcomePage extends StatefulWidget {
   const WelcomePage({
     super.key,
     required this.onStart,
-    required this.onLogIn,
+    required this.onWork,
     this.back = false,
     this.name,
   });
-  final VoidCallback onStart, onLogIn;
+  final VoidCallback onStart;
+
+  /// They sell, or they deliver.
+  final ValueChanged<Side> onWork;
 
   /// They've been here before, so the logo is already there and the button comes sooner.
   final bool back;
@@ -145,18 +149,20 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
                         Btn(name == null ? 'Get started' : 'Continue', size: 18, onTap: widget.onStart),
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    if (name == null) _rise(
-                      2.96,
-                      .6,
-                      14,
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          tx('Already have an account? ', 16, 400, C.mute),
-                          Lk('Log in', size: 16, onTap: widget.onLogIn),
-                        ],
+                    const SizedBox(height: 10),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: _rise(
+                        2.96,
+                        .6,
+                        14,
+                        Two([
+                          for (final (side, text) in const [
+                            (Side.shop, 'Sign in as a seller'),
+                            (Side.ride, 'Sign in as a biker'),
+                          ])
+                            Btn(text, style: BtnStyle.soft, size: 15, height: 52, pad: 6, onTap: () => widget.onWork(side)),
+                        ]),
                       ),
                     ),
                     const SizedBox(height: 14),

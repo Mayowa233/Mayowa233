@@ -2,27 +2,23 @@ import 'package:flutter/services.dart';
 
 import 'data/catalog.dart';
 import 'data/models.dart';
+import 'logic/api.dart';
 import 'logic/cart.dart';
 import 'logic/chats.dart';
 import 'logic/food.dart';
 import 'logic/orders.dart';
+import 'logic/phone.dart';
+import 'logic/server.dart';
 import 'nav.dart';
 import 'sheets.dart';
 
 /// Things that can be done from more than one page.
 extension Actions on Nav {
-  void later(String what) {
-    close();
-    toast('$what will be designed later');
-  }
-
   void toggleSaved(String id) {
     final on = !store.saved.contains(id);
     on ? store.saved.add(id) : store.saved.remove(id);
     store.changed();
-    toast(on
-        ? (store.user != null ? 'Saved' : 'Saved. No account needed.')
-        : 'Removed from saved');
+    toast(on ? 'Saved' : 'Removed from saved');
   }
 
   void unsave(String id) {
@@ -49,16 +45,24 @@ extension Actions on Nav {
     });
   }
 
-  void tellMeWhenBack(String id) {
-    final on = store.tellMe.add(id);
-    if (!on) store.tellMe.remove(id);
-    store.changed();
-    toast(on ? 'We’ll tell you when it’s back' : 'We won’t tell you about this one');
+  /// Adds at once, or asks for a size and colour first.
+  void quickAdd(String id) {
+    if (!canBuy(products[id]!)) return;
+    products[id]!.needsChoice ? sheet((_) => QuickAddSheet(id)) : addNow(id);
   }
 
-  /// Adds at once, or asks for a size and colour first.
-  void quickAdd(String id) =>
-      products[id]!.needsChoice ? sheet((_) => QuickAddSheet(id)) : addNow(id);
+  /// False, with the reason, for a sample or while its shop is closed.
+  bool canBuy(Product p) {
+    if (p.sample) {
+      toast('This one is only a sample');
+      return false;
+    }
+    if (!shops[p.shop]!.open) {
+      toast('${shops[p.shop]!.name} is closed right now');
+      return false;
+    }
+    return true;
+  }
 
   /// False if a size still has to be chosen.
   bool addNow(String id) {
@@ -79,49 +83,90 @@ extension Actions on Nav {
     }
   }
 
-  // Calls are only shown for now: the numbers in the samples belong to nobody.
-  void call(String name) => toast('Calling $name');
-
-  /// Opens a chat with a shop. Asking about an order works without an account.
-  void talkToShop(String shop, [About? about]) {
-    if (store.user == null && about?.order == null) {
-      sheet((_) => LogInToChatSheet(shop, about));
-      return;
-    }
-    go('chat', [store.startShopChat(shop, about)]);
+  void call(String number) {
+    if (number.isEmpty) return toast('There’s no number for them');
+    HapticFeedback.lightImpact();
+    Phone.call(number);
   }
 
-  void talkToRider(String name, String order) =>
-      go('chat', [store.startChat(ChatKind.rider, 'musa', name, About.order(order)).id]);
+  void writeToUs([String about = 'Help']) => Phone.mail('info@maletemarketplace.tech', about);
 
-  void talkToUs() =>
-      go('chat', [store.startChat(ChatKind.help, 'help', 'Malete Marketplace').id]);
+  /// Does something on the server and says what went wrong, if it did. True if it worked.
+  Future<bool> attempt(Future<void> Function() job, {String? done}) async {
+    try {
+      await job();
+      if (done != null) toast(done);
+      return true;
+    } on Problem catch (p) {
+      toast(p.message);
+      // Something changed while the page was open, such as a price or an order. Show how it is now.
+      if (p.status == 409 || p.status == 404) store.refresh().ignore();
+      return false;
+    }
+  }
+
+  /// Logs in first, if they haven't.
+  void loggedIn(VoidCallback then, {String role = ''}) {
+    if (store.who != null) return then();
+    next = then;
+    go('login', [role]);
+  }
+
+  /// Opens a chat with a shop about an item, an order, or nothing in particular.
+  void talkToShop(String shop, {String? item, String? order}) {
+    if (int.tryParse(shop) == null) return toast('This shop is only a sample');
+    loggedIn(() => attempt(() async {
+      final id = await store.startChat(shop, item: item, order: order);
+      go('chat', [id]);
+    }));
+  }
+
+  /// Back to the start of the side they're on. Someone at work goes back to the welcome.
+  Future<void> logOut() async {
+    final buying = store.side?.buying ?? true;
+    Phone.duty(Duty.none);
+    await store.logOut();
+    if (!buying) return;
+    tab('account');
+    toast('You’re logged out');
+  }
 
   void buyAgain(Order o) {
+    if (o.food) return eatAgain(o);
     final missing = store.buyAgain(o);
-    if (missing.isEmpty) {
-      go('cart');
-      return toast(o.items.length > 1
-          ? 'Added to your cart'
-          : '${products[o.items.first.id]!.name} is in your cart');
-    }
-    final m = missing.first, p = products[m.id]!;
-    final why = m.size == null ? 'sold out' : 'sold out in size ${m.size}';
-    if (missing.length == o.items.length) {
-      go('product', [m.id]);
-      return toast(m.size == null || p.sold
-          ? '${p.name} is sold out'
-          : 'Size ${m.size} is sold out. Choose another.');
-    }
+    if (missing.length == o.lines.length) return toast('${missing.first.name} is sold out');
     go('cart');
-    toast('${p.name} is $why');
+    toast(missing.isEmpty ? 'Added to your cart' : '${missing.first.name} is sold out');
+  }
+
+  /// Opens our website inside the app, to open a shop, manage one, or ask to deliver.
+  Future<void> openSite(String path, {String? title}) async {
+    final r = await Phone.site(path, pass: store.api.pass, title: title);
+    if (r.pass != null && r.pass != store.api.pass) {
+      await store.bring(r.pass!);
+    } else {
+      await store.pullMe();
+    }
+    if (r.go != null) return openUrl(r.go!);
+    // They made their shop, or asked to deliver, while they were there.
+    final role = top.name == 'login' || top.name == 'signup' || top.name == 'apply' ? top.arg(0) : null;
+    final side = Side.values.where((s) => s.name == role).firstOrNull;
+    final w = store.who;
+    if (side != null && w != null) work(side);
   }
 
   /// Adds a dish as it comes, or opens it first if something has to be chosen.
-  void addDish(Dish d) => d.mustChoose ? go('dish', [d.id]) : addLine(store.plain(d));
+  void addDish(Dish d) {
+    if (d.sample) return toast('This one is only a sample');
+    d.mustChoose ? go('dish', [d.id]) : addLine(store.plain(d));
+  }
 
   /// False if the order is from another kitchen. Asks what to do about that.
   bool addLine(FoodLine l, {VoidCallback? then}) {
+    if (dishes[l.dish]!.sample) {
+      toast('This one is only a sample');
+      return false;
+    }
     if (store.addFood(l)) {
       HapticFeedback.lightImpact();
       close();
@@ -132,15 +177,10 @@ extension Actions on Nav {
     return false;
   }
 
-  void eatAgain(FoodOrder o) {
+  void eatAgain(Order o) {
     final gone = store.foodAgain(o);
     if (gone.length == o.lines.length) return toast('${gone.first.name} can’t be made right now');
     go('plate');
     if (gone.isNotEmpty) toast('${gone.first.name} can’t be made right now, so it’s not in here');
-  }
-
-  void openNote(Note n) {
-    store.openNote(n);
-    go(n.page, [n.arg]);
   }
 }

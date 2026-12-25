@@ -3,24 +3,26 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../actions.dart';
-import '../data/models.dart' show FoodOrder;
+import '../data/models.dart' show Order;
 import '../logic/account.dart';
+import '../logic/chats.dart';
 import '../logic/food.dart';
+import '../logic/orders.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../sheets.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/icons.dart';
-import '../widgets/pic.dart';
+import '../widgets/pic.dart' hide Cover;
 import '../widgets/plate.dart';
-import 'eating.dart' show Ring;
+import 'account.dart' show Working;
 import 'shopping.dart' show SearchBox;
 
 /// Chooses where food is brought: from the saved addresses, or by typing one.
 void pickWhere(BuildContext context) {
   final nav = context.nav, store = context.store;
-  if (store.user != null && store.addresses.isNotEmpty) {
+  if (store.addresses.isNotEmpty) {
     nav.sheet((_) => AddressSheet(onPicked: () {}));
   } else {
     nav.go('fwhere');
@@ -39,7 +41,7 @@ class _FoodHomePageState extends PageState<FoodHomePage> {
   @override
   Widget build(BuildContext context) {
     final all = _kind == foodKinds.first.$1, coming = store.foodComing;
-    final eaten = store.foodOrders.where((o) => !o.open).firstOrNull;
+    final eaten = store.ordersOf(food: true).where((o) => o.done && kitchens.containsKey(o.shop)).firstOrNull;
     final cheap = [
       for (final d in dishes.values)
         if (d.price <= 1000 && store.canCook(d)) d,
@@ -66,14 +68,11 @@ class _FoodHomePageState extends PageState<FoodHomePage> {
         if (all && coming == null && eaten != null) _Again(eaten),
         FoodHd(all ? 'Kitchens near you' : 'Who makes it'),
         for (final k in store.kitchensFor(_kind)) KitchenCard(k),
-        if (all) ...[
+        if (all && cheap.isNotEmpty) ...[
           const FoodHd('Small and cheap', top: 14),
           HRow(gap: 16, [for (final d in cheap) DishBit(d)]),
         ],
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 34, 20, 20),
-          child: ft('Kitchens, prices and ratings are samples.', 14.5, 400, F.mute, 1.35, TextAlign.center),
-        ),
+        const SizedBox(height: 26),
       ]),
     );
   }
@@ -132,6 +131,7 @@ class _Kinds extends StatelessWidget {
     pad: const EdgeInsets.symmetric(horizontal: 14),
     [
       for (final (name, dish) in foodKinds)
+        if (dishes.values.any((d) => d.kinds.contains(name)))
         Tap(
           onTap: () => onPick(name),
           selected: name == at,
@@ -149,7 +149,7 @@ class _Kinds extends StatelessWidget {
                     width: 3,
                   ),
                 ),
-                child: Plate(dishes[dish]!, size: 62),
+                child: Plate(sampleDishes[dish]!, size: 62),
               ),
               const SizedBox(height: 6),
               FittedBox(
@@ -252,7 +252,7 @@ class _PlateWheelState extends State<PlateWheel> {
           child: Column(children: [
             FittedBox(fit: BoxFit.scaleDown, child: Text(d.name, style: fs(30))),
             const SizedBox(height: 5),
-            ft('${k.name}, ${k.open ? k.time : uncap(k.opens!)}', 16, 400, F.mute, 1.35, TextAlign.center),
+            ft(k.sample ? 'Sample' : '${k.name}, ${k.open ? k.time : uncap(k.opens!)}', 16, 400, F.mute, 1.35, TextAlign.center),
             const SizedBox(height: 14),
             Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 16, children: [
               Text(naira(d.price), style: fs(27, w: 700, ls: -.2)),
@@ -286,26 +286,25 @@ class _PlateWheelState extends State<PlateWheel> {
 /// Food that's being made or brought now.
 class _Coming extends StatelessWidget {
   const _Coming(this.order);
-  final FoodOrder order;
+  final Order order;
 
   @override
   Widget build(BuildContext context) {
-    final store = context.store, left = store.minutesLeft(order);
-    final (title, text) = store.aboutFood(order);
+    final (title, text) = context.store.aboutOrder(order);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
       child: Tap(
-        onTap: () => context.nav.go('track', [order.number]),
+        onTap: () => context.nav.go('order', [order.id]),
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 12, 16, 12),
           decoration: BoxDecoration(color: F.chosen, borderRadius: rounded(20)),
           child: Row(spacing: 14, children: [
-            Ring(order, size: 74),
+            PhotoPlate(order.lines.first.photo, size: 74),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(title, style: fs(20, w: 700, ls: -.2, lh: 1.15)),
                 const SizedBox(height: 3),
-                ft(left > 0 ? 'About $left minutes left' : text, 15, 500, F.soft),
+                ft(text, 15, 500, F.soft, 1.35, null, 2),
               ]),
             ),
             const Ic('right', size: 20, color: F.mute),
@@ -319,7 +318,7 @@ class _Coming extends StatelessWidget {
 /// The last thing they ate, one tap away.
 class _Again extends StatelessWidget {
   const _Again(this.order);
-  final FoodOrder order;
+  final Order order;
 
   @override
   Widget build(BuildContext context) {
@@ -328,17 +327,17 @@ class _Again extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 34, 20, 0),
       child: Tap(
         onTap: () => context.nav.eatAgain(order),
-        label: 'Order again: ${store.foodName(order.lines)}, ${naira(store.sumOf(order.lines))}',
+        label: 'Order again: ${store.orderName(order)}',
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 12, 18, 12),
           decoration: BoxDecoration(color: F.panel, borderRadius: rounded(20)),
           child: Row(spacing: 14, children: [
-            Plate(dishes[order.lines.first.dish]!, size: 70),
+            PhotoPlate(order.lines.first.photo, size: 70),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Order this again', style: fs(20, w: 700, ls: -.2, lh: 1.15)),
                 const SizedBox(height: 3),
-                ft('${store.foodName(order.lines)}, ${naira(store.sumOf(order.lines))}', 15, 400, F.mute),
+                ft('${store.orderName(order)}, ${order.shopName}', 15, 400, F.mute),
               ]),
             ),
             const Ic('ret', size: 22, color: F.link, width: 2),
@@ -363,7 +362,10 @@ class KitchenCard extends StatelessWidget {
         onTap: () => context.nav.go('kitchen', [kitchen.id]),
         child: Stack(children: [
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Cover(kitchen, width: w, height: h),
+            Stack(children: [
+              Cover(kitchen, width: w, height: h),
+              if (kitchen.sample) const Positioned(left: 12, top: 12, child: SampleTag()),
+            ]),
             Padding(
               padding: EdgeInsets.only(top: 13, left: 2, right: plate + 4),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -402,7 +404,7 @@ class Cover extends StatelessWidget {
         kitchen.open ? const Color(0x1F4B1A1E) : const Color(0xA84B1A1E),
         BlendMode.srcATop,
       ),
-      child: FillPic(kitchen.cover, width: width, height: height),
+      child: FillPic(kitchen.cover ?? dishes[kitchen.known]!.picture, width: width, height: height),
     ),
   );
 }
@@ -524,7 +526,7 @@ class FoodAccountPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nav = context.nav, store = context.store, u = store.user;
+    final nav = context.nav, store = context.store, u = store.who, open = store.foodComing;
     return Pg(
       top: const TabBarTitle('Account'),
       body: Scroll([
@@ -534,11 +536,8 @@ class FoodAccountPage extends StatelessWidget {
             margin: const EdgeInsets.fromLTRB(20, 0, 20, 14),
             pad: const EdgeInsets.fromLTRB(20, 22, 20, 20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              foodHead('One account for food and shopping', 25),
-              const SizedBox(height: 8),
-              ft('Your address is filled in, and you can order the same meal again in one tap.', 16, 400,
-                  F.mute, 1.45),
-              const SizedBox(height: 18),
+              foodHead('Log in to order', 25),
+              const SizedBox(height: 16),
               Two([
                 Btn('Create account', onTap: () => nav.go('signup')),
                 Btn('Log in', style: BtnStyle.soft, onTap: () => nav.go('login')),
@@ -548,7 +547,7 @@ class FoodAccountPage extends StatelessWidget {
         else
           Tap(
             onTap: () => nav.go('edit'),
-            label: '${u.name}, ${phoneText(u.phone)}. Edit profile',
+            label: '${u.name}, ${u.email}. Edit profile',
             child: Box(
               margin: const EdgeInsets.fromLTRB(20, 0, 20, 14),
               pad: const EdgeInsets.fromLTRB(16, 16, 18, 16),
@@ -561,7 +560,7 @@ class FoodAccountPage extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(u.name, style: fs(23, w: 700, ls: -.3, lh: 1.15)),
-                    ft(phoneText(u.phone), 16, 400, F.mute),
+                    ft(u.email, 16, 400, F.mute, 1.35, null, 1),
                   ]),
                 ),
                 const Ic('pen', size: 21, color: F.mute),
@@ -569,21 +568,23 @@ class FoodAccountPage extends StatelessWidget {
             ),
           ),
         Group([
-          RowLink(
-            u == null ? 'My address' : 'My addresses',
-            icon: 'pin',
-            sub: store.form.address.isEmpty ? 'Add one for quicker ordering' : store.form.address,
-            onTap: () => nav.go(u == null ? 'fwhere' : 'addresses'),
-          ),
+          if (u != null) ...[
+            RowLink(
+              'My orders',
+              icon: 'pot',
+              sub: open == null ? null : store.aboutOrder(open).$1,
+              onTap: () => nav.tab('forders'),
+            ),
+            RowLink('Wallet', icon: 'cash', sub: naira(store.mine?.wallet ?? 0), onTap: () => nav.go('wallet')),
+            RowLink('Messages', icon: 'msg', count: store.unreadMessages, onTap: () => nav.go('messages')),
+          ],
+          RowLink('My addresses', icon: 'pin', sub: store.mainAddress?.address, onTap: () => nav.go('addresses')),
           RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
           RowLink('Help', icon: 'ask', onTap: () => nav.go('help')),
           if (u != null)
-            RowLink('Log out', icon: 'out', arrow: false, onTap: () {
-              store.logOut();
-              nav.tab('account');
-              nav.toast('You’re logged out');
-            }),
+            RowLink('Log out', icon: 'out', arrow: false, onTap: nav.logOut),
         ]),
+        const Working(),
       ]),
     );
   }

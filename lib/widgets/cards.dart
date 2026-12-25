@@ -6,8 +6,6 @@ import '../actions.dart';
 import '../data/catalog.dart';
 import '../data/models.dart';
 import '../logic/cart.dart';
-import '../logic/chats.dart';
-import '../logic/samples.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
@@ -18,8 +16,8 @@ import 'pic.dart';
 
 /// A small tile with an item on it, for lists.
 class Thumb extends StatelessWidget {
-  const Thumb(this.item, {super.key, required this.w, required this.h, this.dim = false, this.more = 0});
-  final CartItem item;
+  const Thumb(this.photo, {super.key, required this.w, required this.h, this.dim = false, this.more = 0});
+  final String photo;
   final double w, h;
   final bool dim;
 
@@ -28,33 +26,30 @@ class Thumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = products[item.id]!;
-    final photo = Opacity(
+    final picture = Opacity(
       opacity: dim ? .45 : 1,
       child: Tile(
-        photo: p.photos(item.colour).first,
+        photo: photo,
         width: w,
         height: h,
         r: w > 66 ? 16 : 13,
-        child: p.full
-            ? SizedBox.expand(child: Image.asset('assets/img/${p.images.first}.webp', fit: BoxFit.cover, excludeFromSemantics: true))
-            : ItemPic(item, maxW: w * .82, maxH: h * .78),
+        child: fromServer(photo) ? Cover(photo) : Pic(photo, maxW: w * .82, maxH: h * .78),
       ),
     );
-    if (more == 0) return photo;
+    if (more == 0) return picture;
     return Stack(clipBehavior: Clip.none, children: [
-      photo,
+      picture,
       Positioned(
         right: -5,
         bottom: -4,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
           decoration: BoxDecoration(
-            color: C.ink,
+            color: context.skin.pick,
             borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: C.page, width: 2),
+            border: Border.all(color: context.skin.page, width: 2),
           ),
-          child: tx('+$more', 13, 700, C.page, 0, 1.2),
+          child: Text('+$more', style: ts(13, w: 700, c: context.skin.onPick, lh: 1.2)),
         ),
       ),
     ]);
@@ -123,9 +118,7 @@ class _ProductCardState extends State<ProductCard> {
     final p = products[widget.id]!, nav = context.nav;
     final photos = p.variants.isNotEmpty && !p.mixed ? p.variants : p.photos();
     Widget photo(String n) => p.full
-        ? SizedBox.expand(
-            child: Image.asset('assets/img/$n.webp', fit: BoxFit.cover, excludeFromSemantics: true),
-          )
+        ? Cover(n)
         : LayoutBuilder(
             builder: (_, b) => Center(
               child: Pic(
@@ -177,18 +170,18 @@ class _ProductCardState extends State<ProductCard> {
           Padding(
             padding: const EdgeInsets.fromLTRB(2, 10, 2, 0),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              tx(naira(p.price), 17.5, 750, null, -.3, 1.25),
+              Price(p),
               const SizedBox(height: 1),
               tx(p.name, 15.5, 450, C.soft, 0, 1.3),
               if (p.sold || p.condition != 'New')
                 small(
                   p.sold
                       ? 'Sold out'
-                      : p.condition + (p.sizes.length == 1 ? ', size ${p.sizes.first} only' : ''),
+                      : p.condition + (p.sizes.length == 1 ? ', ${p.sizeText(p.sizes.first)} only' : ''),
                   size: 14,
                 ),
               if (widget.under == Under.rating)
-                Rate(p.rating, '${p.count}', size: 14)
+                p.count == 0 ? small(shops[p.shop]!.name, size: 14) : Rate(p.rating, '${p.count}', size: 14)
               else if (widget.under == Under.shop)
                 small(shops[p.shop]!.name, size: 14),
             ]),
@@ -196,8 +189,42 @@ class _ProductCardState extends State<ProductCard> {
         ]),
       ),
       Positioned(right: 3, top: 3, child: SaveBtn(p.id)),
+      if (p.sample) const Positioned(left: 10, top: 10, child: SampleTag()),
     ]);
   }
+}
+
+/// What it costs, and what it cost before.
+class Price extends StatelessWidget {
+  const Price(this.p, {super.key, this.size = 17.5, this.faint = false});
+  final Product p;
+  final double size;
+  final bool faint;
+
+  @override
+  Widget build(BuildContext context) => Says(TextSpan(children: [
+        TextSpan(text: naira(p.price), style: ts(size, w: 750, ls: -.017 * size, lh: 1.25, c: faint ? C.mute : null)),
+        if (p.was > p.price) ...[
+          const TextSpan(text: '  '),
+          TextSpan(
+            text: naira(p.was),
+            style: ts(size * .83, w: 450, c: C.mute).copyWith(decoration: TextDecoration.lineThrough),
+          ),
+        ],
+      ]));
+}
+
+/// The stars, or that nobody has given any yet.
+class Rated extends StatelessWidget {
+  const Rated(this.rating, this.count, {super.key, this.size = 15.5, this.word = 'review'});
+  final double rating, size;
+  final int count;
+  final String word;
+
+  @override
+  Widget build(BuildContext context) => count == 0
+      ? small('No reviews yet', size: size)
+      : Rate(rating, plural(count, word), size: size);
 }
 
 /// The shop's own picture, or a drawing of a shop with its name on the sign.
@@ -211,6 +238,7 @@ class ShopPhoto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = shops[id]!, name = s.photo ?? 's-shop';
+    if (fromServer(name)) return ExcludeSemantics(child: Cover(name, width: width, height: height, r: r));
     final k = FillPic.scale(name, width, height), all = imgSizes[name]! * k;
     final photo = FillPic(name, width: width, height: height);
     return ExcludeSemantics(
@@ -261,7 +289,9 @@ class ShopCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         LayoutBuilder(builder: (_, b) {
           final photo = ShopPhoto(id, width: b.maxWidth, height: height);
-          return ExcludeSemantics(child: part(photo));
+          return ExcludeSemantics(
+            child: part(s.sample ? Stack(children: [photo, const Positioned(left: 12, top: 12, child: SampleTag())]) : photo),
+          );
         }),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 13, 12, 15),
@@ -271,7 +301,7 @@ class ShopCard extends StatelessWidget {
                 ShopName(id, size: 19.5),
                 const SizedBox(height: 4),
                 Wrap(spacing: 14, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  Rate(s.rating, '${s.count} reviews', size: 15.5),
+                  Rated(s.rating, s.count),
                   OpenText(s),
                 ]),
                 const SizedBox(height: 3),
@@ -336,32 +366,6 @@ class ShopFace extends StatelessWidget {
       ShopPhoto(id, width: size, height: size, r: size * .28);
 }
 
-/// Who a chat is with: a shop, the rider, or us.
-class ChatFace extends StatelessWidget {
-  const ChatFace(this.chat, {super.key, this.size = 54});
-  final Chat chat;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => switch (chat.kind) {
-        ChatKind.shop => ShopFace(chat.id, size: size),
-        ChatKind.rider => Tile(
-            width: size,
-            height: size,
-            r: size * .28,
-            align: Alignment.bottomCenter,
-            child: RiderFace(width: size * .9),
-          ),
-        ChatKind.help => Tile(
-            color: C.deep,
-            width: size,
-            height: size,
-            r: size * .28,
-            child: Logo(size: size * .6),
-          ),
-      };
-}
-
 /// Shop, rating and a button, on the product and order pages.
 class ShopStrip extends StatelessWidget {
   const ShopStrip(this.id, {super.key, required this.button, required this.onTap, this.rating = true});
@@ -378,8 +382,8 @@ class ShopStrip extends StatelessWidget {
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           ShopName(id, size: 17),
-          if (rating) Rate(s.rating, '${s.count} shop reviews', size: 14.5),
-          small(s.replies),
+          if (rating) Rated(s.rating, s.count, size: 14.5, word: 'shop review'),
+          small(s.area),
         ]),
       ),
       const SizedBox(width: 8),
@@ -433,7 +437,7 @@ class SavedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = products[id]!, nav = context.nav;
-    final cut = (oldPrices[id] ?? p.price) - p.price;
+    final cut = p.was - p.price;
     final note = p.sold
         ? 'Sold out'
         : cut > 0
@@ -462,7 +466,7 @@ class SavedCard extends StatelessWidget {
                   photo: p.photos().first,
                   height: tall,
                   r: 20,
-                  child: LayoutBuilder(
+                  child: p.full ? Cover(p.images.first) : LayoutBuilder(
                     builder: (_, b) => Center(
                       child: Pic(
                         p.photos().first,
@@ -476,20 +480,7 @@ class SavedCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              Says(TextSpan(children: [
-                TextSpan(
-                  text: naira(p.price),
-                  style: ts(17.5, w: 750, ls: -.3, lh: 1.25, c: p.sold ? C.mute : null),
-                ),
-                if (cut > 0) ...[
-                  const TextSpan(text: '  '),
-                  TextSpan(
-                    text: naira(p.price + cut),
-                    style: ts(14.5, w: 450, c: C.mute)
-                        .copyWith(decoration: TextDecoration.lineThrough),
-                  ),
-                ],
-              ])),
+              Price(p, faint: p.sold),
               const SizedBox(height: 1),
               tx(p.name, 15.5, 450, p.sold ? C.mute : C.soft, 0, 1.3),
               small(note, size: 14, c: noteColor, w: noteColor == C.mute ? 400 : 600),
@@ -512,7 +503,7 @@ class SavedCard extends StatelessWidget {
   }
 }
 
-/// Add to cart, In your cart, or Tell me when it's back.
+/// Add to cart, In your cart, or Sold out.
 class BuyBtn extends StatelessWidget {
   const BuyBtn(this.id, {super.key, this.height = 44, this.size = 15});
   final String id;
@@ -521,18 +512,7 @@ class BuyBtn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = products[id]!, nav = context.nav, store = context.store;
-    final telling = store.tellMe.contains(id);
-    if (p.sold) {
-      return Btn(
-        telling ? 'We’ll tell you' : 'Tell me when it’s back',
-        onTap: () => nav.tellMeWhenBack(id),
-        style: telling ? BtnStyle.done : BtnStyle.soft,
-        icon: telling ? 'chk' : null,
-        height: height,
-        size: size,
-        pad: 8,
-      );
-    }
+    if (p.sold) return Btn('Sold out', onTap: null, style: BtnStyle.soft, height: height, size: size, pad: 8);
     if (store.inCart(id)) {
       return Btn(
         'In your cart',
@@ -590,12 +570,4 @@ class Popular extends StatelessWidget {
         Hd(title),
         Grid2([for (final i in ids) ProductCard(i, under: Under.shop)]),
       ]);
-}
-
-extension AboutPic on BuildContext {
-  /// The small picture of what a chat or notification is about.
-  Widget? thumbFor(About? a, {double w = 44, double h = 50}) {
-    final i = store.itemFor(a);
-    return i == null ? null : Thumb(i, w: w, h: h);
-  }
 }

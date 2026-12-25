@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../actions.dart';
@@ -5,6 +7,8 @@ import '../data/catalog.dart';
 import '../data/models.dart';
 import '../logic/account.dart';
 import '../logic/cart.dart';
+import '../logic/orders.dart';
+import '../logic/phone.dart';
 import '../logic/store.dart';
 import '../logic/text.dart';
 import '../nav.dart';
@@ -16,6 +20,7 @@ import '../widgets/doors.dart';
 import '../widgets/fields.dart';
 import '../widgets/board.dart';
 import '../widgets/icons.dart';
+import '../widgets/plate.dart';
 
 /// The total and the button that moves things on.
 class PayBar extends StatelessWidget {
@@ -56,7 +61,7 @@ class PayBar extends StatelessWidget {
   }
 }
 
-/// Delivery, Payment, Done. Also used for the four stages of an order.
+/// Delivery, Pay, Done. Also used for the stages of an order. It's always one row: a long name gets smaller.
 class Steps extends StatelessWidget {
   const Steps(this.names, this.at, {super.key, this.pad = const EdgeInsets.fromLTRB(20, 2, 20, 10), this.size = 13.5, this.bold = false});
   final List<String> names;
@@ -67,41 +72,61 @@ class Steps extends StatelessWidget {
   /// Makes only the present stage stand out.
   final bool bold;
 
+  static const _gap = 6.0;
+
+  /// The largest size, up to [size], at which every name fits its own part of the row.
+  double _fit(BuildContext context, double width) {
+    var most = 0.0;
+    for (final n in names) {
+      final p = TextPainter(
+        text: TextSpan(text: n, style: ts(size, w: 700)),
+        textScaler: MediaQuery.textScalerOf(context),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      most = math.max(most, p.width);
+      p.dispose();
+    }
+    final each = (width - _gap * (names.length - 1)) / names.length - 1;
+    return most > each ? size * each / most : size;
+  }
+
   @override
   Widget build(BuildContext context) => Semantics(
         label: '${names[at]}, step ${at + 1} of ${names.length}',
         excludeSemantics: true,
         child: Padding(
           padding: pad,
-          child: Row(spacing: 6, children: [
-            for (final (i, n) in names.indexed)
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  AnimatedContainer(
-                    duration: Duration(milliseconds: calm(context) ? 0 : 300),
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: i <= at ? context.skin.link : context.skin.line,
-                      borderRadius: BorderRadius.circular(3),
+          child: LayoutBuilder(builder: (context, box) {
+            final fits = _fit(context, box.maxWidth);
+            return Row(spacing: _gap, children: [
+              for (final (i, n) in names.indexed)
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    AnimatedContainer(
+                      duration: Duration(milliseconds: calm(context) ? 0 : 300),
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: i <= at ? context.skin.link : context.skin.line,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: tx(
+                    const SizedBox(height: 6),
+                    Text(
                       n,
-                      size,
-                      bold ? (i == at ? 700 : 500) : (i <= at ? 650 : 500),
-                      i == at || !bold && i <= at
-                          ? context.skin.link
-                          : i <= at
-                              ? C.ink
-                              : C.mute,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: ts(
+                        fits,
+                        w: bold ? (i == at ? 700 : 500) : (i <= at ? 650 : 500),
+                        c: i == at || !bold && i <= at
+                            ? context.skin.link
+                            : context.skin.tint(i <= at ? C.ink : C.mute),
+                      ),
                     ),
-                  ),
-                ]),
-              ),
-          ]),
+                  ]),
+                ),
+            ]);
+          }),
         ),
       );
 }
@@ -173,12 +198,10 @@ class CartPage extends StatelessWidget {
                   const SizedBox(height: 8),
                   if (store.groups().any((g) => !g.large))
                     small(
-                      '${naira(deliveryFee)} for each shop. You can switch to free pickup on the next page.',
+                      '${naira(store.deliveryFee)} for each shop.',
                     ),
                   if (store.anyLarge)
-                    small(
-                      'Large items don’t fit on our bikes, so you pay no delivery here. You agree on that with the shop after you buy.',
-                    ),
+                    small('For large items, you agree on delivery with the shop.'),
                 ]),
               ),
               ...fromSaved,
@@ -189,13 +212,13 @@ class CartPage extends StatelessWidget {
               Empty(
                 top: rows.isEmpty ? 44 : 20,
                 title: 'Your cart is empty',
-                text: 'When you find something you like, add it here and pay for everything together.',
+                text: 'Add something you like and it shows here.',
                 buttons: [Btn('Start shopping', onTap: () => nav.tab('home'))],
               ),
               ...fromSaved,
             ]),
       bottom: n > 0
-          ? PayBar('Checkout', overTabs: true, onTap: () => nav.go('details'))
+          ? PayBar('Checkout', overTabs: true, onTap: () => nav.loggedIn(() => nav.go('details')))
           : null,
     );
   }
@@ -243,12 +266,12 @@ class _GoneRow extends StatelessWidget {
         small(store.choiceText(item)),
         const SizedBox(height: 4),
         small(
-          '${item.size != null ? 'Size ${item.size} sold out' : 'Sold out'} after you added it. You won’t be charged for it.',
+          item.size != null ? '${cap(p.sizeText(item.size!))} is sold out' : 'Sold out',
           c: C.red,
         ),
         Wrap(spacing: 16, children: [
           if (item.size != null)
-            Lk('Choose another size', onTap: () => nav.go('product', [p.id])),
+            Lk(p.sized ? 'Choose another size' : 'Choose another', onTap: () => nav.go('product', [p.id])),
           Lk('Remove', label: 'Remove ${p.name}', onTap: () => store.removeItem(item)),
         ]),
       ],
@@ -271,7 +294,7 @@ class _RowShell extends StatelessWidget {
         Tap(
           onTap: () => context.nav.go('product', [item.id]),
           label: products[item.id]!.name,
-          child: Thumb(item, w: slim ? 80 : 92, h: slim ? 94 : 104, dim: dim),
+          child: Thumb(context.store.photoOf(item), w: slim ? 80 : 92, h: slim ? 94 : 104, dim: dim),
         ),
         SizedBox(width: slim ? 12 : 14),
         Expanded(
@@ -288,7 +311,7 @@ class _CartRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = products[item.id]!, store = context.store, max = p.maxQuantity;
+    final p = products[item.id]!, store = context.store, max = p.maxOf(item.size);
     final choice = store.choiceText(item);
     Widget step(String icon, String label, VoidCallback? onTap) => Tap(
           onTap: onTap,
@@ -356,8 +379,8 @@ class _CartRow extends StatelessWidget {
 }
 
 /// Who gets the order and where, as typed at checkout.
-class Who extends StatelessWidget {
-  const Who({super.key});
+class ForWhom extends StatelessWidget {
+  const ForWhom({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -410,15 +433,12 @@ class LargeNote extends StatelessWidget {
         margin: margin,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           tx('Too big for our bikes', 16, 650),
-          Text(
-            'When you’ve paid, we ask $shop in your chat if they can deliver it. You agree on the fee together, or you pick it up.',
-            style: tipStyle,
-          ),
+          Text('You and $shop agree on delivery after you pay, or you pick it up.', style: tipStyle),
         ]),
       );
 }
 
-List<String> _steps(Store s) => [s.anyDelivery ? 'Delivery' : 'Pickup', 'Payment', 'Done'];
+List<String> _steps(Store s) => [s.anyDelivery ? 'Delivery' : 'Pickup', 'Pay', 'Done'];
 
 class DetailsPage extends StatefulWidget {
   const DetailsPage({super.key});
@@ -428,7 +448,6 @@ class DetailsPage extends StatefulWidget {
 
 class _DetailsPageState extends PageState<DetailsPage> with Fields {
   bool? _edit;
-  User? _user;
   int? _address;
 
   @override
@@ -442,15 +461,16 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final f = store.form;
-    // Logging in, or adding an address, fills the form in. Show that instead of the boxes.
-    if (_edit == null || store.user != _user || f.addressId != _address) {
-      _edit = !f.ready;
+    if (f.name.isEmpty) f.name = store.who?.name ?? '';
+    if (f.phone.isEmpty) f.phone = phoneText(store.who?.phone ?? '');
+    // Adding an address fills the form in. Show that instead of the boxes.
+    if (_edit == null || f.addressId != _address) {
+      _edit = !f.ready || store.badFields().isNotEmpty;
       for (final k in ['name', 'phone', 'address', 'landmark', 'note']) {
         final c = text(k, f[k]);
         if (c.text != f[k]) c.text = f[k];
       }
     }
-    _user = store.user;
     _address = f.addressId;
   }
 
@@ -459,7 +479,7 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
     final messages = {
       'name': 'Enter your full name',
       'phone': phoneMessage,
-      'address': store.deliveries > 0 ? 'Tell the driver where to bring it' : 'Say where you live',
+      'address': store.deliveries > 0 ? 'Say where the biker should bring it' : 'Say where you live',
     };
     final bad = store.badFields();
     if (bad.isNotEmpty) {
@@ -474,19 +494,18 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
   }
 
   void _change() {
-    if (store.user != null && store.anyDelivery && store.addresses.isNotEmpty) {
+    if (store.anyDelivery && store.addresses.isNotEmpty) {
       nav.sheet((_) => AddressSheet(onPicked: () => setState(() => _edit = false)));
     } else {
       setState(() => _edit = true);
     }
   }
 
-  Widget _box(String k, String label, FieldKind kind, {String? hint, String? placeholder, String tag = 'required'}) =>
+  Widget _box(String k, String label, FieldKind kind, {String? placeholder, String? tag}) =>
       field(
         k,
         label,
         kind: kind,
-        hint: hint,
         placeholder: placeholder,
         tag: tag,
         start: store.form[k],
@@ -499,18 +518,11 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
   @override
   Widget build(BuildContext context) {
     final deliver = store.anyDelivery, bikes = store.deliveries > 0;
-    final left = bikes ? store.timeLeftToday() : null, who = bikes ? 'driver' : 'shop';
     final editing = _edit!;
     return Pg(
       top: Column(children: [const Bar('Checkout'), Steps(_steps(store), 0)]),
       body: Scroll([
         const Hd('How do you want to get it?', top: 18),
-        if (left != null)
-          Tip(
-            icon: 'clock',
-            size: 19,
-            child: rich(['Order in the next ', B(left), ' to get it today'], style: tipStyle),
-          ),
         for (final g in store.groups())
           Box(
             margin: const EdgeInsets.fromLTRB(20, 0, 20, 14),
@@ -518,7 +530,7 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
               Padding(
                 padding: const EdgeInsets.fromLTRB(2, 0, 2, 10),
                 child: Row(spacing: 5, children: [
-                  for (final i in g.items.take(3)) Thumb(i, w: 42, h: 46),
+                  for (final i in g.items.take(3)) Thumb(store.photoOf(i), w: 42, h: 46),
                   const SizedBox(width: 1),
                   Expanded(child: tx(g.shop.name, 16.5, 650)),
                 ]),
@@ -529,18 +541,20 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
                 Option(
                   on: store.wayFor(g) == Way.delivery,
                   title: 'Delivery',
-                  lines: [store.slotText(g.shop.id, Way.delivery)],
-                  trail: tx(naira(deliveryFee), 16, 650),
+                  lines: const ['A biker brings it to you'],
+                  trail: tx(naira(store.deliveryFee), 16, 650),
                   onTap: () => store.setWay(g.shop.id, Way.delivery),
                 ),
-                const SizedBox(height: 8),
-                Option(
-                  on: store.wayFor(g) == Way.pickup,
-                  title: 'Pick up',
-                  lines: [store.slotText(g.shop.id, Way.pickup), g.shop.area],
-                  trail: tx('Free', 16, 650),
-                  onTap: () => store.setWay(g.shop.id, Way.pickup),
-                ),
+                if (g.shop.pickup) ...[
+                  const SizedBox(height: 8),
+                  Option(
+                    on: store.wayFor(g) == Way.pickup,
+                    title: 'Pick up',
+                    lines: [g.shop.area],
+                    trail: tx('Free', 16, 650),
+                    onTap: () => store.setWay(g.shop.id, Way.pickup),
+                  ),
+                ],
               ],
             ]),
           ),
@@ -555,16 +569,7 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
             child: AutofillGroup(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 _box('name', 'Full name', FieldKind.name),
-                _box(
-                  'phone',
-                  'Phone number',
-                  FieldKind.phone,
-                  hint: bikes
-                      ? 'The driver calls this number when they’re close.'
-                      : deliver
-                          ? 'The shop calls this number about delivery.'
-                          : 'The shop calls this number when it’s ready.',
-                ),
+                _box('phone', 'Phone number', FieldKind.phone),
                 if (deliver) ...[
                   _box('address', 'Hostel or house address', FieldKind.address),
                   _box(
@@ -575,11 +580,11 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
                     placeholder: 'Such as a shop, gate or mosque',
                   ),
                   if (store.form.note != null)
-                    _box('note', 'Note for the $who', FieldKind.text, tag: 'optional')
+                    _box('note', 'Note for the ${bikes ? 'biker' : 'shop'}', FieldKind.text, tag: 'optional')
                   else
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: Lk('Add a note for the $who', onTap: () {
+                      child: Lk('Add a note', onTap: () {
                         store.form.note = '';
                         store.changed();
                         after(50, () => focusField('note'));
@@ -590,107 +595,130 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
             ),
           )
         else
-          const Who(),
-        if (store.user == null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-            child: Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 6,
-              children: [
-                tx('Have an account?', 16, 400, C.mute),
-                Lk('Log in to fill this in', size: 16, onTap: () => nav.go('login')),
-              ],
-            ),
-          )
-        else
-          const SizedBox(height: 20),
+          const ForWhom(),
+        const SizedBox(height: 20),
       ]),
-      bottom: PayBar('Go to payment', onTap: submit),
+      bottom: PayBar('Continue', onTap: submit),
     );
   }
 }
 
 /// One line in an order: picture, name, choice and price.
 class ItemLine extends StatelessWidget {
-  const ItemLine(this.item, {super.key, this.onTap, this.w = 52, this.h = 56});
-  final CartItem item;
+  const ItemLine(this.photo, this.name, this.note, this.price, {super.key, this.onTap, this.w = 52, this.h = 56});
+
+  /// Something in the cart.
+  factory ItemLine.cart(Store store, CartItem i) => ItemLine(
+        store.photoOf(i),
+        products[i.id]!.name,
+        [store.choiceText(i), if (i.quantity > 1) '${i.quantity} of them'].where((s) => s.isNotEmpty).join(', '),
+        store.priceOf(i),
+      );
+
+  final String photo, name, note;
+  final int price;
   final VoidCallback? onTap;
   final double w, h;
 
   @override
   Widget build(BuildContext context) {
-    final p = products[item.id]!, store = context.store;
-    final choice = [
-      store.choiceText(item),
-      if (item.quantity > 1) 'Quantity ${item.quantity}',
-    ].where((s) => s.isNotEmpty).join('. ');
     final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(children: [
-        Thumb(item, w: w, h: h),
+        Thumb(photo, w: w, h: h),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            tx(p.name, 15.5, 400, null, 0, 1.3),
-            small(choice.isEmpty ? p.condition : choice, size: 14),
+            tx(name, 15.5, 400, null, 0, 1.3),
+            if (note.isNotEmpty) small(note, size: 14),
           ]),
         ),
         const SizedBox(width: 8),
-        tx(naira(store.priceOf(item)), w > 52 ? 16.5 : 15.5, 650),
+        tx(naira(price), w > 52 ? 16.5 : 15.5, 650),
       ]),
     );
     return onTap == null ? row : Tap(onTap: onTap, child: row);
   }
 }
 
-class PaymentPage extends StatelessWidget {
-  const PaymentPage({super.key});
+/// Places an order, then opens what's next: the account to send money to, or the order itself.
+mixin Buys<T extends StatefulWidget> on PageState<T> {
+  bool buying = false;
 
+  /// Pays with what's in the wallet first.
+  bool fromWallet = true;
+  int walletPart(int total) => fromWallet ? store.fromWallet(total) : 0;
+
+  /// What the button says.
+  String payText(int total) {
+    final rest = total - walletPart(total);
+    return rest == 0 ? 'Pay from wallet' : 'Pay ${naira(rest)}';
+  }
+
+  Future<void> buy(Future<Bought> Function() job, {required String after}) async {
+    if (buying) return;
+    setState(() => buying = true);
+    Bought? b;
+    final ok = await nav.attempt(() async => b = await job());
+    if (!mounted) return;
+    if (!ok) return setState(() => buying = false);
+    // Not before the next page is there, or a second tap would buy again.
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? setState(() => buying = false) : null);
+    nav
+      ..tab(after)
+      ..go('transfer', ['${b!.id}']);
+    Phone.askAlerts().ignore();
+  }
+
+  Widget walletRow(int total) {
+    final has = store.mine?.wallet ?? 0;
+    if (has == 0) return const SizedBox();
+    return Box(
+      margin: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+      pad: const EdgeInsets.symmetric(horizontal: 4),
+      child: Toggle(
+        'Use your wallet',
+        'You have ${naira(has)}',
+        icon: 'cash',
+        on: fromWallet,
+        onTap: () => setState(() => fromWallet = !fromWallet),
+      ),
+    );
+  }
+
+  /// The last line of the sums, when the wallet pays a part.
+  List<(String, String)> walletLine(int total) =>
+      [if (walletPart(total) > 0) ('From your wallet', '−${naira(walletPart(total))}')];
+}
+
+class PaymentPage extends StatefulWidget {
+  const PaymentPage({super.key});
+  @override
+  State<PaymentPage> createState() => _PaymentPageState();
+}
+
+class _PaymentPageState extends PageState<PaymentPage> with Buys {
   @override
   Widget build(BuildContext context) {
-    final store = context.store, nav = context.nav, gs = store.groups();
+    final gs = store.groups(), total = store.total;
     if (gs.isEmpty) return const Pg(top: Bar('Checkout'), body: SizedBox());
     return Pg(
       top: Column(children: [const Bar('Checkout'), Steps(_steps(store), 1)]),
       body: Scroll([
-        const Hd('Pay by bank transfer', top: 18),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(22, 0, 22, 14),
-          child: tx(
-            'Next, we’ll show you an account number made for this order. Send the money from any bank app.',
-            16,
-            400,
-            C.soft,
-            0,
-            1.45,
-          ),
-        ),
-        Tip(
-          icon: 'shield',
-          size: 22,
-          margin: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Text(
-            'We keep your money until 2 days after you get your order. If something is wrong with it, tell us before then.',
-            style: tipStyle,
-          ),
-        ),
-        Hd('Check your order', link: 'Edit cart', onTap: () => nav.go('cart')),
+        Hd('Check your order', top: 18, link: 'Edit cart', onTap: () => nav.go('cart')),
         for (final g in gs)
           _ShopPart(
             shop: g.shop.id,
-            onChange: nav.back,
             children: [
               _IconLine(
                 store.wayFor(g) == Way.pickup ? 'bag' : 'truck',
                 switch (store.wayFor(g)) {
-                  Way.delivery => 'Delivery. ${store.slotText(g.shop.id, Way.delivery)}',
-                  Way.pickup =>
-                    'Pick up. ${store.slotText(g.shop.id, Way.pickup)}. ${g.shop.area}',
-                  Way.seller => 'Too big for our bikes. You and the shop agree on delivery in your chat.',
+                  Way.delivery => 'Delivery',
+                  Way.pickup => 'Pick up, ${uncap(g.shop.area)}',
+                  Way.seller => 'You agree on delivery with the shop',
                 },
               ),
-              for (final i in g.items) ItemLine(i),
+              for (final i in g.items) ItemLine.cart(store, i),
             ],
           ),
         Hd(
@@ -698,9 +726,11 @@ class PaymentPage extends StatelessWidget {
           link: 'Change',
           onTap: nav.back,
         ),
-        const Who(),
+        const ForWhom(),
+        const SizedBox(height: 18),
+        walletRow(total),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
           child: Money(
             [
               ('Items (${store.cartCount})', naira(store.subtotal)),
@@ -708,38 +738,34 @@ class PaymentPage extends StatelessWidget {
                 store.deliveries > 1 ? 'Delivery from ${store.deliveries} shops' : 'Delivery',
                 store.feeText,
               ),
+              ...walletLine(total),
             ],
-            'Total to pay',
-            naira(store.total),
+            'To pay',
+            naira(total - walletPart(total)),
           ),
         ),
         const Facts(
           margin: EdgeInsets.fromLTRB(20, 0, 20, 26),
-          [('ret', 'Check it before you give your code', 'If it’s wrong or damaged, don’t take it')],
+          [('shield', 'Your money is safe', 'The shop is paid 2 days after you get your order')],
         ),
       ]),
-      bottom: PayBar(
-        'Get account number',
-        onTap: () => nav.go('transfer'),
-      ),
+      bottom: Foot([
+        Expanded(
+          child: Btn(
+            payText(total),
+            busy: buying,
+            onTap: () => buy(() => store.buyCart(wallet: fromWallet), after: 'home'),
+          ),
+        ),
+      ]),
     );
   }
 }
 
-/// Places the order and shows the page that says so.
-void finishOrder(BuildContext context) {
-  final nav = context.nav;
-  // Tapped twice, quickly.
-  if (context.store.live.isEmpty) return;
-  context.store.placeOrder();
-  nav.tab('placed');
-}
-
 class _ShopPart extends StatelessWidget {
-  const _ShopPart({required this.shop, required this.children, this.onChange});
+  const _ShopPart({required this.shop, required this.children});
   final String shop;
   final List<Widget> children;
-  final VoidCallback? onChange;
 
   @override
   Widget build(BuildContext context) => Box(
@@ -748,10 +774,7 @@ class _ShopPart extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
-            child: Row(children: [
-              Expanded(child: tx(shops[shop]!.name, 16.5, 650)),
-              if (onChange != null) Lk('Change', onTap: onChange),
-            ]),
+            child: Align(alignment: Alignment.centerLeft, child: tx(shops[shop]!.name, 16.5, 650)),
           ),
           ...children,
         ]),
@@ -759,9 +782,8 @@ class _ShopPart extends StatelessWidget {
 }
 
 class _IconLine extends StatelessWidget {
-  const _IconLine(this.icon, this.text, {this.title});
+  const _IconLine(this.icon, this.text);
   final String icon, text;
-  final String? title;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -770,10 +792,7 @@ class _IconLine extends StatelessWidget {
           Ic(icon, size: 20, color: C.link),
           const SizedBox(width: 9),
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (title != null) tx(title!, 15, 650),
-              tx(text, 15, 400, C.soft),
-            ]),
+            child: tx(text, 15, 400, C.soft),
           ),
         ]),
       );
@@ -811,132 +830,170 @@ class LabelRow extends StatelessWidget {
       );
 }
 
-enum _Sent { waiting, checking, late }
-
+/// Paying for an order: where to send the money, then that we're checking, then that it's done.
 class TransferPage extends StatefulWidget {
-  const TransferPage({super.key, this.total, this.onPaid = finishOrder});
+  const TransferPage(this.id, {super.key});
 
-  /// What to send. Null for what's in the cart.
-  final int? total;
-  final void Function(BuildContext) onPaid;
-
+  /// The payment.
+  final int id;
   @override
   State<TransferPage> createState() => _TransferPageState();
 }
 
 class _TransferPageState extends PageState<TransferPage> {
-  late final DateTime _end;
-  _Sent _state = _Sent.waiting;
-  int _left = 1800;
-  bool _ready = false;
-
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_ready) return;
-    _ready = true;
-    _end = store.now().add(const Duration(minutes: 30));
-    every(1000, () {
-      if (!mounted) return;
-      setState(() => _left = (_end.difference(store.now()).inMilliseconds / 1000).round().clamp(0, 1800));
-    });
+  void initState() {
+    super.initState();
+    // Counts down.
+    every(1000, () => mounted ? setState(() {}) : null);
   }
 
-  void _check() {
-    final again = _state == _Sent.late;
-    setState(() => _state = _Sent.checking);
-    after(1900, () {
-      // Samples always arrive, unless there is no network to hear about it.
-      if (store.offline && !again) {
-        setState(() => _state = _Sent.late);
-      } else {
-        widget.onPaid(context);
-      }
-    });
-  }
-
-  Widget _status() {
-    final (title, text) = switch (_state) {
-      _Sent.waiting => (
-          'Waiting for your transfer',
-          'This page updates by itself when it arrives.',
-        ),
-      _Sent.checking => ('Checking with the bank', 'This usually takes less than a minute.'),
-      _Sent.late => (
-          'We haven’t seen it yet',
-          'Some banks take up to 10 minutes. Please don’t send it again. We’ll text ${store.form.phone} when it arrives.',
-        ),
-    };
-    return StatusBox(
-      lead: _state == _Sent.late
-          ? const Ic('clock', size: 26, color: C.amber)
-          : const Spinner(),
-      title: title,
-      text: text,
-      warn: _state == _Sent.late,
-    );
+  Future<void> _drop(Payment p) async {
+    if (await nav.attempt(() => store.dropPayment(p), done: 'Order cancelled')) nav.back();
   }
 
   @override
   Widget build(BuildContext context) {
-    final sum = widget.total ?? store.total, total = naira(sum);
-    final waiting = _state == _Sent.waiting;
+    final p = store.paymentBy(widget.id), orders = store.paidWith(widget.id);
+    if (p == null) {
+      return orders.any((o) => !o.cancelled)
+          ? _Placed(orders)
+          : Pg(
+              top: const Bar('Pay'),
+              body: Scroll([
+                Empty(
+                  title: 'This order was cancelled',
+                  text: 'If you already sent the money, it goes into your wallet when it arrives.',
+                  buttons: [
+                    Btn('See your wallet', onTap: () => nav.swap('wallet')),
+                    Btn('Get help', style: BtnStyle.soft, onTap: () => nav.writeToUs('My transfer')),
+                  ],
+                ),
+              ]),
+            );
+    }
+    final bank = store.mine?.bank, left = p.until.difference(store.now()).inSeconds.clamp(0, 3600);
     return Pg(
-      top: const Bar('Bank transfer'),
+      top: Bar(p.said ? 'Checking your transfer' : 'Pay by transfer'),
       body: Scroll([
-        if (!waiting) _status(),
+        if (p.said)
+          const StatusBox(
+            lead: Spinner(),
+            title: 'We’re looking for it',
+            text: 'Your order goes to the shop as soon as the money arrives. You can leave this page.',
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
           child: Column(children: [
-            tx(waiting ? 'Send exactly' : 'Amount', 16, 400, C.mute),
-            tx(total, 46, 700, null, -1.8, 1.15),
-            tx('from any bank app', 16, 400, C.mute),
+            tx(p.said ? 'You sent' : 'Send exactly', 16, 400, C.mute),
+            tx(naira(p.sum), 46, 700, null, -1.8, 1.15),
+            if (p.wallet > 0) tx('and ${naira(p.wallet)} came from your wallet', 16, 400, C.mute),
           ]),
         ),
-        Box(
-          margin: formPad,
-          pad: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Column(children: [
-            LabelRow(
-              'Account number',
-              '0123 456 789',
-              big: true,
-              first: true,
-              right: CopyBtn(() => nav.copy('0123456789', 'Account number'), what: 'account number'),
-            ),
-            const LabelRow('Bank', 'Sample Bank'),
-            const LabelRow('Account name', 'Malete Marketplace'),
-            LabelRow(
-              'Amount',
-              total,
-              right: CopyBtn(() => nav.copy('$sum', 'Amount'), what: 'amount'),
-            ),
-          ]),
-        ),
-        Tip(
-          icon: 'clock',
-          size: 19,
-          margin: const EdgeInsets.fromLTRB(20, 14, 20, 12),
-          child: rich(
-            ['This account is only for this order and closes in ', B(minSec(_left))],
-            style: tipStyle,
+        if (bank != null)
+          Box(
+            margin: formPad,
+            pad: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Column(children: [
+              LabelRow(
+                'Account number',
+                bank.number,
+                big: true,
+                first: true,
+                right: CopyBtn(() => nav.copy(bank.number, 'Account number'), what: 'account number'),
+              ),
+              LabelRow('Bank', bank.bank),
+              LabelRow('Account name', bank.name),
+              LabelRow(
+                'Write this as the description',
+                p.ref,
+                right: CopyBtn(() => nav.copy(p.ref, 'Description'), what: 'description'),
+              ),
+            ]),
           ),
+        if (!p.said)
+          Tip(
+            icon: 'clock',
+            size: 19,
+            margin: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+            child: rich(['We’re keeping your order for ', B(minSec(left))], style: tipStyle),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 26),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            p.said
+                ? Lk('Get help', pad: 12, onTap: () => nav.writeToUs('Transfer ${p.ref}'))
+                : Lk('Cancel order', color: C.red, pad: 12, onTap: () => _drop(p)),
+          ]),
         ),
-        if (waiting) _status(),
       ]),
       bottom: Foot([
-        if (_state == _Sent.late)
-          Expanded(child: Btn('Get help', style: BtnStyle.soft, onTap: nav.talkToUs)),
         Expanded(
-          child: Btn(
-            switch (_state) {
-              _Sent.waiting => 'I’ve sent the money',
-              _Sent.checking => 'Checking…',
-              _Sent.late => 'Check again',
-            },
-            onTap: _state == _Sent.checking ? null : _check,
-          ),
+          child: p.said
+              ? Btn('See your order', onTap: () => nav.seeOrders(orders))
+              : Btn('I’ve sent the money', onTap: () => nav.sheet((_) => SentSheet(p))),
         ),
+      ]),
+    );
+  }
+}
+
+/// Paid. The shops have it now.
+class _Placed extends StatelessWidget {
+  const _Placed(this.orders);
+  final List<Order> orders;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.store, nav = context.nav, food = orders.first.food;
+    final photos = [for (final o in orders) for (final l in o.lines) l.photo];
+    final names = {for (final o in orders) o.shopName}.toList();
+    final who = names.length == 1 ? names.first : '${names.take(names.length - 1).join(', ')} and ${names.last}';
+    return Pg(
+      top: const Bar(''),
+      body: Scroll([
+        const SizedBox(height: 6),
+        if (food)
+          Center(child: PhotoPlate(photos.first, size: 190))
+        else
+          PlacedDoors(photos.first, photos.elementAtOrNull(1)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(28, 22, 28, 22),
+          child: Column(children: [
+            heading('Order placed', 32, ls: -1, align: TextAlign.center),
+            const SizedBox(height: 4),
+            tx(
+              '$who ${names.length == 1 ? 'has' : 'have'} your order and will answer within an hour.',
+              16.5,
+              400,
+              C.mute,
+              0,
+              1.45,
+              TextAlign.center,
+            ),
+          ]),
+        ),
+        for (final o in orders)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+            child: Box(
+              pad: const EdgeInsets.symmetric(horizontal: 4),
+              child: RowLink(
+                store.orderName(o),
+                lead: food ? PhotoPlate(o.lines.first.photo, size: 54) : Thumb(o.lines.first.photo, w: 54, h: 58),
+                sub: '${o.shopName}, ${o.id}',
+                minHeight: 78,
+                onTap: () => nav.openOrder(o.id),
+              ),
+            ),
+          ),
+        const SizedBox(height: 16),
+      ]),
+      bottom: Foot([
+        Expanded(
+          child: Btn(food ? 'Order more' : 'Keep shopping', style: BtnStyle.soft, onTap: () => nav.tab('home')),
+        ),
+        Expanded(child: Btn('Follow it', onTap: () => nav.seeOrders(orders))),
       ]),
     );
   }
@@ -973,172 +1030,3 @@ class StatusBox extends StatelessWidget {
       );
 }
 
-class PlacedPage extends StatelessWidget {
-  const PlacedPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final store = context.store, nav = context.nav, o = store.placed;
-    if (o == null) return const SizedBox();
-    final parts = o.parts, from = {for (final p in parts) p.shop}.length;
-    final first = parts.first.items.first;
-    final second =
-        parts.length > 1 ? parts[1].items.first : parts.first.items.elementAtOrNull(1);
-    void track() {
-      final mine = store.mine.where((x) => x.number == o.number).toList();
-      mine.length == 1 ? nav.go('order', [mine.first.key]) : nav.go('orders');
-    }
-
-    return Pg(
-      body: Scroll([
-        const SizedBox(height: 26),
-        PlacedDoors(first, second),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(28, 18, 28, 0),
-          child: Column(children: [
-            heading('Order placed', 32, ls: -1, align: TextAlign.center),
-            const SizedBox(height: 4),
-            tx(
-              'Thank you, ${firstName(o.name)}. '
-              '${from > 1 ? (from == 2 ? 'Both shops have' : 'The shops have') : 'The shop has'}'
-              ' your order and will get it ready.',
-              16.5,
-              400,
-              C.mute,
-              0,
-              1.45,
-              TextAlign.center,
-            ),
-          ]),
-        ),
-        Box(
-          margin: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-          pad: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Column(children: [
-            LabelRow(
-              'Order number',
-              o.number,
-              first: true,
-              right: CopyBtn(() => nav.copy(o.number, 'Order number'), what: 'order number'),
-            ),
-            LabelRow(
-              'Paid',
-              naira(o.total),
-              right: small('by transfer', size: 15),
-            ),
-          ]),
-        ),
-        const Hd('What happens next'),
-        for (final p in parts)
-          _ShopPart(shop: p.shop, children: [
-            _IconLine(
-              p.way == Way.pickup ? 'bag' : 'truck',
-              switch (p.way) {
-                Way.delivery => p.when,
-                Way.pickup => '${p.when}. ${shops[p.shop]!.area}',
-                Way.seller =>
-                  'It’s too big for our bikes, so we asked the shop in your chat if they can deliver it.',
-              },
-              title: switch (p.way) {
-                Way.delivery => 'Arrives',
-                Way.pickup => 'Ready to collect',
-                Way.seller => 'Agree on delivery',
-              },
-            ),
-            if (p.way == Way.seller)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Btn(
-                  'Open the chat',
-                  icon: 'msg',
-                  height: 48,
-                  size: 16,
-                  style: BtnStyle.soft,
-                  onTap: () => nav.talkToShop(
-                    p.shop,
-                    About.order('${o.number}${p.shop}-large'),
-                  ),
-                ),
-              ),
-            if (p.way == Way.pickup)
-              Container(
-                margin: const EdgeInsets.only(top: 2, bottom: 12),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                decoration:
-                    BoxDecoration(color: C.deep, borderRadius: BorderRadius.circular(20)),
-                child: Row(children: [
-                  Expanded(child: tx('Your code for the shop', 15, 400, C.soft)),
-                  tx(p.code, 24, 700, C.link, 3),
-                ]),
-              ),
-            Row(spacing: 8, children: [
-              for (final i in p.items.take(3)) Thumb(i, w: 52, h: 56),
-              Expanded(
-                child: tx(
-                  p.items.length == 1 && p.items.first.quantity == 1
-                      ? products[p.items.first.id]!.name
-                      : '${p.items.fold(0, (n, i) => n + i.quantity)} items',
-                  15,
-                  400,
-                  C.soft,
-                ),
-              ),
-            ]),
-          ]),
-        Tip(
-          icon: 'shield',
-          margin: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-          child: Text(
-            'Check your order when you get it, then give your 4-digit code. The shop is paid 2 days later.',
-            style: tipStyle,
-          ),
-        ),
-        Tip(
-          icon: 'msg',
-          margin: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-          child: rich(['We’ll text updates to ', B(phoneText(o.phone))], style: tipStyle),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 6, 20, 26),
-          child: Two([
-            Btn('Track order', height: 50, size: 16, onTap: track),
-            Btn(
-              'Keep shopping',
-              height: 50,
-              size: 16,
-              style: BtnStyle.soft,
-              onTap: () => nav.tab('home'),
-            ),
-          ]),
-        ),
-        if (store.user == null)
-          Box(
-            margin: const EdgeInsets.fromLTRB(20, 0, 20, 30),
-            pad: const EdgeInsets.all(20),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              heading('Save your details for next time', 19, ls: -.4, lh: 1.25),
-              const SizedBox(height: 5),
-              tx(
-                o.delivery
-                    ? 'Add a password and your name, phone and address will be ready on your next order.'
-                    : 'Add a password and your name and phone will be ready on your next order.',
-                15.5,
-                400,
-                C.mute,
-                0,
-                1.45,
-              ),
-              const SizedBox(height: 15),
-              Btn(
-                'Create an account',
-                height: 50,
-                size: 16,
-                style: BtnStyle.soft,
-                onTap: () => nav.go('signup', ['order']),
-              ),
-            ]),
-          ),
-      ]),
-    );
-  }
-}

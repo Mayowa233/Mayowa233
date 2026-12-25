@@ -1,27 +1,50 @@
-/// The two halves of the app. Each keeps its own pages, tabs, cart and colours.
-enum Side { market, food }
+import '../logic/api.dart' show J;
+
+/// The parts of the app. Each keeps its own pages and tabs. People buy in the first two, sellers work
+/// in [shop], and bikers in [ride].
+enum Side {
+  market,
+  food,
+  shop,
+  ride;
+
+  bool get buying => this == market || this == food;
+}
 
 class Shop {
   const Shop({
     required this.id,
     required this.name,
     required this.kind,
-    required this.rating,
-    required this.count,
+    required this._rating,
+    required this._count,
     required this.area,
     required this.hours,
     required this.open,
     required this.verified,
-    required this.replies,
     required this.since,
     required this.about,
     this.photo,
+    this.pickup = true,
+    this.week = '',
   });
 
-  final String id, name, kind, area, hours, replies, since, about;
-  final double rating;
-  final int count;
-  final bool open, verified;
+  final String id, name, kind, area, hours, since, about;
+
+  /// Monday to Saturday, 9 am to 6 pm
+  final String week;
+  final double _rating;
+  final int _count;
+
+  /// Nobody has bought from a sample, so it has no reviews.
+  double get rating => sample ? 0 : _rating;
+  int get count => sample ? 0 : _count;
+
+  /// Buyers can collect things from [pickup] shops themselves.
+  final bool open, verified, pickup;
+
+  /// One of ours, to show what it will look like.
+  bool get sample => int.tryParse(id) == null;
 
   /// The shop's own picture. Without one, it gets a drawing of a shop with its name on it.
   final String? photo;
@@ -36,8 +59,8 @@ class Product {
     required this.cat,
     required this.images,
     required this.width,
-    required this.rating,
-    required this.count,
+    required this._rating,
+    required this._count,
     required this.colours,
     required this.keywords,
     required this.rank,
@@ -52,16 +75,26 @@ class Product {
     this.full = false,
     this.large = false,
     this.about,
+    this.was = 0,
+    this.stock = const {},
   });
 
   final String id, name, shop, cat, keywords, condition;
-  final int price, width, count;
+
+  /// [was] is the price before it came down, or 0.
+  final int price, width, was, _count;
+
+  /// How many there are of each size.
+  final Map<String, int> stock;
 
   /// Lower is newer.
   final int rank;
   final List<String> images, colours, sizes, out, codes, variants;
-  final double rating;
+  final double _rating;
   final int? left;
+
+  double get rating => sample ? 0 : _rating;
+  int get count => sample ? 0 : _count;
 
   /// [mixed] items come in several colours that cannot be chosen.
   /// [full] photos fill their tile edge to edge.
@@ -69,9 +102,16 @@ class Product {
   final bool sold, mixed, full, large;
   final String? about;
 
+  /// One of ours, to show what it will look like.
+  bool get sample => int.tryParse(id) == null;
+
+  /// Its choices are sizes, like 41 or XL, and not kinds, like Red.
+  bool get sized => sizes.isNotEmpty && sizes.every(RegExp(r'^(UK |EU )?(\d{1,3}(\.5)?|[2-5]?X{0,3}[SL]|M)$', caseSensitive: false).hasMatch);
+  String sizeText(String z) => sized ? 'size $z' : z;
+
   bool get choosesColour => colours.length > 1 && !mixed;
   bool get needsChoice => sizes.length > 1 || choosesColour;
-  int get maxQuantity => left ?? 5;
+  int maxOf(String? size) => (size == null ? null : stock[size]) ?? left ?? 5;
   String get searchText => '$keywords ${name.toLowerCase()}';
 
   /// Photos for the colour at [c].
@@ -92,19 +132,11 @@ class Category {
 }
 
 class Review {
-  const Review({
-    required this.name,
-    required this.stars,
-    required this.date,
-    required this.bought,
-    required this.text,
-    this.photos = const [],
-    this.reply,
-  });
-  final String name, date, bought, text;
+  const Review({required this.name, required this.stars, required this.text, required this.at});
+  Review.of(J j) : name = j.s('name'), stars = j.n('stars'), text = j.s('words'), at = j.t('at')!;
+  final String name, text;
   final int stars;
-  final List<String> photos;
-  final String? reply;
+  final DateTime at;
 }
 
 class HelpTopic {
@@ -163,118 +195,6 @@ class CartItem {
 /// so the shop delivers it or the buyer picks it up, and they agree on that in their chat.
 enum Way { delivery, pickup, seller }
 
-/// Who an order is for and where it goes.
-class Contact {
-  const Contact({required this.name, required this.phone, this.address = '', this.landmark = ''});
-  final String name, phone, address, landmark;
-
-  Map<String, dynamic> toJson() => {'n': name, 'p': phone, 'a': address, 'm': landmark};
-  static Contact fromJson(Map<String, dynamic> j) =>
-      Contact(name: j['n'], phone: j['p'], address: j['a'], landmark: j['m']);
-}
-
-/// One shop's part of an order. It's paid for before the shop hears about it, and each shop
-/// films, sends and cancels its own part.
-class Order {
-  Order({
-    required this.key,
-    required this.number,
-    required this.shop,
-    required this.way,
-    required this.items,
-    required this.times,
-    this.stage = 0,
-    this.due,
-    this.wasDue,
-    this.code = '',
-    this.rider,
-    this.cancelledAt,
-    this.refundedAt,
-    this.reportedAt,
-    this.report = '',
-    this.contact,
-    this.owner = '',
-  });
-
-  final String key, number, shop;
-  final Way way;
-  final List<CartItem> items;
-
-  /// When each stage was reached: paid, filmed, on the way or ready, done.
-  final List<DateTime> times;
-  int stage;
-
-  /// Shown to whoever hands it over, once the buyer has checked it.
-  final String code;
-  String? rider;
-
-  /// When it should arrive or be ready. [wasDue] is the first promise, kept while it is late.
-  DateTime? due, wasDue;
-  DateTime? cancelledAt, refundedAt, reportedAt;
-
-  /// What was wrong with it. The shop isn't paid until that's sorted out.
-  String report;
-  Contact? contact;
-
-  /// Phone number of the account this belongs to, or empty for a guest order.
-  String owner;
-
-  /// Brought by one of our drivers.
-  bool get delivery => way == Way.delivery;
-  bool get large => way == Way.seller;
-  bool get cancelled => cancelledAt != null;
-  bool get open => !cancelled && stage < 3;
-  bool get done => !cancelled && stage == 3;
-  /// The shop is paid this long after the buyer gets it.
-  static const hold = Duration(days: 2);
-  DateTime? get reportBy => done ? times[3].add(hold) : null;
-  bool get late => wasDue != null;
-  bool get canCancel => open && (stage == 0 || late);
-
-  Map<String, dynamic> toJson() => {
-    'key': key,
-    'no': number,
-    'k': shop,
-    'w': way.name,
-    'items': [for (final i in items) i.toJson()],
-    't': [for (final t in times) t.millisecondsSinceEpoch],
-    'st': stage,
-    'due': due?.millisecondsSinceEpoch,
-    'was': wasDue?.millisecondsSinceEpoch,
-    'code': code,
-    'rider': rider,
-    'off': cancelledAt?.millisecondsSinceEpoch,
-    'back': refundedAt?.millisecondsSinceEpoch,
-    'bad': reportedAt?.millisecondsSinceEpoch,
-    'why': report,
-    'to': contact?.toJson(),
-    'u': owner,
-  };
-
-  static Order fromJson(Map<String, dynamic> j) {
-    DateTime? at(Object? v) => v == null ? null : DateTime.fromMillisecondsSinceEpoch(v as int);
-    return Order(
-      key: j['key'],
-      number: j['no'],
-      shop: j['k'],
-      way: Way.values.byName(j['w']),
-      items: [for (final i in j['items']) CartItem.fromJson(i)],
-      times: [for (final t in j['t']) at(t)!],
-      stage: j['st'],
-      due: at(j['due']),
-      wasDue: at(j['was']),
-      code: j['code'],
-      rider: j['rider'],
-      cancelledAt: at(j['off']),
-      refundedAt: at(j['back']),
-      reportedAt: at(j['bad']),
-      report: j['why'] ?? '',
-      contact: j['to'] == null ? null : Contact.fromJson(j['to']),
-      owner: j['u'],
-    );
-  }
-}
-
 class Address {
   Address({
     required this.id,
@@ -312,173 +232,290 @@ class Address {
   );
 }
 
-class User {
-  User({
-    required this.name,
-    required this.phone,
-    this.passwordHash = '',
-    this.email = '',
-    this.address = '',
-    this.landmark = '',
-    this.sample = false,
-    this.addresses,
-  });
-  String name, phone, passwordHash, email, address, landmark;
+/// Who is logged in, and what they can do.
+class Who {
+  Who.of(this.json);
+  final J json;
+  J get _u => json.j('user');
+  String get name => _u.s('name');
+  String get email => _u.s('email');
+  String get phone => _u.s('phone');
+  bool get shop => json.b('shop');
 
-  /// Sample accounts come with sample orders, chats and notifications.
-  bool sample;
-  List<Address>? addresses;
-
-  Map<String, dynamic> toJson() => {
-    'n': name,
-    'p': phone,
-    'h': passwordHash,
-    'e': email,
-    'a': address,
-    'm': landmark,
-    's': sample,
-    'ad': addresses == null ? null : [for (final a in addresses!) a.toJson()],
-  };
-  static User fromJson(Map<String, dynamic> j) => User(
-    name: j['n'],
-    phone: j['p'],
-    passwordHash: j['h'],
-    email: j['e'],
-    address: j['a'],
-    landmark: j['m'],
-    sample: j['s'],
-    addresses: j['ad'] == null ? null : [for (final a in j['ad']) Address.fromJson(a)],
-  );
+  /// Null for someone who never asked to deliver. Otherwise waiting, fix, approved or refused.
+  String? get biker => json.has('driver') ? json.s('driver') : null;
 }
 
-enum ChatKind { shop, rider, help }
+/// One thing that was bought. It's kept as it was that day, even if the shop changes it later.
+class Line {
+  Line.of(J j)
+    : item = j.s('item'),
+      name = j.s('name'),
+      photo = j.s('photo'),
+      label = j.has('label') ? j.s('label') : j.s('option'),
+      price = j.n('price'),
+      gets = j.n('gets'),
+      quantity = j.n('qty');
+  final String item, name, photo, label;
 
-enum Sent { waiting, sent, seen, failed }
+  /// What the buyer pays for one, and what the seller gets for it.
+  final int price, gets, quantity;
 
-/// What a chat is about: a product or an order.
-class About {
-  const About.product(String this.product) : order = null;
-  const About.order(String this.order) : product = null;
-  final String? product, order;
+  /// Smoky jollof rice and 2 more
+  static String all(List<Line> l) => l.isEmpty
+      ? 'Order'
+      : l.first.name + (l.length > 1 ? ' and ${l.length - 1} more' : '');
+}
 
-  @override
-  bool operator ==(Object other) =>
-      other is About && other.product == product && other.order == order;
-  @override
-  int get hashCode => Object.hash(product, order);
+/// The biker with an order.
+class Biker {
+  Biker.of(J j)
+    : name = j.s('name'),
+      phone = j.s('phone'),
+      vehicle = j.s('vehicle'),
+      plate = j.s('plate'),
+      face = j.s('face');
+  final String name, phone, vehicle, plate, face;
+  String get first => name.split(' ').first;
+}
+
+/// One shop's part of what somebody bought. Buyers and sellers each get their own details of it.
+///
+/// [stage] is 0 while the shop has it, 1 while a biker is on the way to the shop, 2 when it's on the way
+/// or ready to collect, and 3 when the buyer has it.
+class Order {
+  Order.of(this.json, {Side? side})
+    : id = json.s('id'),
+      food = side == null ? json.s('side') == 'food' : side == Side.food,
+      way = Way.values.byName(json.s('way').isEmpty ? 'delivery' : json.s('way')),
+      stage = json.n('stage'),
+      lines = [for (final l in json.l('lines')) Line.of(l)],
+      biker = json.maybe('driver') == null ? null : Biker.of(json.j('driver'));
+
+  final J json;
+
+  /// Like MM-20418.
+  final String id;
+  final bool food;
+  final Way way;
+  final int stage;
+  final List<Line> lines;
+  final Biker? biker;
+
+  String get shop => json.s('shop');
+  String get shopName => json.s('shopName');
+  String get area => json.s('area');
+  String get place => json.s('place');
+  String get note => json.s('note');
+
+  /// Who it's for. Sellers get it as "buyer".
+  String get name => json.has('name') ? json.s('name') : json.s('buyer');
+  String get phone => json.s('phone');
+  String get shopPhone => json.s('shopPhone');
+
+  int get fee => json.n('fee');
+  int get total => json.n('total');
+  int get gets => lines.fold(0, (n, l) => n + l.gets * l.quantity);
+  int get count => lines.fold(0, (n, l) => n + l.quantity);
+  bool get paid => json.b('paid');
+  int get payment => json.n('payment');
+
+  DateTime get at => json.t('at')!;
+  DateTime? get accepted => json.t('accepted');
+
+  /// When the shop's time to answer runs out.
+  DateTime? get answerBy => json.t('answerBy');
+
+  /// The day the shop says it'll have it, and whether the buyer said yes to that.
+  DateTime? get waitDay => json.t('waitDay');
+  bool get waitOk => json.b('waitOk');
+  DateTime? get recordBy => json.t('filmBy');
+  DateTime? get packed => json.t('packed') ?? json.t('packedAt');
+  DateTime? get taken => json.t('taken');
+  DateTime? get collected => json.t('collected') ?? json.t('collectedAt');
+  DateTime? get finished => json.t('done') ?? json.t('doneAt');
+
+  /// The shop's money is kept until then, in case something is wrong.
+  DateTime? get dueAt => json.t('dueAt');
+  bool get settled => json.n('settledAt') > 0;
+
+  String get code => json.s('code');
+  bool get canCancel => json.b('canCancel');
+
+  /// Why it was cancelled, or empty.
+  String get why => json.s('cancelled');
+  bool get cancelled => why.isNotEmpty;
+  bool get open => !cancelled && stage < 3;
+  bool get done => !cancelled && stage == 3;
+
+  /// Went back to the buyer's wallet.
+  int get back => json.n('back');
+
+  /// A biker is bringing it back to the shop.
+  bool get returning => json.b('coming') || json.map['back'] is String && json.s('back').isNotEmpty;
+  String get report => json.s('report');
+  int get stars => json.n('stars');
+  bool get test => json.b('test');
+
+  /// For sellers: the recording, and why a biker sent it back to be recorded again.
+  String get video => json.s('video');
+  String get problem => json.s('problem');
+
+  bool get delivery => way == Way.delivery;
+  bool get large => way == Way.seller;
+  bool get canReport => done && report.isEmpty && dueAt != null && dueAt!.isAfter(DateTime.now());
+}
+
+/// A transfer that hasn't been confirmed yet.
+class Payment {
+  Payment.of(J j)
+    : id = j.n('id'),
+      ref = j.s('ref'),
+      sum = j.n('sum'),
+      wallet = j.n('wallet'),
+      said = j.s('status') == 'said',
+      until = j.t('until')!,
+      sender = j.s('sender');
+  final int id, sum, wallet;
+  final String ref, sender;
+
+  /// The buyer says it's been sent.
+  final bool said;
+  final DateTime until;
+}
+
+/// An account at a bank.
+class Bank {
+  Bank.of(J j) : bank = j.s('bank'), number = j.s('number'), name = j.s('name');
+  final String bank, number, name;
+}
+
+/// Money in or out of the wallet.
+class WalletLine {
+  WalletLine.of(J j) : sum = j.n('sum'), why = j.s('why'), at = j.t('at')!;
+  final int sum;
+  final String why;
+  final DateTime at;
+}
+
+/// Money on its way from the wallet to a bank.
+class Cashout {
+  Cashout.of(J j)
+    : sum = j.n('sum'),
+      bank = Bank.of(j.j('bank')),
+      status = j.s('status'),
+      note = j.s('note'),
+      at = j.t('at')!;
+  final int sum;
+  final Bank bank;
+
+  /// waiting, sent or back.
+  final String status, note;
+  final DateTime at;
 }
 
 class Message {
-  Message({
-    required this.at,
-    this.text = '',
-    this.mine = false,
-    this.photo,
-    this.system = false,
-    this.hidesAccount = false,
-    this.auto = false,
-    this.status,
-  });
-  DateTime at;
+  Message({required this.text, required this.mine, required this.at, this.auto = false, this.sending = false});
+  Message.of(J j)
+    : text = j.s('text'),
+      mine = j.b('me'),
+      auto = j.b('auto'),
+      at = j.t('at')!,
+      sending = false;
   final String text;
-  final bool mine, system;
 
-  /// Written by the app, not typed by the buyer.
-  final bool auto;
-
-  /// The sender tried to share an account number. It is hidden and a warning shows.
-  final bool hidesAccount;
-  final String? photo;
-  Sent? status;
-
-  /// True until its entrance animation has played.
-  bool fresh = false;
-
-  Map<String, dynamic> toJson() => {
-    't': at.millisecondsSinceEpoch,
-    'x': text,
-    'me': mine,
-    'ph': photo,
-    'sys': system,
-    'warn': hidesAccount,
-    'au': auto,
-    'st': status?.name,
-  };
-  static Message fromJson(Map<String, dynamic> j) {
-    final st = j['st'] == null ? null : Sent.values.byName(j['st']);
-    return Message(
-      at: DateTime.fromMillisecondsSinceEpoch(j['t']),
-      text: j['x'],
-      mine: j['me'],
-      photo: j['ph'],
-      system: j['sys'],
-      hidesAccount: j['warn'],
-      auto: j['au'] ?? false,
-      // A message still sending when the app closed never left the phone.
-      status: st == Sent.waiting ? Sent.failed : st,
-    );
-  }
-}
-
-class Chat {
-  Chat({
-    required this.id,
-    required this.kind,
-    required this.name,
-    this.about,
-    this.unread = 0,
-    List<Message>? messages,
-  }) : messages = messages ?? [];
-
-  /// The shop's id for shop chats, otherwise 'musa' or 'help'.
-  final String id, name;
-  final ChatKind kind;
-  About? about;
-  int unread;
-  bool muted = false, typing = false;
-  final List<Message> messages;
-
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'kind': kind.name,
-    'n': name,
-    'p': about?.product,
-    'o': about?.order,
-    'un': unread,
-    'mu': muted,
-    'm': [for (final m in messages) m.toJson()],
-  };
-  static Chat fromJson(Map<String, dynamic> j) => Chat(
-    id: j['id'],
-    kind: ChatKind.values.byName(j['kind']),
-    name: j['n'],
-    about: j['p'] != null
-        ? About.product(j['p'])
-        : j['o'] != null
-        ? About.order(j['o'])
-        : null,
-    unread: j['un'],
-    messages: [for (final m in j['m']) Message.fromJson(m)],
-  )..muted = j['mu'];
-}
-
-class Note {
-  Note({
-    required this.id,
-    required this.icon,
-    required this.at,
-    required this.title,
-    required this.text,
-    required this.page,
-    required this.arg,
-    this.about,
-    this.unread = false,
-  });
-  final String id, icon, title, page, arg;
+  /// [auto] ones were written for the sender.
+  final bool mine, auto;
   final DateTime at;
-  final String Function() text;
-  final About? about;
-  bool unread;
+
+  /// Still on its way, or it never left the phone.
+  bool sending, failed = false;
+}
+
+/// A conversation between a buyer and a shop.
+class Chat {
+  Chat.of(J j)
+    : id = j.s('id'),
+      shop = j.s('shop'),
+      name = j.has('shopName') ? j.s('shopName') : j.s('buyer'),
+      item = j.has('item') ? j.s('item') : null,
+      order = j.has('order') ? j.s('order') : null,
+      unread = j.n('unread'),
+      messages = [for (final m in j.l('messages')) Message.of(m)];
+  final String id, shop, name;
+  final String? item, order;
+  int unread;
+  final List<Message> messages;
+}
+
+/// Something that happened, and the page it opens.
+class Bell {
+  Bell.of(J j)
+    : id = j.n('id'),
+      kind = j.s('kind'),
+      title = j.s('title'),
+      text = j.s('body'),
+      url = j.s('url'),
+      seen = j.b('seen'),
+      at = j.t('at')!;
+  final int id;
+  final String kind, title, text, url;
+  final bool seen;
+  final DateTime at;
+}
+
+/// A delivery, as a biker sees it. The buyer's name and number come once it's accepted.
+class Job {
+  Job.of(this.json)
+    : id = json.s('id'),
+      stage = json.n('stage'),
+      lines = [for (final l in json.l('lines')) Line.of(l)];
+  final J json;
+  final String id;
+
+  /// 1 on the way to the shop, 2 on the way to the buyer.
+  final int stage;
+  final List<Line> lines;
+  String get shop => json.s('shop');
+  String get area => json.s('area');
+  String get place => json.s('place');
+  String get shopPhone => json.s('shopPhone');
+  String get buyer => json.s('buyer');
+  String get buyerPhone => json.s('buyerPhone');
+  String get note => json.s('note');
+  String get photo => json.s('photo');
+  String get video => json.s('video');
+  int get pay => json.n('pay');
+  int get count => json.n('count');
+  bool get food => json.s('side') == 'food';
+  bool get test => json.b('test');
+
+  /// What our check noticed in the recording.
+  List<String> get noticed => json.words('look');
+
+  /// Why it's going back to the shop, or empty.
+  String get back => json.s('back');
+  String get problem => json.s('problem');
+
+  /// The biker has said they've arrived.
+  bool get here => json.b('here');
+}
+
+/// A finished delivery.
+class PastJob {
+  PastJob.of(J j)
+    : id = j.s('id'),
+      shop = j.s('shop'),
+      place = j.s('place'),
+      at = j.t('at')!,
+      pay = j.n('pay'),
+      back = j.b('back'),
+      paid = j.b('paid'),
+      test = j.b('test');
+  final String id, shop, place;
+  final DateTime at;
+  final int pay;
+  final bool back, paid, test;
 }
 
 /// How much pepper goes in.
@@ -530,65 +567,5 @@ class FoodLine {
     picks: {...(j['p'] as List).cast<String>()},
     pepper: Pepper.values.byName(j['h']),
     quantity: j['q'],
-  );
-}
-
-/// Food from one kitchen, already paid for.
-class FoodOrder {
-  FoodOrder({
-    required this.number,
-    required this.kitchen,
-    required this.lines,
-    required this.bring,
-    required this.times,
-    required this.code,
-    required this.contact,
-    this.note = '',
-    this.rider = 'Sodiq',
-    this.stage = 0,
-    this.owner = '',
-  });
-
-  final String number, kitchen, code, note, rider;
-  final List<FoodLine> lines;
-
-  /// A rider brings it. Otherwise the buyer collects it.
-  final bool bring;
-
-  /// When each stage was reached: sent, cooking, on the way or ready, and eaten.
-  final List<DateTime> times;
-  final Contact contact;
-  int stage;
-
-  /// Phone number of the account this belongs to, or empty for a guest order.
-  String owner;
-
-  bool get open => stage < 3;
-
-  Map<String, dynamic> toJson() => {
-    'no': number,
-    'k': kitchen,
-    'l': [for (final l in lines) l.toJson()],
-    'b': bring,
-    't': [for (final t in times) t.millisecondsSinceEpoch],
-    'c': code,
-    'to': contact.toJson(),
-    'n': note,
-    'r': rider,
-    's': stage,
-    'u': owner,
-  };
-  static FoodOrder fromJson(Map<String, dynamic> j) => FoodOrder(
-    number: j['no'],
-    kitchen: j['k'],
-    lines: [for (final l in j['l']) FoodLine.fromJson(l)],
-    bring: j['b'],
-    times: [for (final t in j['t']) DateTime.fromMillisecondsSinceEpoch(t)],
-    code: j['c'],
-    contact: Contact.fromJson(j['to']),
-    note: j['n'],
-    rider: j['r'],
-    stage: j['s'],
-    owner: j['u'],
   );
 }
