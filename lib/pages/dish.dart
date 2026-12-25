@@ -88,7 +88,8 @@ class _KitchenPageState extends PageState<KitchenPage> {
       child: MediaQuery.removePadding(
         context: context,
         removeTop: true,
-        child: CustomScrollView(controller: _scroll, primary: false, slivers: [
+        child: Stack(alignment: Alignment.bottomCenter, children: [
+          CustomScrollView(controller: _scroll, primary: false, slivers: [
           SliverPersistentHeader(
             pinned: true,
             delegate: _Front(kitchen, safe, math.max(safe + 150, tall * .32)),
@@ -125,6 +126,8 @@ class _KitchenPageState extends PageState<KitchenPage> {
             ]),
           ),
           const UnderBar(),
+          ]),
+          const PhoneKeys(),
         ]),
       ),
     );

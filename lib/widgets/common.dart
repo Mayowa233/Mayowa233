@@ -851,6 +851,7 @@ class Pg extends StatelessWidget {
                     const Positioned(left: 0, right: 0, top: 0, height: 10, child: Fade())
                   else if (full)
                     Positioned(left: 0, right: 0, top: 0, height: safe.top * 1.3, child: const Fade()),
+                  if (bottom == null) const Align(alignment: Alignment.bottomCenter, child: PhoneKeys()),
                 ],
               ),
             ),
@@ -861,9 +862,30 @@ class Pg extends StatelessWidget {
   }
 }
 
+/// Keeps words from running behind back, home and recent, on phones that show them as three buttons.
+/// A thin line for swiping doesn't need it.
+class PhoneKeys extends StatelessWidget {
+  const PhoneKeys({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final keys = MediaQuery.viewPaddingOf(context).bottom;
+    if (keys < 40 || MediaQuery.paddingOf(context).bottom == 0) return const SizedBox();
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      const SizedBox(width: double.infinity, height: 10, child: Fade(up: true)),
+      IgnorePointer(
+        child: ColoredBox(color: context.skin.page, child: SizedBox(width: double.infinity, height: keys)),
+      ),
+    ]);
+  }
+}
+
 /// The page's own colour, fading to nothing.
 class Fade extends StatelessWidget {
-  const Fade({super.key});
+  const Fade({super.key, this.up = false});
+
+  /// Strongest at the bottom instead.
+  final bool up;
 
   @override
   Widget build(BuildContext context) {
@@ -872,8 +894,8 @@ class Fade extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
+            begin: up ? Alignment.bottomCenter : Alignment.topCenter,
+            end: up ? Alignment.topCenter : Alignment.bottomCenter,
             colors: [page, page.withValues(alpha: 0)],
           ),
         ),

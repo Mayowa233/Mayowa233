@@ -60,6 +60,33 @@ void main() {
     });
   }
 
+  // Many phones have back, home and recent as three buttons, over the bottom of the page.
+  for (final s in scenes) {
+    testWidgets('no words run behind the phone’s own buttons on ${s.name}', (t) async {
+      final r = await s.show(t);
+      t.view
+        ..padding = const FakeViewPadding(top: 24, bottom: 48)
+        ..viewPadding = const FakeViewPadding(top: 24, bottom: 48);
+      await r.settle();
+      if (r.sheetOpen) return;
+      final height = t.view.physicalSize.height;
+      final over = [
+        r.within(find.byType(PhoneKeys)),
+        r.within(find.byType(Foot)),
+        r.within(find.byType(PayBar)),
+        if (r.nav.showsTabs) find.byWidgetPredicate((w) => '${w.runtimeType}' == '_Tabs'),
+      ];
+      if (over.any((f) => f.evaluate().any((e) => t.getSize(find.byElementPredicate((x) => x == e)).height >= 48 && t.getRect(find.byElementPredicate((x) => x == e)).bottom >= height - 1))) return;
+      final low = [
+        for (final e in find.byType(RichText).hitTestable().evaluate())
+          if (e.renderObject case final RenderParagraph p
+              when p.localToGlobal(Offset(0, p.size.height)).dy > height - 48)
+            p.text.toPlainText(),
+      ];
+      expect(low, isEmpty);
+    });
+  }
+
   testWidgets('a box being typed in is not under the button', (t) async {
     final r = await Robot.start(t, size: const Size(360, 640), member: true);
     await r.open('account', 'edit');
