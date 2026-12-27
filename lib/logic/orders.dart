@@ -26,7 +26,14 @@ extension OrderLogic on Store {
   /// Something is happening today, so news about it should reach a phone in a pocket at once.
   /// An order that's a few days away can wait for the next time the phone looks.
   bool get waiting =>
-      mine?.orders.any((o) => o.open && !(o.accepted == null && o.waitDay != null && o.waitDay!.isAfter(now()))) ?? false;
+      _asked ||
+      (mine?.orders.any((o) => o.open && !(o.accepted == null && o.waitDay != null && o.waitDay!.isAfter(now()))) ?? false);
+
+  /// They wrote to a shop in the last 12 hours, so an answer may be on its way.
+  bool get _asked {
+    final from = now().subtract(const Duration(hours: 12));
+    return mine?.chats.any((c) => c.messages.any((m) => m.mine && !m.auto && m.at.isAfter(from))) ?? false;
+  }
 
   /// Smoky jollof rice and 2 more, size 41
   String orderName(Order o) =>

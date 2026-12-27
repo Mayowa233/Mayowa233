@@ -92,7 +92,10 @@ function push_routes(): array {
                 ...($rides ? rows("SELECT id FROM orders WHERE way='delivery' AND stage=1 AND driver_id IS NULL AND cancelled=''") : [])], 'id');
             // Whether the phone should go on listening with the app closed. The app works it out the same way.
             $busy = $shop && ($shop['open'] || val("SELECT COUNT(*) FROM orders WHERE shop_id=? AND paid=1 AND stage<3 AND cancelled=''", [$shop['id']]));
-            $duty = $rides ? 'biker' : ($busy ? 'seller' : (val("SELECT COUNT(*) FROM orders WHERE buyer_id=? AND stage<3 AND cancelled='' AND NOT (accepted=0 AND wait_day>?)", [$m['id'], now()]) ? 'buyer' : 'none'));
+            // An order that's going on, or an answer from a shop they wrote to in the last 12 hours.
+            $waits = val("SELECT COUNT(*) FROM orders WHERE buyer_id=? AND stage<3 AND cancelled='' AND NOT (accepted=0 AND wait_day>?)", [$m['id'], now()])
+                || val('SELECT COUNT(*) FROM chats c JOIN messages w ON w.chat_id=c.id WHERE c.buyer_id=? AND c.last>? AND w.by_shop=0 AND w.auto=0 AND w.created>?', [$m['id'], now() - DAY_MS / 2, now() - DAY_MS / 2]);
+            $duty = $rides ? 'biker' : ($busy ? 'seller' : ($waits ? 'buyer' : 'none'));
             return ['duty' => $duty, 'last' => $last, 'bells' => array_map('bell_out', $new), 'ringing' => array_map('intval', $ringing), 'every' => $rides ? 8 : ($shop && $shop['open'] ? (open_now($shop) ? 12 : 45) : 25)];
         },
         'POST bells/read' => function () { q('UPDATE bells SET seen=1 WHERE user_id=? AND id<=?', [me()['id'], number_big('last')]); },

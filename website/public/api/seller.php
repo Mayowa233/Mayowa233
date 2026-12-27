@@ -8,13 +8,13 @@ function item_out(array $i, bool $team = false): array {
     return ['id' => (string) $i['id'], 'name' => $i['name'], 'kind' => $i['kind'], 'price' => (int) $i['price'], 'was' => (int) $i['was'] ?: null, 'about' => $i['about'], 'large' => (bool) $i['large'], 'used' => (bool) $i['used'], 'sealed' => (bool) $i['sealed'],
         'photos' => array_map('photo_url', json($i['photos'])), 'stock' => json($i['stock']), 'status' => $i['status'], 'passed' => (bool) $i['passed'], 'note' => $i['note'] ?: null, 'sent' => (int) $i['sent']];
 }
-/** What the AI said about something, if it said anything. */
+/** What our checks noticed about something. */
 function noticed(?string $ai): array { return array_column(json($ai)['problems'] ?? [], 'say'); }
 function order_out(array $o): array {
     return ['id' => order_ref($o), 'buyer' => $o['buyer'], 'way' => $o['way'], 'place' => $o['way'] === 'pickup' ? 'Collecting from your shop' : $o['place'], 'phone' => $o['way'] === 'seller' ? phone_text($o['buyer_phone']) : null, 'paid' => (bool) $o['paid'], 'stage' => (int) $o['stage'], 'accepted' => (int) $o['accepted'], 'answerBy' => (int) $o['answer_by'], 'waitDay' => (int) $o['wait_day'], 'waitOk' => (bool) $o['wait_ok'], 'packedAt' => (int) $o['packed'], 'collectedAt' => (int) $o['collected'], 'doneAt' => (int) $o['done'],
         'lines' => array_map(fn ($l) => ['photo' => photo_url($l['photo']), 'item' => (string) $l['item'], 'gets' => (int) ($l['gets'] ?? $l['price'])] + $l, json($o['bits'])),
-        'cancelled' => $o['cancelled'] ?: null, 'at' => (int) $o['created'], 'note' => $o['note'] ?: null, 'video' => private_url($o['video']), 'filmBy' => (int) $o['film_by'], 'back' => $o['back'] ?: null, 'report' => $o['report'] ?: null, 'dueAt' => (int) $o['stage'] === 3 ? due_at($o) : 0, 'settledAt' => (int) $o['settled'], 'pay' => (int) $o['pay'], 'test' => (bool) $o['test'], 'problem' => $o['problem'] ?: null,
-        'driver' => (int) $o['stage'] < 3 ? driver_card($o['driver_id'] ? (int) $o['driver_id'] : null) : null];
+        'cancelled' => $o['cancelled'] ?: null, 'at' => (int) $o['created'], 'note' => $o['note'] ?: null, 'video' => private_url($o['video']), 'filmBy' => (int) $o['film_by'], 'back' => $o['back'] ?: null, 'report' => $o['report'] ?: null, 'dueAt' => (int) $o['stage'] === 3 ? due_at($o) : 0, 'settledAt' => (int) $o['settled'], 'pay' => (int) $o['pay'], 'test' => (bool) $o['test'], 'problem' => $o['problem'] ?: null, 'look' => noticed($o['ai']),
+        'driver' => (int) $o['stage'] < 3 ? driver_card($o['driver_id'] ? (int) $o['driver_id'] : null) : null] + score_out($o);
 }
 function shop_out(array $s): array {
     return ['name' => $s['name'], 'side' => $s['side'], 'kind' => $s['kind'], 'photo' => photo_url($s['photo']), 'area' => $s['area'], 'about' => $s['about'], 'open' => (bool) $s['open'], 'pickup' => (bool) $s['pickup'], 'hours' => hours_out($s)];
@@ -35,7 +35,7 @@ function seller_state(): array {
         'items' => array_map('item_out', rows('SELECT * FROM items WHERE shop_id=? AND deleted=0 ORDER BY id DESC', [$id])),
         'orders' => array_map('order_out', rows('SELECT * FROM orders WHERE shop_id=? AND paid=1 ORDER BY id DESC LIMIT 300', [$id])),
         'chats' => array_map(fn ($c) => ['id' => (string) $c['id'], 'buyer' => $c['buyer'], 'item' => $c['item_id'] ? (string) $c['item_id'] : null, 'order' => $c['order_id'] ? "MM-$c[order_id]" : null, 'unread' => (int) $c['unread'], 'messages' => $words[$c['id']] ?? []], $chats),
-        'days' => $days, 'fee' => FEE, 'most' => MOST_DAYS, 'ai' => ai_on(), 'bank' => $s['bank'] ? json($s['bank']) : null,
+        'days' => $days, 'fee' => FEE, 'most' => MOST_DAYS, 'bank' => $s['bank'] ? json($s['bank']) : null,
         'check' => ['stage' => (int) $s['badge'], 'note' => $s['badge_note'], 'address' => $badge['address'] ?? '', 'landmark' => $badge['landmark'] ?? '', 'id' => $badge['id'] ?? '', 'day' => $badge['day'] ?? '', 'time' => $badge['time'] ?? ''],
     ]];
 }
@@ -93,7 +93,7 @@ function seller_routes(): array {
         // Closed whatever the time is, until the seller opens it again.
         'POST seller/open' => function () { update('shops', (int) my_shop()['id'], ['open' => (int) yes('open')]); return seller_state(); },
 
-        // Claude looks at a new item before it's saved. The answer may be a question first, and "sure" says the seller has answered it.
+        // We look at a new item before it's saved. The answer may be a question first, and "sure" says the seller has answered it.
         'POST seller/item' => function () {
             agreed(); $shop = my_shop();
             $old = number('id') ? my_item() : null;
@@ -116,11 +116,11 @@ function seller_routes(): array {
             foreach (['name', 'kind', 'about', 'used', 'sealed'] as $k) $same = $same && (string) $old[$k] === (string) $i[$k];
             $row = $i + ['photos' => json_encode($photos), 'stock' => json_encode(stock_sent(), JSON_UNESCAPED_UNICODE)];
             if (!$same) {
-                $look = look_at_item((int) $shop['id'], $i, $photos, $food);
-                $fits = $look['size'] === ($i['large'] ? 'fits' : 'too_big'); $said = array_column($look['problems'], 'say');
-                if ($fits && !yes('sureSize')) return ['ask' => ['about' => $i['large'] ? 'small' : 'large', 'ai' => $look['ai'], 'say' => $look['why'], 'list' => []]];
-                if ($said && !yes('sure')) return ['ask' => ['about' => 'problems', 'ai' => true, 'say' => '', 'list' => $said]];
-                if ($fits) array_unshift($look['problems'], ['kind' => 'size', 'say' => $i['large'] ? 'It looks small enough for a bike, but the seller says it’s too big.' : 'It looks too big for a bike, but the seller says a bike can carry it.']);
+                $look = look_at_item((int) $shop['id'], $i, $photos, $food, $old);
+                $big = $look['size'] === 'too_big' && !$i['large']; $said = array_column($look['problems'], 'say');
+                if ($big && !yes('sureSize')) return ['ask' => ['about' => 'large', 'list' => []]];
+                if ($said && !yes('sure')) return ['ask' => ['about' => 'problems', 'list' => $said]];
+                if ($big) array_unshift($look['problems'], ['kind' => 'size', 'say' => 'It sounds too big for a bike, but the seller says a bike can carry it.']);
                 $row += ['status' => 'checking', 'passed' => 0, 'note' => '', 'sent' => now(), 'ai' => json_encode($look, JSON_UNESCAPED_UNICODE)];
             }
             if ($old) update('items', (int) $old['id'], $row);
@@ -137,24 +137,15 @@ function seller_routes(): array {
         'POST seller/item/stock' => function () { update('items', (int) my_item()['id'], ['stock' => json_encode(stock_sent(), JSON_UNESCAPED_UNICODE)]); return seller_state(); },
         'POST seller/item/remove' => function () { update('items', (int) my_item()['id'], ['deleted' => (int) !yes('undo')]); return seller_state(); },
 
-        // Filming says it's ready, and calls the bikers. It's done in the app, and only for marketplace items. Claude compares the video with the listing first, and "sure" sends it anyway.
+        // The seller records the item in the app, and sees how well it matches the listing. They can record it again as often as they like before they accept.
         'POST seller/order/film' => function () {
-            $o = my_order();
+            agreed(); $o = my_order();
             if (side_of($o) === 'food') fail('Food doesn’t need a video.');
-            if (!$o['accepted']) { accept_order($o); $o = my_order(); }
-            $video = own_files([text('video')], 'video', 1)[0] ?? '';
-            check(['video' => $video === '' ? 'Record the item first' : ((int) val('SELECT created FROM files WHERE id=?', [$video]) < (int) $o['accepted'] - 60000 || val('SELECT id FROM orders WHERE video=?', [$video]) ? 'Film this item now. An older video can’t be used.' : false)]);
-            $look = $o['stage'] || $o['cancelled'] ? null : look_at_video($o, $video, frames_sent());
-            $said = array_column($look['problems'] ?? [], 'say');
-            if ($said && !yes('sure')) return ['ask' => $said];
-            $way = $o['way'] === 'delivery' ? 1 : 2;
-            $pay = $o['way'] === 'delivery' ? (int) setting('driver_pay', '0') : 0;
-            if (!q("UPDATE orders SET stage=?, video=?, packed=?, pay=?, ai=?, problem='' WHERE id=? AND stage=0 AND paid=1 AND cancelled=''", [$way, $video, now(), $pay, $look ? json_encode($look, JSON_UNESCAPED_UNICODE) : null, $o['id']])->rowCount()) fail('This order has already moved on. Open it again to see where it is.');
-            if ($said) tell_team('The video for ' . order_ref($o) . ' may not match what was bought, and the seller sent it anyway. ' . implode(' ', $said), true);
-            if ($way === 1) call_drivers(one('SELECT * FROM orders WHERE id=?', [$o['id']]));
-            else tell_buyer($o, 'Your order is ready', shop_name($o) . ($o['way'] === 'pickup' ? ' has it ready to collect. Check it before you give them your code.' : ' has it ready. Agree with them in your chat on how you’ll get it.'), 'order');
+            film_order($o, own_files([text('video')], 'video', 1)[0] ?? '', frames_sent());
             return seller_state();
         },
+        // The score of the video, when it had to wait for its turn.
+        'POST seller/order/score' => function () { score_video(my_order()); return seller_state(); },
         // The seller's answer to a new order: yes, or the day they'll have it.
         'POST seller/order/accept' => function () { agreed(); accept_order(my_order()); return seller_state(); },
         'POST seller/order/days' => function () { agreed(); have_it_in(my_order(), number('days')); return seller_state(); },

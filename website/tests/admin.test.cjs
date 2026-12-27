@@ -184,7 +184,7 @@ test('helpers check things, and only managers see the money and email everyone',
   assert.equal(st.me.manager, false);
   for (const k of ['money', 'team', 'log', 'ai', 'shares', 'pay']) assert.equal(k in st, false, k);
   for (const at of ['team/sums', 'team/people', 'team/person?id=1', 'team/mail', 'team/orders.csv']) assert.equal((await helper.get(at)).status, 403, at);
-  for (const at of ['person', 'driver-paid', 'shares', 'mail-look', 'mail', 'mail-stop', 'mail-day', 'role', 'paid', 'refunded', 'pay', 'ai', 'invite', 'remove']) assert.equal((await helper.post(`team/${at}`, { id: 1, shop: 1 })).status, 403, at);
+  for (const at of ['person', 'driver-paid', 'shares', 'mail-look', 'mail', 'mail-stop', 'mail-day', 'role', 'paid', 'refunded', 'pay', 'invite', 'remove']) assert.equal((await helper.post(`team/${at}`, { id: 1, shop: 1 })).status, 403, at);
   for (const at of ['team/sums', 'team/people', 'team/mail', 'team/shop?id=1', 'team/orders?q=a']) { assert.equal((await shop.get(at)).status, 403, at); assert.equal((await person(s.site).get(at)).status, 401, at); }
   assert.equal((await helper.get('team/orders?q=Jollof')).orders.length, 3);
   const id = (await state(boss)).team.find((x) => x.name === 'Kemi Help').id;

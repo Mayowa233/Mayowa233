@@ -9,7 +9,7 @@ import { doubt, OrderPage, Orders } from './admin/orders';
 import { Overview } from './admin/overview';
 import { boss, HOME, live, now } from './admin/parts';
 import { People, PersonPage } from './admin/people';
-import { AIPage, More, Settings, Team } from './admin/settings';
+import { More, Settings, Team } from './admin/settings';
 import { DriverPage, Drivers, Items, OnSale, Review, ShopPage, Shops } from './admin/shops';
 import { post, useBusy, type Who } from './api';
 import { AppFrame, startApp, type Tab } from './frame';
@@ -46,7 +46,7 @@ const pages: Page[] = [
   { at: 'money', label: 'Money', icon: 'bank', money: true, dot: () => { const m = now().money; return m.pays.filter((p) => p.status === 'said').length + m.cashouts.length + m.pay.length + m.refund.length + m.drivers.length; } },
   { at: 'emails', label: 'Emails', icon: 'mail', money: true },
   { at: 'team', label: 'Team', icon: 'shield', money: true },
-  { at: 'settings', label: 'Settings', icon: 'gear', also: ['ai'] },
+  { at: 'settings', label: 'Settings', icon: 'gear', },
 ];
 
 function App() {
@@ -55,18 +55,18 @@ function App() {
   useEffect(() => { if (phase === 'ready' && !value && !join && path !== HOME) go(HOME, { replace: true, force: true }); }, [phase, path, !!value]);
   if (phase !== 'ready') return <Waiting phase={phase} why={live.why} retry={() => live.start()} />;
   if (!value) return <AppFrame><Enter scene={<ShopFront name="Malete" />}>{join ? <Invited /> : <LogIn title="Malete admin" google={false} onWho={welcome} />}</Enter></AppFrame>;
-  const mine = pages.filter((p) => boss() || !p.money), [, , asked = '', id] = path.split('/').map(decodeURIComponent), sub = asked === 'ai' && !boss() ? 'settings' : asked || (boss() ? '' : 'items');
+  const mine = pages.filter((p) => boss() || !p.money), [, , asked = '', id] = path.split('/').map(decodeURIComponent), sub = asked || (boss() ? '' : 'items');
   const shut = !mine.some((p) => p.at === sub || p.also?.includes(sub)) && sub !== 'more', at = shut ? mine[0].at : sub;
   const one = id && !shut ? id : '';
   const page = {
     '': () => <Overview />, orders: () => (one ? <OrderPage key={one} id={one} /> : <Orders />), items: () => (one ? <Review key={one} id={one} /> : <Items />), live: () => <OnSale />,
     shops: () => (one ? <ShopPage key={one} id={one} /> : <Shops />), people: () => (one ? <PersonPage key={one} id={one} /> : <People />), drivers: () => (one ? <DriverPage key={one} id={one} /> : <Drivers />),
-    money: () => <MoneyPage />, emails: () => <Emails key={location.search} />, team: () => <Team />, settings: () => <Settings />, ai: () => <AIPage />,
+    money: () => <MoneyPage />, emails: () => <Emails key={location.search} />, team: () => <Team />, settings: () => <Settings />,
     more: () => <More pages={tabs.filter((t) => t.wide)} />,
   }[at]!;
   const tabs: Tab[] = mine.map((p) => ({ href: p.at ? `${HOME}/${p.at}` : HOME, label: p.label, icon: p.icon, dot: p.dot?.() ?? 0, on: p.at === at || !!p.also?.includes(at), wide: !p.main }));
   const rest = tabs.filter((t) => t.wide);
-  return <AppFrame name="Malete admin" home={HOME} brand="Malete admin" title="Malete admin" path={path} deep={!!one || at === 'ai'} tabs={[...tabs, { href: `${HOME}/more`, label: 'More', icon: 'list', dot: rest.reduce((a, t) => a + t.dot, 0), on: at === 'more' || rest.some((t) => t.on), phone: true }]}>{page()}</AppFrame>;
+  return <AppFrame name="Malete admin" home={HOME} brand="Malete admin" title="Malete admin" path={path} deep={!!one} tabs={[...tabs, { href: `${HOME}/more`, label: 'More', icon: 'list', dot: rest.reduce((a, t) => a + t.dot, 0), on: at === 'more' || rest.some((t) => t.on), phone: true }]}>{page()}</AppFrame>;
 }
 
 startApp(live);

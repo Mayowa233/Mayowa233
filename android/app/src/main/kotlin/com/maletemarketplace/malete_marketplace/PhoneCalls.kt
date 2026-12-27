@@ -202,7 +202,7 @@ class PhoneCalls(private val on: Activity, messenger: BinaryMessenger) : MethodC
             return (0 until count).mapNotNull { i ->
                 val at = ms * 1000 * (2 * i + 1) / (2 * count)
                 val big = film.getFrameAtTime(at, MediaMetadataRetriever.OPTION_CLOSEST) ?: return@mapNotNull null
-                val scale = minOf(1f, 1280f / maxOf(big.width, big.height))
+                val scale = minOf(1f, 720f / maxOf(big.width, big.height))
                 val small = if (scale < 1f) {
                     Bitmap.createScaledBitmap(big, (big.width * scale).toInt(), (big.height * scale).toInt(), true)
                 } else {
@@ -213,7 +213,7 @@ class PhoneCalls(private val on: Activity, messenger: BinaryMessenger) : MethodC
                 Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
             }
         } catch (_: RuntimeException) {
-            // The team checks it by eye.
+            // Then there is no score, and the biker looks at the video.
             return emptyList()
         } finally {
             film.release()

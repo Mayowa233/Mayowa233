@@ -371,6 +371,13 @@ class Order {
 
   /// For sellers: the recording, and why a biker sent it back to be recorded again.
   String get video => json.s('video');
+
+  /// How well the recording matches the listing, out of 100. Null when nobody could work it out, or not yet.
+  int? get score => json.has('score') ? json.n('score') : null;
+  bool get checking => json.b('checking');
+
+  /// What our check noticed in the recording.
+  List<String> get noticed => json.words('look');
   String get problem => json.s('problem');
 
   bool get delivery => way == Way.delivery;
@@ -476,7 +483,8 @@ class Bell {
   final DateTime at;
 }
 
-/// A delivery, as a biker sees it. The buyer's name and number come once it's accepted.
+/// A delivery, as a biker sees it. The recording and its score are there from the start. The buyer's name and number
+/// come once it's accepted.
 class Job {
   Job.of(this.json)
     : id = json.s('id'),
@@ -502,7 +510,8 @@ class Job {
   bool get food => json.s('side') == 'food';
   bool get test => json.b('test');
 
-  /// What our check noticed in the recording.
+  /// How well the recording matches the listing, out of 100, and what our check noticed in it.
+  int? get score => json.has('score') ? json.n('score') : null;
   List<String> get noticed => json.words('look');
 
   /// Why it's going back to the shop, or empty.

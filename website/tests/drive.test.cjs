@@ -71,7 +71,9 @@ test('drivers apply, and the team approves them', async () => {
   assert.equal((await ada.post('driver/duty', { on: true })).status, 200);
 });
 
-const film = async (id) => assert.equal((await u.post('seller/order/film', { id, video: (await u.video(mp4())).url })).status, 200);
+const record = async (id) => assert.equal((await u.post('seller/order/film', { id, video: (await u.video(mp4())).url })).status, 200);
+/** The seller records it, and accepts it. */
+const film = async (id) => { await record(id); assert.equal((await u.post('seller/order/accept', { id })).status, 200); };
 const last = async () => (await u.get('seller/state')).state.orders[0];
 
 test('a test order goes from the shop, through a biker, to the buyer', async () => {
@@ -110,12 +112,15 @@ test('a test order goes from the shop, through a biker, to the buyer', async () 
   await p.getByRole('heading', { name: /^You’ll have it on/ }).waitFor();
   await tidy(p); await shot(p, 'order-wait');
   await p.goto(`${s.site}/today`); await p.getByRole('link', { name: 'See the order' }).click();
-  await button(p, 'I have it now').click();
-  await p.getByRole('heading', { name: 'Record the item' }).waitFor();
+  await p.getByRole('link', { name: 'Record the item' }).waitFor();
   assert.equal(await p.locator('video, input[type=file]').count(), 0, 'the website has no camera');
+  assert.equal(await button(p, 'Accept').count(), 0, 'it’s recorded first');
   await tidy(p); await shot(p, 'order-record'); await wide(p, 'order-record');
   const { id } = await last();
-  await film(id); await p.reload();
+  await record(id); await p.reload();
+  await p.locator('video').waitFor();
+  await tidy(p); await shot(p, 'order-accept'); await wide(p, 'order-accept');
+  await button(p, 'Accept').click();
   await p.getByRole('heading', { name: 'We’re finding a biker' }).waitFor();
   await s.mailTo('ada@example.com', 'to Test address');
   await ada.post('driver/take', { id }); await p.reload();
@@ -160,7 +165,7 @@ test('a buyer refuses one at the door, another reports a problem, and the team s
     await t.locator('.toast').waitFor();
     s.sql('UPDATE orders SET test=0');
     const { id } = await last();
-    await u.post('seller/order/accept', { id }); await film(id); await ada.post('driver/take', { id }); await ada.post('driver/collect', { id });
+    await film(id); await ada.post('driver/take', { id }); await ada.post('driver/collect', { id });
     return id;
   };
   let id = await make();

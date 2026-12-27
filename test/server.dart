@@ -22,7 +22,11 @@ class Sale {
   int payment = 0, stage = 0, accepted = 0, answerBy = 0, waitDay = 0, recordBy = 0, packed = 0;
   int taken = 0, collected = 0, done = 0, settled = 0, refunded = 0, stars = 0;
   String cancelled = '', back = '', problem = '', report = '', video = '';
-  bool biker = false;
+  bool biker = false, checking = false;
+
+  /// How well the recording matches, and what the check noticed.
+  int? score;
+  List<String> look = const [];
 
   /// A biker has it who isn't the one using the app.
   bool other = false;
@@ -65,7 +69,19 @@ class Server extends Api {
   final bells = <Map<String, Object?>>[], chats = <Map<String, Object?>>[], reviews = <Map<String, Object?>>[];
 
   /// What our check says about the next recording.
-  List<String> ask = const [];
+  int? score = 86;
+  List<String> look = const [];
+
+  /// How many recordings are checked before the next one.
+  int queue = 0;
+  void _check(Sale o) {
+    if (queue-- > 0) return;
+    queue = 0;
+    o
+      ..checking = false
+      ..score = score
+      ..look = look;
+  }
   int _next = 20418;
 
   // ---- what's on sale ----
@@ -217,6 +233,7 @@ class Server extends Api {
   /// The recording is there, or the food is ready to collect.
   void ready(Sale o) => o
     ..video = o.food ? '' : '/private/video1'
+    ..score = o.food ? null : o.score ?? 86
     ..problem = ''
     ..packed = now
     ..stage = o.way == 'delivery' ? 1 : 2;
@@ -261,17 +278,18 @@ class Server extends Api {
         'cancelled': o.cancelled == '' ? null : o.cancelled, 'at': o.at, 'note': o.note == '' ? null : o.note,
         'video': o.video, 'filmBy': o.recordBy, 'back': o.back == '' ? null : o.back,
         'report': o.report == '' ? null : o.report, 'dueAt': o.stage == 3 ? o.done + 2 * day : 0, 'settledAt': o.settled,
-        'pay': 700, 'test': o.test, 'problem': o.problem == '' ? null : o.problem, 'driver': _card(o),
+        'pay': 700, 'test': o.test, 'problem': o.problem == '' ? null : o.problem, 'driver': _card(o), //
+        'score': o.score, 'checking': o.checking, 'look': o.look,
       };
 
   Map<String, Object?> _toBiker(Sale o, {required bool mine}) => {
         'id': o.ref, 'shop': o.shop['name'], 'area': o.shop['area'], 'place': o.place, 'pay': 700, //
         'count': o.lines.fold<int>(0, (n, l) => n + (l['qty']! as int)), 'side': o.shop['side'], 'photo': o.lines.first['photo'],
-        'packed': o.packed, 'test': o.test, 'stage': o.stage,
+        'packed': o.packed, 'test': o.test, 'stage': o.stage, 'video': o.video, 'score': o.score, 'look': o.look,
+        'lines': [for (final l in o.lines) {...l, 'option': l['label']}],
         if (mine) ...{
-          'shopPhone': '0807 444 5555', 'buyer': o.name, 'buyerPhone': o.phone, 'note': o.note, 'video': o.video, //
-          'look': const <String>[], 'back': o.back, 'problem': o.problem, 'here': o.here,
-          'lines': [for (final l in o.lines) {...l, 'option': l['label']}],
+          'shopPhone': '0807 444 5555', 'buyer': o.name, 'buyerPhone': o.phone, 'note': o.note, //
+          'back': o.back, 'problem': o.problem, 'here': o.here,
         },
       };
 
@@ -576,8 +594,10 @@ class Server extends Api {
     if (o.shop != shop) fail('We can’t find that order.', status: 404);
     switch (at) {
       case 'seller/order/accept':
-        if (o.accepted > 0) fail('This order has moved on.', status: 409);
+        if (o.stage > 0 || o.food && o.accepted > 0) fail('This order has moved on.', status: 409);
+        if (!o.food && o.video.isEmpty) fail('Record the item first.');
         accept(o);
+        if (!o.food) ready(o);
       case 'seller/order/days':
         if (o.food) fail('Food has to be made today.');
         if (b.n('days') < 1 || b.n('days') > 7) fail('Choose from 1 to 7 days.');
@@ -588,9 +608,12 @@ class Server extends Api {
       case 'seller/order/ready':
         ready(o);
       case 'seller/order/film':
-        if (o.accepted == 0) fail('Accept the order first.');
-        if (ask.isNotEmpty && !b.b('sure')) return {'ask': ask};
-        ready(o);
+        o
+          ..video = b.s('video')
+          ..checking = true;
+        _check(o);
+      case 'seller/order/score':
+        _check(o);
       case 'seller/order/hand':
         check({'code': b.s('code') == o.code ? null : 'That’s not the code for this order.'});
         finish(o);

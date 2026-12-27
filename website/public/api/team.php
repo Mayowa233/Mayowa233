@@ -31,12 +31,12 @@ function team_state(): array {
     ] + (!$boss ? [] : [
         'team' => array_map(fn ($u) => ['id' => (int) $u['id'], 'manager' => (int) $u['team'] === MANAGER] + person($u), rows('SELECT * FROM users WHERE team>0 ORDER BY id')),
         'log' => array_map(fn ($l) => ['who' => $l['name'], 'did' => $l['did'], 'at' => (int) $l['created']], rows('SELECT l.*, u.name FROM team_log l JOIN users u ON u.id=l.user_id ORDER BY l.id DESC LIMIT 60')),
-        'pay' => (int) setting('driver_pay', '0'), 'ai' => ai_out(), 'payBank' => pay_bank(), 'google' => setting('google_client'), 'money' => money(), 'shares' => shares(),
+        'pay' => (int) setting('driver_pay', '0'), 'payBank' => pay_bank(), 'google' => setting('google_client'), 'money' => money(), 'shares' => shares(),
     ])];
 }
 const TEAM_ORDER = 'SELECT o.*, s.name shop, s.side, u.name driver_name, u.phone driver_phone FROM orders o JOIN shops s ON s.id=o.shop_id LEFT JOIN drivers d ON d.id=o.driver_id LEFT JOIN users u ON u.id=d.user_id WHERE o.paid=1 ';
 function team_order(array $o): array {
-    return ['phone' => phone_text($o['buyer_phone'])] + order_out($o) + ['shop' => $o['shop'], 'shopId' => (int) $o['shop_id'], 'side' => $o['side'], 'fee' => (int) $o['fee'], 'seen' => json($o['ai'])['seen'] ?? '', 'noticed' => noticed($o['ai']), 'code' => $o['test'] ? $o['code'] : null, 'fullPlace' => $o['place'], 'packedAt' => (int) $o['packed'], 'takenAt' => (int) $o['taken'], 'collectedAt' => (int) $o['collected'], 'doneAt' => (int) $o['done'], 'refundedAt' => (int) $o['refunded'], 'inWallet' => $o['refunded'] && $o['buyer_id'], 'driverPaidAt' => (int) $o['driver_paid'], 'by' => $o['driver_name'] ? ['name' => $o['driver_name'], 'phone' => phone_text($o['driver_phone'])] : null];
+    return ['phone' => phone_text($o['buyer_phone'])] + order_out($o) + ['shop' => $o['shop'], 'shopId' => (int) $o['shop_id'], 'side' => $o['side'], 'fee' => (int) $o['fee'], 'noticed' => noticed($o['ai']), 'code' => $o['test'] ? $o['code'] : null, 'fullPlace' => $o['place'], 'packedAt' => (int) $o['packed'], 'takenAt' => (int) $o['taken'], 'collectedAt' => (int) $o['collected'], 'doneAt' => (int) $o['done'], 'refundedAt' => (int) $o['refunded'], 'inWallet' => $o['refunded'] && $o['buyer_id'], 'driverPaidAt' => (int) $o['driver_paid'], 'by' => $o['driver_name'] ? ['name' => $o['driver_name'], 'phone' => phone_text($o['driver_phone'])] : null];
 }
 /** Buyers without an account who are waiting for money. Everyone else gets it in their wallet at once. All of it for a cancelled order, or the delivery fee when the item was too big for a bike. */
 const OWED_BACK = "test=0 AND paid=1 AND refunded=0 AND (cancelled<>'' OR (way='seller' AND fee>0))";
@@ -255,23 +255,6 @@ function team_routes(): array {
             return team_state();
         },
         'POST team/pay' => function () { manager(); set_setting('driver_pay', (string) number('pay')); did('Set driver pay to ' . naira(number('pay'))); return team_state(); },
-        // The key is tried on a real picture before it's kept, and it's never shown again.
-        'POST team/ai' => function () {
-            manager(); limit('aiset|' . me()['id'], 20, 60); $key = raw_password('key');
-            if ($key !== '') {
-                $key = trim($key);
-                check(['key' => !preg_match('/^sk-ant-[\w-]{20,}$/', $key) ? 'That doesn’t look like a Claude key. It starts with “sk-ant-”.' : false]);
-                $said = try_ai($key);
-                if ($said === null) check(['key' => (json(setting('ai_trouble'))['say'] ?? 'It didn’t work.') . ' The key wasn’t saved.']);
-                file_put_contents(ai_key_file(), $key, LOCK_EX); chmod(ai_key_file(), 0600);
-                set_setting('ai', 'on'); did('Added a key for the AI checks');
-                return ['said' => $said] + team_state();
-            }
-            if (yes('forget')) { @unlink(ai_key_file()); set_setting('ai_trouble', ''); did('Removed the key for the AI checks'); }
-            elseif (isset(input()['on'])) { set_setting('ai', yes('on') ? 'on' : 'off'); did('Turned the AI checks ' . (yes('on') ? 'on' : 'off')); }
-            else { set_setting('ai_most', (string) min(5000, number('most'))); did('Set the most AI checks in a day to ' . min(5000, number('most'))); }
-            return team_state();
-        },
         'POST team/invite' => function () {
             manager(); $e = email_of(); $boss = !yes('helper');
             check(['email' => !$e ? 'Enter their email address' : (val('SELECT team FROM users WHERE email=?', [$e]) ? 'They’re already on the team' : false)]);

@@ -16,7 +16,7 @@ extension DeskLogic on Store {
       if (o.open && o.stage == 0 && o.accepted == null && o.waitDay == null) o,
   ]..sort((a, b) => (a.answerBy ?? a.at).compareTo(b.answerBy ?? b.at));
 
-  /// Accepted, and still to be recorded or cooked.
+  /// Accepted, and still to be cooked, or sent back to be recorded again.
   List<Order> get toPack => [
     for (final o in desk?.orders ?? const <Order>[])
       if (o.open && o.stage == 0 && o.accepted != null) o,
@@ -79,8 +79,9 @@ extension DeskLogic on Store {
     if (o.done) return o.delivery ? 'Delivered' : 'Collected';
     if (o.returning) return 'Coming back to you';
     if (o.stage == 0) {
-      if (o.accepted != null) return o.food ? 'Cook it' : 'Record it';
-      return o.waitDay == null ? 'Accept it' : 'You’ll have it ${dayOf(o.waitDay!)}';
+      if (o.food) return o.accepted != null ? 'Cook it' : 'Accept it';
+      if (o.video.isNotEmpty) return 'Accept it';
+      return o.waitDay == null || o.accepted != null ? 'Record it' : 'You’ll have it ${dayOf(o.waitDay!)}';
     }
     if (o.stage == 1) return o.biker == null ? 'Finding a biker' : '${o.biker!.first} is coming';
     return o.delivery ? 'With the biker' : o.large ? 'Agree on delivery' : 'Ready to collect';
@@ -107,11 +108,12 @@ extension DeskLogic on Store {
         : d.opensAt == null ? 'Closed for now' : 'Closed, opens ${atText(d.opensAt!)}';
   }
 
-  /// Sends the recording. Gives back what looks wrong in it, or nothing once the biker has been called.
-  Future<List<String>> sendRecording(Order o, String video, List<String> frames, {bool sure = false}) async {
-    final r = await send('seller/order/film', {'id': o.id, 'video': '/private/$video', 'frames': frames, 'sure': sure});
-    return r.words('ask');
-  }
+  /// Sends the recording, and starts checking how well it matches the listing. Bikers are called once the shop accepts.
+  Future<void> sendRecording(Order o, String video, List<String> frames) =>
+      send('seller/order/film', {'id': o.id, 'video': '/private/$video', 'frames': frames});
+
+  /// Asks for the score again while other recordings are being checked first.
+  Future<void> askScore(Order o) => send('seller/order/score', {'id': o.id});
 
   Future<String> uploadRecording(Uint8List bytes, void Function(double) tell) => api.video(bytes, tell);
 }

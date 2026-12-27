@@ -14,11 +14,13 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/fetching.dart';
 import '../widgets/icons.dart';
+import '../widgets/match.dart';
 import '../widgets/video.dart';
 
-enum _At { opening, blocked, broken, ready, recording, watching, sending, checking }
+enum _At { opening, blocked, broken, ready, recording, watching, sending, checking, scored }
 
-/// Recording an item before it's sent: ten seconds for each one, a look at it, and off it goes.
+/// Recording an item before it's sent: ten seconds for each one, a look at it, how well it matches the listing, and
+/// then the shop accepts the order.
 class RecordPage extends StatefulWidget {
   const RecordPage(this.id, {super.key});
   final String id;
@@ -33,7 +35,8 @@ class _RecordPageState extends PageState<RecordPage> with WidgetsBindingObserver
   String? _path;
   double _sent = 0;
   Future<void>? _opening;
-  bool _away = false, _starting = false, _saving = false;
+  Timer? _pause;
+  bool _away = false, _starting = false, _saving = false, _busy = false, _begun = false;
 
   /// What it's called on the server, once it's there.
   String? _video;
@@ -47,12 +50,21 @@ class _RecordPageState extends PageState<RecordPage> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _open();
     every(100, _tick);
+  }
+
+  /// How long it records depends on the order, which isn't known any earlier.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_begun) return;
+    _begun = true;
+    _open();
   }
 
   @override
   void dispose() {
+    _pause?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _camera.close();
     super.dispose();
@@ -81,7 +93,7 @@ class _RecordPageState extends PageState<RecordPage> with WidgetsBindingObserver
 
   Future<void> _openNow() async {
     setState(() => _at = _At.opening);
-    final how = await _camera.open();
+    final how = await _camera.open(_length);
     if (!mounted || _away) {
       await _camera.close();
       // Back already, while it was closing.
@@ -146,57 +158,49 @@ class _RecordPageState extends PageState<RecordPage> with WidgetsBindingObserver
     });
   }
 
-  Future<void> _send({bool sure = false}) async {
-    final o = _o!, path = _path!;
+  /// Leaving the page ends the wait.
+  Future<void> _wait(int ms) {
+    final done = Completer<void>();
+    _pause = Timer(Duration(milliseconds: ms), done.complete);
+    return done.future;
+  }
+
+  Future<void> _send() async {
+    final o = _o!, path = _path!, least = calm(context) ? 900 : 1600;
     setState(() {
       _sent = 0;
       _at = _video == null ? _At.sending : _At.checking;
     });
-    List<String> ask = const [];
     final ok = await nav.attempt(() async {
       if (_video == null) {
-        _frames = await Phone.frames(path, 3 * _items);
+        _frames = await Phone.frames(path, 5 * _items);
         _video = await store.uploadRecording(await _camera.read(path), (done) {
           if (mounted) setState(() => _sent = done);
         });
       }
       if (mounted) setState(() => _at = _At.checking);
-      ask = await store.sendRecording(o, _video!, _frames, sure: sure);
+      // The animation is always seen, however quick the answer is.
+      await Future.wait([store.sendRecording(o, _video!, _frames), _wait(least)]);
+      // Many recordings at once wait for their turn. The server gives up by itself after a while.
+      while (mounted && (_o?.checking ?? false)) {
+        await _wait(2500);
+        if (mounted) await store.askScore(o);
+      }
     });
     if (!mounted) return;
-    if (ok && ask.isEmpty) {
-      nav.back(drop: true);
-      if (nav.top.name != 'sale') nav.go('sale', [o.id]);
-      nav.toast(o.delivery ? 'Sent. We’re finding a biker.' : 'Sent. We’ve told ${o.name}.');
-      return;
-    }
-    setState(() => _at = _At.watching);
-    if (ok) {
-      nav.sheet((_) => SheetBody(
-            title: 'Please check this',
-            foot: [
-              Btn('Record again', style: BtnStyle.soft, size: 16, onTap: () {
-                nav.close();
-                _open();
-              }),
-              Btn('It’s right, send it', size: 16, onTap: () {
-                nav.close();
-                _send(sure: true);
-              }),
-            ],
-            children: [
-              for (final s in ask)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 11, children: [
-                    const Ic('ask', size: 23, color: C.amber),
-                    Expanded(child: tx(s, 16.5, 400, null, 0, 1.4)),
-                  ]),
-                ),
-              const SizedBox(height: 6),
-            ],
-          ));
-    }
+    setState(() => _at = ok ? _At.scored : _At.watching);
+  }
+
+  Future<void> _accept() async {
+    final o = _o!;
+    setState(() => _busy = true);
+    final ok = await nav.attempt(() => store.acceptSale(o));
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!ok) return;
+    nav.back(drop: true);
+    if (nav.top.name != 'sale') nav.go('sale', [o.id]);
+    nav.toast(o.delivery ? 'Accepted. We’re finding a biker.' : 'Accepted. We’ve told ${o.name}.');
   }
 
   /// What to show the camera now.
@@ -252,21 +256,23 @@ class _RecordPageState extends PageState<RecordPage> with WidgetsBindingObserver
         _At.watching => Center(child: Clip2(key: ValueKey(_path), height: 900, () => _camera.player(_path!))),
         _At.sending || _At.checking => Center(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              SizedBox.square(
-                dimension: 132,
-                child: CustomPaint(
-                  painter: _Ring(_at == _At.checking ? 1 : _sent, context.skin.main, context.skin.line),
-                  child: Center(
-                    child: _at == _At.checking ? const Spinner() : tx('${(_sent * 100).round()}%', 27, 750),
+              if (_at == _At.checking)
+                Comparing(o.lines.first.photo, _frames)
+              else
+                SizedBox.square(
+                  dimension: 132,
+                  child: CustomPaint(
+                    painter: Ring(_sent, context.skin.main, context.skin.line),
+                    child: Center(child: _sent > 0 ? tx('${(_sent * 100).round()}%', 27, 750) : const Spinner()),
                   ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              heading(_at == _At.checking ? 'Checking it' : 'Sending it', 25, ls: -.7),
+              const SizedBox(height: 22),
+              heading(_at == _At.checking ? 'Checking the video' : 'Sending the video', 25, ls: -.7),
               const SizedBox(height: 4),
               tx('Keep this page open', 16, 400, C.mute),
             ]),
           ),
+        _At.scored => _score(o),
         _ => ClipRRect(
             borderRadius: rounded(24),
             child: ColoredBox(
@@ -292,12 +298,40 @@ class _RecordPageState extends PageState<RecordPage> with WidgetsBindingObserver
           ),
       };
 
+  Widget _score(Order o) => Center(
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (o.score case final s?) ...[
+              ScoreRing(s, size: 168, grow: true),
+              const SizedBox(height: 22),
+              heading(matchWords(s), 25, ls: -.7, align: TextAlign.center),
+            ] else ...[
+              const Ic('cam', size: 54, color: C.link),
+              const SizedBox(height: 16),
+              heading('We couldn’t check this one', 25, ls: -.7, align: TextAlign.center),
+              const SizedBox(height: 6),
+              tx('You can still accept it.', 16.5, 400, C.soft),
+            ],
+            for (final n in o.noticed)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(n, textAlign: TextAlign.center, style: ts(16.5, c: C.soft, lh: 1.4)),
+              ),
+          ]),
+        ),
+      );
+
   Widget _controls() {
     switch (_at) {
       case _At.watching:
         return Two([
           Btn('Record again', style: BtnStyle.soft, size: 16, onTap: _open),
-          Btn('Send it', onTap: _send),
+          Btn('Continue', onTap: _send),
+        ]);
+      case _At.scored:
+        return Two([
+          Btn('Record again', style: BtnStyle.soft, size: 16, onTap: _busy ? null : _open),
+          Btn('Accept', busy: _busy, onTap: _accept),
         ]);
       case _At.blocked || _At.broken || _At.sending || _At.checking:
         return const SizedBox();
@@ -310,7 +344,7 @@ class _RecordPageState extends PageState<RecordPage> with WidgetsBindingObserver
             child: SizedBox.square(
               dimension: 86,
               child: CustomPaint(
-                painter: _Ring(
+                painter: Ring(
                   on ? _clock.elapsedMilliseconds / 1000 / _length : 0,
                   context.skin.main,
                   context.skin.line,
@@ -332,25 +366,4 @@ class _RecordPageState extends PageState<RecordPage> with WidgetsBindingObserver
         ]);
     }
   }
-}
-
-/// A circle that fills up.
-class _Ring extends CustomPainter {
-  const _Ring(this.t, this.color, this.back);
-  final double t;
-  final Color color, back;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = Rect.fromLTWH(4, 4, size.width - 8, size.height - 8);
-    final p = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 7
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(r, 0, 6.2832, false, p..color = back);
-    if (t > 0) canvas.drawArc(r, -1.5708, 6.2832 * t.clamp(0, 1), false, p..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_Ring o) => o.t != t || o.color != color;
 }

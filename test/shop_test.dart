@@ -24,18 +24,19 @@ void main() {
       expect(r.shows(what), isTrue, reason: what);
     }
     expect(r.shows('Manage business'), isTrue);
-    await r.tap('Accept or pick a day');
+    await r.tap('Record it or pick a day');
     expect(r.page, 'sale');
     r.has([o.ref, 'New order from Musa Ibrahim', '₦13,393']);
     // Neither the price the buyer paid nor their number is the seller's business.
     r.hasNot(['₦15,000', '0803 000 0000']);
   });
 
-  testWidgets('accept, record, and a biker takes it to the buyer', (t) async {
+  testWidgets('record, see the score, accept, and a biker takes it to the buyer', (t) async {
     final (r, o) = await shop(t);
     await r.go('sale', [o.ref]);
-    await r.tap('Accept and record it');
-    expect(o.accepted, greaterThan(0));
+    expect(r.shows('Accept'), isFalse, reason: 'It’s recorded first');
+    await r.tap('Record it');
+    expect(o.accepted, 0);
     expect(r.page, 'record');
     r.has(['Running shoes, 41', '10 seconds']);
 
@@ -48,9 +49,18 @@ void main() {
     }
     await r.settle(500);
     expect(r.shows('Record again'), isTrue);
-    await r.tap('Send it');
-    await r.settle(100);
+    await r.tap('Continue');
+    for (var i = 0; i < 6 && !r.text.contains('Checking the video'); i++) {
+      await r.settle(100);
+    }
+    r.has(['Checking the video']);
+    await r.settle(1700);
+    await r.settle(1200);
     expect(r.server.asked, containsAllInOrder(['upload/video', 'seller/order/film']));
+    r.has(['86%', 'It matches the listing']);
+    expect((o.stage, o.accepted), (0, 0), reason: 'No biker is called before the shop accepts');
+    await r.tap('Accept');
+    expect(o.accepted, greaterThan(0));
     expect(o.stage, 1);
     expect(r.page, 'sale');
     r.has(['Finding a biker']);
@@ -68,25 +78,59 @@ void main() {
     r.has(['1 order finished today']);
   });
 
-  testWidgets('the check asks about something first', (t) async {
-    final (r, o) = await shop(t);
-    r.server
-      ..accept(o)
-      ..ask = ['The size on the label looks like 42. The buyer chose 41.'];
-    await r.news();
-    await r.go('record', [o.ref]);
+  /// Records it, and goes on to the check.
+  Future<void> record(Robot r) async {
     await r.tap('Start recording');
     for (var i = 0; i < 24; i++) {
       await r.settle(480);
     }
-    await r.tap('Send it');
-    await r.settle(100);
-    r.has(['Please check this', 'The size on the label looks like 42']);
+    await r.tap('Continue');
+    await r.settle(1700);
+    await r.settle(1200);
+  }
+
+  testWidgets('a low score never stops the shop, and it can be recorded again', (t) async {
+    final (r, o) = await shop(t);
+    r.server
+      ..score = 21
+      ..look = ['This doesn’t look like Running shoes.'];
+    await r.go('record', [o.ref]);
+    await record(r);
+    r.has(['21%', 'It may be the wrong item', 'This doesn’t look like Running shoes.']);
+    r.server
+      ..score = 91
+      ..look = [];
+    await r.tap('Record again');
+    await record(r);
+    r.has(['91%', 'It matches the listing']);
+    expect(r.server.asked.where((a) => a == 'upload/video'), hasLength(2));
+
+    // Leaving it for later: the score is still there on the order.
+    await r.back();
+    await r.go('sale', [o.ref]);
+    r.has(['Ready to accept', '91%']);
+    r.hasNot(['3 days']);
     expect(o.stage, 0);
-    await r.tap('It’s right, send it');
-    await r.settle(100);
+    r.server.score = 21;
+    await r.tap('Accept');
     expect(o.stage, 1);
-    expect(r.server.asked.where((a) => a == 'upload/video'), hasLength(1), reason: 'It isn’t sent twice');
+    r.has(['Finding a biker']);
+  });
+
+  testWidgets('a score that has to wait its turn, and one that never comes', (t) async {
+    final (r, o) = await shop(t);
+    r.server.queue = 2;
+    await r.go('record', [o.ref]);
+    await record(r);
+    r.has(['Checking the video']);
+    r.hasNot(['%']);
+    r.server.score = null;
+    await r.settle(2600);
+    await r.settle(2600);
+    await r.settle(1200);
+    r.has(['We couldn’t check this one']);
+    await r.tap('Accept');
+    expect(o.stage, 1);
   });
 
   testWidgets('a shop with nothing in it starts with adding something', (t) async {
@@ -194,7 +238,9 @@ void main() {
     await r.tap('Waiting (1)');
     r.has(['Running shoes']);
     await r.go('sale', [o.ref]);
-    await r.tap('Accept and record it');
+    await r.tap('Record it');
+    await record(r);
+    await r.tap('Accept');
     expect(o.accepted, greaterThan(0));
     expect(o.waitDay, 0);
   });

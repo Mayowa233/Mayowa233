@@ -88,7 +88,7 @@ test('the hour to answer only runs while the shop is open', async () => {
   await at('2026-12-23T12:00'); await pay([part(shop, bag)], 12400); near(await left(seller), HOUR, 'at noon');
   const n = s.mail().length;
   await at('2026-12-23T17:50'); await pay([part(shop, bag)], 12400); near(await left(seller), 10 * MIN + 15 * HOUR + 50 * MIN, 'ten minutes today, the rest in the morning');
-  assert.match((await s.mailTo('fola@example.com', 'New order', n)).words, /Accept it before \d+:\d\d [ap]m( tomorrow)?, or choose/);
+  assert.match((await s.mailTo('fola@example.com', 'New order', n)).words, /Record it and accept before \d+:\d\d [ap]m( tomorrow)?, or choose/);
   await at('2026-12-26T17:30'); await pay([part(shop, bag)], 12400); near(await left(seller), 1.5 * DAY + 3.5 * HOUR + 30 * MIN, 'over a Sunday');
   await at('2026-12-23T20:50'); await pay([part(food, rice)], 4000); near(await left(kitchen), HOUR, 'food can’t wait for the morning');
 });

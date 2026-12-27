@@ -16,6 +16,7 @@ import '../widgets/common.dart';
 import '../widgets/fetching.dart';
 import '../widgets/fields.dart';
 import '../widgets/icons.dart';
+import '../widgets/match.dart';
 import 'buying.dart' show ItemLine, Steps;
 import 'orders.dart' show Face;
 
@@ -425,7 +426,7 @@ class _NewSale extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 12),
-          Btn(o.food ? 'See the order' : 'Accept or pick a day', height: 50, size: 16, onTap: open),
+          Btn(o.food ? 'See the order' : o.video.isEmpty ? 'Record it or pick a day' : 'See the score', height: 50, size: 16, onTap: open),
         ]),
       ),
     );
@@ -538,6 +539,10 @@ class _SalePageState extends PageState<SalePage> with Fields {
   void initState() {
     super.initState();
     every(20000, () => mounted ? setState(() {}) : null);
+    every(3000, () {
+      final o = _o;
+      if (o != null && o.checking && nav.top.name == 'sale') store.askScore(o).ignore();
+    });
   }
 
   Order? get _o => store.saleBy(widget.id);
@@ -552,8 +557,12 @@ class _SalePageState extends PageState<SalePage> with Fields {
 
   Future<void> _accept(Order o) async {
     Phone.hush();
-    final ok = await _do(() => store.acceptSale(o), 'Accepted');
-    if (ok && !o.food && mounted) nav.go('record', [o.id]);
+    await _do(() => store.acceptSale(o), o.delivery ? 'Accepted. We’re finding a biker.' : 'Accepted');
+  }
+
+  void _record(Order o) {
+    Phone.hush();
+    nav.go('record', [o.id]);
   }
 
   Future<void> _wait(Order o) async {
@@ -668,6 +677,7 @@ class _SalePageState extends PageState<SalePage> with Fields {
     if (o.done) return o.way == Way.pickup ? '${o.name} collected it' : '${o.name} has it';
     if (o.returning) return 'It’s coming back to you';
     if (o.stage == 0) {
+      if (!o.food && o.video.isNotEmpty) return 'Ready to accept';
       if (o.accepted != null) return o.food ? 'Cook it' : 'Record it';
       return o.waitDay == null ? 'New order from ${o.name}' : 'You’ll have it ${store.dayOf(o.waitDay!)}';
     }
@@ -678,6 +688,25 @@ class _SalePageState extends PageState<SalePage> with Fields {
       Way.pickup => 'Waiting for ${o.name}',
       Way.seller => 'Agree on delivery with ${o.name}',
     };
+  }
+
+  /// Recording it, and then how well that matches the listing and accepting it.
+  List<Widget> _recorded(Order o) {
+    Widget pad(Widget w, double top) => Padding(padding: EdgeInsets.fromLTRB(20, top, 20, 0), child: w);
+    if (o.video.isEmpty) return [pad(Btn('Record it', icon: 'cam', onTap: () => _record(o)), 14)];
+    return [
+      if (o.checking)
+        pad(Row(spacing: 13, children: [const Spinner(), Expanded(child: tx('Checking the video', 16, 600))]), 16)
+      else if (o.score != null)
+        pad(MatchLine(o.score, o.noticed), 16),
+      pad(
+        Two([
+          Btn('Record again', style: BtnStyle.soft, size: 16, onTap: () => _record(o)),
+          Btn('Accept', busy: _busy, onTap: o.checking ? null : () => _accept(o)),
+        ]),
+        16,
+      ),
+    ];
   }
 
   /// What the seller can do about it now.
@@ -693,18 +722,14 @@ class _SalePageState extends PageState<SalePage> with Fields {
           note(o.waitOk ? '${o.name} is happy to wait.' : '${o.name} hasn’t answered yet.')
         else if (left != null)
           note(
-            'Answer ${left.inMinutes > 60 ? 'before ${byText(by!)}' : 'within ${timeLeft(left)}'}, or the order is cancelled.',
+            '${o.food ? 'Accept it' : o.video.isEmpty ? 'Record it' : 'Accept it'} ${left.inMinutes > 60 ? 'before ${byText(by!)}' : 'within ${timeLeft(left)}'}, or the order is cancelled.',
             c: left.inMinutes < 15 ? C.red : C.amber,
           ),
-        pad(
-          Btn(
-            o.food ? 'Accept and start cooking' : 'Accept and record it',
-            busy: _busy && _days == 0,
-            onTap: () => _accept(o),
-          ),
-          14,
-        ),
-        if (!o.food) ...[
+        if (o.food)
+          pad(Btn('Accept and start cooking', busy: _busy, onTap: () => _accept(o)), 14)
+        else
+          ..._recorded(o),
+        if (!o.food && o.video.isEmpty) ...[
           pad(tx(o.waitDay == null ? 'Or how many days do you need?' : 'How many more days do you need?', 17, 650), 24),
           // Always one row. A tap between two of them counts too, so they're easy to hit on a small phone.
           Padding(
@@ -747,8 +772,9 @@ class _SalePageState extends PageState<SalePage> with Fields {
     }
     if (o.stage == 0 && !o.food) {
       return [
-        if (o.recordBy != null) note('Record it before ${store.when(o.recordBy!)}, or the order is cancelled.'),
-        pad(Btn('Record it', icon: 'cam', onTap: () => nav.go('record', [o.id])), 14),
+        if (o.recordBy != null)
+          note('${o.video.isEmpty ? 'Record it' : 'Accept it'} before ${store.when(o.recordBy!)}, or the order is cancelled.'),
+        ..._recorded(o),
       ];
     }
     if (o.stage == 0) {

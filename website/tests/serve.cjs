@@ -3,9 +3,9 @@ const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const zlib = require('node:zlib');
 
-exports.serve = async (root, port, ai = 'http://127.0.0.1:9') => {
+exports.serve = async (root, port, match = '') => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'malete-')), name = `malete_test_${port}`, site = `http://localhost:${port}`;
-  const env = { ...process.env, MALETE_CONFIG: path.join(__dirname, 'php/config.php'), MALETE_DIR: dir, MALETE_DB: name, MALETE_SITE: site, MALETE_AI: ai, PHP_CLI_SERVER_WORKERS: '6' };
+  const env = { ...process.env, MALETE_CONFIG: path.join(__dirname, 'php/config.php'), MALETE_DIR: dir, MALETE_DB: name, MALETE_SITE: site, MALETE_MATCH: match, PHP_CLI_SERVER_WORKERS: '6' };
   execFileSync('php', ['-r', `$d=new PDO('mysql:host=127.0.0.1;port='.(getenv('MALETE_DB_PORT')?:3307),'malete','malete');$d->exec('DROP DATABASE IF EXISTS ${name}');$d->exec('CREATE DATABASE ${name}');`]);
   const php = spawn('php', ['-S', `localhost:${port}`, '-t', root, '-d', 'upload_max_filesize=64M', '-d', 'post_max_size=64M', path.join(__dirname, 'php/router.php')], { env, stdio: 'ignore', detached: true });
   for (let i = 0; i < 50; i += 1) { try { await fetch(`${site}/api/me`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
@@ -46,11 +46,12 @@ exports.person = (site, always = {}) => {
 
 const crc = (b) => { const o = Buffer.alloc(4); o.writeUInt32BE(zlib.crc32(b)); return o; };
 const chunk = (t, d) => { const n = Buffer.alloc(4), b = Buffer.concat([Buffer.from(t), d]); n.writeUInt32BE(d.length); return Buffer.concat([n, b, crc(b)]); };
-/** A small picture in one colour. */
-exports.png = (w = 60, h = 40, rgb = [138, 42, 48]) => {
+/** A picture of a few boxes, on one colour. No two are the same. */
+exports.png = (w = 320, h = 320, rgb = [138, 42, 48]) => {
   const head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 2;
-  const row = Buffer.concat([Buffer.from([0]), ...Array(w).fill(Buffer.from(rgb))]);
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(Buffer.concat(Array(h).fill(row)))), chunk('IEND', Buffer.alloc(0))]);
+  const some = (n) => Math.floor(Math.random() * n), rows = Array.from({ length: h }, () => Buffer.concat([Buffer.from([0]), ...Array(w).fill(Buffer.from(rgb))]));
+  for (let n = 0; n < 14; n += 1) { const x = some(w * .8), y = some(h * .8), c = [some(256), some(256), some(256)]; for (let j = y; j < Math.min(h, y + h / 5); j += 1) for (let i = x; i < Math.min(w, x + w / 5); i += 1) rows[j].set(c, 1 + 3 * i); }
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(Buffer.concat(rows))), chunk('IEND', Buffer.alloc(0))]);
 };
 /** Starts like a real MP4, which is what the server looks at. */
 exports.mp4 = (size = 100000) => Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypmp42'), Buffer.from([0, 0, 0, 0]), Buffer.from('mp42isom'), Buffer.alloc(size - 24, 7)]);

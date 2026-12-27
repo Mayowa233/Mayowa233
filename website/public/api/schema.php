@@ -29,7 +29,7 @@ function changes(): array {
         "ALTER TABLE orders MODIFY hand_code CHAR(4) NOT NULL DEFAULT '', ADD video CHAR(32) NOT NULL DEFAULT '', ADD film_by BIGINT NOT NULL DEFAULT 0, ADD back VARCHAR(30) NOT NULL DEFAULT '', ADD report VARCHAR(300) NOT NULL DEFAULT '', ADD settled BIGINT NOT NULL DEFAULT 0, ADD refunded BIGINT NOT NULL DEFAULT 0, ADD KEY (video), ADD KEY (stage, done)",
         "UPDATE orders SET film_by=UNIX_TIMESTAMP()*1000+86400000 WHERE stage=0",
         "UPDATE orders SET driver_id=NULL, taken=0, stage=0, film_by=UNIX_TIMESTAMP()*1000+86400000 WHERE stage=1 AND cancelled=''",
-        // Large items that sellers deliver themselves, what the AI noticed, and who agreed to the terms.
+        // Large items that sellers deliver themselves, what our checks noticed (the columns called ai), and who agreed to the terms.
         'ALTER TABLE items ADD large TINYINT NOT NULL DEFAULT 0, ADD ai TEXT',
         'ALTER TABLE orders ADD ai TEXT',
         'ALTER TABLE messages ADD auto TINYINT NOT NULL DEFAULT 0',
@@ -58,6 +58,10 @@ function changes(): array {
         "UPDATE shops SET days=CASE days WHEN 'Every day' THEN '1234567' WHEN 'Monday to Friday' THEN '12345' ELSE '123456' END",
         'ALTER TABLE shops ADD hours_set TINYINT NOT NULL DEFAULT 0',
         "CREATE TABLE IF NOT EXISTS reminds (user_id INT UNSIGNED NOT NULL, shop_id INT UNSIGNED NOT NULL, created BIGINT NOT NULL, PRIMARY KEY (user_id, shop_id))$end",
+        // What a photo looks like in 16 letters, to find one that another shop uses. The checks are our own now, so nothing about the old ones stays.
+        "ALTER TABLE files ADD mark CHAR(16) NULL, ADD KEY (kind, created)",
+        "DELETE FROM settings WHERE k IN ('ai','ai_most','ai_trouble')",
+        'DROP TABLE IF EXISTS looks',
     ];
 }
 
@@ -74,6 +78,7 @@ function ready(): void {
         for ($at = (int) setting('schema', '0'); $at < count($all); $at++) { db()->exec($all[$at]); set_setting('schema', (string) ($at + 1)); }
         $first = config('first_key_hash');
         if ($first && setting('first') === '') { q('INSERT IGNORE INTO invites (token,until) VALUES (?,?)', [$first, now() + 30 * DAY_MS]); set_setting('first', 'made'); }
+        @unlink("$dir/.ai-key");
         touch($mark);
     } finally { q("SELECT RELEASE_LOCK('malete-schema')"); }
 }

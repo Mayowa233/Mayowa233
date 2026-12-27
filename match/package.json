@@ -1,0 +1,10 @@
+{
+  "name": "malete-match",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Compares the video of an item with its listing. No key, and nothing leaves the server.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node --test tests/*.test.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "jpeg-js": "0.4.4", "onnxruntime-node": "^1.22.0" }
+}

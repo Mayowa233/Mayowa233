@@ -1,9 +1,9 @@
-/** The team, what bikers earn, who shares the profit, the AI, and logging out. */
+/** The team, what bikers earn, who shares the profit, and logging out. */
 import { useState } from 'preact/hooks';
 import { Alerts } from '../alerts';
 import { useBusy, type Bad } from '../api';
 import type { IconName } from '../icons';
-import { Field, Head, Ic, Password, Pick, Sheet, Switch } from '../ui';
+import { Field, Head, Ic, Pick, Sheet } from '../ui';
 import { count, lower, naira, toast, when } from '../words';
 import { act, boss, Chip, HOME, leave, live, now, Table, useLoad, type Mate } from './parts';
 
@@ -17,7 +17,7 @@ export function Settings() {
       {!mail && <div class="fix"><Ic name="msg" /><div><b>Email isn’t set up yet</b><p>Sellers and bikers can use the website, but nobody gets emails or sign-up codes until it is.</p></div></div>}
       <div class="halves">
         {boss() && <div class="pile"><Shares /><MailDay /></div>}
-        <div class="pile">{boss() && <><PayBank /><Prices /><AIBox /><Google /></>}
+        <div class="pile">{boss() && <><PayBank /><Prices /><Google /></>}
         <section class="box"><Alerts title="Alerts on this phone" url={HOME}>Your phone tells you when an item, a shop or a biker needs checking.</Alerts>
           <h2>You</h2><p class="how">{me.name}, {live.who?.user.email}</p><LogOut /></section></div>
       </div>
@@ -80,10 +80,6 @@ function Shares() {
       </form></section>
   );
 }
-function AIBox() {
-  const { ai } = now();
-  return <section class="box"><h2>AI checks</h2><p class="how">{ai.trouble ? ai.trouble.say : ai.on ? `On. ${ai.today} of ${ai.most} checks used today.` : ai.key ? 'Turned off.' : 'Claude can look at new items and sellers’ videos before you do. It isn’t set up yet.'}</p><a class="btn soft small" href={`${HOME}/ai`}>{ai.key ? 'Change' : 'Set it up'}</a></section>;
-}
 function MailDay() {
   const { value, put } = useLoad<{ mail: { day: number; today: number } }>('mail'), [typed, setTyped] = useState<string | null>(null), [bad, setBad] = useState<Bad>({}), [busy, run] = useBusy(setBad), day = value?.mail.day, text = typed ?? String(day ?? '');
   return (
@@ -116,34 +112,4 @@ export function Team() {
 /** On a phone, the pages that don't fit at the bottom. */
 export function More({ pages }: { pages: { href: string; label: string; icon: IconName; dot: number }[] }) {
   return <><Head title="More" /><div class="page"><ul class="rows">{pages.map((p) => <li key={p.href}><a class="row" href={p.href}><span class="blob"><Ic name={p.icon} /></span><span><b>{p.label}</b>{p.dot > 0 && <small>{count(p.dot, 'thing')} to do</small>}</span><Ic name="right" size={20} /></a></li>)}</ul><p class="after"><LogOut /></p></div></>;
-}
-
-// ——— The AI
-
-export function AIPage() {
-  const { ai } = now(), [key, setKey] = useState(''), [most, setMost] = useState(String(ai.most)), [bad, setBad] = useState<Bad>({}), [said, setSaid] = useState(''), [change, setChange] = useState(false), [busy, run] = useBusy(setBad);
-  return (
-    <><Head title="AI checks" back={`${HOME}/settings`} /><div class="page narrow">
-      <p class="lead">Claude looks at new items and sellers’ videos, and points out anything that seems wrong.</p>
-      {ai.trouble && <div class="fix"><Ic name="ask" /><div><b>The last check didn’t work</b><p>{ai.trouble.say} That was {lower(when(ai.trouble.at))}. Sellers can still sell and record as usual.</p></div></div>}
-      {said && <div class="aside"><Ic name="chk" size={20} /><div><b>It works.</b> We showed it a photo of slippers listed as a fridge, and it said: “{said}”</div></div>}
-      {ai.key && (
-        <>
-          <Switch on={ai.on} label={ai.on ? 'The AI checks are on' : 'The AI checks are off'} onChange={(on) => run(() => act('ai', { on }))}>{ai.on ? `${ai.today} of ${ai.most} checks used today` : 'Sellers go straight on without them'}</Switch>
-          <form noValidate onSubmit={(e) => { e.preventDefault(); run(async () => { await act('ai', { most: Number(most) || 0 }); toast('Saved'); }); }}>
-            <Field label="Most checks in a day" hint="Each check costs about 5 US cents. After this many, sellers go on without one until tomorrow." inputMode="numeric" value={most} onInput={(e) => setMost(e.currentTarget.value.replace(/\D/g, '').slice(0, 4))} />
-            <button class="btn soft" disabled={busy || Number(most || 0) === ai.most}>Save</button>
-          </form>
-        </>
-      )}
-      {!ai.key || change ? (
-        <form noValidate onSubmit={(e) => { e.preventDefault(); setSaid(''); run(async () => { const r = await act('ai', { key }); setKey(''); setChange(false); setSaid(r.said); }); }}>
-          <h2>{ai.key ? 'Change the key' : 'Turn it on'}</h2>
-          {!ai.key && <ol class="path"><li class="on"><b>Make a key</b><p>Go to <a href="https://platform.claude.com" target="_blank" rel="noopener">platform.claude.com</a>, make an account and add a little credit. Set a monthly spending limit there too.</p></li><li class="on"><b>Copy it</b><p>Open “API keys” and create one. It starts with “sk-ant-”.</p></li><li class="on"><b>Paste it here</b><p>We try it on a photo first. It’s kept on our server, and nobody can see it again.</p></li></ol>}
-          <Password label="Claude key" auto="new-password" value={key} onInput={(v) => { setKey(v); setBad({}); }} error={bad.key} />
-          <button class="btn" disabled={busy || !key.trim()}>{busy ? 'Trying it…' : 'Try it and save'}</button>
-        </form>
-      ) : <section><h2>The key</h2><p class="lead">It ends in {ai.key}.</p><div class="outs"><button class="link" onClick={() => setChange(true)}>Change it</button><button class="link red" disabled={busy} onClick={() => run(async () => { await act('ai', { forget: true }); toast('Key removed. The AI checks are off.'); })}>Remove it</button></div></section>}
-    </div></>
-  );
 }

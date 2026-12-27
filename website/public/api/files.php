@@ -1,5 +1,5 @@
 <?php
-/** Photos and videos. Pictures of items are public. IDs and papers are only for their owner and the team. The biker collecting an order can watch its video too. */
+/** Photos and videos. Pictures of items are public. IDs and papers are only for their owner and the team. A biker can watch the video of an order they could take, or have taken. */
 declare(strict_types=1);
 defined('MALETE') or exit;
 
@@ -51,7 +51,7 @@ function file_routes(): array {
             make_room($path);
             save_picture($f['tmp_name'], $path, $kind === 'private' ? 1800 : 1100, 82);
             if ($kind === 'photo') save_picture($path, "$path-s", 440, 80);
-            insert('files', ['id' => $id, 'user_id' => $me['id'], 'kind' => $kind, 'mime' => 'image/jpeg', 'size' => filesize($path), 'created' => now()]);
+            insert('files', ['id' => $id, 'user_id' => $me['id'], 'kind' => $kind, 'mime' => 'image/jpeg', 'size' => filesize($path), 'created' => now(), 'mark' => $kind === 'photo' ? photo_mark($id) : '']);
             return ['url' => $kind === 'photo' ? photo_url($id) : private_url($id)];
         },
         // A video comes in small pieces, so a weak network only repeats the last one.
@@ -89,6 +89,17 @@ function file_routes(): array {
     ];
 }
 
+/** Videos are kept for 30 days after an order ends, and one that was recorded again for 2 days. Photos from before we kept their marks get one. */
+function old_videos(): void {
+    $gone = [...array_column(rows("SELECT video FROM orders WHERE video<>'' AND (cancelled<>'' OR (stage=3 AND report='')) AND GREATEST(created,packed,done)<? LIMIT 20", [now() - 30 * DAY_MS]), 'video'),
+        ...array_column(rows("SELECT id FROM files WHERE kind='video' AND whole=1 AND created<? AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.video=files.id) AND NOT EXISTS (SELECT 1 FROM items i WHERE i.video=files.id) LIMIT 20", [now() - 2 * DAY_MS]), 'id')];
+    foreach ($gone as $id) {
+        @unlink(file_path($id, 'video')); @unlink(frames_file($id));
+        q('DELETE FROM files WHERE id=?', [$id]); q("UPDATE orders SET video='' WHERE video=?", [$id]);
+    }
+    foreach (rows("SELECT id FROM files WHERE kind='photo' AND mark IS NULL LIMIT 20") as $f) q('UPDATE files SET mark=? WHERE id=?', [photo_mark($f['id']), $f['id']]);
+}
+
 function show_photo(string $id, bool $small): never {
     $path = file_path($id, 'photo') . ($small ? '-s' : '');
     if (!is_file($path)) { http_response_code(404); exit; }
@@ -99,7 +110,7 @@ function show_private(string $id): never {
     $f = one('SELECT * FROM files WHERE id=? AND whole=1', [$id]);
     $m = me(false);
     $may = $f && $m && ((int) $f['user_id'] === (int) $m['id'] || $m['team']
-        || ($f['kind'] === 'video' && val("SELECT o.id FROM orders o JOIN drivers d ON d.id=o.driver_id WHERE o.video=? AND d.user_id=? AND d.status='approved' AND o.stage IN (1,2) AND o.cancelled=''", [$id, $m['id']])));
+        || ($f['kind'] === 'video' && val("SELECT o.id FROM orders o JOIN drivers d ON d.id=o.driver_id OR (o.driver_id IS NULL AND o.stage=1 AND o.way='delivery' AND d.on_duty=1) WHERE o.video=? AND d.user_id=? AND d.status='approved' AND o.stage IN (1,2) AND o.cancelled=''", [$id, $m['id']])));
     if (!$may) { http_response_code(404); exit; }
     header('Cache-Control: private, no-store');
     send_file(file_path($id, $f['kind']), $f['mime']);

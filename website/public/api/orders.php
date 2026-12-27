@@ -5,7 +5,8 @@ defined('MALETE') or exit;
 
 // stage: 0 paid and with the seller, 1 waiting for a biker, 2 with the biker or ready to collect, 3 with the buyer
 // The seller answers first. answer_by: when their time runs out. wait_day: the day they said they'd have it, and wait_ok when the buyer agreed to that.
-// accepted: when they said yes. Then a marketplace item is filmed. Food isn't: a biker is called at once.
+// For a marketplace item the seller records a video first, and sees how well it matches the listing. Then they accept, and a biker is called.
+// Food has no video: a biker is called as soon as it's accepted. accepted: when they said yes. film_by: when a video has to be made again.
 // way: a bike delivers it, the buyer collects it (pickup), or it's too big for a bike and the two of them agree in their chat (seller)
 // back: why a biker is bringing it back. report: what a buyer said after getting it. settled and refunded: when money left us.
 
@@ -13,7 +14,7 @@ defined('MALETE') or exit;
 const HOLD = 2 * DAY_MS;
 /** How long a seller has to answer a new order, while the shop is open. After that it's cancelled, and the buyer has their money back. */
 const ANSWER = 3600000;
-/** How long a seller has to film an item once they've accepted. */
+/** How long a seller has to record an item again, when the biker or the team sent the first video back. */
 const FILM = DAY_MS;
 /** A seller who has to restock can say how many days it will take. */
 const MOST_DAYS = 7;
@@ -69,7 +70,7 @@ function order_paid(int $id): void {
     update('orders', $id, ['paid' => 1, 'answer_by' => $by]);
     if ($o['way'] === 'seller') ask_to_deliver($o);
     tell_seller($o, ($o['test'] ? 'Test order: ' : '') . ($food ? 'New food order' : 'New order'), "$o[buyer] paid for " . order_what($o) . '. You get ' . naira(order_gets($o)),
-        "\n\nAccept it " . ($soon ? 'within 1 hour' : 'before ' . by_text($by)) . ($food ? '' : ', or choose how many days you need') . ". After that, the order is cancelled.\n\nSee the order", $food ? 'food' : 'market');
+        "\n\n" . ($food ? 'Accept it ' : 'Record it and accept ') . ($soon ? 'within 1 hour' : 'before ' . by_text($by)) . ($food ? '' : ', or choose how many days you need') . ". After that, the order is cancelled.\n\nSee the order", $food ? 'food' : 'market');
 }
 /** Said to an order that has gone on without the person. */
 const MOVED = 'This order has already moved on. Open it again to see where it is.';
@@ -78,14 +79,36 @@ function to_answer(array $o): void {
     if ($o['cancelled'] !== '' || (int) $o['stage'] || $o['accepted']) fail(MOVED, 409);
     if ($o['answer_by'] < now()) { no_answer($o); fail('Your time to answer has run out, so this order was cancelled.', 409); }
 }
-/** The seller will send it. The buyer can't cancel after this. */
+/** The seller will send it. The buyer can't cancel after this. An item with a video is ready to go, so its biker is called now, and food's biker too. */
 function accept_order(array $o): void {
-    to_answer($o); $food = side_of($o) === 'food'; $bike = $food && $o['way'] === 'delivery';
-    $new = ['accepted' => now(), 'film_by' => $food ? 0 : now() + FILM] + ($bike ? ['stage' => 1, 'packed' => now(), 'pay' => (int) setting('driver_pay', '0')] : []);
-    if (!q('UPDATE orders SET ' . implode(',', array_map(fn ($k) => "$k=?", array_keys($new))) . " WHERE id=? AND stage=0 AND accepted=0 AND cancelled=''", [...array_values($new), $o['id']])->rowCount()) fail(MOVED, 409);
-    $shop = shop_name($o);
-    tell_buyer($o, "$shop accepted your order", $food ? ($bike ? 'They’re making it, and we’re finding you a biker.' : 'They’re making it. We’ll tell you when it’s ready to collect.') : 'They’re getting ' . order_ref($o) . ' ready for you.');
+    $again = (int) $o['accepted'] > 0; $food = side_of($o) === 'food'; $bike = $o['way'] === 'delivery'; $ready = $bike || !$food;
+    if ($food || !$again) to_answer($o);
+    elseif ((int) $o['stage'] || $o['cancelled'] !== '') fail(MOVED, 409);
+    if (!$food && $o['video'] === '') fail('Record the item first. If you can’t, get the newest Malete app.');
+    $new = ['accepted' => (int) $o['accepted'] ?: now(), 'film_by' => 0, 'problem' => ''] + ($ready ? ['stage' => $bike ? 1 : 2, 'packed' => now(), 'pay' => $bike ? (int) setting('driver_pay', '0') : 0] : []);
+    if (!q('UPDATE orders SET ' . implode(',', array_map(fn ($k) => "$k=?", array_keys($new))) . " WHERE id=? AND stage=0 AND accepted=? AND video=? AND cancelled=''", [...array_values($new), $o['id'], $o['accepted'], $o['video']])->rowCount()) fail(MOVED, 409);
+    $shop = shop_name($o); $how = $o['way'] === 'pickup' ? 'It’s ready to collect. Check it before you give them your code.' : 'It’s ready. Agree with them in your chat on how you’ll get it.';
+    if (!$ready) tell_buyer($o, "$shop accepted your order", 'They’re making it. We’ll tell you when it’s ready to collect.');
+    elseif (!$again) tell_buyer($o, "$shop accepted your order", $bike ? ($food ? 'They’re making it, and we’re finding you a biker.' : 'It’s ready, and we’re finding you a biker.') : $how);
+    elseif (!$bike) tell_buyer($o, 'Your order is ready', $how);
+    $score = score_out($o)['score'];
+    if ($score !== null && $score < LOW) tell_team('The video for ' . order_ref($o) . " is only a $score% match with what was bought, and the seller accepted it. " . implode(' ', noticed($o['ai'])), true);
     if ($bike) call_drivers(one('SELECT * FROM orders WHERE id=?', [$o['id']]));
+}
+/** The seller has recorded the item. Nobody is told until they accept it. */
+function film_order(array $o, string $video, array $frames): void {
+    $again = (int) $o['accepted'] > 0;
+    if ($again) { if ((int) $o['stage'] || $o['cancelled'] !== '') fail(MOVED, 409); } else to_answer($o);
+    if ($video === '' || $o['video'] !== $video) {
+        // An older video could show anything.
+        $since = $again ? (int) $o['film_by'] - FILM : (int) $o['created'];
+        check(['video' => $video === '' ? 'Record the item first' : ((int) val('SELECT created FROM files WHERE id=?', [$video]) < $since - 60000 || val('SELECT id FROM orders WHERE video=?', [$video]) ? 'Record this item now. An older video can’t be used.' : false)]);
+        if ($frames) file_put_contents(frames_file($video), json_encode($frames), LOCK_EX);
+        if (!q("UPDATE orders SET video=?, ai=? WHERE id=? AND stage=0 AND video=? AND cancelled=''", [$video, json_encode(['since' => now()]), $o['id'], $o['video']])->rowCount()) fail(MOVED, 409);
+        // Someone who was recording when the time ran out can still look at the score and accept.
+        if (!$again && $o['answer_by'] - now() < 10 * 60000 && once("more|$o[id]")) update('orders', (int) $o['id'], ['answer_by' => now() + 10 * 60000]);
+    }
+    score_video(one('SELECT * FROM orders WHERE id=?', [$o['id']]));
 }
 /** The seller will have it in a few days. The buyer can wait or cancel, and the seller can still accept at any time. */
 function have_it_in(array $o, int $days): void {
@@ -225,18 +248,18 @@ function sweep(): void {
             // The day they chose. Told in the morning, and again in the evening.
             $hour = (now() - $o['wait_day']) / 3600000;
             if ($hour >= 18 && once("day2|$id")) tell_seller($o, 'Accept ' . order_ref($o) . ' today', 'You said you’d have it today. Accept it or choose another day before midnight, or we cancel it', kind: 'hurry');
-            elseif ($hour >= 8 && $hour < 18 && once("day1|$id")) tell_seller($o, 'Do you have ' . order_ref($o) . ' now?', "$o[buyer] is waiting for " . order_what($o) . '. Accept it and record it, or choose another day', kind: 'market');
+            elseif ($hour >= 8 && $hour < 18 && once("day1|$id")) tell_seller($o, 'Do you have ' . order_ref($o) . ' now?', "$o[buyer] is waiting for " . order_what($o) . '. Record it and accept, or choose another day', kind: 'market');
             continue;
         }
         foreach ([[15, 'hurry', 'You have 15 minutes left'], [30, $food ? 'food' : 'market', "$o[buyer] is still waiting"], [50, $food ? 'food' : 'market', "$o[buyer] is waiting"]] as [$min, $kind, $say])
-            if ($left <= $min * 60000) { if (once("ans$min|$id")) tell_seller($o, $say, 'Answer ' . order_ref($o) . ' before ' . by_text((int) $o['answer_by']) . ', or we cancel it and return the money', kind: $kind, email: $min === 15); break; }
+            if ($left <= $min * 60000) { if (once("ans$min|$id")) tell_seller($o, $say, ($food ? 'Accept ' : 'Record and accept ') . order_ref($o) . ' before ' . by_text((int) $o['answer_by']) . ', or we cancel it and return the money', kind: $kind, email: $min === 15); break; }
     }
-    // Accepted, but not filmed.
+    // Sent back to be recorded again, and nobody did.
     foreach (rows("SELECT * FROM orders WHERE stage=0 AND paid=1 AND accepted>0 AND film_by>0 AND cancelled='' AND film_by<?", [now() + FILM / 2]) as $o) {
         if ($o['film_by'] > now()) { if (once("film$o[id]|$o[film_by]")) tell_seller($o, "$o[buyer] is still waiting", 'Record ' . order_ref($o) . ' before ' . clock((int) $o['film_by']) . ', or we have to cancel it and return the money', kind: 'hurry'); continue; }
         if (!cancel_order($o, 'The shop didn’t send it within 24 hours.')) continue;
         tell_seller($o, 'An order was cancelled', order_ref($o) . ' wasn’t recorded within 24 hours, so the buyer has their money back', kind: 'problem');
-        if (!$o['test']) tell_team(order_ref($o) . ' was accepted but never recorded, so it was cancelled.');
+        if (!$o['test']) tell_team(order_ref($o) . ' was never recorded again, so it was cancelled.');
     }
     foreach (rows("SELECT * FROM payments WHERE status='waiting' AND created<?", [now() - PAY_WITHIN]) as $p) payment_off($p);
     foreach (rows('SELECT s.*, r.user_id buyer FROM reminds r JOIN shops s ON s.id=r.shop_id WHERE s.blocked=0') as $s) if (open_now($s) && q('DELETE FROM reminds WHERE user_id=? AND shop_id=?', [$s['buyer'], $s['id']])->rowCount())
@@ -250,7 +273,7 @@ function sweep(): void {
     foreach (rows("SELECT * FROM orders WHERE way<>'delivery' AND stage=2 AND cancelled='' AND test=0 AND packed<? AND packed>?", [now() - 7 * DAY_MS, now() - 30 * DAY_MS]) as $o)
         if (once("slow$o[id]")) tell_team(order_ref($o) . ' has been ready for over 7 days, and the buyer still doesn’t have it. Call them both.');
     q('DELETE FROM limits WHERE until<?', [now() - DAY_MS]);
-    q('DELETE FROM looks WHERE created<?', [now() - 7 * DAY_MS]);
+    old_videos();
     q('DELETE FROM mail_sent WHERE created<?', [now() - 2 * DAY_MS]);
     q('DELETE FROM bells WHERE created<?', [now() - 30 * DAY_MS]);
 }

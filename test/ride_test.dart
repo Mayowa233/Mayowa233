@@ -1,5 +1,6 @@
 import 'package:malete_marketplace/logic/camera.dart';
 import 'package:malete_marketplace/widgets/common.dart';
+import 'package:malete_marketplace/widgets/video.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'robot.dart';
@@ -20,6 +21,9 @@ void main() {
   testWidgets('accept, compare with the video, collect, deliver, get paid', (t) async {
     final (r, o) = await biker(t);
     r.has(['You’re working', 'Ready for pickup', 'Fola Footwear', 'Under G', 'Room 4, Al-Amin Hostel', '₦700']);
+    // The video plays by itself, and its score is next to it.
+    expect(find.byType(Clip2), findsOneWidget);
+    r.has(['Running shoes', '86%', 'It matches the listing']);
     // Who it's for is said once it's theirs.
     r.hasNot(['Musa Ibrahim', o.phone]);
     await r.tap('Accept');

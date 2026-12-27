@@ -36,7 +36,7 @@ const terms = <Section>[
     title: 'Getting your order',
     points: [
       'You can order while a shop is open. The shop answers within 1 hour of you paying. If a Marketplace shop closes before that, it answers when it opens again. For a Marketplace item, they can also say they’ll have it in 1 to 7 days, and you can wait or cancel. Without an answer, we cancel the order and return your money.',
-      'For a Marketplace item, the shop records it within 24 hours of accepting, and the biker compares it with the video. If the shop doesn’t record it in time, we cancel the order and return your money.',
+      'For a Marketplace item, the shop records it before accepting, and the biker compares it with the video.',
       'Give an address we can find and a number you answer. If the biker waits 15 minutes and can’t reach you, the item goes back to the shop. You get back what you paid for it, but not the ₦1,200 for delivery.',
       'Look at the item, try it on or switch it on if you can. Your code says “I have it, and it’s what I ordered”, so never give it before the item is in your hands.',
       'If it isn’t right, don’t give the code. Give the item back and say why.',
@@ -79,9 +79,9 @@ const terms = <Section>[
     ],
   ),
   (
-    title: 'Our AI',
+    title: 'How we check items',
     points: [
-      'An AI looks at new items and at the videos shops record, and points out things that look wrong. It only gives advice, and it can be wrong. A person makes every decision.',
+      'A program of ours compares the shop’s video with the listing and gives it a score. The score is only advice, and it can be wrong. A person makes every decision.',
     ],
   ),
   (
@@ -110,7 +110,7 @@ const privacy = <Section>[
       'The shop sees your name and what you bought. If the item is too big for a bike, they also get your number and address, so they can deliver it.',
       'The biker gets your name, number and address when they accept your delivery.',
       'The Malete team sees your orders, and may read a chat when there’s a problem or when it looks like fraud.',
-      'Our AI, made by Anthropic in the United States, sees item photos and descriptions and a few pictures from the shop’s video. It doesn’t get your name, number, address or chats.',
+      'We check item photos and videos ourselves. They don’t go to another company.',
       'We don’t sell your information to anyone.',
     ],
   ),

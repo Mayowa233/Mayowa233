@@ -16,6 +16,7 @@ import '../widgets/common.dart';
 import '../widgets/doors.dart';
 import '../widgets/fields.dart';
 import '../widgets/icons.dart';
+import '../widgets/match.dart';
 import '../widgets/video.dart';
 import 'buying.dart' show Steps;
 import 'desk.dart' show WhySheet;
@@ -47,7 +48,7 @@ class RidesPage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
               child: tx('Your phone rings when there’s one.', 16, 400, C.mute),
             ),
-          for (final j in r.free) FreeJob(j, key: ValueKey(j.id)),
+          for (final j in r.free) FreeJob(j, alone: r.free.length == 1, key: ValueKey(j.id)),
         ],
         const SizedBox(height: 14),
         Padding(
@@ -172,16 +173,26 @@ class Way2 extends StatelessWidget {
   }
 }
 
-/// A delivery nobody has taken yet.
+/// Plays a private recording for whoever is logged in.
+VideoPlayerController playPrivate(Store store, String url) => VideoPlayerController.networkUrl(
+      Uri.parse('${store.api.at}$url'),
+      httpHeaders: {'Cookie': 'malete=${store.api.pass}'},
+    );
+
+/// A delivery nobody has taken yet, with the shop's video of it and how well that matches the listing.
 class FreeJob extends StatefulWidget {
-  const FreeJob(this.j, {super.key});
+  const FreeJob(this.j, {super.key, this.alone = false});
   final Job j;
+
+  /// The only one, so its video plays straight away.
+  final bool alone;
   @override
   State<FreeJob> createState() => _FreeJobState();
 }
 
 class _FreeJobState extends PageState<FreeJob> {
   bool _busy = false;
+  late bool _watch = widget.alone;
 
   Future<void> _take() async {
     Phone.hush();
@@ -212,6 +223,28 @@ class _FreeJobState extends PageState<FreeJob> {
             if (j.test) small('Test'),
           ]),
         ]),
+        for (final l in j.lines)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Row(spacing: 12, children: [
+              Thumb(l.photo, w: 48, h: 52),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  tx(l.name, 16, 600, null, 0, 1.3),
+                  if (l.label.isNotEmpty) small(l.label),
+                ]),
+              ),
+              if (l.quantity > 1) small('${l.quantity} of them'),
+            ]),
+          ),
+        if (j.video.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          if (_watch)
+            Center(child: Clip2(key: ValueKey(j.video), height: 280, () => playPrivate(store, j.video)))
+          else
+            Btn('Watch the video', icon: 'play', style: BtnStyle.soft, height: 50, size: 16, onTap: () => setState(() => _watch = true)),
+        ],
+        if (j.score != null) Padding(padding: const EdgeInsets.only(top: 14), child: MatchLine(j.score, j.noticed)),
         const SizedBox(height: 14),
         Btn('Accept', busy: _busy, onTap: _take),
       ]),
@@ -449,17 +482,10 @@ class _JobPageState extends PageState<JobPage> with Fields {
               child: tx('Watch the video. Is this the same item?', 17, 400, C.soft),
             ),
             const SizedBox(height: 12),
-            Center(child: Clip2(key: ValueKey(j.video), () => _video(j.video))),
+            Center(child: Clip2(key: ValueKey(j.video), () => playPrivate(store, j.video))),
           ],
-          if (j.noticed.isNotEmpty)
-            Tip(
-              icon: 'ask',
-              margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                tx('Look closely', 16, 650),
-                for (final s in j.noticed) Text(s, style: tipStyle),
-              ]),
-            ),
+          if (j.score != null)
+            Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 0), child: MatchLine(j.score, j.noticed)),
         ],
         _big(j.food ? 'I have it' : 'It’s the same, I have it', () => _do(() => store.collect(j), 'Now take it to ${j.buyer}')),
         if (!j.food)
@@ -534,11 +560,6 @@ class _JobPageState extends PageState<JobPage> with Fields {
         _place(j.shop, j.area, j.shopPhone),
         _tip('clock', 'This closes when ${j.shop} says they have it.'),
       ];
-
-  VideoPlayerController _video(String url) => VideoPlayerController.networkUrl(
-        Uri.parse('${store.api.at}$url'),
-        httpHeaders: {'Cookie': 'malete=${store.api.pass}'},
-      );
 }
 
 /// Something went wrong on the way.

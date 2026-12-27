@@ -94,7 +94,7 @@ void main() {
     expect(out, isEmpty);
     await r.pick('My shop');
     expect(at(r), 'shop today');
-    await r.tap('Accept or pick a day');
+    await r.tap('Record it or pick a day');
     expect(r.page, 'sale');
     await r.back();
     expect(at(r), 'shop today');

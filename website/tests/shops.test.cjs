@@ -173,7 +173,7 @@ test('a helper checks things, and never sees money or people', async () => {
   await button(p, 'Continue').click();
   await p.getByRole('heading', { level: 1, name: 'Items' }).waitFor();
   assert.deepEqual((await p.locator('.menu .tab:visible').allInnerTexts()).map((x) => x.trim()), ['Orders', 'Items', 'Shops', 'Bikers', 'Settings']);
-  for (const at of ['money', 'people', 'emails', 'team', 'ai']) { await p.goto(`${s.site}${HOME}/${at}`); await p.locator('main h1').waitFor(); assert.match(await p.locator('main h1').innerText(), /Orders|Items|Settings/, at); }
+  for (const at of ['money', 'people', 'emails', 'team']) { await p.goto(`${s.site}${HOME}/${at}`); await p.locator('main h1').waitFor(); assert.match(await p.locator('main h1').innerText(), /Orders|Items|Settings/, at); }
 });
 
 test('the old address gives nothing away', async () => {

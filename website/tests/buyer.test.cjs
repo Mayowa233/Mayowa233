@@ -31,7 +31,9 @@ const bought = async (item = bag, where = shop, way = 'delivery', total = way ==
   assert.equal(r.status, 200, r.error); return r.mine.orders[0].id;
 };
 const rings = async (p, after = 0) => p.get(`ring?after=${after}`);
-const film = async (id) => seller.post('seller/order/film', { id, video: (await seller.video()).url });
+/** The seller records it, and accepts it. */
+const record = async (id) => seller.post('seller/order/film', { id, video: (await seller.video()).url });
+const film = async (id) => { const r = await record(id); return r.error ? r : seller.post('seller/order/accept', { id }); };
 
 before(async () => {
   keys = crypto.generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
@@ -186,7 +188,7 @@ test('a seller can say how many days it takes, and the buyer waits or cancels', 
   await seller.post('seller/order/days', { id, days: 1 });
   o = await orderOf(id); assert.deepEqual([o.waitOk, o.canCancel], [false, true]);
   // The seller has it early.
-  await seller.post('seller/order/accept', { id });
+  await film(id);
   o = await orderOf(id); assert.deepEqual([o.accepted > 0, o.canCancel], [true, false]); assert.equal((await rings(zee)).duty, 'buyer');
   // A day that passes without an answer ends it too.
   const b = await bought(); await seller.post('seller/order/days', { id: b, days: 1 });
@@ -204,13 +206,13 @@ test('a buyer can cancel until the shop accepts, and never after', async () => {
     assert.equal((await seller.post('seller/order/accept', { id })).status, 409);
   }
   for (const [item, where, p, total] of [[bag, shop, seller, 12400], [rice, food, kitchen, 4000]]) {
-    const id = await bought(item, where, 'delivery', total); await p.post('seller/order/accept', { id });
+    const id = await bought(item, where, 'delivery', total); if (item === bag) await record(id); await p.post('seller/order/accept', { id });
     assert.equal((await orderOf(id)).canCancel, false);
     const r = await zee.post('buy/cancel', { id }); assert.equal(r.status, 409); assert.match(r.error, /accepted/);
   }
   // Both at the same moment: one of them wins, and the money is right either way.
   for (let i = 0; i < 5; i += 1) {
-    s.sql('DELETE FROM wallet'); const id = await bought();
+    s.sql('DELETE FROM wallet'); const id = await bought(); await record(id);
     const [c, a] = await Promise.all([zee.post('buy/cancel', { id }), seller.post('seller/order/accept', { id })]), o = await orderOf(id);
     assert.deepEqual([c.status, a.status].sort(), [200, 409]);
     assert.equal(Boolean(o.cancelled), c.status === 200); assert.equal((await mine()).wallet.sum, c.status === 200 ? 12400 : 0);

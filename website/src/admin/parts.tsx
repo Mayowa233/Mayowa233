@@ -13,15 +13,14 @@ export type Queue = Item & { shop: string; shopId: number; side: Side; badge: bo
 export interface LiveItem { id: number; name: string; price: number; large: boolean; photo: string; kind: string; shop: string; shopId: number }
 export interface ShopRow { id: number; shop: string; side: Side; photo: string; kind: string; area: string; badge: number; blocked: boolean; live: number; refused: number; owner: string; email: string; phone: string; since: number; ask: { id: string; address: string; landmark: string; day: string; time: string; files: Record<string, string> } | null }
 export interface DriverRow { id: number; status: string; note: string; duty: boolean; vehicle: string; plate: string; area: string; idKind: string; backer: string; backerPhone: string; sent: number; done: number; face: string; files: Record<string, string>; name: string; email: string; phone: string }
-export type TeamOrder = Order & { shop: string; shopId: number; side: Side; phone: string; fee: number; /** What the AI saw in the video, and what it noticed. */ seen: string; noticed: string[]; code: string | null; fullPlace: string; packedAt: number; takenAt: number; collectedAt: number; doneAt: number; refundedAt: number; inWallet: boolean; driverPaidAt: number; /** Whoever delivered it, also after it's finished. */ by: { name: string; phone: string } | null };
+export type TeamOrder = Order & { shop: string; shopId: number; side: Side; phone: string; fee: number; /** What our checks noticed in the video. */ noticed: string[]; code: string | null; fullPlace: string; packedAt: number; takenAt: number; collectedAt: number; doneAt: number; refundedAt: number; inWallet: boolean; driverPaidAt: number; /** Whoever delivered it, also after it's finished. */ by: { name: string; phone: string } | null };
 export interface BankOf { bank: string; number: string; name: string }
 export interface Money { pay: { id: number; shop: string; phone: string; bank: BankOf | null; sum: number; less: number; count: number }[]; drivers: { id: number; name: string; phone: string; bank: BankOf | null; sum: number; count: number }[]; refund: { id: string; buyer: string; phone: string; why: string; sum: number }[]; held: number; heldCount: number; /** Transfers from buyers that someone has to find in the bank. */ pays: Payment[]; /** People who want the money in their wallet sent to their bank. */ cashouts: { id: number; name: string; phone: string; sum: number; bank: BankOf; at: number }[]; /** What is in everyone's wallets together. */ wallets: number }
 export interface Payment { id: number; ref: string; sum: number; wallet: number; status: 'waiting' | 'said' | 'never'; until: number; sender: string; at: number; saidAt: number; name: string; phone: string; what: string }
-export interface AI { /** The last characters of the key, or nothing. */ key: string; on: boolean; most: number; today: number; trouble: { say: string; at: number } | null }
 export interface Mate { id: number; name: string; email: string; phone: string; manager: boolean }
 export interface Share { name: string; part: number }
 /** What a manager sees on top of what a helper does. */
-interface Managers { team: Mate[]; log: { who: string; did: string; at: number }[]; pay: number; ai: AI; money: Money; shares: Share[]; /** Where buyers send their money, and the name Google knows our app by. */ payBank: BankOf | null; google: string }
+interface Managers { team: Mate[]; log: { who: string; did: string; at: number }[]; pay: number; money: Money; shares: Share[]; /** Where buyers send their money, and the name Google knows our app by. */ payBank: BankOf | null; google: string }
 export interface State extends Managers { me: { id: number; name: string; manager: boolean }; items: Queue[]; live: LiveItem[]; shops: ShopRow[]; drivers: DriverRow[]; orders: TeamOrder[]; mail: boolean; fee: number; delivery: number }
 
 /** The address of the dashboard. ADMIN in admin.php, vite.config.ts and .htaccess know it too. */
@@ -70,7 +69,7 @@ export const Chip = ({ tone = 'calm', children }: { tone?: 'calm' | 'good' | 'lo
 export function Filter<T extends string>({ label, options, value, onPick }: { label: string; options: [T, string, number?][]; value: T; onPick: (v: T) => void }) {
   return <div class="pills scroll" role="group" aria-label={label}>{options.map(([k, t, n]) => <button type="button" key={k} class="pill" aria-pressed={k === value} onClick={() => onPick(k)}>{t}{n !== undefined && n > 0 && <i>{n.toLocaleString('en-NG')}</i>}</button>)}</div>;
 }
-/** What the AI thinks someone should look at. */
+/** What our checks think someone should look at. */
 export const Noticed = ({ title, list, children }: { title: string; list: string[]; children?: ComponentChildren }) => (list.length ? <div class="fix"><Ic name="ask" /><div><b>{title}</b>{list.map((t) => <p key={t}>{t}</p>)}{children}</div></div> : null);
 
 /** Asks for a reason, with common ones ready to tap. */

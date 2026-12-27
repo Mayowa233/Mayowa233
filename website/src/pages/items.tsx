@@ -123,7 +123,7 @@ export function ItemPage({ id }: { id?: string }) {
     submit();
   };
   const money = (t: string) => { const n = number(t).toString().slice(0, 8); return n === '0' ? '' : n; };
-  const state = d.used === null ? '' : d.used ? 'Fairly used' : 'New', { fee, ai } = now(), buyers = withFee(draft.price, fee);
+  const state = d.used === null ? '' : d.used ? 'Fairly used' : 'New', { fee } = now(), buyers = withFee(draft.price, fee);
 
   return (
     <>
@@ -160,7 +160,7 @@ export function ItemPage({ id }: { id?: string }) {
           </details>
           {old?.passed && old.status !== 'checking' && <Switch on={old.status !== 'hidden'} label="Show to buyers" onChange={(v) => run(async () => { await showItem(old.id, v); toast(v ? 'Buyers can see it again' : 'Hidden from buyers'); })}>Hiding it keeps everything for later</Switch>}
           {old && <button type="button" class="link red" onClick={() => setAsking(true)}>Delete this {thing()}</button>}
-          <div class="savebar"><p>{recheck ? 'Buyers see it once we’ve checked it.' : 'Price and stock changes show straight away.'}</p><button class="btn" disabled={busy || adding > 0}>{busy ? (recheck && ai ? 'Checking it…' : 'Sending…') : recheck ? 'Send for review' : 'Save'}</button></div>
+          <div class="savebar"><p>{recheck ? 'Buyers see it once we’ve checked it.' : 'Price and stock changes show straight away.'}</p><button class="btn" disabled={busy || adding > 0}>{busy ? (recheck ? 'Checking it…' : 'Sending…') : recheck ? 'Send for review' : 'Save'}</button></div>
         </div>
         <aside class="asbuyer"><h2>How buyers will see it</h2>
           <div class="card"><span class={`stand ${toneOf(d.kind)}`}><span class="in">{d.photos[0] ? <img src={small(d.photos[0])} class="full" alt="" /> : <Ic name="photo" size={34} />}</span></span>
@@ -178,18 +178,15 @@ export function ItemPage({ id }: { id?: string }) {
 function Question({ ask, busy, onLarge, onSure, onClose }: { ask: Ask; busy: boolean; onLarge: (large: boolean) => void; onSure: (more: object) => void; onClose: () => void }) {
   if (ask.about === 'problems') return (
     <Sheet title="Look at this before you send it" onClose={onClose}>
-      <p>Our AI looked at your photos and what you wrote, and it noticed:</p>
       <ul class="must">{ask.list.map((t) => <li key={t}>{t}</li>)}</ul>
-      <p>It can be wrong. If everything is right, send it, and someone from the Malete team will look.</p>
+      <p>If everything is right, send it.</p>
       <div class="both"><button class="btn" onClick={onClose}>Change it</button><button class="btn soft" disabled={busy} onClick={() => onSure({ sure: true })}>It’s right, send it</button></div>
     </Sheet>
   );
-  const big = ask.about === 'large';
   return (
-    <Sheet title={big ? 'Is it too big for a bike?' : 'Could a bike carry it?'} onClose={onClose}>
-      <p>{ask.ai ? <><b>Our AI thinks {big ? 'this is a large item' : 'a bike can carry this'}.</b> {ask.say}</> : <b>This sounds like a large item.</b>}</p>
-      <p>{big ? 'Large items don’t go on our bikes. You deliver it yourself, or the buyer picks it up.' : 'If a bike can carry it, our bikers deliver it for you and more buyers can order it.'}</p>
-      <div class="stacked"><button class="btn" disabled={busy} onClick={() => onLarge(big)}>{big ? 'Yes, it’s too big' : 'Yes, a bike can carry it'}</button><button class="btn soft" disabled={busy} onClick={() => onSure({ sureSize: true })}>{big ? 'No, a bike can carry it' : 'No, it’s too big'}</button></div>
+    <Sheet title="Is it too big for a bike?" onClose={onClose}>
+      <p>Large items don’t go on our bikes. You deliver it yourself, or the buyer picks it up.</p>
+      <div class="stacked"><button class="btn" disabled={busy} onClick={() => onLarge(true)}>Yes, it’s too big</button><button class="btn soft" disabled={busy} onClick={() => onSure({ sureSize: true })}>No, a bike can carry it</button></div>
     </Sheet>
   );
 }

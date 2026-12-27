@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
@@ -17,7 +18,9 @@ enum Opened {
 
 /// Records an item before it's sent. Tests replace [openCamera], because they don't have one.
 abstract class Recorder {
-  Future<Opened> open();
+
+  /// Gets ready to record for so many [seconds].
+  Future<Opened> open(int seconds);
   Widget preview();
   Future<void> start();
 
@@ -35,14 +38,20 @@ class _Camera extends Recorder {
   Future<void> _closed = Future.value();
 
   @override
-  Future<Opened> open() async {
+  Future<Opened> open(int seconds) async {
     try {
       await close();
       final all = await availableCameras();
       if (all.isEmpty) return Opened.failed;
       final back = all.where((c) => c.lensDirection == CameraLensDirection.back).firstOrNull ?? all.first;
-      // Clear enough to read a label, and small enough to send on a slow connection.
-      final c = _c = CameraController(back, ResolutionPreset.high, enableAudio: false, videoBitrate: 2200000);
+      // About 1 MB, so it's quick to send on a slow connection. At this size it's still clear enough to read a label.
+      final c = _c = CameraController(
+        back,
+        ResolutionPreset.medium,
+        enableAudio: false,
+        fps: 24,
+        videoBitrate: max(400000, 8000000 ~/ seconds),
+      );
       await c.initialize();
       return Opened.yes;
     } catch (e) {

@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:malete_marketplace/data/models.dart';
@@ -44,7 +46,7 @@ class NoCamera extends Recorder {
 
   /// Like a real one, it can't be opened twice at once.
   @override
-  Future<Opened> open() async {
+  Future<Opened> open(int seconds) async {
     opened++;
     if (++_open > 1) return Opened.failed;
     if (slow > Duration.zero) await Future<void>.delayed(slow);
@@ -119,6 +121,19 @@ Scene _sale(String what, void Function(Server s, Sale o) then,
         then(s, s.sell(shop: shop, what: lines, way: way, note: note));
       },
     );
+
+/// Records an item, and goes on until it has a score.
+Future<void> _recorded(Robot r) async {
+  r.answers['frames'] = [base64Encode(File('assets/img/runner.webp').readAsBytesSync())];
+  await r.go('record', ['MM-20418']);
+  await r.tap('Start recording');
+  for (var i = 0; i < 24; i++) {
+    await r.settle(480);
+  }
+  await r.tap('Continue');
+  await r.settle(1700);
+  await r.settle(1300);
+}
 
 Scene _job(String what, void Function(Server s, Sale o) then, {int shop = 1, List<(int, String, int)> lines = const [(11, '41', 1)]}) =>
     Scene(
@@ -417,7 +432,14 @@ final scenes = <Scene>[
   _sale('waiting', (s, o) => o
     ..waitDay = now + 3 * day
     ..waitOk = true),
-  _sale('to record', (s, o) => s.accept(o)),
+  for (final (score, look) in const [(92, <String>[]), (58, ['The video is dark.']), (21, ['This doesn’t look like Running shoes.'])])
+    _sale('to accept, $score', (s, o) => o
+      ..video = '/private/video1'
+      ..score = score
+      ..look = look),
+  _sale('being checked', (s, o) => o
+    ..video = '/private/video1'
+    ..checking = true),
   _sale('to record again', (s, o) {
     s.accept(o);
     o.problem = 'The biker said the item doesn’t match your video.';
@@ -454,7 +476,16 @@ final scenes = <Scene>[
   _sale('food, new', (s, o) {}, shop: 4, lines: const [(21, '', 2), (23, '', 1)]),
   _sale('food, cooking', (s, o) => s.accept(o), shop: 4, lines: const [(21, '', 2)]),
   _sale('food, collecting', (s, o) => s.accept(o), shop: 4, lines: const [(21, '', 2)], way: 'pickup'),
-  _sale('record', (s, o) => s.accept(o), page: 'record'),
+  _sale('record', (s, o) {}, page: 'record'),
+  for (final (what, queue, score, look) in const [('checking', 99, 0, <String>[]), ('good', 0, 92, <String>[]), ('fair', 0, 58, ['The video is dark.']), ('low', 0, 21, ['This doesn’t look like Running shoes.']), ('no score', 0, null, <String>[])])
+    Scene('record, $what', _recorded, side: Side.shop, before: (s) {
+      s
+        ..makeSeller()
+        ..queue = queue
+        ..score = score
+        ..look = look
+        ..sell(what: const [(11, '41', 1)]);
+    }),
 
   // Delivering
   for (final p in const ['rides', 'earned', 'rider'])

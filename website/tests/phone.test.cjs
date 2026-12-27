@@ -37,7 +37,7 @@ before(async () => {
   await boss.post('team/driver', { id: (await boss.get('team/state')).state.drivers[0].id, do: 'approve' });
   await driver.post('driver/duty', { on: true });
   const made = async (item, way) => { await boss.post('team/test-order', { item: item.id, way }); return (await boss.get('team/state')).state.orders[0]; };
-  const film = async (o) => { const v = await seller.video(mp4()); return seller.post('seller/order/film', { id: o.id, video: v.url }); };
+  const film = async (o) => { const v = await seller.video(mp4()), r = await seller.post('seller/order/film', { id: o.id, video: v.url }); return r.error ? r : seller.post('seller/order/accept', { id: o.id }); };
   const orders = {};
   for (const [k, item, way] of [['done', items[0], 'delivery'], ['mine', items[0], 'delivery'], ['free', items[1], 'delivery'], ['pickup', items[1], 'pickup'], ['large', items[2], 'seller'], ['new', items[0], 'delivery']]) orders[k] = await made(item, way);
   for (const k of ['done', 'mine', 'free', 'pickup']) { const r = await film(orders[k]); if (r.error) console.log(k, r.error); }

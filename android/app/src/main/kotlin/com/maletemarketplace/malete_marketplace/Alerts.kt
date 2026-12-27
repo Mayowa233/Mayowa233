@@ -60,11 +60,16 @@ class Bell(j: JSONObject) {
     val tag: String get() = if (order > 0) "$kind-$order" else url
 }
 
-/** How each kind of alert sounds. */
-class Tone(val raw: Int, val rings: Boolean, val forMs: Long = 0, val times: Int = 1)
+/** How each kind of alert sounds. [loud] is how much of the phone's alarm volume it needs at least, out of 10. */
+class Tone(val raw: Int, val rings: Boolean, val forMs: Long = 0, val times: Int = 1) {
+    val loud get() = if (rings) 9 else 6
+}
 
 object Tones {
-    /** These ring like an alarm does, on silent too. New work repeats until someone answers. */
+    /**
+     * All of them are heard on silent and vibrate too. The ones that ring are as loud as an alarm, and new work
+     * repeats until someone answers. The others play once.
+     */
     private val all = mapOf(
         "market" to Tone(R.raw.market, true, forMs = 60_000),
         "food" to Tone(R.raw.food, true, forMs = 60_000),
@@ -110,7 +115,7 @@ object Ringer {
         tone = t
         until = SystemClock.elapsedRealtime() + t.forMs
         left = t.times
-        if (t.rings) louder(c)
+        louder(c, t)
         play(c.applicationContext)
     }
 
@@ -120,12 +125,13 @@ object Ringer {
         hush(c)
         tone = Tone(t.raw, t.rings)
         left = 1
-        if (t.rings) louder(c)
+        louder(c, t)
         play(c.applicationContext)
     }
 
-    private fun sound(t: Tone) = AudioAttributes.Builder()
-        .setUsage(if (t.rings) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION)
+    /** The alarm's volume. The one for notifications is off on silent and vibrate, so nobody would hear it. */
+    private val sound = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ALARM)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
         .build()
 
@@ -135,7 +141,7 @@ object Ringer {
         try {
             val file = c.resources.openRawResourceFd(t.raw)
             player = MediaPlayer().apply {
-                setAudioAttributes(sound(t))
+                setAudioAttributes(sound)
                 file.use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
                 setOnCompletionListener { again(c) }
                 setOnErrorListener { _, _, _ -> hush(c); true }
@@ -200,11 +206,11 @@ object Ringer {
     private fun audio(c: Context) = c.getSystemService(AudioManager::class.java)
 
     /** Turns the alarm sound up while it rings, if it was turned down. */
-    private fun louder(c: Context) {
+    private fun louder(c: Context, t: Tone) {
         val a = audio(c)
         try {
             val was = a.getStreamVolume(AudioManager.STREAM_ALARM)
-            val want = a.getStreamMaxVolume(AudioManager.STREAM_ALARM) * 9 / 10
+            val want = a.getStreamMaxVolume(AudioManager.STREAM_ALARM) * t.loud / 10
             if (was < want) {
                 if (Memory.volume(c) < 0) Memory.volume(c, was)
                 a.setStreamVolume(AudioManager.STREAM_ALARM, want, 0)
@@ -213,8 +219,10 @@ object Ringer {
             Log.w(TAG, "The volume can't be changed now", e)
         }
         if (Build.VERSION.SDK_INT >= 26) {
-            focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+            // Music stops while it rings, and only gets quieter for a moment for the others.
+            val gain = if (t.rings) AudioManager.AUDIOFOCUS_GAIN_TRANSIENT else AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+            focus = AudioFocusRequest.Builder(gain)
+                .setAudioAttributes(sound)
                 .setOnAudioFocusChangeListener { }
                 .build()
                 .also { a.requestAudioFocus(it) }
@@ -251,23 +259,38 @@ object Notices {
         fun channel(id: String, name: String, importance: Int, then: NotificationChannel.() -> Unit) =
             manager(c).createNotificationChannel(NotificationChannel(id, name, importance).apply(then))
 
-        // The ringer makes the sound for these.
+        // The ringer makes every sound. A sound that belongs to a channel can't be changed later, isn't heard on
+        // silent, and is lost when an update moves the file, so the channels that had one are replaced.
+        for (old in listOf("message", "order", "money")) manager(c).deleteNotificationChannel(old)
         channel(LOUD, "New orders and deliveries", NotificationManager.IMPORTANCE_HIGH) {
             setSound(null, null)
             enableVibration(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
         for ((kind, name) in listOf("message" to "Messages", "order" to "Order news", "money" to "Money")) {
-            channel(kind, name, NotificationManager.IMPORTANCE_HIGH) {
-                setSound(file(c, kind), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
+            channel("$kind-news", name, NotificationManager.IMPORTANCE_HIGH) {
+                setSound(null, null)
                 enableVibration(true)
             }
         }
         channel(QUIET, "Waiting for orders", NotificationManager.IMPORTANCE_LOW) { setShowBadge(false) }
     }
 
-    private fun file(c: Context, kind: String): Uri =
-        Uri.parse("android.resource://${c.packageName}/${Tones.of(kind).raw}")
+    private fun channelOf(kind: String) =
+        if (Tones.of(kind).rings) LOUD else if (kind == "message" || kind == "money") "$kind-news" else "order-news"
+
+    /** False when the person turned off this kind of notification in the phone's settings, or asked not to be disturbed. */
+    fun heard(c: Context, kind: String): Boolean {
+        val m = manager(c)
+        if (!m.areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT >= 26) {
+            val on = m.getNotificationChannel(channelOf(kind))?.importance ?: NotificationManager.IMPORTANCE_HIGH
+            if (on < NotificationManager.IMPORTANCE_DEFAULT) return false
+        }
+        // Before Android 9, silent and "do not disturb" are the same thing.
+        return Tones.of(kind).rings || Build.VERSION.SDK_INT < 28 ||
+            m.currentInterruptionFilter <= NotificationManager.INTERRUPTION_FILTER_ALL
+    }
 
     private fun builder(c: Context, channel: String) =
         @Suppress("DEPRECATION")
@@ -295,8 +318,7 @@ object Notices {
 
     fun show(c: Context, b: Bell) {
         val t = Tones.of(b.kind)
-        val kind = if (t.rings) LOUD else if (b.kind == "message" || b.kind == "money") b.kind else "order"
-        val n = builder(c, kind)
+        val n = builder(c, channelOf(b.kind))
             .setContentTitle(b.title)
             .setContentText(b.body)
             .setStyle(Notification.BigTextStyle().bigText(b.body))
@@ -308,7 +330,7 @@ object Notices {
             @Suppress("DEPRECATION")
             n.setPriority(Notification.PRIORITY_MAX)
             @Suppress("DEPRECATION")
-            if (t.rings) n.setVibrate(longArrayOf(0)) else n.setSound(file(c, kind))
+            n.setVibrate(if (t.rings) longArrayOf(0) else longArrayOf(0, 200, 120, 200))
         }
         manager(c).notify(b.tag, 2, n.build())
     }
@@ -319,7 +341,7 @@ object Notices {
             when (duty) {
                 "biker" -> "Waiting for deliveries"
                 "seller" -> "Waiting for orders"
-                else -> "Following your order"
+                else -> "Waiting for news"
             },
         )
         .setContentIntent(open(c, ""))

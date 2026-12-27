@@ -16,7 +16,10 @@ export interface Line { item: string; name: string; photo: string; option: strin
 export interface Driver { name: string; phone: string; vehicle: string; plate: string; face: string }
 export interface Order {
   id: string; buyer: string; way: 'delivery' | 'pickup' | 'seller'; place: string; phone: string | null; lines: Line[]; paid: boolean; stage: 0 | 1 | 2 | 3;
-  cancelled: string | null; at: number; note: string | null; video: string; test: boolean; problem: string | null; driver: Driver | null;
+  cancelled: string | null; at: number; note: string | null; video: string;
+  /** How well the video matches the listing, out of 100, whether that's still being worked out, and what our checks noticed. */
+  score: number | null; checking: boolean; look: string[];
+  test: boolean; problem: string | null; driver: Driver | null;
   /** When it has to be filmed by, why it's coming back, and what the buyer said after getting it. */
   filmBy: number; back: string | null; report: string | null; pay: number;
   /** When the seller accepted it, or until when they can answer. And the day they said they'd have it, and whether the buyer said yes to that. */
@@ -57,7 +60,7 @@ export const setOpen = (open: boolean) => { live.edit((s) => { s.shop.open = ope
 export const left = (i: { stock: Stock[] }) => i.stock.reduce((n, s) => n + s.left, 0);
 export const itemBy = (id?: string | null) => now().items.find((i) => i.id === id);
 /** Something to ask the seller before an item is saved. */
-export interface Ask { about: 'large' | 'small' | 'problems'; ai: boolean; say: string; list: string[] }
+export interface Ask { about: 'large' | 'problems'; list: string[] }
 export const saveItem = (d: object): Promise<{ how: 'checking' | 'saved'; ask?: Ask }> => act('item', d);
 export const showItem = (id: string, show: boolean) => act('item/show', { id, show });
 function sendStock(id: string) {
@@ -88,7 +91,7 @@ export const stages = (o: Order): { names: string[]; at: number } => ({
 /** What an order is waiting for, in the seller's words. */
 export function orderSays(o: Order): string {
   if (o.cancelled) return 'Cancelled';
-  if (!o.stage) return o.accepted ? (isFood() ? 'Cook it' : 'Record it') : o.waitDay ? `You’ll have it ${dayOf(o.waitDay)}` : 'Accept it';
+  if (!o.stage) return isFood() ? (o.accepted ? 'Cook it' : 'Accept it') : o.video ? 'Accept it' : o.waitDay && !o.accepted ? `You’ll have it ${dayOf(o.waitDay)}` : 'Record it';
   if (o.stage === 1) return o.driver ? `${first(o.driver.name)} is coming` : 'Finding a biker';
   if (o.back) return 'Coming back to you';
   return { pickup: ['Ready to collect', 'Collected'], seller: ['Agree on delivery', 'With the buyer'], delivery: ['With the biker', 'Delivered'] }[o.way][o.stage - 2];

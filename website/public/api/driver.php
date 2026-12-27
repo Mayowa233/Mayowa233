@@ -18,12 +18,13 @@ function driver_state(): array {
     $out['past'] = array_map(fn ($o) => ['id' => order_ref($o), 'shop' => $o['shop'], 'place' => $o['place'], 'at' => (int) ($o['done'] ?: $o['collected']), 'back' => $o['back'] !== '', 'pay' => (int) $o['pay'], 'paid' => (bool) $o['driver_paid'], 'test' => (bool) $o['test']], rows("$sql o.driver_id=? AND (o.stage=3 OR (o.back<>'' AND o.cancelled<>'')) ORDER BY o.id DESC LIMIT 200", [$d['id']]));
     return ['state' => $out];
 }
-/** The buyer's name, number and code stay hidden until a biker accepts. */
+/** A biker sees the video and its score before they accept. The buyer's name, number and code stay hidden until then. */
 function job_out(array $o, bool $mine): array {
     $lines = json($o['bits']);
-    $j = ['id' => order_ref($o), 'shop' => $o['shop'], 'area' => $o['area'], 'place' => $o['place'], 'pay' => (int) $o['pay'], 'count' => array_sum(array_column($lines, 'qty')), 'side' => $o['side'], 'photo' => photo_url($lines[0]['photo'] ?? ''), 'packed' => (int) $o['packed'], 'test' => (bool) $o['test'], 'stage' => (int) $o['stage']];
-    return !$mine ? $j : $j + ['shopPhone' => phone_text($o['shop_phone']), 'buyer' => $o['buyer'], 'buyerPhone' => phone_text($o['buyer_phone']), 'note' => $o['note'], 'video' => private_url($o['video']), 'look' => noticed($o['ai']), 'back' => $o['back'],
-        'problem' => $o['problem'], 'here' => (bool) val('SELECT COUNT(*) FROM limits WHERE k=?', [hash('sha256', "here$o[id]|$o[stage]")]), 'lines' => array_map(fn ($l) => ['photo' => photo_url($l['photo']), 'name' => $l['name'], 'option' => $l['option'], 'qty' => $l['qty']], $lines)];
+    $j = ['id' => order_ref($o), 'shop' => $o['shop'], 'area' => $o['area'], 'place' => $o['place'], 'pay' => (int) $o['pay'], 'count' => array_sum(array_column($lines, 'qty')), 'side' => $o['side'], 'photo' => photo_url($lines[0]['photo'] ?? ''), 'packed' => (int) $o['packed'], 'test' => (bool) $o['test'], 'stage' => (int) $o['stage'],
+        'video' => private_url($o['video']), 'score' => score_out($o)['score'], 'look' => noticed($o['ai']), 'lines' => array_map(fn ($l) => ['photo' => photo_url($l['photo']), 'name' => $l['name'], 'option' => $l['option'], 'qty' => $l['qty']], $lines)];
+    return !$mine ? $j : $j + ['shopPhone' => phone_text($o['shop_phone']), 'buyer' => $o['buyer'], 'buyerPhone' => phone_text($o['buyer_phone']), 'note' => $o['note'], 'back' => $o['back'],
+        'problem' => $o['problem'], 'here' => (bool) val('SELECT COUNT(*) FROM limits WHERE k=?', [hash('sha256', "here$o[id]|$o[stage]")])];
 }
 function my_job(int $stage): array {
     $d = my_driver();

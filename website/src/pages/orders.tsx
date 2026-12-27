@@ -35,21 +35,32 @@ export function Orders() {
   );
 }
 
+/** How well the video matches the listing. */
+export const Score = ({ o }: { o: { score: number | null; checking?: boolean; look: string[] } }) => (o.checking ? <p class="aside"><Ic name="clock" size={20} />Checking the video</p> : o.score === null ? null
+  : <div class={`scored ${o.score >= 75 ? 'good' : o.score >= 50 ? 'fair' : 'low'}`}><b>{o.score}%</b><div><span>{o.score >= 75 ? 'It matches the listing' : o.score >= 50 ? 'It partly matches the listing' : 'It may be the wrong item'}</span>{o.look.map((t) => <small key={t}>{t}</small>)}</div></div>);
+
+/** The item is recorded in the app, and accepted once the seller has seen the score. */
+function Record({ o }: { o: Order }) {
+  const [busy, run] = useBusy(), yes = () => run(async () => { await accept(o.id); toast(o.way === 'delivery' ? 'Accepted. We’re finding a biker.' : 'Accepted'); });
+  if (!o.video) return <><p>Take a {10 * Math.min(3, o.lines.length)}-second video of what you’re sending.</p><InApp to={`orders/${o.id}`} class="btn go"><Ic name="cam" size={22} />Record the item</InApp></>;
+  return <><video class="inline" src={o.video} controls playsInline preload="none" aria-label="Your video" /><Score o={o} /><button class="btn go" disabled={busy || o.checking} onClick={yes}>Accept</button><InApp to={`orders/${o.id}`} class="btn soft"><Ic name="cam" size={22} />Record it again</InApp></>;
+}
+
 /** Yes, or the day they'll have it. A kitchen can only say yes. */
 function Answer({ o }: { o: Order }) {
   const [days, setDays] = useState(0), [busy, run] = useBusy(), food = isFood();
-  const yes = () => run(async () => { await accept(o.id); toast(food ? (o.way === 'delivery' ? 'Accepted. We’re finding a biker.' : 'Accepted') : 'Accepted. Record the item next.'); });
+  const yes = () => run(async () => { await accept(o.id); toast(o.way === 'delivery' ? 'Accepted. We’re finding a biker.' : 'Accepted'); });
   return (
     <>
-      {o.waitDay > 0 && <p class="aside"><Ic name="clock" size={20} />{`You said you’ll have it ${dayOf(o.waitDay)}. ${o.waitOk ? `${o.buyer} is happy to wait.` : `${o.buyer} hasn’t answered yet.`}`}</p>}
-      <button class="btn go" disabled={busy} onClick={yes}>{food ? 'Accept and start cooking' : o.waitDay ? 'I have it now' : 'Accept it now'}</button>
-      {!food && (
+      {o.waitDay > 0 && !o.video && <p class="aside"><Ic name="clock" size={20} />{`You said you’ll have it ${dayOf(o.waitDay)}. ${o.waitOk ? `${o.buyer} is happy to wait.` : `${o.buyer} hasn’t answered yet.`}`}</p>}
+      {food ? <button class="btn go" disabled={busy} onClick={yes}>Accept and start cooking</button> : <Record o={o} />}
+      {!food && !o.video && (
         <fieldset class="days"><legend>{o.waitDay ? 'I need more time' : 'I’ll have it in'}</legend>
           <div class="pills">{Array.from({ length: now().most }, (_, i) => i + 1).map((n) => <button type="button" class="pill" key={n} aria-pressed={days === n} onClick={() => setDays(days === n ? 0 : n)}>{count(n, 'day')}</button>)}</div>
           {days > 0 && <button class="btn soft" disabled={busy} onClick={() => run(async () => { await haveItIn(o.id, days); setDays(0); toast(`We’ve asked ${o.buyer} to wait`); })}>Ask {o.buyer} to wait {count(days, 'day')}</button>}
         </fieldset>
       )}
-      <p class="by"><Ic name="clock" size={18} />Answer before {o.waitDay ? `the end of the day ${dayOf(o.waitDay)}` : until(o.answerBy)}, or the order is cancelled.</p>
+      <p class="by"><Ic name="clock" size={18} />{o.video ? 'Accept it' : 'Answer'} before {o.waitDay ? `the end of the day ${dayOf(o.waitDay)}` : until(o.answerBy)}, or the order is cancelled.</p>
     </>
   );
 }
@@ -70,7 +81,7 @@ export function OrderPage({ id }: { id: string }) {
   const { names, at } = stages(o), food = isFood(), rider = o.way === 'delivery', own = o.way === 'seller', who = o.driver && first(o.driver.name), open = isOpen(o);
   const hand = (e: Event) => { e.preventDefault(); run(async () => { await handOver(o.id, code); setCode(''); toast('Handed over. This order is done.'); }); };
   const chat = () => run(async () => go(`/messages/${await chatFor(o)}`)), paid = buyerPaid(o);
-  const title = o.cancelled ? 'This order was cancelled' : o.back ? 'It’s coming back to you' : [!o.accepted ? (o.waitDay ? `You’ll have it ${dayOf(o.waitDay)}` : `New order from ${o.buyer}`) : food ? 'Start cooking' : 'Record the item', who ? `${who} is coming to collect it` : 'We’re finding a biker', rider ? `${who ?? 'The biker'} is taking it to ${o.buyer}` : own ? `Agree with ${o.buyer} on delivery` : `Waiting for ${o.buyer}`, o.way === 'pickup' ? `${o.buyer} collected it` : `${o.buyer} has it`][o.stage];
+  const title = o.cancelled ? 'This order was cancelled' : o.back ? 'It’s coming back to you' : [!o.accepted ? (o.video ? 'Ready to accept' : o.waitDay ? `You’ll have it ${dayOf(o.waitDay)}` : `New order from ${o.buyer}`) : food ? 'Start cooking' : o.video ? 'Ready to accept' : 'Record the item', who ? `${who} is coming to collect it` : 'We’re finding a biker', rider ? `${who ?? 'The biker'} is taking it to ${o.buyer}` : own ? `Agree with ${o.buyer} on delivery` : `Waiting for ${o.buyer}`, o.way === 'pickup' ? `${o.buyer} collected it` : `${o.buyer} has it`][o.stage];
   return (
     <>
       <Head title={o.id} back="/orders"><button class="btn soft small" disabled={busy} onClick={chat}><Ic name="msg" size={20} />Message<span class="wideword"> {o.buyer}</span></button></Head>
@@ -94,9 +105,8 @@ export function OrderPage({ id }: { id: string }) {
           {open && !o.stage && !!o.accepted && food && <><p>Pack it well, then tell {o.buyer} it’s ready.</p><button class="btn go" disabled={busy} onClick={() => run(async () => { await foodReady(o.id); toast(`We’ve told ${o.buyer}.`); })}>It’s ready</button></>}
           {open && !o.stage && !!o.accepted && !food && (
             <>
-              <p>Take a {10 * Math.min(3, o.lines.length)}-second video of what you’re sending.</p>
-              <InApp to={`orders/${o.id}`} class="btn go"><Ic name="cam" size={22} />Record the item</InApp>
-              <p class="by"><Ic name="clock" size={18} />Record it before {until(o.filmBy)}, or the order is cancelled.</p>
+              <Record o={o} />
+              <p class="by"><Ic name="clock" size={18} />{o.video ? 'Accept it' : 'Record and accept it'} before {until(o.filmBy)}, or the order is cancelled.</p>
               {own && <button class="btn soft" disabled={busy} onClick={chat}><Ic name="msg" size={20} />Agree on delivery in the chat</button>}
             </>
           )}
@@ -104,6 +114,7 @@ export function OrderPage({ id }: { id: string }) {
             <div class="who">{o.driver.face && <img src={small(o.driver.face)} alt={o.driver.name} />}<div><b>{o.driver.name}</b><span>{o.driver.vehicle}{o.driver.plate && `, ${o.driver.plate}`}</span><a href={`tel:${o.driver.phone.replace(/ /g, '')}`}><Ic name="call" size={18} />{o.driver.phone}</a></div></div>
           )}
           {open && o.stage === 1 && !o.driver && <p>We’ll tell you who’s coming as soon as a biker accepts.</p>}
+          {open && o.stage === 1 && <Score o={o} />}
           {open && o.stage === 1 && o.driver && <p>Check their photo before you hand it over.</p>}
           {open && o.stage === 2 && !rider && (
             <form onSubmit={hand} noValidate>
@@ -130,7 +141,7 @@ export function OrderPage({ id }: { id: string }) {
             {paid > total(o) && <div><dt>{o.buyer} paid, with our fee</dt><dd>{naira(paid)}</dd></div>}
             <div class="sum"><dt>You get, for {count(o.lines.reduce((n, l) => n + l.qty, 0), 'item')}</dt><dd>{naira(total(o))}</dd></div>
           </dl>
-          {o.video && <details class="more"><summary>Your video</summary><video class="inline" src={o.video} controls playsInline preload="none" /></details>}
+          {o.video && o.stage > 0 && <details class="more"><summary>Your video</summary><video class="inline" src={o.video} controls playsInline preload="none" /></details>}
           {o.stage < 2 && !o.cancelled && <button class="link red" onClick={() => setStopping('stop')}>{own ? 'I can’t send it' : 'I don’t have it any more'}</button>}
         </div>
       </div>

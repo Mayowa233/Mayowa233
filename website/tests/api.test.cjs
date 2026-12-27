@@ -19,7 +19,8 @@ const join = async (name, email, phone) => {
 const newItem = async (p, more = {}) => ({ name: 'Canvas backpack', kind: 'Bags', about: 'Strong canvas with a padded back and two pockets.', used: false, sealed: false, price: 9500, was: 0, photos: [(await p.photo()).url], stock: [{ label: '', left: 5 }], ...more });
 /** The latest order, after someone on the team makes a test one. */
 const order = async (way = 'delivery') => { await boss.post('team/test-order', { item: item.id, way }); return (await boss.get('team/state')).state.orders[0]; };
-const film = async (id) => seller.post('seller/order/film', { id, video: (await seller.video()).url });
+/** The seller records it, and accepts it. */
+const film = async (id) => { const r = await seller.post('seller/order/film', { id, video: (await seller.video()).url }); return r.error ? r : seller.post('seller/order/accept', { id }); };
 const num = (id) => Number(id.replace(/\D/g, ''));
 const find = async (id, p = seller) => (await p.get(p === boss ? 'team/state' : 'seller/state')).state.orders.find((o) => o.id === id);
 /** Runs the once-a-minute check now. */
@@ -173,31 +174,38 @@ test('drivers send their papers, and only approved ones see deliveries', async (
   await bayo.post('driver/duty', { on: true });
 });
 
-test('a paid order is filmed, collected, checked by the buyer and delivered', async () => {
+test('a paid order is recorded, accepted, collected, checked by the buyer and delivered', async () => {
   await boss.post('team/pay', { pay: 400 });
   const o = await order(), n = s.mail().length;
   assert.ok(o.test);
-  assert.match((await s.mailTo('fola@example.com', 'New order')).words, /Accept it within 1 hour/);
+  assert.match((await s.mailTo('fola@example.com', 'New order')).words, /Record it and accept within 1 hour/);
   assert.equal((await find(o.id)).accepted, 0);
-  await seller.post('seller/order/accept', { id: o.id });
-  const mine = await find(o.id);
-  assert.equal(mine.code, undefined, 'the seller never sees the buyer’s code');
-  assert.ok(mine.filmBy > Date.now() + 23 * 36e5);
+  assert.match((await seller.post('seller/order/accept', { id: o.id })).error, /Record the item first/);
+  assert.equal((await find(o.id)).code, undefined, 'the seller never sees the buyer’s code');
   assert.ok((await seller.post('seller/order/film', { id: o.id })).fields.video, 'a video is needed');
   const early = (await seller.video()).url;
   s.sql(`UPDATE files SET created=1 WHERE id='${early.split('/').at(-1)}'`);
   assert.ok((await seller.post('seller/order/film', { id: o.id, video: early })).fields.video, 'an old video can’t be used');
   assert.equal((await ada.get('driver/state')).state.free.length, 0);
-  const sent = (await film(o.id)).state.orders[0];
+  const first = (await seller.video()).url, video = (await seller.video()).url;
+  await seller.post('seller/order/film', { id: o.id, video: first });
+  let mine = (await seller.post('seller/order/film', { id: o.id, video })).state.orders[0];
+  assert.deepEqual([mine.stage, mine.accepted, mine.video, mine.checking, mine.score], [0, 0, video, false, null], 'recorded again, and nobody is told yet');
+  assert.deepEqual([(await ada.get('driver/state')).state.free.length, await files(ada, video), s.mail().slice(n).filter((m) => m.to === 'ada@example.com').length], [0, 404, 0]);
+  const sent = (await seller.post('seller/order/accept', { id: o.id })).state.orders[0];
   assert.equal(sent.stage, 1);
+  assert.equal((await seller.post('seller/order/accept', { id: o.id })).status, 409, 'once');
   assert.ok((await seller.post('seller/order/film', { id: o.id, video: sent.video })).status >= 400, 'only once');
   await s.mailTo('ada@example.com', 'Fola Wears to Test address', n);
   await s.mailTo('bayo@example.com', 'Fola Wears to Test address', n);
   const free = (await ada.get('driver/state')).state.free[0];
   assert.equal(free.pay, 400);
-  assert.equal(free.buyerPhone, undefined, 'the buyer’s number waits until it is accepted');
-  assert.equal(free.video, undefined);
-  assert.equal(await files(ada, sent.video), 404, 'a driver can’t watch it before accepting');
+  for (const k of ['buyer', 'buyerPhone', 'shopPhone', 'note']) assert.equal(free[k], undefined, `${k} waits until it is accepted`);
+  assert.deepEqual([free.video, free.score, free.lines.length], [video, null, 1]);
+  assert.equal(await files(ada, video), 200, 'a biker watches it before accepting');
+  assert.equal(await files(ada, first), 404, 'only the one that was sent');
+  await bayo.post('driver/duty', { on: false }); assert.equal(await files(bayo, video), 404, 'not while they’re off'); await bayo.post('driver/duty', { on: true });
+  assert.equal(await files(person(s.site), video), 404);
   // Both press Accept at the same moment.
   const both = await Promise.all([ada.post('driver/take', { id: o.id }), bayo.post('driver/take', { id: o.id })]);
   assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
@@ -219,7 +227,7 @@ test('a paid order is filmed, collected, checked by the buyer and delivered', as
   assert.deepEqual([st.days[6], st.items[0].stock[0].left], [0, 5], 'a test order changes no sales or stock');
 });
 
-test('an item that doesn’t match its video is filmed again', async () => {
+test('an item that doesn’t match its video is recorded again', async () => {
   const { id } = await order();
   await film(id);
   await ada.post('driver/take', { id });
@@ -228,8 +236,10 @@ test('an item that doesn’t match its video is filmed again', async () => {
   const o = await find(id);
   assert.deepEqual([o.stage, o.driver, o.video], [0, null, '']);
   assert.match(o.problem, /doesn’t match/);
+  assert.ok(o.filmBy > Date.now() + 23 * 36e5);
+  assert.match((await seller.post('seller/order/accept', { id })).error, /Record the item first/);
   const again = (await film(id)).state.orders[0];
-  assert.deepEqual([again.stage, again.problem], [1, null]);
+  assert.deepEqual([again.stage, again.problem, again.filmBy], [1, null, 0]);
   // Another biker can also give it back and someone else takes it.
   await ada.post('driver/take', { id });
   assert.equal((await ada.post('driver/drop', { id })).state.mine.length, 0);
@@ -238,10 +248,10 @@ test('an item that doesn’t match its video is filmed again', async () => {
   assert.match(off.cancelled, /Only a test/);
 });
 
-test('an order nobody films in 24 hours is cancelled and refunded', async () => {
+test('an order nobody records again in 24 hours is cancelled and refunded', async () => {
   const { id } = await order();
   // A real one from here on, so stock and money count.
-  await seller.post('seller/order/accept', { id });
+  await film(id); await ada.post('driver/take', { id }); await ada.post('driver/mismatch', { id });
   s.sql(`UPDATE orders SET test=0, buyer_id=NULL, film_by=${Date.now() + 36e5} WHERE id=${num(id)}`);
   s.sql(`UPDATE items SET stock='[{"label":"","left":4}]' WHERE id=${item.id}`);
   const n = s.mail().length;
@@ -316,7 +326,7 @@ test('the money waits 2 days, and a report holds it', async () => {
 
 test('collecting from the shop uses the buyer’s code, which can’t be guessed', async () => {
   const o = await order('pickup');
-  assert.equal((await seller.post('seller/order/hand', { id: o.id, code: o.code })).status, 400, 'filmed first');
+  assert.equal((await seller.post('seller/order/hand', { id: o.id, code: o.code })).status, 400, 'recorded first');
   assert.equal((await film(o.id)).state.orders[0].stage, 2);
   assert.equal((await seller.post('seller/order/hand', { id: o.id, code: o.code })).state.orders[0].stage, 3);
   const p = await order('pickup');

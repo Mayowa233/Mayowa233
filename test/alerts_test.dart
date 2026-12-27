@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart' show clock;
 import 'package:flutter/widgets.dart';
 
 import 'robot.dart';
@@ -45,6 +46,24 @@ void main() {
       ..finish(o);
     await r.news();
     expect(duty(r), 'none');
+  });
+
+  testWidgets('the phone listens for an answer from a shop, for half a day', (t) async {
+    final r = await Robot.start(t, live: true, member: true);
+    final c = r.server.chat(shop: 1);
+    r.server.write(c, 'We have new shoes.');
+    await r.news();
+    expect(duty(r), 'none', reason: 'They haven’t written to it');
+    void wrote(int hoursAgo) => (c['messages']! as List).add({
+          'me': true, 'text': 'Do you have size 42?', 'auto': false, //
+          'at': clock.now().subtract(Duration(hours: hoursAgo)).millisecondsSinceEpoch,
+        });
+    wrote(13);
+    await r.news();
+    expect(duty(r), 'none');
+    wrote(11);
+    await r.news();
+    expect(duty(r), 'buyer');
   });
 
   testWidgets('a shop that’s closed is left alone, unless it has an order', (t) async {

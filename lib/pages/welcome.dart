@@ -87,11 +87,13 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
   @override
   Widget build(BuildContext context) {
     final who = widget.who, name = who?.name.split(' ').first;
-    // Someone at work gets there with the big button.
+    // Someone at work gets there with the big button. Signing in to work is small, because most people come to buy.
     final ways = [
       if (who?.shop ?? false) ('My shop', () => widget.onWork(Side.shop)),
       if (who?.biker != null) ('My deliveries', () => widget.onWork(Side.ride)),
       (who == null ? 'Get started' : who.shop || who.biker != null ? 'Go shopping' : 'Continue', widget.onStart),
+    ];
+    final signIns = [
       if (!(who?.shop ?? false)) ('Sign in as a seller', () => widget.onWork(Side.shop)),
       if (who?.biker == null) ('Sign in as a biker', () => widget.onWork(Side.ride)),
     ];
@@ -100,7 +102,7 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
         child: SafeArea(
           child: LayoutBuilder(builder: (context, box) {
             final scaler = MediaQuery.textScalerOf(context).scale(16) / 16;
-            final s = math.min(box.maxWidth / 390, (box.maxHeight - 262 * scaler) / 530).clamp(.3, 1.4);
+            final s = math.min(box.maxWidth / 390, (box.maxHeight - (ways.length > 1 ? 312 : 250) * scaler) / 530).clamp(.3, 1.4);
             final title = math.min(40.0, (box.maxWidth - 48) / 8.6 / scaler);
             return SingleChildScrollView(
               primary: false,
@@ -157,20 +159,32 @@ class _WelcomePageState extends State<WelcomePage> with SingleTickerProviderStat
                         Btn(ways.first.$1, size: 18, onTap: ways.first.$2),
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: _rise(
-                        2.96,
-                        .6,
-                        14,
-                        Two([
-                          for (final (text, onTap) in ways.skip(1))
-                            Btn(text, style: BtnStyle.soft, size: 15, height: 52, pad: 6, onTap: onTap),
-                        ]),
+                    if (ways.length > 1) ...[
+                      const SizedBox(height: 10),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: _rise(
+                          2.9,
+                          .6,
+                          18,
+                          Two([
+                            for (final (text, onTap) in ways.skip(1))
+                              Btn(text, style: BtnStyle.soft, size: 15, height: 52, pad: 6, onTap: onTap),
+                          ]),
+                        ),
                       ),
+                    ],
+                    const SizedBox(height: 6),
+                    _rise(
+                      2.96,
+                      .6,
+                      14,
+                      Wrap(alignment: WrapAlignment.center, children: [
+                        for (final (text, onTap) in signIns)
+                          Lk(text, size: 14.5, pad: 14, onTap: onTap),
+                      ]),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 8),
                   ]),
                 ),
               ),

@@ -17,7 +17,7 @@ import 'package:malete_marketplace/logic/store.dart';
 void main() {
   final at = Platform.environment['REAL'];
   if (at == null) return test('only with the website running', () {}, skip: true);
-  final real = J.of(jsonDecode(File(at).readAsStringSync())), pw = real.s('pw'), site = real.s('site');
+  final real = J.of(jsonDecode(File(at).readAsStringSync())), pw = real.s('pw'), site = real.s('site'), matching = real.b('matching');
   final boss = HttpApi(at: site)..pass = Uri.decodeComponent(real.s('boss'));
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
@@ -85,22 +85,41 @@ void main() {
     await fola.pull();
     final sale = fola.saleBy(o.id)!;
     expect((sale.lines.single.label, sale.stage), ('41', 0));
-    await fola.acceptSale(sale);
-    await zee.pull();
-    expect(mine(o.id).canCancel, isFalse);
-    await expectLater(zee.cancelOrder(mine(o.id)), throwsA(isA<Problem>().having((p) => p.status, 'status', 409)));
+    await expectLater(fola.acceptSale(sale), throwsA(isA<Problem>()), reason: 'It’s recorded first');
 
     // A recording, in pieces, as the camera makes it.
     final clip = File('${File(at).parent.path}/clip.mp4').readAsBytesSync();
     var told = 0.0;
     final id = await fola.uploadRecording(clip, (d) => told = d);
     expect(told, 1);
-    expect(await fola.sendRecording(fola.saleBy(o.id)!, id, const []), isEmpty);
+    // With the matching program running too, a wrong item gets a low score and the right one a high score.
+    String still(String name) => base64Encode(File('match/tests/pictures/$name-video.jpg').readAsBytesSync());
+    Future<int?> scoreOf(String video, List<String> frames) async {
+      await fola.sendRecording(fola.saleBy(o.id)!, video, frames);
+      while (fola.saleBy(o.id)!.checking) {
+        await fola.askScore(fola.saleBy(o.id)!);
+      }
+      return fola.saleBy(o.id)!.score;
+    }
+
+    if (matching) {
+      final wrong = await fola.uploadRecording(clip, (_) {});
+      expect(await scoreOf(wrong, [for (final n in ['sunglasses', 'headphones', 'sunglasses']) still(n)]), lessThan(50));
+      expect(fola.saleBy(o.id)!.noticed, ['This doesn’t look like Running shoes.']);
+    }
+    final score = await scoreOf(id, matching ? [still('runner')] : const []);
+    expect(score, matching ? greaterThanOrEqualTo(75) : isNull);
+    expect((fola.saleBy(o.id)!.stage, fola.saleBy(o.id)!.checking, fola.saleBy(o.id)!.video), (0, false, '/private/$id'));
+    await fola.acceptSale(fola.saleBy(o.id)!);
     expect(fola.saleBy(o.id)!.stage, 1);
+    await zee.pull();
+    expect(mine(o.id).canCancel, isFalse);
+    await expectLater(zee.cancelOrder(mine(o.id)), throwsA(isA<Problem>().having((p) => p.status, 'status', 409)));
 
     await ada.goOnDuty(true);
     final job = ada.ride!.free.single;
-    expect(job.id, o.id);
+    expect((job.id, job.buyer, job.buyerPhone, job.score), (o.id, '', '', score));
+    expect((await ada.api.file(job.video)).length, clip.length, reason: 'A biker sees the video before accepting');
     await ada.takeJob(job);
     final got = ada.jobBy(o.id)!;
     expect(got.buyer, 'Zainab Musa');

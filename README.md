@@ -82,7 +82,7 @@ TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
 | `public/api/index.php` | Every address the server answers |
 | `public/api/orders.php` | Orders and their money, from the shop to the buyer |
 | `public/api/buyer.php` | What the app needs for buyers: the shops, buying, the wallet, chats and reviews |
-| `public/api/ai.php` | The AI checks: what Claude is shown, what it's asked, and what comes back |
+| `public/api/check.php` | The checks of new items and of the videos sellers record |
 | `public/api/schema.php` | The database tables. They make themselves; only add to the end of the list |
 | `public/sw.js`, `public/api/push.php` | Alerts: what rings, for whom, and when it stops |
 
@@ -93,9 +93,9 @@ TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
    manager confirms each transfer, and Malete keeps the money.
 2. The shop has 1 hour to answer (for marketplace shops, time while they're closed isn't counted), or the order is cancelled. A marketplace seller can also say it will take 1 to 7 days. The buyer
    waits or cancels, and on the day the seller accepts or asks for more time. Kitchens only accept.
-3. A marketplace seller records the item within 24 hours of accepting. Then every biker on duty is rung. For food they're rung as soon
-   as the kitchen accepts.
-4. The first biker to accept collects it. For marketplace items they compare it with the recording first.
+3. A marketplace seller records the item first, sees how well the video matches the listing, and then accepts. They can record it
+   again. Then every biker on duty is rung. For food they're rung as soon as the kitchen accepts.
+4. Bikers see the video and its score. The first one to accept collects it. For marketplace items they compare it with the recording first.
 5. The buyer checks it, then gives the biker their 4-digit code.
 6. The seller is paid their full price after 2 days. A problem reported before then holds the money until the team decides.
 
@@ -108,25 +108,25 @@ Items the seller marked as too big for a bike have no delivery fee and no driver
 the seller gets an automatic message in the order's chat asking if they can deliver it, and the two of
 them agree on the fee. The buyer still gives their code when they have the item.
 
-### The AI checks
+### Checking items and videos
 
-Claude looks at the photos and words of a new item, and at a few pictures from each video. It points out
-items that look too big for a bike, and videos that don't show what was sold. It never stops a seller:
-if they carry on anyway, the team gets an email and sees the note on the item or the order.
+`public/api/check.php` has rules for new items: words for things that can't be sold or are too big for a bike,
+phone numbers and links, prices that look like typing mistakes, and photos that are dark, blurry, small or already
+used by another shop. The seller sees what was noticed and can carry on. The team sees it too.
 
-It's off until someone on the team adds a Claude API key at `/vis-ghf1/ai`, where they also set the most
-checks in a day. Without it, a list of words (fridge, sofa, bed) catches large items, and drivers and the
-team check the rest. The key is kept beside the uploads on the server, not in this repository.
+Videos are compared with the listing by a small program of our own, in `match`. It runs next to the website, on
+`match.maletemarketplace.tech`, and the two share a secret that the program makes itself. For a program somewhere else,
+put `match_url` and `match_key` in the server's settings. Without it, orders go on without a score.
+See `match/README.md`.
 
 ### Running it on a computer
 
-You need Node, PHP 8.3 or newer with Composer, and MySQL or MariaDB with a user `malete` (password `malete`) that has
+You need Node, PHP 8.3 or newer, and MySQL or MariaDB with a user `malete` (password `malete`) that has
 all rights on databases starting with `malete`. Set `MALETE_DB_PORT` if it isn't on port 3307.
 
 ```sh
 cd website
 npm install
-composer install --no-dev
 npm run build   # makes website/dist
 npm test        # needs Playwright, and a build
 ```

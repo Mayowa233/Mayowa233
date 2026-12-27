@@ -33,6 +33,7 @@ main { outline: none; }
 .big { font-size: clamp(25px, 2.500vw, 34px); }
 .aside { display: flex; gap: 10px; align-items: flex-start; margin: 18px 0; padding: 13px 16px; border-radius: 14px; background: var(--panel); color: var(--soft); font-size: 15.5px; }
 .aside .ic { margin-top: 2px; }
+.scored { display: flex; gap: 14px; align-items: center; padding: 12px 0 0; } .scored > b { flex: none; font-size: 27px; letter-spacing: -.02em; } .scored > div { display: grid; gap: 2px; min-width: 0; } .scored small { color: var(--soft); font-size: 15px; } .scored.good > b { color: var(--green); } .scored.fair > b { color: var(--amber); } .scored.low > b { color: var(--red); } .page.order .action > .aside + video { margin-top: 14px; }
 
 /* ——— Small pictures ——— */
 .thumb { position: relative; display: grid; place-items: end center; flex: none; width: var(--s); height: var(--s); border-radius: calc(var(--s) * .24); overflow: hidden; }

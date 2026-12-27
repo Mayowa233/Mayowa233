@@ -111,14 +111,10 @@ object Ears {
             val t = Tones.of(b.kind)
             // Somebody else was quicker.
             if (t.forMs > 0 && b.order > 0 && b.order !in still) continue
-            if (t.rings) {
-                Notices.show(c, b)
-                Ringer.ring(c, b.kind, b.order)
-            } else if (visible) {
-                Ringer.ring(c, b.kind)
-            } else {
-                Notices.show(c, b)
-            }
+            // On screen, the app itself shows the smaller news.
+            if (t.rings || !visible) Notices.show(c, b)
+            // Someone looking at the app hears it whatever the phone's settings say about notifications.
+            if (t.rings || visible || Notices.heard(c, b.kind)) Ringer.ring(c, b.kind, b.order)
         }
         if (bells.isNotEmpty()) onNews?.invoke()
     }
