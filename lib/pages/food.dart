@@ -247,16 +247,7 @@ class _DishWheelState extends State<DishWheel> with Rolling<DishWheel, Dish> {
           child: Column(children: [
             FittedBox(fit: BoxFit.scaleDown, child: Text(d.name, style: fs(30))),
             const SizedBox(height: 7),
-            Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 10,
-              runSpacing: 5,
-              children: [
-                Rated(d.rating, d.count, size: 18.5),
-                if (d.boost) const Promoted(),
-              ],
-            ),
+            Rated(d.rating, d.count, size: 18.5),
             const SizedBox(height: 5),
             ft(k.sample ? 'Sample' : '${k.name}, ${uncap(k.time)}', 16, k.open ? 400 : 600, k.open ? F.mute : C.amber, 1.35, TextAlign.center),
             const SizedBox(height: 14),

@@ -371,7 +371,6 @@ class DishRow extends StatelessWidget {
                   Wrap(spacing: 14, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     if (can) ft(naira(dish.price), 17, 700) else ft('Finished for today', 16, 600, C.amber),
                     Rated(dish.rating, dish.count),
-                    if (kitchen && dish.boost) const Promoted(),
                   ]),
                 ]),
               ),

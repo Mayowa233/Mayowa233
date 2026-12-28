@@ -5,6 +5,7 @@ import '../data/catalog.dart';
 import '../data/menu.dart';
 import '../data/models.dart';
 import '../logic/cart.dart';
+import '../logic/picks.dart';
 import '../logic/search.dart';
 import '../logic/text.dart';
 import '../nav.dart';
@@ -98,6 +99,9 @@ class _ListPageState extends PageState<ListPage> {
       widget.query.isEmpty ? null : search(widget.query, widget.scope);
   late final List<Product> _all = _found?.items ?? itemsIn(widget.name);
 
+  /// Nothing moves while somebody is looking.
+  late final _draw = store.draw;
+
   @override
   void dispose() {
     _scroll.dispose();
@@ -113,7 +117,8 @@ class _ListPageState extends PageState<ListPage> {
   @override
   Widget build(BuildContext context) {
     final cat = categories.where((c) => c.name == widget.name).firstOrNull;
-    final items = sorted(_all.where((p) => _within(p) && _f.matches(p)), _sort);
+    final fits = _all.where((p) => _within(p) && _f.matches(p));
+    final items = _sort == sorts.first ? store.inOrder(fits, _draw) : sorted(fits, _sort);
     final chosen = <(String, VoidCallback)>[
       for (final v in _f.prices) (priceBands[v].$1, () => _f.prices.remove(v)),
       for (final v in _f.sizes) ('Size $v', () => _f.sizes.remove(v)),
@@ -416,7 +421,7 @@ class _SearchPageState extends PageState<SearchPage> {
   }
 
   List<Widget> _suggestions(String v) {
-    final s = suggest(v, widget.scope);
+    final s = suggest(v, widget.scope, store.inOrder);
     if (s.isEmpty) {
       return [
         Padding(

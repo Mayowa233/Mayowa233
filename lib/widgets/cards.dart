@@ -192,9 +192,7 @@ class _ProductCardState extends State<ProductCard> {
       ),
       Positioned(right: 3, top: 3, child: SaveBtn(p.id)),
       if (p.sample)
-        const Positioned(left: 10, top: 10, child: SampleTag())
-      else if (p.boost)
-        const Positioned(left: 10, top: 10, child: Promoted(over: true)),
+        const Positioned(left: 10, top: 10, child: SampleTag()),
     ]);
   }
 }

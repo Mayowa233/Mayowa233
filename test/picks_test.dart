@@ -83,4 +83,65 @@ void main() {
     expect(ids(1), isNot(ids(2)));
     expect(ids(1), ids(1));
   });
+
+  group('many boost at once', () {
+    List<_Thing> find(List<_Thing> all, int seed, DateTime at) =>
+        Draw(seed, at).lift(all, id: (t) => t.id, shop: (t) => t.shop, boost: (t) => t.boost);
+
+    test('two shops with the same drink take turns at the top of a search', () {
+      final all = _shelves({'old': 1, 'new': 1, 'c': 1, 'd': 1}, boosted: {'old0', 'new0'});
+      var phones = 0, hours = 0;
+      for (var i = 0; i < 2000; i++) {
+        final one = find(all, i, at), two = find(all, 5, at.add(Duration(hours: i)));
+        for (final l in [one, two]) {
+          expect({for (final t in l.take(2)) t.id}, {'old0', 'new0'});
+          expect(l.length, 4);
+        }
+        if (one.first.id == 'old0') phones++;
+        if (two.first.id == 'old0') hours++;
+      }
+      // Half of the phones, and half of the day on each phone.
+      expect(phones, inInclusiveRange(900, 1100));
+      expect(hours, inInclusiveRange(900, 1100));
+    });
+
+    test('60 of 200 shops boost the same thing: all are seen as often, and so are the others', () {
+      final all = _shelves({for (var i = 0; i < 200; i++) 's$i-': 1}, boosted: {for (var i = 0; i < 60; i++) 's$i-0'});
+      for (final (what, look) in [('search', find), ('front', _mix)]) {
+        final seen = <String, int>{};
+        for (var seed = 0; seed < 6000; seed++) {
+          final got = look(all, seed, at);
+          expect({for (final t in got) t.id}.length, 200);
+          for (var i = 0; i < 12; i += 4) {
+            expect(got.skip(i).take(4).where((t) => t.boost).length, lessThanOrEqualTo(2), reason: what);
+          }
+          for (final t in got.take(12).where((t) => t.boost)) {
+            seen.update(t.id, (n) => n + 1, ifAbsent: () => 1);
+          }
+        }
+        // Six of the first twelve places, shared by 60, is 600 each.
+        final n = seen.values.toList()..sort();
+        expect(n.length, 60, reason: what);
+        expect(n.first, greaterThan(480), reason: '$what $n');
+        expect(n.last, lessThan(720), reason: '$what $n');
+      }
+    });
+
+    test('boosting ten things doesn’t push another shop’s one away', () {
+      final all = _shelves({'big': 10, 'small': 1, 'c': 4}, boosted: {for (var i = 0; i < 10; i++) 'big$i', 'small0'});
+      for (var seed = 0; seed < 500; seed++) {
+        final got = find(all, seed, at);
+        expect({for (final t in got.take(2)) t.shop}, {'big', 'small'});
+        expect({for (final t in got.skip(2).take(2)) t.shop}, {'c'});
+      }
+    });
+
+    test('nothing is lost when only boosted things, or none, are left', () {
+      for (final boosted in [<String>{}, {'a0', 'a1', 'a2', 'b0', 'b1', 'b2'}, {'b1'}]) {
+        final all = _shelves({'a': 3, 'b': 3}, boosted: boosted);
+        expect({for (final t in find(all, 1, at)) t.id}.length, 6);
+        expect({for (final t in _mix(all, 1, at)) t.id}.length, 6);
+      }
+    });
+  });
 }

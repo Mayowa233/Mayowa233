@@ -96,14 +96,13 @@ void toggle<T>(Set<T> set, T v) => set.remove(v) || set.add(v);
 List<Product> sorted(Iterable<Product> items, String sort) {
   final l = items.toList();
   final index = {for (final (i, p) in l.indexed) p.id: i};
-  int popular(Product a, Product b) => a.boost != b.boost ? (a.boost ? -1 : 1) : b.count.compareTo(a.count);
   int by(Product a, Product b) => switch (sort) {
     'Newest first' => a.rank.compareTo(b.rank),
     'Lowest price' => a.price.compareTo(b.price),
     'Highest price' => b.price.compareTo(a.price),
     'Best rated' =>
       a.rating != b.rating ? b.rating.compareTo(a.rating) : b.count.compareTo(a.count),
-    _ => popular(a, b),
+    _ => b.count.compareTo(a.count),
   };
   return l..sort((a, b) {
     final c = by(a, b);
@@ -133,20 +132,11 @@ List<Product> _hits(String q) {
       .trim()
       .split(RegExp(r'\s+'))
       .map((w) => w.length > 3 ? w.replaceFirst(RegExp(r'(es|s)$'), '') : w);
-  return boostFirst(
-    products.values.where((p) {
-      final t = '${p.name} ${p.cat} ${p.keywords} ${shops[p.shop]!.name}'.toLowerCase();
-      return words.every(t.contains);
-    }),
-    (p) => p.boost,
-  );
+  return products.values.where((p) {
+    final t = '${p.name} ${p.cat} ${p.keywords} ${shops[p.shop]!.name}'.toLowerCase();
+    return words.every(t.contains);
+  }).toList();
 }
-
-/// What sellers have boosted, and then the rest. Only for things that were being looked for anyway.
-List<T> boostFirst<T>(Iterable<T> found, bool Function(T) boost) => [
-  ...found.where(boost),
-  ...found.where((t) => !boost(t)),
-];
 
 /// One "sneaker" as well as "sneakers", so either can be misspelt.
 Set<String> _vocabulary() {
@@ -195,17 +185,17 @@ class Suggestions {
   bool get isEmpty => words.isEmpty && items.isEmpty && shopIds.isEmpty && didYouMean == null;
 }
 
-Suggestions suggest(String typed, String scope) {
+/// [order] puts the best ones first, since there's only room for a few.
+Suggestions suggest(String typed, String scope, List<Product> Function(Iterable<Product>) order) {
   final l = typed.toLowerCase();
   bool starts(String s) => s.split(' ').any((w) => w.startsWith(l));
   final words = searchWords
       .where((w) => (w.startsWith(l) || starts(w)) && search(w, scope).items.isNotEmpty)
       .take(4)
       .toList();
-  final items = _hits(typed)
-      .where((p) => scope.isEmpty || p.cat == scope || shops[p.shop]!.name == scope)
-      .take(4)
-      .toList();
+  final items = order(
+    _hits(typed).where((p) => scope.isEmpty || p.cat == scope || shops[p.shop]!.name == scope),
+  ).take(4).toList();
   final found = scope.isNotEmpty
       ? <String>[]
       : shops.values.where((s) => starts(s.name.toLowerCase())).map((s) => s.id).take(2).toList();

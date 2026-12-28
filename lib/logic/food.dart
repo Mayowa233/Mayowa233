@@ -3,7 +3,8 @@ import 'dart:math' as math;
 import '../data/menu.dart';
 import '../data/models.dart';
 import 'cart.dart';
-import 'search.dart' show boostFirst, editDistance;
+import 'picks.dart';
+import 'search.dart' show editDistance;
 import 'store.dart';
 import 'text.dart';
 
@@ -217,7 +218,7 @@ extension FoodLogic on Store {
       }
     }
     return (
-      dishes: _openFirst([...boostFirst(byName, (d) => d.boost), ...boostFirst(others, (d) => d.boost)]),
+      dishes: _openFirst([...dishesInOrder(byName), ...dishesInOrder(others)]),
       kitchens: [
         for (final k in kitchens.values)
           if (all('${k.name} ${k.kind}')) k,

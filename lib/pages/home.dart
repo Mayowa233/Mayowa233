@@ -169,8 +169,7 @@ class _Slide extends StatelessWidget {
                       child: Pic(p.photos().first, maxW: b.maxWidth * .46, maxH: b.maxHeight * .74, shadow: .3, drop: 10),
                     ),
                   ),
-                if (p.sample || p.boost)
-                  Positioned(right: 12, top: 12, child: p.sample ? const SampleTag() : const Promoted(over: true)),
+                if (p.sample) const Positioned(right: 12, top: 12, child: SampleTag()),
                 Positioned(
                   left: 0,
                   top: 0,

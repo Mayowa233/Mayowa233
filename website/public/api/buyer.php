@@ -16,7 +16,9 @@ function rated(?array $s): array { return ['count' => $s[0] ?? 0, 'rating' => $s
 function pay_bank(): ?array { return json(setting('pay_bank')) ?: null; }
 function front(): array {
     $stars = stars();
-    $items = rows("SELECT i.* FROM items i JOIN shops s ON s.id=i.shop_id WHERE i.status='live' AND i.deleted=0 AND s.blocked=0 ORDER BY i.id DESC LIMIT 1500");
+    // The newest ones, and everything that's boosted, however old it is.
+    $items = rows("SELECT i.* FROM items i JOIN shops s ON s.id=i.shop_id WHERE i.status='live' AND i.deleted=0 AND s.blocked=0 ORDER BY i.boost>? DESC, i.id DESC LIMIT 1500", [now()]);
+    usort($items, fn ($a, $b) => $b['id'] <=> $a['id']);
     $shops = rows("SELECT * FROM shops s WHERE blocked=0 AND EXISTS (SELECT 1 FROM items i WHERE i.shop_id=s.id AND i.status='live' AND i.deleted=0) ORDER BY id DESC");
     return [
         'shops' => array_map(fn ($s) => ['id' => (int) $s['id']] + hours_now($s) + ['badge' => (int) $s['badge'] === 3, 'since' => (int) $s['created']] + shop_out($s) + rated($stars['shop'][$s['id']] ?? null), $shops),

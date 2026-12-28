@@ -113,6 +113,12 @@ test('points make an item show up more, for as long as they last', async () => {
   assert.equal(r.state.points.sum, has - 50); assert.ok(Math.abs(i.boost - Date.now() - 3 * DAY) < 60000);
   assert.deepEqual([r.state.points.lines[0].name, r.state.points.lines[0].sum], ['Boosted Canvas backpack', -50]);
   assert.equal((await front(item.bag)).boost, true); assert.equal((await front(item['Travel bag'])).boost, undefined);
+  // Still there when there are more new things than the app is sent, and the newest are still first.
+  s.sql(`INSERT INTO items (shop_id,name,kind,about,used,sealed,price,photos,stock,status,sent,created) SELECT i.shop_id,'Lots','Bags',i.about,0,0,i.price,i.photos,i.stock,'live',i.sent,i.created FROM items i JOIN seq_1_to_1600 WHERE i.id=${item.bag}`);
+  const all = (await person(s.site).get('front')).items; assert.equal(all.length, 1500);
+  assert.ok(all.some((x) => x.id === Number(item.bag) && x.boost)); assert.ok(!all.some((x) => x.id === Number(item['Travel bag'])));
+  assert.deepEqual(all.map((x) => x.id), all.map((x) => x.id).sort((a, b) => b - a));
+  s.sql("DELETE FROM items WHERE name='Lots'");
   r = await seller.post('seller/boost', { id: item.bag, days: 3 });
   assert.deepEqual([r.status, r.error], [409, 'You don’t have enough points for that yet.']);
   assert.equal(await sum(), has - 50);

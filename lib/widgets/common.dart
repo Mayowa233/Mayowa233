@@ -1587,21 +1587,6 @@ class AskRow extends StatelessWidget {
       );
 }
 
-/// On things a seller has boosted.
-class Promoted extends StatelessWidget {
-  const Promoted({super.key, this.over = false});
-
-  /// On top of a photo.
-  final bool over;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-        decoration: BoxDecoration(color: over ? const Color(0xE6FFFEFC) : context.skin.wash, borderRadius: rounded(9)),
-        child: tx('Promoted', 12.5, 650, over ? C.plateInk : C.soft, 0, 1.3),
-      );
-}
-
 /// On things that aren't really for sale.
 class SampleTag extends StatelessWidget {
   const SampleTag({super.key});

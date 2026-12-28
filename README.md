@@ -36,7 +36,10 @@ delivery, the front page asks the buyer how it was.
 each phone gets its own mix. Closed shops and things that are sold out come last. The rules are in `lib/logic/picks.dart`.
 
 **Points** are earned by sellers in the app and spent on boosting an item for 1, 3 or 7 days. A boosted item is shown more often,
-comes first among the things that match a search, and is marked *Promoted*. The rules are in `website/public/api/points.php`.
+and goes to the top among the things that match a search. The rules are in `website/public/api/points.php`.
+
+When many sellers boost, they take turns: the order is different on each phone and changes every hour, and a shop's second
+boosted item comes after everybody's first. At most half of the places go to boosted items, so the others are still seen.
 
 While a side has no real shops yet, it shows samples marked *Sample*, which can't be bought.
 

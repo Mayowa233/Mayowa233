@@ -206,18 +206,57 @@ void main() {
   });
 
   group('boosted', () {
-    testWidgets('comes first among what was searched for, and only there', (t) async {
+    testWidgets('goes to the top of what was searched for, and only there', (t) async {
       final r = await liked(t, also: (s) => s.boosts[12] = now + day);
+      List<String> ids(String q) => [for (final p in r.store.inOrder(search(q).items)) p.id];
       expect(products['12']!.boost, isTrue);
-      expect([for (final p in sorted(search('shoe').items, sorts.first)) p.id], ['12', '11']);
-      expect([for (final p in search('mug').items) p.id], ['14']);
+      expect(ids('shoe'), ['12', '11']);
+      expect(ids('mug'), ['14']);
       // Not when they asked for the cheapest.
       expect([for (final p in sorted(products.values, 'Lowest price')) p.id].first, '14');
       await r.go('list', ['Results', 'shoe']);
-      r.has(['Promoted']);
+      expect(r.t.getCenter(find.text('Classic slip-on')).dx, lessThan(r.t.getCenter(find.text('Running shoes')).dx));
+      // Nothing on it says so.
+      r.hasNot(['Promoted', 'Boost']);
     });
 
-    testWidgets('comes first in Food search', (t) async {
+    testWidgets('two shops with the same thing take turns', (t) async {
+      final r = await liked(t, also: (s) {
+        s
+          ..addItem(31, 2, 'Orange juice', 'Drinks', 900, [], left: 9)
+          ..addItem(32, 3, 'Fresh orange juice', 'Drinks', 900, [], left: 9)
+          ..boosts[31] = now + day
+          ..boosts[32] = now + day;
+      });
+      final first = <String>{};
+      for (var i = 0; i < 40; i++) {
+        r.store.luck = i;
+        final l = [for (final p in r.store.inOrder(search('juice').items)) p.id];
+        expect(l.take(2).toSet(), {'31', '32'});
+        first.add(l.first);
+      }
+      expect(first, {'31', '32'});
+      // A closed shop's boost waits until it opens.
+      r.server.shut(3);
+      await r.store.pullFront();
+      for (var i = 0; i < 20; i++) {
+        r.store.luck = i;
+        expect(r.store.inOrder(search('juice').items).first.id, '31');
+      }
+    });
+
+    testWidgets('the results stay as they are while somebody is looking', (t) async {
+      final r = await liked(t);
+      await r.go('list', ['Under ₦5,000']);
+      final before = r.text;
+      r.store
+        ..mixedAt = DateTime(2026, 12, 29, 17)
+        ..changed();
+      await r.settle();
+      expect(r.text, before);
+    });
+
+    testWidgets('goes to the top in Food search', (t) async {
       final r = await liked(t, side: Side.food, also: (s) => s.boosts[25] = now + day);
       final found = r.store.findFood('swallow').dishes;
       expect([for (final d in found) d.id].first, '25');
@@ -225,10 +264,8 @@ void main() {
     });
 
     testWidgets('ends by itself', (t) async {
-      final r = await liked(t, also: (s) => s.boosts[12] = now - 1);
+      await liked(t, also: (s) => s.boosts[12] = now - 1);
       expect(products['12']!.boost, isFalse);
-      await r.go('list', ['Results', 'shoe']);
-      r.hasNot(['Promoted']);
     });
   });
 }
