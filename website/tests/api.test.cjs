@@ -28,6 +28,24 @@ const sweep = async () => { s.sql("DELETE FROM limits WHERE until<=" + (Date.now
 const files = (p, url) => p.call('GET', url.slice(1)).then((x) => x.status);
 const papers = async (p) => ({ vehicle: 'Motorbike', plate: 'abc 123 xy', area: 'Malete and the campus', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: (await p.photo()).url, paper: (await p.photo('private')).url, licence: (await p.photo('private')).url, ride: (await p.photo('private')).url });
 
+test('an answer that was cut halfway is said again, to the same person only', async () => {
+  const p = person(s.site), once = { 'X-Once': 'a1'.repeat(16) }, say = (who, at, body) => who.call('POST', `api/${at}`, JSON.stringify(body), { 'Content-Type': 'application/json', ...once }).then(async (r) => ({ status: r.status, ...(await r.json()) }));
+  await p.post('signup', { name: 'Cut Off', email: 'cut@example.com', phone: '08030000077', password: pw, agree: true });
+  const code = { email: 'cut@example.com', code: await codeIn('cut@example.com') };
+  const first = await say(p, 'signup/code', code); assert.equal(first.status, 200);
+  // Their pass arrived and the rest didn't, so the same is asked again by someone who is in.
+  assert.deepEqual((await say(p, 'signup/code', code)).who, first.who);
+  const other = person(s.site); await other.post('signup', { name: 'Other One', email: 'other1@example.com', phone: '08030000078', password: pw, agree: true });
+  await other.post('signup/code', { email: 'other1@example.com', code: await codeIn('other1@example.com') });
+  assert.equal((await say(other, 'signup/code', code)).status, 400);
+  // The page was closed while they read the email, so the code is asked for with only the email.
+  const q = person(s.site); assert.equal((await q.post('signup/again', { email: 'nobody@example.com' })).status, 410);
+  await q.post('signup', { name: 'Page Closed', email: 'closed@example.com', phone: '08030000079', password: pw, agree: true });
+  const n = s.mail().length; assert.equal((await q.post('signup/again', { email: 'Closed@example.com' })).sent, true);
+  assert.equal((await q.post('signup/code', { email: 'closed@example.com', code: (await s.mailTo('closed@example.com', 'is your Malete', n)).subject.replace(/\D/g, '') })).who.user.name, 'Page Closed');
+  assert.equal((await person(s.site).post('login', { login: 'closed@example.com', password: pw })).status, 200);
+});
+
 test('signing up needs real details and the emailed code', async () => {
   const p = person(s.site);
   const bad = await p.post('signup', { name: 'A', email: 'nope', phone: '123', password: '11111111' });

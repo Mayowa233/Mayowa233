@@ -5,7 +5,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { Agree, DeleteLink, Enter, Join, Leaving, LogIn, NewPassword } from './account';
 import { Alerts, forgetPhone } from './alerts';
 import { Live, post, useBusy, type Bad, type User, type Who } from './api';
-import { useDraft } from './draft';
+import { keep, kept, useDraft } from './draft';
 import { AppFrame, startApp } from './frame';
 import { HelpChat } from './help';
 import { Tour, TourLink } from './tour';
@@ -49,9 +49,9 @@ async function welcome(w: Who) { live.who = w; await live.pull(); go('/drive', {
 
 const vehicles = ['Motorbike', 'Tricycle', 'Car', 'Van', 'Bicycle'], ids = ['National ID (NIN)', 'Voter’s card', 'Driver’s licence', 'International passport'];
 function Apply({ old }: { old: Me | null }) {
-  const [d, setD] = useState({ vehicle: old?.vehicle ?? '', plate: old?.plate ?? '', area: old?.area ?? '', idKind: old?.idKind ?? '', backer: old?.backer ?? '', backerPhone: old?.backerPhone ?? '', face: old?.face ?? '', paper: old?.paper ?? '', licence: old?.licence ?? '', ride: old?.ride ?? '', phone: '' }), noPhone = !live.who!.user.phone;
+  const [d, setD] = useState(() => kept('bike', { vehicle: old?.vehicle ?? '', plate: old?.plate ?? '', area: old?.area ?? '', idKind: old?.idKind ?? '', backer: old?.backer ?? '', backerPhone: old?.backerPhone ?? '', face: old?.face ?? '', paper: old?.paper ?? '', licence: old?.licence ?? '', ride: old?.ride ?? '', phone: '' })), noPhone = !live.who!.user.phone;
   const [bad, setBad] = useState<Bad>({}), show = (b: Bad) => { setBad(b); toFirstError(); }, [busy, run] = useBusy(show);
-  const set = (k: keyof typeof d) => (v: string) => { setD((o) => ({ ...o, [k]: v })); setBad(({ [k]: _, ...r }) => r); };
+  const set = (k: keyof typeof d) => (v: string) => { setD((o) => { const n = { ...o, [k]: v }; keep('bike', n); return n; }); setBad(({ [k]: _, ...r }) => r); };
   const motor = d.vehicle !== 'Bicycle', it = d.vehicle ? lower(d.vehicle) : 'vehicle';
   const send = (e: Event) => {
     e.preventDefault();
@@ -61,7 +61,7 @@ function Apply({ old }: { old: Me | null }) {
       backer: d.backer.trim().length < 2 && 'Enter their full name', backerPhone: !phoneOk(d.backerPhone) && 'Enter an 11-digit number',
     }).filter(([, v]) => v)) as Bad;
     if (Object.keys(b).length) return show(b);
-    run(async () => { await act('apply', d); scrollTo(0, 0); });
+    run(async () => { await act('apply', d); keep('bike', null); scrollTo(0, 0); });
   };
   return (
     <form class="form apply" noValidate onSubmit={send}>

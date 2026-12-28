@@ -116,7 +116,8 @@ test('Back goes through every page, one at a time', async () => {
   await back(p, '/signup?side=market'); assert.equal(await p.getByLabel('Full name').inputValue(), 'Fola Ade');
   await back(p, '/signup'); await h1(p, 'What are you opening?');
   await p.getByRole('link', { name: 'Back' }).click(); await p.waitForURL(`${s.site}/`);
-  await p.goto(`${s.site}/signup`); await p.getByRole('link', { name: /^Marketplace/ }).click(); await button(p, 'Use email').click();
+  // Coming back to it, what they typed is still there.
+  await p.goto(`${s.site}/signup`); await p.getByRole('link', { name: /^Marketplace/ }).click(); assert.equal(await p.getByLabel('Full name').inputValue(), 'Fola Ade');
   await join(p, 'Fola Ade', 'fola@example.com', '08030000010'); await h1(p, 'Set up your shop');
   await back(p, '/signup'); await h1(p, 'What are you opening?'); await p.getByRole('link', { name: /^Marketplace/ }).click();
   await p.getByLabel('Shop name').fill('Fola Bags'); await pill(p, 'Bags'); await p.getByLabel(/^Where is/).fill('Beside the gate'); assert.equal(await p.getByLabel('Your phone number').count(), 0);

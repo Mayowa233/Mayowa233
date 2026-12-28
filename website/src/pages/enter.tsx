@@ -3,6 +3,7 @@ import { Agree, Enter, Join, LogIn as LogInForm, Up, useBad } from '../account';
 import { useBusy, type Who } from '../api';
 import { drawing, kinds, wear, type Side } from '../art';
 import { HoursFields, hoursWrong } from '../hours';
+import { keep, kept } from '../draft';
 import { go } from '../router';
 import { Tour } from '../tour';
 import { live, openShop, redraw, refresh } from '../store';
@@ -35,11 +36,12 @@ const Sides = ({ query }: { query: URLSearchParams }) => (
 export function SignUp() {
   const query = new URLSearchParams(location.search), said = query.get('side'), side = said === 'market' || said === 'food' ? said : null, food = side === 'food', list = kinds[side ?? 'market'];
   // Google doesn't tell us their number, so it's asked for here.
-  const [f, setF] = useState({ name: (query.get('shop') ?? '').slice(0, 24), kind: '', area: '', phone: '', hours: { days: '', on: [1, 2, 3, 4, 5, 6], opens: '9 am', closes: '6 pm', set: true } }), noPhone = !!live.who && !live.who.user.phone, kind = list.includes(f.kind) ? f.kind : '';
+  const [f, setF] = useState(() => kept('shop', { name: (query.get('shop') ?? '').slice(0, 24), kind: '', area: '', phone: '', hours: { days: '', on: [1, 2, 3, 4, 5, 6], opens: '9 am', closes: '6 pm', set: true } })), noPhone = !!live.who && !live.who.user.phone, kind = list.includes(f.kind) ? f.kind : '';
   const [coding, setCoding] = useState(false), [bad, check, clear, setBad] = useBad(), [busy, run] = useBusy(setBad);
   const set = (k: 'name' | 'kind' | 'area' | 'phone') => (v: string) => { setF((o) => ({ ...o, [k]: v })); clear(k); };
   const step = live.who ? 2 : coding ? 1 : 0;
   useEffect(() => scrollTo(0, 0), [step, side]);
+  useEffect(() => { if (f.kind || f.area) keep('shop', f); }, [f]);
   useLayoutEffect(() => { wear(side ?? 'market'); }, [side]);
   if (!side) return <Sides query={query} />;
   const other = new URLSearchParams(query);
@@ -49,7 +51,7 @@ export function SignUp() {
       {step < 2 ? <Join title={food ? 'Open a kitchen in Food' : 'Open a shop in the Marketplace'} lead={<a class="link" href={`/signup?${other}`}>{food ? 'Open a shop in the Marketplace instead' : 'Open a kitchen in Food instead'}</a>} login="/login" onStep={setCoding} onWho={welcome} /> : (
         <form class="form" noValidate onSubmit={(e) => {
           e.preventDefault();
-          if (check({ name: f.name.trim().length < 2 && `Enter your ${food ? 'kitchen' : 'shop'}’s name`, kind: !kind && 'Choose the closest one', area: f.area.trim().length < 3 && 'Tell buyers where to find you', ...hoursWrong(f.hours, food), phone: noPhone && !phoneOk(f.phone) && phoneWrong })) run(async () => { await openShop({ ...f, ...f.hours, side }); go('/today', { replace: true }); });
+          if (check({ name: f.name.trim().length < 2 && `Enter your ${food ? 'kitchen' : 'shop'}’s name`, kind: !kind && 'Choose the closest one', area: f.area.trim().length < 3 && 'Tell buyers where to find you', ...hoursWrong(f.hours, food), phone: noPhone && !phoneOk(f.phone) && phoneWrong })) run(async () => { await openShop({ ...f, ...f.hours, side }); keep('shop', null); go('/today', { replace: true }); });
         }}>
           <h1>Set up your {food ? 'kitchen' : 'shop'}</h1>
           <p class="lead">It opens in {food ? 'Food' : 'the Marketplace'}. <a class="link" href={`/signup?${other}`}>Change</a></p>

@@ -45,7 +45,16 @@ was searched. Shops rise with the points on all their items. Each phone gets its
 at most 3 go by points and at most one of those to the same shop, a closed shop's boost waits until it opens, and points never move
 something down. The rules are in `lib/logic/picks.dart`.
 
-While a side has no real shops yet, it shows samples marked *Sample*, which can't be bought.
+Only what real shops sell is shown. Until a side has some, its front page says so.
+
+**A guided tour** shows people around the first time: buyers in the Marketplace and in Food, sellers and bikers in the app, and
+sellers and bikers on the website. It can be skipped, and seen again from Settings. The steps are in `lib/tour.dart` and
+`website/src/tour.tsx`.
+
+**Deleting an account** is in Settings, in the app and on the website, and at `/delete-account` for anyone. Money we still owe is
+sent first. The rules are in `website/public/api/close.php`.
+
+**Help.** Everyone can write to the team from the app or the website, and the team answers in the admin pages.
 
 ## Updating the app
 
@@ -68,18 +77,19 @@ flutter test
 
 | Folder | What is in it |
 | --- | --- |
-| `lib/data` | What a shop, item, order and message is, help answers and the short terms. Kitchens and dishes are in `menu.dart`, the samples and what the server sent are put together in `stock.dart` |
+| `lib/data` | What a shop, item, order and message is, help answers and the short terms. Kitchens and dishes are in `menu.dart`, and what the server sent is kept in `stock.dart` |
 | `lib/logic` | Talking to the server (`api`, `server`), the cart, orders and chats, selling and delivering (`desk`), and listening for alerts (`live`, `phone`). Food's own rules are in `food.dart` |
 | `lib/pages` | Every screen. Food's are `food`, `dish`, `food_order` and `eating`, sellers' are `desk`, `record` and `points`, bikers' are `ride`, and `choose` has the two circles |
 | `lib/widgets` | Buttons, cards, tiles and other shared parts |
 | `lib/nav.dart`, `lib/shell.dart` | Moving between screens, and between the two sides |
+| `lib/tour.dart` | The guided tours |
 | `lib/theme.dart` | The colours. The marketplace is light and Food is dark, in one family of colours: deep pepper red, orange and warm near-white. Food has its own headings. Shared parts ask `context.skin` which side they're on |
 | `lib/widgets/pic.dart` | The photos, and the light tile behind each one in a pale shade of its own colour |
 | `lib/widgets/dishes.dart` | The round photo of every dish, and Food's other shared parts |
 | `lib/widgets/board.dart` | The flat surface under chips, small buttons and trays |
 | `lib/widgets/icons.dart` | Malete's own icons, drawn in two tones of one colour. To add one, write its layers on a 24 by 24 grid |
 | `android/app/src/main/kotlin` | The ringing (`Alerts`), listening while the app is closed (`Listening`) and the website inside the app (`SiteActivity`) |
-| `test` | Tests that use the app the way buyers, sellers and bikers do, against a pretend server. `REAL=… flutter test test/real_test.dart` runs whole orders against the real one on your computer |
+| `test` | Tests that use the app the way buyers, sellers and bikers do, against a pretend server. `REAL=… flutter test test/real_test.dart` runs whole orders against the real one on your computer. `net_test` breaks the connection in every way a phone's does, `human_test` is people in a hurry on weak phones, and `monkey_test` is random people pressing anything (`FROM=300 MONKEYS=50 flutter test test/monkey_test.dart` for 50 others) |
 
 ## The website
 
@@ -151,6 +161,10 @@ npm test        # needs Playwright, and a build
 `tests/phone.test.cjs` opens every page on small and large phones and checks that it fits, that buttons are big
 enough to tap and that words can be read. The build also works in older phones' browsers, back to Chrome 70
 (2018): the build rewrites newer grammar, and `src/old.ts` and `src/old.css` fill in what's missing.
+
+`tests/human.test.cjs` closes the page while someone is in another app, loses answers and presses twice. `tests/monkey.test.cjs` is
+random people on a network that breaks (`FROM=100 MONKEYS=50` for 50 others). `tests/safe.test.cjs` tries to break in: it asks for
+every address as a stranger, another buyer, another seller, a biker and a helper.
 
 `npm run dev` shows changes as you make them, and expects the PHP server on port 8099.
 

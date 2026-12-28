@@ -1,5 +1,6 @@
 /** Everything that talks to the server. */
 import { useRef, useState } from 'preact/hooks';
+import { forgetForms } from './draft';
 import { redraw, toast } from './words';
 
 export interface User { name: string; email: string; phone: string }
@@ -119,7 +120,7 @@ export class Live<S> {
       throw e;
     }
   }
-  private out() { this.who = null; this.value = null; }
+  private out() { this.who = null; this.value = null; forgetForms(); }
   async logOut() { await this.post('logout').catch(() => {}); this.out(); redraw(); }
 }
 

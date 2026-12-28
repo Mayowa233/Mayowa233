@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { kinds } from '../art';
+import { kept, useKeep } from '../draft';
 import { go, setDirty } from '../router';
 import { sendPhoto, useBusy, type Bad, type Problem } from '../api';
 import { drawn, isFood, itemBy, left, thing, things, naira, now, removeItem, saveItem, setStock, showItem, small, toast, withFee, type Ask, type Item, type Stock } from '../store';
@@ -65,14 +66,16 @@ const words = ['name', 'kind', 'about', 'used', 'sealed'] as const;
 
 export function ItemPage({ id }: { id?: string }) {
   const old = id ? itemBy(id) : undefined, food = isFood(), list = kinds[now().shop.side];
-  const [d, setD] = useState<Draft>(() => structuredClone(old ? { name: old.name, kind: old.kind, about: old.about, used: old.used, sealed: old.sealed, large: old.large, photos: old.photos, stock: old.stock } : { name: '', kind: now().shop.kind, about: '', used: isFood() ? false : null, sealed: false, large: false, photos: [], stock: [{ label: '', left: isFood() ? 10 : 1 }] }));
-  const [price, setPrice] = useState(old ? String(old.price) : ''), [was, setWas] = useState(old?.was ? String(old.was) : '');
+  const name = `item-${id ?? 'new'}`, [had] = useState(() => kept<{ d?: Draft; price?: string; was?: string }>(name, {}));
+  const [d, setD] = useState<Draft>(() => had.d ?? structuredClone(old ? { name: old.name, kind: old.kind, about: old.about, used: old.used, sealed: old.sealed, large: old.large, photos: old.photos, stock: old.stock } : { name: '', kind: now().shop.kind, about: '', used: isFood() ? false : null, sealed: false, large: false, photos: [], stock: [{ label: '', left: isFood() ? 10 : 1 }] }));
+  const [price, setPrice] = useState(had.price ?? (old ? String(old.price) : '')), [was, setWas] = useState(had.was ?? (old?.was ? String(old.was) : ''));
+  useKeep(name, { d, price, was });
   const [ask, setAsk] = useState<Ask | null>(null), sure = useRef({}), [bad, setBad] = useState<Bad>({}), [asking, setAsking] = useState(false), [adding, setAdding] = useState(0);
   const showBad = (b: Bad) => { setBad(b); toFirstError(); };
   const [busy, run] = useBusy(showBad), file = useRef<HTMLInputElement>(null), typed = useRef('');
   const draft = { ...d, name: d.name.trim(), about: d.about.trim(), price: number(price), was: number(was) };
   typed.current = JSON.stringify([d, price, was]);
-  const [start] = useState(typed.current);
+  const [start] = useState(had.d ? '' : typed.current);
   useEffect(() => { setDirty(() => typed.current !== start); return () => setDirty(null); }, []);
   if (id && !old) return <><Head title={food ? 'Dish' : 'Item'} back="/items" /><div class="page"><Empty title={`We can’t find that ${thing()}`} icon="se" action={<a class="btn" href="/items">See your {things()}</a>}>It may have been deleted.</Empty></div></>;
   if (old?.status === 'refused') return (

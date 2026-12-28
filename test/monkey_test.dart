@@ -215,7 +215,8 @@ class Monkey {
     }
     final bad = _wrong.firstMatch('$b'.replaceAll('<b>', ''));
     if (bad != null) fail('It says “${bad[0]}” on ${r.page}:\n$b');
-    if ('$b'.trim().isEmpty) fail('Nothing on ${r.page}');
+    // A turning ring says it's still coming.
+    if ('$b'.trim().isEmpty && find.byType(Spinner).evaluate().isEmpty) fail('Nothing on ${r.page}');
   }
 
   Future<void> step() async {

@@ -1,6 +1,7 @@
 /** Joining and logging in. Sellers, drivers and the team all use the same account. */
 import type { ComponentChildren } from 'preact';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { keep, kept } from './draft';
 import { mailOn, post, useBusy, type Bad, type Problem, type Who } from './api';
 import { phoneApp, Ways } from './google';
 import { useStep } from './router';
@@ -67,13 +68,17 @@ function Code({ email, onCode, onBack, onAgain }: { email: string; onCode: (code
 
 /** Name, email, number and password, then the emailed code. `at` changes where they are sent, for people joining the team. */
 export function Join({ title, lead, login, onStep, onWho, at = 'signup', extra = {} }: { title: string; lead?: ComponentChildren; login?: string; onStep?: (code: boolean) => void; onWho: (w: Who) => void; at?: string; extra?: object }) {
-  const [f, setF] = useState({ name: '', email: '', phone: '', password: '' }), [agree, setAgree] = useState(false), [code, setCode] = useState(false);
+  // Someone who went to read their email may come back to a page that was closed. The password isn't kept.
+  const team = at !== 'signup', [had] = useState(() => (team ? null : kept('join', { name: '', email: '', phone: '', code: false }, 60)));
+  const [f, setF] = useState({ name: had?.name ?? '', email: had?.email ?? '', phone: had?.phone ?? '', password: '' }), [agree, setAgree] = useState(false), [code, setCode] = useState(had?.code ?? false);
   const [bad, check, clear, setBad] = useBad(), [busy, run] = useBusy(setBad);
   const set = (k: keyof typeof f, err: string = k) => (v: string) => { setF((o) => ({ ...o, [k]: v })); clear(err); };
-  const team = at !== 'signup';
+  useEffect(() => { if (!team && f.email) keep('join', { name: f.name, email: f.email, phone: f.phone, code }); }, [f.name, f.email, f.phone, code]);
+  useEffect(() => { if (code) onStep?.(true); }, []);
   const step = (c: boolean) => { setCode(c); onStep?.(c); scrollTo(0, 0); };
-  const send = async () => { const r = await post(at, { ...f, agree, ...extra }); if (r.who) onWho(r.who); else step(true); };
-  if (code) return <Code email={f.email.trim()} onBack={() => step(false)} onAgain={send} onCode={async (c) => onWho((await post('signup/code', { email: f.email, code: c })).who)} />;
+  const send = async () => { const r = await post(at, { ...f, agree, ...extra }); if (r.who) inside(r.who); else step(true); };
+  const inside = (w: Who) => { keep('join', null); onWho(w); };
+  if (code) return <Code email={f.email.trim()} onBack={() => step(false)} onAgain={async () => { if (f.password) await send(); else await post('signup/again', { email: f.email }); }} onCode={async (c) => inside((await post('signup/code', { email: f.email, code: c })).who)} />;
   const form = (
     <form noValidate onSubmit={(e) => {
       e.preventDefault();
@@ -104,10 +109,11 @@ export function Join({ title, lead, login, onStep, onWho, at = 'signup', extra =
 }
 
 export function LogIn({ title, onWho, google = true, children }: { title: string; onWho: (w: Who) => void; google?: boolean; children?: ComponentChildren }) {
-  const [login, setLogin] = useState(''), [password, setPassword] = useState(''), [email, setEmail] = useState('');
+  const [login, setLogin] = useState(''), [password, setPassword] = useState(''), [email, setTo] = useState(() => kept('code', { email: '' }, 30).email);
+  const setEmail = (to: string) => { setTo(to); keep('code', to ? { email: to } : null); };
   const [bad, check, clear, setBad] = useBad(), [busy, run] = useBusy(setBad);
   const sendCode = async (to: string) => { await post('login/send', { email: to }); setEmail(to); };
-  if (email) return <Code email={email} onBack={() => setEmail('')} onAgain={() => sendCode(email)} onCode={async (code) => onWho((await post('login/code', { email, code })).who)} />;
+  if (email) return <Code email={email} onBack={() => setEmail('')} onAgain={() => sendCode(email)} onCode={async (code) => { const { who } = await post('login/code', { email, code }); keep('code', null); onWho(who); }} />;
   const form = (
     <form noValidate onSubmit={(e) => {
       e.preventDefault();

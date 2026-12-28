@@ -131,6 +131,8 @@ function only_once(string $route, string $id): void {
     global $once;
     if (!preg_match('/^[\w-]{20,64}$/', $id)) return;
     $m = me(false); $k = hash('sha256', ($m['id'] ?? 'new') . "|$route|$id");
+    // Cut off halfway, the answer that let them in can leave their pass behind and nothing else.
+    if ($m && ($a = one('SELECT said FROM answers WHERE k=? AND user_id=? AND said IS NOT NULL', [hash('sha256', "new|$route|$id"), $m['id']]))) answer(json(gzuncompress($a['said'])));
     for ($i = 0; $i < 120; $i++) {
         if (q('INSERT IGNORE INTO answers (k,user_id,route,created) VALUES (?,?,?,?)', [$k, $m['id'] ?? 0, mb_substr($route, 0, 40), now()])->rowCount()) { $once = $k; return; }
         $a = one('SELECT * FROM answers WHERE k=?', [$k]);

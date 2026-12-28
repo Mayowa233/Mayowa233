@@ -76,6 +76,13 @@ function account_routes(): array {
             send_code($u['email'], 'signup', $u);
             return ['sent' => true];
         },
+        // A phone short of memory may have closed the page while they read the email, and we never keep the password there.
+        'POST signup/again' => function () {
+            limit('signup|' . ip(), 60, 60);
+            $c = one("SELECT email,extra FROM codes WHERE email=? AND why='signup' AND until>?", [email_of(), now() - 60 * 60000]) ?? fail('That took too long. Go back and fill in the form again.', 410);
+            send_code($c['email'], 'signup', json($c['extra']));
+            return ['sent' => true];
+        },
         'POST signup/code' => function () {
             $id = new_user(use_code(email_of(), 'signup'), true);
             start_session($id, true);

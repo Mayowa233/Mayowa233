@@ -8,7 +8,7 @@ const root = path.join(__dirname, '../dist'), img = (n) => path.join(root, 'img'
 let s, b;
 const errors = [];
 /** Nobody sees the tour, unless a test is about it. */
-const toured = (c) => c.addInitScript(() => { if (!localStorage.getItem('malete-tours')) localStorage.setItem('malete-tours', JSON.stringify({ 'shop-form': -1, shop: -1, 'bike-form': -1, bike: -1 })); });
+const toured = (c) => c.addInitScript(() => { if (/^http/.test(location.protocol) && !localStorage.getItem('malete-tours')) localStorage.setItem('malete-tours', JSON.stringify({ 'shop-form': -1, shop: -1, 'bike-form': -1, bike: -1 })); });
 const open = async (size = phone, { tour = false, touch = false } = {}) => {
   const c = await b.newContext({ viewport: size, reducedMotion: 'reduce', deviceScaleFactor: process.env.SHOTS ? 2 : 1, hasTouch: touch, isMobile: touch }); if (!tour) await toured(c); const p = await c.newPage();
   p.on('pageerror', (e) => errors.push(`${p.url()} ${e.message}`));
