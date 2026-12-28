@@ -65,6 +65,8 @@ mixin _GettingIn<T extends StatefulWidget> on Fields<T> {
 
   /// Once they're in: on to their shop or deliveries, or back to where they were.
   void enter() {
+    // They stopped waiting for it, and are looking at something else now.
+    if (!authPages.contains(nav.top.name)) return;
     TextInput.finishAutofillContext();
     final side = Side.values.where((s) => s.name == role).firstOrNull;
     side == null ? nav.leave('Welcome, ${firstName(store.who?.name)}') : nav.work(side);
@@ -187,8 +189,10 @@ class _LogInPageState extends PageState<LogInPage> with Fields, _GettingIn {
       return;
     }
     var inside = false;
+    final here = nav.staying();
     if (!await attempt(() async => inside = await store.logIn(mail, pw))) return;
-    inside ? enter() : nav.go('code', ['login', role]);
+    if (inside) return enter();
+    if (here()) nav.go('code', ['login', role]);
   }
 
   void _signUp() => switch (role) {
@@ -254,8 +258,10 @@ class _SignUpPageState extends PageState<SignUpPage> with Fields, _GettingIn {
       return;
     }
     var inside = false;
+    final here = nav.staying();
     if (!await attempt(() async => inside = await store.signUp(name, mail, pw))) return;
-    inside ? enter() : nav.go('code', ['signup', role]);
+    if (inside) return enter();
+    if (here()) nav.go('code', ['signup', role]);
   }
 
   /// A link that flows with the sentence around it.
@@ -316,7 +322,8 @@ class _ForgotPageState extends PageState<ForgotPage> with Fields {
   Future<void> submit() async {
     final mail = value('email');
     if (!check({'email': emailOk(mail) ? null : 'Enter your email address'})) return;
-    if (await attempt(() => store.sendCode(mail))) nav.go('code', ['forgot', widget.role]);
+    final here = nav.staying();
+    if (await attempt(() => store.sendCode(mail)) && here()) nav.go('code', ['forgot', widget.role]);
   }
 
   @override
@@ -407,8 +414,9 @@ class ApplyPage extends StatelessWidget {
           child: Btn(shop ? 'Open a shop' : 'Apply', onTap: () => nav.openSite(shop ? '/signup' : '/drive/apply')),
         ),
         _ask('Not ${firstName(who?.name)}?', 'Use another account', () async {
+          final here = nav.staying();
           await context.store.logOut();
-          nav.swap('login', [role]);
+          if (here()) nav.swap('login', [role]);
         }),
       ],
     );

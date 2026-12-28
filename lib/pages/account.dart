@@ -284,8 +284,9 @@ class _EditProfilePageState extends PageState<EditProfilePage> with Fields {
     })) {
       return;
     }
+    final here = nav.staying();
     if (!await attempt(() => store.editMe(name, phone))) return;
-    nav.back(drop: true);
+    if (here()) nav.back(drop: true);
     nav.toast('Saved');
   }
 
@@ -682,10 +683,10 @@ class _PasswordPageState extends PageState<PasswordPage> with Fields {
     })) {
       return;
     }
+    final here = nav.staying();
     if (!await attempt(() => store.send('password', {'old': old, 'password': pw}))) return;
-    await store.pullMe();
-    if (!mounted) return;
-    nav.back(drop: true);
+    if (here()) nav.back(drop: true);
+    store.pullMe().ignore();
     nav.toast(_had ? 'Password changed' : 'Password added');
   }
 
@@ -767,8 +768,9 @@ class _DeleteAccountPageState extends PageState<DeleteAccountPage> with Fields {
   }
 
   Future<void> _keep() async {
-    if (await attempt(store.keepAccount) && mounted) {
-      nav.back(drop: true);
+    final here = nav.staying();
+    if (await attempt(store.keepAccount)) {
+      if (here()) nav.back(drop: true);
       nav.toast('Your account stays open');
     }
   }

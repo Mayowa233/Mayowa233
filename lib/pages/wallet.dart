@@ -109,8 +109,9 @@ class _CashOutPageState extends PageState<CashOutPage> with Fields {
       'holder': value('holder').length > 1 ? null : 'Enter the name on the account',
     });
     if (!ok) return;
+    final here = nav.staying();
     if (await attempt(() => store.cashOut(sum, value('bank'), number, value('holder')))) {
-      nav.back();
+      if (here()) nav.back();
       nav.toast('${naira(sum)} is on its way to your bank');
     }
   }

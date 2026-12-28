@@ -91,9 +91,10 @@ class _OnDutyState extends PageState<_OnDuty> {
 
   Future<void> _turn(bool on) async {
     setState(() => _busy = true);
+    final here = nav.staying();
     if (await nav.attempt(() => store.goOnDuty(on)) && on) {
       final ok = await Phone.askAlerts();
-      if (!ok && mounted) nav.go('alerts');
+      if (!ok && here()) nav.go('alerts');
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -199,10 +200,10 @@ class _FreeJobState extends PageState<FreeJob> {
   Future<void> _take() async {
     Phone.hush();
     setState(() => _busy = true);
-    final ok = await nav.attempt(() => store.takeJob(widget.j));
-    if (!mounted) return;
-    setState(() => _busy = false);
-    ok ? nav.go('job', [widget.j.id]) : store.pull();
+    final here = nav.staying(), ok = await nav.attempt(() => store.takeJob(widget.j));
+    if (ok && here()) nav.go('job', [widget.j.id]);
+    if (!ok) store.pull().ignore();
+    if (mounted) setState(() => _busy = false);
   }
 
   @override
@@ -360,8 +361,9 @@ class _JobPageState extends PageState<JobPage> with Fields {
   Future<void> submit() async {
     final j = store.jobBy(widget.id)!, code = value('code').replaceAll(RegExp(r'\D'), '');
     if (!check({'code': code.length == 4 ? null : 'Enter the 4 digits'})) return;
+    final here = nav.staying();
     if (!await attempt(() => store.handToBuyer(j, code))) return;
-    nav.tab('rides', done: true);
+    if (here()) nav.tab('rides', done: true);
     nav.toast(j.pay > 0 ? 'Delivered. You earned ${naira(j.pay)}.' : 'Delivered. Well done.');
   }
 
@@ -434,7 +436,8 @@ class _JobPageState extends PageState<JobPage> with Fields {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Lk('I can’t do this one', color: C.red, onTap: () async {
-                if (await _do(() => store.dropJob(j), 'Given to another biker')) nav.tab('rides', done: true);
+                final here = nav.staying();
+                if (await _do(() => store.dropJob(j), 'Given to another biker') && here()) nav.tab('rides', done: true);
               }),
             ),
           ),
@@ -506,7 +509,8 @@ class _JobPageState extends PageState<JobPage> with Fields {
           Btn('Go back', style: BtnStyle.soft, onTap: nav.close),
           Btn('Yes, leave it', size: 16, onTap: () async {
             nav.close();
-            if (await _do(() => big ? store.tooBig(j) : store.notTheSame(j), 'Thank you. Leave it at the shop.')) {
+            final here = nav.staying();
+            if (await _do(() => big ? store.tooBig(j) : store.notTheSame(j), 'Thank you. Leave it at the shop.') && here()) {
               nav.tab('rides', done: true);
             }
           }),

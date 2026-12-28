@@ -89,7 +89,7 @@ mixin Fields<T extends StatefulWidget> on PageState<T> {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => busy = true);
     try {
-      await job();
+      await nav.wait(job);
       return true;
     } on Problem catch (p) {
       if (!mounted) return false;

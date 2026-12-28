@@ -733,9 +733,14 @@ mixin Buys<T extends StatefulWidget> on PageState<T> {
     if (buying) return;
     setState(() => buying = true);
     Bought? b;
-    final ok = await nav.attempt(() async => b = await job());
+    final here = nav.staying(), ok = await nav.attempt(() async => b = await job());
+    if (ok && !here()) {
+      // They went somewhere else while we waited, so they hear about it there.
+      final id = b!.id;
+      nav.toast(b!.sum > 0 ? 'Your order is waiting for your transfer' : 'Your order is placed', action: 'Open', onAction: () => nav.go('transfer', ['$id']));
+    }
     if (!mounted) return;
-    if (!ok) return setState(() => buying = false);
+    if (!ok || !here()) return setState(() => buying = false);
     bought = true;
     // Not before the next page is there, or a second tap would buy again.
     WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? setState(() => buying = false) : null);
@@ -917,7 +922,8 @@ class _TransferPageState extends PageState<TransferPage> {
   }
 
   Future<void> _drop(Payment p) async {
-    if (await nav.attempt(() => store.dropPayment(p), done: 'Order cancelled')) nav.back();
+    final here = nav.staying();
+    if (await nav.attempt(() => store.dropPayment(p), done: 'Order cancelled') && here()) nav.back();
   }
 
   @override

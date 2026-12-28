@@ -87,7 +87,7 @@ extension Actions on Nav {
   /// Does something on the server and says what went wrong, if it did. True if it worked.
   Future<bool> attempt(Future<void> Function() job, {String? done}) async {
     try {
-      await job();
+      await wait(job);
       if (done != null) toast(done);
       return true;
     } on Problem catch (p) {
@@ -107,10 +107,13 @@ extension Actions on Nav {
 
   /// Opens a chat with a shop about an item, an order, or nothing in particular.
   void talkToShop(String shop, {String? item, String? order}) {
-    loggedIn(() => attempt(() async {
-      final id = await store.startChat(shop, item: item, order: order);
-      go('chat', [id]);
-    }));
+    loggedIn(() {
+      final here = staying();
+      attempt(() async {
+        final id = await store.startChat(shop, item: item, order: order);
+        if (here()) go('chat', [id]);
+      });
+    });
   }
 
   /// Back to the start of the side they're on. Someone at work goes back to the welcome.

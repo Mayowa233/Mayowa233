@@ -35,7 +35,7 @@ class NetPhoto extends ImageProvider<NetPhoto> {
 
   @override
   ImageStreamCompleter loadImage(NetPhoto key, ImageDecoderCallback decode) =>
-      OneFrameImageStreamCompleter(_load(decode));
+      _Arriving(_load(decode));
 
   Future<ImageInfo> _load(ImageDecoderCallback decode) async {
     File? file;
@@ -104,6 +104,25 @@ class NetPhoto extends ImageProvider<NetPhoto> {
   bool operator ==(Object other) => other is NetPhoto && other.url == url && other.width == width;
   @override
   int get hashCode => Object.hash(url, width);
+}
+
+/// A photo on its way. On a slow network the page is often gone before it arrives, and then nobody needs it.
+class _Arriving extends ImageStreamCompleter {
+  _Arriving(Future<ImageInfo> photo) {
+    photo.then(
+      (i) => _gone ? i.dispose() : setImage(i),
+      onError: (Object e, StackTrace s) {
+        if (!_gone) reportError(context: ErrorDescription('while fetching a photo'), exception: e, stack: s, silent: true);
+      },
+    );
+  }
+  bool _gone = false;
+
+  @override
+  void onDisposed() {
+    _gone = true;
+    super.onDisposed();
+  }
 }
 
 /// A photo that covers the space it's given.

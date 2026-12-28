@@ -1,6 +1,7 @@
 import '../data/catalog.dart';
 import '../data/menu.dart';
 import '../data/models.dart';
+import 'api.dart';
 import 'server.dart';
 import 'store.dart';
 
@@ -48,8 +49,8 @@ extension ChatLogic on Store {
 
   /// Shows at once, and is marked if it doesn't arrive. True if an account number was hidden in it.
   Future<bool> sendMessage(Chat c, String text, {Message? again}) async {
-    final m = again ?? Message(text: text, mine: true, at: now(), sending: true);
     final mine = unsent.putIfAbsent(c.id, () => []);
+    final m = again ?? Message(text: text, mine: true, at: now(), sending: true, before: wordsIn(c).where((m) => m.mine && m.text == text).length);
     if (again == null) mine.add(m);
     m
       ..sending = true
@@ -62,6 +63,8 @@ extension ChatLogic on Store {
       });
       mine.remove(m);
       changed();
+      // The network is back, so the ones before it can go too.
+      sendUnsent().ignore();
       return r.b('hid');
     } on Exception {
       m
@@ -78,7 +81,37 @@ extension ChatLogic on Store {
       : (_selling ? desk?.orders : mine?.orders)?.where((o) => o.id == c.order).firstOrNull;
 
   /// Everything said, and what's still on its way.
-  List<Message> wordsIn(Chat c) => [...c.messages, ...?unsent[c.id]];
+  List<Message> wordsIn(Chat c) => [
+    ...c.messages,
+    for (final m in unsent[c.id] ?? const <Message>[])
+      if (!_arrived(c, m)) m,
+  ];
+
+  /// The answer got lost on the way back, but the message is there.
+  static bool _arrived(Chat c, Message m) => c.messages.where((x) => x.mine && x.text == m.text).length > m.before;
+
+  /// Sends what didn't go, in the order it was written. It stops at the first one that still can't.
+  Future<void> sendUnsent() async {
+    if (sendingUnsent || offline) return;
+    sendingUnsent = true;
+    try {
+      for (final id in unsent.keys.toList()) {
+        // A chat from the other side waits until they're there.
+        while (chatBy(id) != null) {
+          final c = chatBy(id)!, all = unsent[id] ?? [];
+          final m = all.where((m) => m.failed && !_arrived(c, m)).firstOrNull;
+          all.removeWhere((m) => !m.sending && _arrived(c, m));
+          if (m == null || closed) break;
+          await sendMessage(c, m.text, again: m);
+        }
+      }
+      unsent.removeWhere((_, all) => all.isEmpty);
+    } on Problem {
+      // Still no network, or the server won't take it. They can see which, and try it themselves.
+    } finally {
+      sendingUnsent = false;
+    }
+  }
 
   /// Short questions to send with one tap.
   List<String> quickReplies(Chat c) {

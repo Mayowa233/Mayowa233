@@ -30,7 +30,10 @@ export 'server.dart';
 
 /// Uses the app the way a buyer does: reads what is on screen, taps and types.
 class Robot {
-  Robot._(this.t, this.store, this.server);
+  Robot._(this.t, this.store, this.server, this._again);
+
+  /// Opens the app again on the same phone.
+  final Future<Robot> Function() _again;
   final WidgetTester t;
   final Store store;
   final Server server;
@@ -85,25 +88,42 @@ class Robot {
     final store = Store(api: server, prefs: prefs)
       ..luck = 94
       ..mixedAt = DateTime(2026, 12, 28, 12);
-    if (member || side != null && !side.buying) server.enter();
+    if (member || side != null && !side.buying) {
+      server.enter();
+      prefs?.setString(Store.passKey, server.pass!).ignore();
+    }
     if (welcomed) store.started = store.welcomed = true;
     store.side ??= side;
     if (!tour) store.tours.addAll({for (final n in tourNames) n: -1});
     store.offline = offline;
-    final r = Robot._(t, store, server);
+    final phone = server;
+    final r = Robot._(t, store, server, () => Robot.start(t, size: size, server: phone, motion: motion, textScale: textScale, welcomed: false, side: null, live: live, tour: tour, prefs: prefs));
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(Phone.channel, (c) async {
       r.asked.add((c.method, c.arguments));
       return r.answers[c.method];
     });
-    if (!offline) await store.refresh();
+    // A slow answer comes while the app is already open.
+    if (!offline && (server.waitFor > 0 || server.dead)) {
+      store.refresh().ignore();
+    } else if (!offline) {
+      await store.refresh();
+    }
     await t.pumpWidget(MaleteApp(store: store, live: live));
     r.nav = t.state<MaleteAppState>(find.byType(MaleteApp)).nav;
     addTearDown(() async {
       await t.pumpWidget(const SizedBox());
-      store.dispose();
+      if (!store.closed) store.dispose();
     });
     await r.settle();
     return r;
+  }
+
+  /// The phone closes the app without asking, and later they open it again. What was on its way never arrives.
+  Future<Robot> killed() async {
+    await t.pumpWidget(const SizedBox());
+    store.dispose();
+    await t.pump(const Duration(seconds: 1));
+    return _again();
   }
 
   /// Hears what changed on the server.

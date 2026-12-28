@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/widgets.dart';
 
 import '../actions.dart';
 import '../data/models.dart';
+import '../logic/api.dart';
 import '../logic/camera.dart';
 import '../logic/desk.dart';
 import '../logic/phone.dart';
@@ -174,7 +176,14 @@ class _RecordPageState extends PageState<RecordPage> with WidgetsBindingObserver
     final ok = await nav.attempt(() async {
       if (_video == null) {
         _frames = await Phone.frames(path, 5 * _items);
-        _video = await store.uploadRecording(await _camera.read(path), (done) {
+        final Uint8List clip;
+        try {
+          clip = await _camera.read(path);
+        } catch (_) {
+          // The phone was full, or it cleared it away.
+          throw const Problem('Your phone couldn’t keep the video. Free up some space, then record it again.');
+        }
+        _video = await store.uploadRecording(clip, (done) {
           if (mounted) setState(() => _sent = done);
         });
       }
@@ -194,10 +203,10 @@ class _RecordPageState extends PageState<RecordPage> with WidgetsBindingObserver
   Future<void> _accept() async {
     final o = _o!;
     setState(() => _busy = true);
-    final ok = await nav.attempt(() => store.acceptSale(o));
+    final here = nav.staying(), ok = await nav.attempt(() => store.acceptSale(o));
     if (!mounted) return;
     setState(() => _busy = false);
-    if (!ok) return;
+    if (!ok || !here()) return;
     nav.back(drop: true);
     if (nav.top.name != 'sale') nav.go('sale', [o.id]);
     nav.toast(o.delivery ? 'Accepted. We’re finding a biker.' : 'Accepted. We’ve told ${o.name}.');

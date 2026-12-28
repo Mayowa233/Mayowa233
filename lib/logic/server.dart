@@ -202,11 +202,8 @@ extension ServerLogic on Store {
   }
 
   Future<void> logOut() async {
-    try {
-      await api.post('logout');
-    } on Problem {
-      // The phone forgets either way.
-    }
+    // The phone forgets at once. The server hears about it when it can.
+    api.post('logout').ignore();
     forget();
     _clear();
   }

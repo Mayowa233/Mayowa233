@@ -348,6 +348,30 @@ class Nav extends ChangeNotifier {
 
   bool get sheetUp => root.currentState?.canPop() ?? false;
 
+  /// Whether they're still on the page they're on now. On a slow network people move on before the answer comes, and
+  /// then it doesn't take them anywhere.
+  bool Function() staying() {
+    final was = top;
+    return () => !_closed && identical(top, was);
+  }
+
+  /// How many things we're waiting for the server to do. See [Working].
+  final working = ValueNotifier(0);
+  Future<T> wait<T>(Future<T> Function() job) async {
+    working.value++;
+    try {
+      return await job();
+    } finally {
+      if (!_closed) working.value--;
+    }
+  }
+
+  bool _closed = false;
+  @override
+  void notifyListeners() {
+    if (!_closed) super.notifyListeners();
+  }
+
   /// Opens a page in place of this one.
   void swap(String name, [List<String> args = const []]) {
     final old = top;
@@ -567,12 +591,14 @@ class Nav extends ChangeNotifier {
   }
 
   void toast(String text, {String? action, VoidCallback? onAction}) {
+    if (_closed) return;
     _toastTimer?.cancel();
     toastNow.value = ToastMessage(text, action: action, onAction: onAction);
     _toastTimer = Timer(Duration(milliseconds: action == null ? 2400 : 5000), hideToast);
   }
 
   void hideToast() {
+    if (_closed) return;
     _toastTimer?.cancel();
     toastNow.value = null;
   }
@@ -580,7 +606,9 @@ class Nav extends ChangeNotifier {
   @override
   void dispose() {
     _toastTimer?.cancel();
+    _closed = true;
     toastNow.dispose();
+    working.dispose();
     super.dispose();
   }
 }
@@ -612,8 +640,20 @@ extension AppContext on BuildContext {
 
 /// Shortcuts shared by pages that keep state.
 abstract class PageState<T extends StatefulWidget> extends State<T> {
-  Store get store => context.store;
-  Nav get nav => context.nav;
+  Store? _store;
+  Nav? _nav;
+
+  /// Still here once the page has closed: a slow answer, or an Undo pressed on another page, comes after that.
+  Store get store => mounted ? _store = context.store : _store!;
+  Nav get nav => mounted ? _nav = context.nav : _nav!;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _store = context.store;
+    _nav = context.nav;
+  }
+
   final _timers = <Timer>[];
 
   /// Runs [then] later, unless the page has closed.

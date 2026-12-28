@@ -113,7 +113,11 @@ test('a video that stops halfway carries on from where it was', async () => {
   const piece = async (at, bytes) => (await seller.call('POST', `api/upload/piece?id=${u.id}&at=${at}`, bytes)).json();
   assert.equal((await piece(0, b.subarray(0, 40000))).has, 40000);
   assert.equal((await piece(0, b.subarray(0, 40000))).has, 40000, 'the same piece twice is not added twice');
-  assert.match((await piece(40000, b.subarray(40000))).url, /^\/private\//);
+  const last = await piece(40000, b.subarray(40000));
+  assert.match(last.url, /^\/private\//);
+  assert.deepEqual(await piece(40000, b.subarray(40000)), last, 'the answer to the last piece got lost, so it’s said again');
+  const other = person(s.site);
+  assert.equal((await (await other.call('POST', `api/upload/piece?id=${u.id}&at=0`, b)).json()).url, undefined);
 });
 
 test('an item needs a photo, a name, a price and a few words', async () => {

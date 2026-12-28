@@ -248,6 +248,7 @@ class Store extends ChangeNotifier {
 
   /// Messages that haven't reached the server, by chat.
   final unsent = <String, List<Message>>{};
+  bool sendingUnsent = false;
 
   /// Which chat is on screen, so it isn't counted as unread.
   bool Function(String id) isReading = (_) => false;
@@ -359,6 +360,12 @@ class Store extends ChangeNotifier {
     'keptAs': keptAs,
     'later': later,
     'tours': tours,
+    'unsent': {
+      for (final e in unsent.entries)
+        e.key: [
+          for (final m in e.value) {'text': m.text, 'at': m.at.millisecondsSinceEpoch, 'before': m.before},
+        ],
+    },
   };
 
   void _load() {
@@ -421,6 +428,14 @@ class Store extends ChangeNotifier {
     keptAs = j.has('keptAs') ? j.s('keptAs') : null;
     later = j.n('later');
     tours.addAll({for (final k in j.j('tours').map.keys) k: j.j('tours').n(k)});
+    if (api.pass != null) {
+      for (final k in j.j('unsent').map.keys) {
+        unsent[k] = [
+          for (final m in j.j('unsent').l(k))
+            Message(text: m.s('text'), mine: true, at: m.t('at') ?? now(), failed: true, before: m.n('before')),
+        ];
+      }
+    }
     tidy();
   }
 

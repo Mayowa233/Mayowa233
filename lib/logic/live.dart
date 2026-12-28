@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../nav.dart';
 import '../widgets/pic.dart' show photosAgain;
+import 'chats.dart';
 import 'orders.dart';
 import 'phone.dart';
 import 'server.dart';
@@ -29,7 +30,7 @@ class Live with WidgetsBindingObserver {
     _listen();
     final first = await Phone.first();
     if (first != null && !store.closed) nav.openUrl(first);
-    await store.refresh();
+    await _back();
   }
 
   void stop() {
@@ -45,15 +46,17 @@ class Live with WidgetsBindingObserver {
       _duty = null;
       _listen();
       _awake(true);
-      store.refresh();
+      _back();
     } else if (state == AppLifecycleState.paused) {
       _awake(false);
     }
   }
 
-  void _back() {
+  Future<void> _back() async {
     photosAgain.value++;
-    store.refresh();
+    await store.refresh();
+    // How things are now says which messages did arrive.
+    await store.sendUnsent();
   }
 
   void _awake(bool on) {

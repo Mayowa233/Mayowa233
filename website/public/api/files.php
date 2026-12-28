@@ -72,15 +72,18 @@ function file_routes(): array {
             return ['id' => $id];
         },
         'POST upload/piece' => function () {
-            $f = one("SELECT * FROM files WHERE id=? AND user_id=? AND kind='video' AND whole=0", [(string) ($_GET['id'] ?? ''), me()['id']]) ?? fail('This upload has ended. Add the video again.', 410);
+            $f = one("SELECT * FROM files WHERE id=? AND user_id=? AND kind='video'", [(string) ($_GET['id'] ?? ''), me()['id']]) ?? fail('This upload has ended. Add the video again.', 410);
+            // All of it is here. The last answer got lost on the way, so say it again.
+            if ($f['whole']) return ['has' => (int) $f['size'], 'url' => private_url($f['id'])];
             $path = file_path($f['id'], 'video');
             $h = fopen($path, 'c+b');
             flock($h, LOCK_EX);
             $has = fstat($h)['size'];
-            if ((int) ($_GET['at'] ?? -1) !== $has) return ['has' => $has];
+            // Another piece than the one we're waiting for. The phone hears where to go on, unless there's nothing left to send.
+            if ((int) ($_GET['at'] ?? -1) !== $has && $has < $f['size']) return ['has' => $has];
             $in = fopen('php://input', 'rb');
             fseek($h, $has);
-            $got = stream_copy_to_stream($in, $h, min(PIECE_MAX, $f['size'] - $has));
+            $got = $has < $f['size'] ? (int) stream_copy_to_stream($in, $h, min(PIECE_MAX, $f['size'] - $has)) : 0;
             fflush($h); flock($h, LOCK_UN); fclose($h);
             if ($has + $got < $f['size']) return ['has' => $has + $got];
             $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);

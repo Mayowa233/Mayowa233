@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -199,6 +200,7 @@ class Shell extends StatelessWidget {
             ),
             child: SkinScope(skin: skin, child: const _Toast()),
           ),
+          SkinScope(skin: skin, child: const Working()),
           const TourHost(),
         ]);
         })),
@@ -723,6 +725,87 @@ class _Note extends StatelessWidget {
         ),
         child: child,
       );
+}
+
+/// A thin line at the top while the server is doing something they asked for. A quick answer never shows it.
+class Working extends StatefulWidget {
+  const Working({super.key});
+  @override
+  State<Working> createState() => _WorkingState();
+}
+
+class _WorkingState extends PageState<Working> with SingleTickerProviderStateMixin {
+  late final _run = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300));
+  ValueNotifier<int>? _count;
+  Timer? _soon;
+  bool _on = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_count != null) return;
+    _count = nav.working..addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    _soon?.cancel();
+    _count?.removeListener(_changed);
+    _run.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    final busy = _count!.value > 0;
+    if (busy == (_on || (_soon?.isActive ?? false))) return;
+    _soon?.cancel();
+    if (busy) {
+      _soon = Timer(const Duration(milliseconds: 700), () => _show(true));
+    } else if (_on) {
+      _show(false);
+    }
+  }
+
+  void _show(bool on) {
+    if (!mounted) return;
+    on && !calm(context) ? _run.repeat() : _run.stop();
+    setState(() => _on = on);
+  }
+
+  @override
+  Widget build(BuildContext context) => !_on
+      ? const SizedBox()
+      : Positioned(
+          left: 0,
+          right: 0,
+          top: MediaQuery.paddingOf(context).top,
+          height: 3,
+          child: Semantics(
+            label: 'Please wait',
+            liveRegion: true,
+            child: AnimatedBuilder(
+              animation: _run,
+              builder: (_, _) => CustomPaint(painter: _Line(_run.isAnimating ? _run.value : .5, context.skin.main)),
+            ),
+          ),
+        );
+}
+
+class _Line extends CustomPainter {
+  _Line(this.at, this.color);
+  final double at;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final from = (at * 1.4 - .4).clamp(0.0, 1.0) * s.width, to = (at * 1.4).clamp(0.0, 1.0) * s.width;
+    canvas
+      ..drawRect(Offset.zero & s, Paint()..color = color.withValues(alpha: .16))
+      ..drawRRect(RRect.fromLTRBR(from, 0, to, s.height, const Radius.circular(2)), Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_Line old) => old.at != at || old.color != color;
 }
 
 /// A short message near the bottom that goes away by itself.

@@ -1,6 +1,8 @@
 // Asks the real website, on this computer: REAL=settings.json flutter test test/real_test.dart
+// With LINE=http://127.0.0.1:8099 everyone is on a bad network, made by test/rough_line.cjs.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:malete_marketplace/data/catalog.dart';
@@ -15,6 +17,27 @@ import 'package:malete_marketplace/logic/picks.dart';
 import 'package:malete_marketplace/logic/server.dart';
 import 'package:malete_marketplace/logic/store.dart';
 
+/// Someone on a bad network, who taps again until it works.
+class Stubborn extends HttpApi {
+  Stubborn({super.at}) : super(patience: const Duration(seconds: 2), rest: const Duration(milliseconds: 20));
+  Future<T> _until<T>(Future<T> Function() ask) async {
+    for (var n = 0;; n++) {
+      try {
+        return await ask();
+      } on Problem catch (p) {
+        if (!p.unsure || n > 25) rethrow;
+      }
+    }
+  }
+
+  @override
+  Future<J> get(String at) => _until(() => super.get(at));
+  @override
+  Future<J> post(String at, [Map<String, Object?> body = const {}]) => _until(() => super.post(at, body));
+  @override
+  Future<Uint8List> file(String url) => _until(() => super.file(url));
+}
+
 void main() {
   final at = Platform.environment['REAL'];
   if (at == null) return test('only with the website running', () {}, skip: true);
@@ -23,7 +46,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
   final stores = <Store>[];
-  Store open(Side side) => (stores..add(Store(api: HttpApi(at: site))..side = side)).last;
+  final line = Platform.environment['LINE'];
+  Store open(Side side) => (stores..add(Store(api: line == null ? HttpApi(at: site) : Stubborn(at: line))..side = side)).last;
   tearDownAll(() => [for (final s in stores) s.dispose()]);
 
   /// The code in the last email to somebody.

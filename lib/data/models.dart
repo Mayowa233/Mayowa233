@@ -410,13 +410,15 @@ class Cashout {
 }
 
 class Message {
-  Message({required this.text, required this.mine, required this.at, this.auto = false, this.sending = false});
+  Message({required this.text, required this.mine, required this.at, this.auto = false, this.sending = false, this.failed = false, this.before = 0});
   Message.of(J j)
     : text = j.s('text'),
       mine = j.b('me'),
       auto = j.b('auto'),
       at = j.t('at')!,
-      sending = false;
+      sending = false,
+      failed = false,
+      before = 0;
   final String text;
 
   /// [auto] ones were written for the sender.
@@ -424,7 +426,10 @@ class Message {
   final DateTime at;
 
   /// Still on its way, or it never left the phone.
-  bool sending, failed = false;
+  bool sending, failed;
+
+  /// How many times they had already said the same in this chat. Once the server has more, this one arrived.
+  final int before;
 }
 
 /// A conversation between a buyer and a shop.

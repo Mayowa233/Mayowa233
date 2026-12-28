@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
@@ -23,7 +24,7 @@ extension type const J(Map<String, dynamic> map) {
   J? maybe(String k) => map[k] is Map ? of(map[k]) : null;
   List<J> l(String k) => [for (final v in map[k] is List ? map[k] as List : const []) of(v)];
   List<String> words(String k) => [for (final v in map[k] is List ? map[k] as List : const []) '$v'];
-  List<int> numbers(String k) => [for (final v in map[k] is List ? map[k] as List : const []) (v as num).toInt()];
+  List<int> numbers(String k) => [for (final v in map[k] is List ? map[k] as List : const []) if (v is num) v.toInt()];
 
   /// Times come as milliseconds, and 0 when it hasn't happened.
   DateTime? t(String k) => n(k) == 0 ? null : DateTime.fromMillisecondsSinceEpoch(n(k));
@@ -137,10 +138,10 @@ class HttpApi extends Api {
 
   /// Asks again a few times when the network drops it. [once] makes sure that it's only done once.
   Future<J> _ask(String method, String path, {List<int>? body, String type = 'application/json', String? once, int tries = 3}) async {
-    final since = Stopwatch()..start();
+    final since = Stopwatch()..start(), me = pass;
     for (var n = 1;; n++) {
       try {
-        return await _try(method, path, body, type, once);
+        return await _try(method, path, body, type, once, me);
       } on Problem catch (p) {
         // Our server answers in its own words, so there's no use asking again for those.
         final again = p.lost || p.status >= 500 && !p.data.has('error');
@@ -150,13 +151,14 @@ class HttpApi extends Api {
     }
   }
 
-  Future<J> _try(String method, String path, List<int>? body, String type, String? once) async {
+  /// [me] is who was logged in when it was asked. They may have logged out while it was on its way.
+  Future<J> _try(String method, String path, List<int>? body, String type, String? once, String? me) async {
     final client = _client;
     try {
       _wrongDay = false;
       final r = await client.openUrl(method, Uri.parse('$at/api/$path')).timeout(const Duration(seconds: 20));
       r.followRedirects = false;
-      if (pass != null) r.headers.set(HttpHeaders.cookieHeader, 'malete=$pass');
+      if (me != null) r.headers.set(HttpHeaders.cookieHeader, 'malete=$me');
       if (method == 'POST') r.headers.set('X-Malete', '1');
       if (once != null) r.headers.set('X-Once', once);
       if (path == 'front' && tag != null) r.headers.set(HttpHeaders.ifNoneMatchHeader, tag!);
@@ -165,12 +167,12 @@ class HttpApi extends Api {
         r.contentLength = body.length;
         r.add(body);
       }
-      final a = await r.close().timeout(patience);
+      final a = await _hear(r, patience);
       if (a.statusCode == 304 && _front != null) {
         await a.drain<void>();
         return _front!;
       }
-      final text = await utf8.decoder.bind(a).join().timeout(patience);
+      final text = utf8.decode(await _all(a, patience), allowMalformed: true);
       final J j;
       try {
         j = J.of(jsonDecode(text));
@@ -179,7 +181,7 @@ class HttpApi extends Api {
         throw a.statusCode >= 500 ? Problem(_ours, status: a.statusCode) : const Problem(_wall);
       }
       for (final c in a.cookies) {
-        if (c.name == 'malete') _took(c.value.isEmpty || c.value == 'deleted' ? null : c.value);
+        if (c.name == 'malete' && pass == me) _took(c.value.isEmpty || c.value == 'deleted' ? null : c.value);
       }
       _time(a.headers.value(HttpHeaders.dateHeader));
       if (a.statusCode >= 400) {
@@ -230,17 +232,47 @@ class HttpApi extends Api {
     onPass?.call(v);
   }
 
+  /// Everything in an answer. One that takes too long is let go of, or it would hold its line for good and
+  /// nothing after it would get through.
+  static Future<Uint8List> _all(HttpClientResponse a, Duration most) {
+    final out = BytesBuilder(copy: false), done = Completer<Uint8List>();
+    late final StreamSubscription<List<int>> s;
+    Timer? slow;
+    void end(void Function() then) {
+      slow?.cancel();
+      if (!done.isCompleted) then();
+    }
+
+    s = a.listen(
+      (d) => out.add(d),
+      onError: (Object e, StackTrace t) => end(() => done.completeError(e, t)),
+      onDone: () => end(() => done.complete(out.takeBytes())),
+      cancelOnError: true,
+    );
+    slow = Timer(most, () {
+      s.cancel().ignore();
+      end(() => done.completeError(TimeoutException('Too slow', most)));
+    });
+    return done.future;
+  }
+
+  /// Sends it and waits for the start of an answer, and hangs up when there's none in time.
+  static Future<HttpClientResponse> _hear(HttpClientRequest r, Duration most) => r.close().timeout(most, onTimeout: () {
+        r.abort();
+        throw TimeoutException('Too slow', most);
+      });
+
   @override
   Future<J> get(String at) => _ask('GET', at, tries: 2);
 
   // ---- things that are done, and must only be done once ----
 
   /// Each has the name of what was sent, its id, and when it was first tried.
-  late final Map<String, List<Object?>> _unheard = () {
+  late final Map<String, (String, int)> _unheard = () {
     try {
-      return {for (final e in J.of(jsonDecode(unheard ?? '{}')).map.entries) if (e.value is List) e.key: (e.value as List).cast<Object?>()};
+      return {for (final e in J.of(jsonDecode(unheard ?? '{}')).map.entries) if (e.value case [final String id, final num at]) e.key: (id, at.toInt())};
     } on FormatException {
-      return <String, List<Object?>>{};
+      return <String, (String, int)>{};
     }
   }();
   final _flying = <String, Future<J>>{};
@@ -260,13 +292,16 @@ class HttpApi extends Api {
     return '$path ${a.toRadixString(36)}${b.toRadixString(36)}';
   }
 
-  void _note() => onUnheard?.call(jsonEncode({for (final e in _unheard.entries) if (!_secret(e.key)) e.key: e.value}));
+  void _note() => onUnheard?.call(jsonEncode({for (final e in _unheard.entries) if (!_secret(e.key)) e.key: [e.value.$1, e.value.$2]}));
 
   @override
   Future<J> post(String at, [Map<String, Object?> body = const {}]) {
     final text = jsonEncode(body), name = _name(at, text);
     // A second tap while the first is on its way is the same tap.
-    return _flying[name] ??= _once(at, name, utf8.encode(text)).whenComplete(() => _flying.remove(name));
+    // The braces matter: handing back what's removed would make it wait for itself.
+    return _flying[name] ??= _once(at, name, utf8.encode(text)).whenComplete(() {
+      _flying.remove(name);
+    });
   }
 
   /// [now] was done since [then] got lost, so doing [then] again is something new: going on duty, off, and on again.
@@ -277,8 +312,8 @@ class HttpApi extends Api {
 
   Future<J> _once(String at, String name, List<int> body) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    _unheard.removeWhere((_, v) => (now - (v.last as int? ?? 0)).abs() > 15 * 60000);
-    final id = (_unheard[name] ??= [_id(), now]).first! as String;
+    _unheard.removeWhere((_, v) => (now - v.$2).abs() > 15 * 60000);
+    final id = (_unheard[name] ??= (_id(), now)).$1;
     _note();
     try {
       final r = await _ask('POST', at, body: body, once: id);
@@ -329,8 +364,7 @@ class HttpApi extends Api {
       try {
         final r = await _pictures.getUrl(Uri.parse(url.startsWith('http') ? url : '$at$url')).timeout(const Duration(seconds: 20));
         if (pass != null && !url.startsWith('http')) r.headers.set(HttpHeaders.cookieHeader, 'malete=$pass');
-        final a = await r.close().timeout(patience);
-        final bytes = await consolidateHttpClientResponseBytes(a).timeout(patience * 3);
+        final a = await _hear(r, patience), bytes = await _all(a, patience * 3);
         if (a.statusCode != 200 || (a.headers.contentType?.mimeType ?? '') == 'text/html') {
           throw Problem('That picture didn’t load.', status: a.statusCode == 200 ? 0 : a.statusCode);
         }

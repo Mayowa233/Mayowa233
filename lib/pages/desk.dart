@@ -591,7 +591,13 @@ class _SalePageState extends PageState<SalePage> with Fields {
     nav.toast(more > 0 ? 'This order is done. +${plural(more, 'point')}' : 'This order is done');
   }
 
-  Future<void> _message(Order o) => nav.attempt(() async => nav.go('chat', [await store.writeToBuyer(o)]));
+  Future<void> _message(Order o) {
+    final here = nav.staying();
+    return nav.attempt(() async {
+      final id = await store.writeToBuyer(o);
+      if (here()) nav.go('chat', [id]);
+    });
+  }
 
   void _stop(Order o, {bool untaken = false}) => nav.sheet(
         (_) => WhySheet(

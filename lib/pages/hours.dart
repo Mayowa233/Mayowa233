@@ -49,10 +49,10 @@ class _HoursPageState extends PageState<HoursPage> {
   Future<void> _save() async {
     if (_on!.isEmpty || _wrongTime != null) return setState(() => _tried = true);
     setState(() => _busy = true);
-    final ok = await nav.attempt(() => store.setHours({..._on!}, _opens, _closes), done: 'Saved');
+    final here = nav.staying(), ok = await nav.attempt(() => store.setHours({..._on!}, _opens, _closes), done: 'Saved');
     if (!mounted) return;
     setState(() => _busy = false);
-    if (ok) nav.back();
+    if (ok && here()) nav.back();
   }
 
   void _time(String title, String now, ValueChanged<String> onPick) => nav.sheet((_) => SheetBody(
