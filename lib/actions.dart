@@ -182,7 +182,7 @@ extension Actions on Nav {
   void eatAgain(Order o) {
     final gone = store.foodAgain(o);
     if (gone.length == o.lines.length) return toast('${gone.first.name} can’t be made right now');
-    go('plate');
+    go('basket');
     if (gone.isNotEmpty) toast('${gone.first.name} can’t be made right now, so it’s not in here');
   }
 }

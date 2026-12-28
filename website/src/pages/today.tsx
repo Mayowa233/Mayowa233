@@ -34,9 +34,9 @@ function jobs(): Job[] {
     ...open.filter((o) => o.stage === 2 && o.way === 'pickup').map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `${o.buyer} is coming to collect`, sub: what(o), button: 'Hand it over', photo: o.lines[0].photo, tone: 'sky' })),
     ...open.filter((o) => o.stage === 2 && o.way === 'seller').map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `Get ${what(o)} to ${o.buyer}`, sub: 'Agree on delivery in your chat', button: 'See the order', photo: o.lines[0].photo, tone: 'sky' })),
     ...toStart().filter((o) => o.waitDay && !o.accepted).map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `${o.buyer} is waiting for ${what(o)}`, sub: `You said you’ll have it ${dayOf(o.waitDay)}`, button: 'See the order', photo: o.lines[0].photo, tone: 'sand' })),
-    ...chats.filter((c) => c.unread).map((c) => ({ key: `c${c.id}`, href: `/messages/${c.id}`, title: `Answer ${c.buyer}`, sub: c.messages.at(-1)?.text ?? '', button: 'Read the message', photo: itemBy(c.item)?.photos[0] ?? orders.find((o) => o.id === c.order)?.lines[0].photo, tone: 'sage' })),
-    ...items.filter((i) => i.status === 'fix').map((i) => ({ key: `i${i.id}`, href: `/items/${i.id}`, title: `Fix ${i.name}`, sub: i.note ?? '', button: 'Fix it', photo: i.photos[0], tone: 'sand' })),
-    ...items.filter((i) => i.status === 'live' && left(i) === 0).map((i) => ({ key: `i${i.id}`, href: `/items/${i.id}`, title: `${i.name} is sold out`, sub: isFood() ? 'Cook more, or hide it until you do' : 'Add more, or hide it until you have it again', button: 'Change the stock', photo: i.photos[0], tone: 'blush' })),
+    ...chats.filter((c) => c.unread).map((c) => ({ key: `c${c.id}`, href: `/messages/${c.id}`, title: `Answer ${c.buyer}`, sub: c.messages.at(-1)?.text ?? '', button: 'Read the message', photo: itemBy(c.item)?.pic ?? orders.find((o) => o.id === c.order)?.lines[0].photo, tone: 'sage' })),
+    ...items.filter((i) => i.status === 'fix').map((i) => ({ key: `i${i.id}`, href: `/items/${i.id}`, title: `Fix ${i.name}`, sub: i.note ?? '', button: 'Fix it', photo: i.pic, tone: 'sand' })),
+    ...items.filter((i) => i.status === 'live' && left(i) === 0).map((i) => ({ key: `i${i.id}`, href: `/items/${i.id}`, title: `${i.name} is sold out`, sub: isFood() ? 'Cook more, or hide it until you do' : 'Add more, or hide it until you have it again', button: 'Change the stock', photo: i.pic, tone: 'blush' })),
   ];
 }
 
@@ -53,8 +53,8 @@ export function Today() {
         <div class="says">
           <p class="whose">{shop.name}{check.stage === 3 && <Badge size={20} />}</p>
           <h1>{next?.title ?? (items.length ? 'Nothing to do right now' : `Add your first ${thing()}`)}</h1>
-          <p>{next?.sub ?? (items.length ? review || 'New orders show up here.' : 'A photo, a price and a few words are enough.')}</p>
-          <a class="btn go" href={next?.href ?? '/items/new'}>{next?.button ?? (isFood() ? 'Add a dish' : 'Add an item')}</a>
+          <p>{next?.sub ?? (items.length ? review || 'New orders show up here.' : isFood() ? 'Let’s get your kitchen ready.' : 'Let’s get your shop ready.')}</p>
+          <a class="btn go" href={next?.href ?? '/items/new'}>{next?.button ?? (isFood() ? 'Add dishes' : 'Add an item')}</a>
         </div>
       </section>
 

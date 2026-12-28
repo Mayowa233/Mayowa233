@@ -8,7 +8,7 @@ export type ItemStatus = 'checking' | 'live' | 'fix' | 'refused' | 'hidden';
 export interface Stock { label: string; left: number }
 export interface Item {
   id: string; name: string; kind: string; price: number; was: number | null; about: string;
-  used: boolean; sealed: boolean; /** Too big for a bike, so the seller delivers it or the buyer picks it up. */ large: boolean; photos: string[]; stock: Stock[]; status: ItemStatus; note: string | null;
+  used: boolean; sealed: boolean; /** Too big for a bike, so the seller delivers it or the buyer picks it up. */ large: boolean; photos: string[]; /** The first photo, or our drawing for a dish without one. */ pic: string; stock: Stock[]; status: ItemStatus; note: string | null;
   /** Passed a check, so hiding and showing it needs no new one. */
   passed: boolean; sent: number;
 }
@@ -62,6 +62,8 @@ export const itemBy = (id?: string | null) => now().items.find((i) => i.id === i
 /** Something to ask the seller before an item is saved. */
 export interface Ask { about: 'large' | 'problems'; list: string[] }
 export const saveItem = (d: object): Promise<{ how: 'checking' | 'saved'; ask?: Ask }> => act('item', d);
+/** Our drawing for each part of a menu. */
+export const drawn = (kind: string) => `/img/dish-${kind.toLowerCase()}.webp`;
 export const showItem = (id: string, show: boolean) => act('item/show', { id, show });
 function sendStock(id: string) {
   const t = typing.get(id);

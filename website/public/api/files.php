@@ -35,7 +35,10 @@ function own_files(array $urls, string $kind, int $max): array {
     $mine = array_column(rows('SELECT id FROM files WHERE user_id=? AND kind=? AND whole=1 AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', [me()['id'], $kind, ...$ids]), 'id');
     return array_values(array_filter($ids, fn ($i) => in_array($i, $mine, true)));
 }
-function photo_url(string $id): string { return $id === '' ? '' : "/media/$id.jpg"; }
+/** Ids that start with dish- are our own drawings, for food without a photo. */
+function photo_url(string $id): string { return $id === '' ? '' : (str_starts_with($id, 'dish-') ? "/img/$id.webp" : "/media/$id.jpg"); }
+/** What stands for an item in a list: its first photo, or the drawing for its part of the menu. Only food can be without a photo. */
+function first_photo(array $i): string { return json($i['photos'])[0] ?? (in_array($i['kind'], KINDS['food'], true) ? 'dish-' . strtolower($i['kind']) : ''); }
 function private_url(string $id): string { return $id === '' ? '' : "/private/$id"; }
 
 function file_routes(): array {

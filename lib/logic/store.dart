@@ -341,7 +341,7 @@ class Store extends ChangeNotifier {
     };
     final f = CheckoutForm.fromJson(j.j('form').map);
     final places = [for (final a in j.l('addresses')) Address.fromJson(a.map)];
-    final plates = [for (final l in j.l('food')) FoodLine.fromJson(l.map)];
+    final dishes = [for (final l in j.l('food')) FoodLine.fromJson(l.map)];
     final me = j.maybe('who') == null ? null : Who.of(j.j('who'));
     final my = j.maybe('mine') == null ? null : Mine.of(j.j('mine'));
     final shop = j.maybe('desk') == null ? null : Desk.of(j.j('desk'));
@@ -362,7 +362,7 @@ class Store extends ChangeNotifier {
       ride = road;
     }
     lite = j.b('lite');
-    food = plates;
+    food = dishes;
     foodNotes = {for (final k in j.j('foodNotes').map.keys) k: j.j('foodNotes').s(k)};
     foodRecent = j.words('foodRecent');
     tidy();

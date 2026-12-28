@@ -6,7 +6,7 @@ const IDS = ['National ID (NIN)', 'Voter’s card', 'Driver’s licence', 'Inter
 
 function item_out(array $i, bool $team = false): array {
     return ['id' => (string) $i['id'], 'name' => $i['name'], 'kind' => $i['kind'], 'price' => (int) $i['price'], 'was' => (int) $i['was'] ?: null, 'about' => $i['about'], 'large' => (bool) $i['large'], 'used' => (bool) $i['used'], 'sealed' => (bool) $i['sealed'],
-        'photos' => array_map('photo_url', json($i['photos'])), 'stock' => json($i['stock']), 'status' => $i['status'], 'passed' => (bool) $i['passed'], 'note' => $i['note'] ?: null, 'sent' => (int) $i['sent']];
+        'photos' => array_map('photo_url', json($i['photos'])), 'pic' => photo_url(first_photo($i)), 'stock' => json($i['stock']), 'status' => $i['status'], 'passed' => (bool) $i['passed'], 'note' => $i['note'] ?: null, 'sent' => (int) $i['sent']];
 }
 /** What our checks noticed about something. */
 function noticed(?string $ai): array { return array_column(json($ai)['problems'] ?? [], 'say'); }
@@ -73,7 +73,7 @@ function seller_routes(): array {
             agreed(); $m = me(); $old = one('SELECT * FROM shops WHERE user_id=?', [$m['id']]); $s = shop_sent($old); if (!$old) need_phone();
             if (!$old) {
                 insert('shops', $s + ['user_id' => $m['id'], 'created' => now()]);
-                email($m['email'], "$s[name] is open", "Welcome to Malete Marketplace. " . ($s['side'] === 'food' ? "Your kitchen, $s[name], is ready.\n\nAdd your first dish next" : "Your shop, $s[name], is ready.\n\nAdd your first item next") . ": a photo, a price and a few words. We check it, and we’ll email you when buyers can see it.\n\n" . ($s['side'] === 'food' ? 'Add a dish' : 'Add an item') . ' | /items/new');
+                email($m['email'], "$s[name] is open", "Welcome to Malete Marketplace. " . ($s['side'] === 'food' ? "Your kitchen, $s[name], is ready.\n\nAdd your first dishes" : "Your shop, $s[name], is ready.\n\nAdd your first item") . ", and we’ll tell you when buyers can see " . ($s['side'] === 'food' ? 'them' : 'it') . ".\n\n" . ($s['side'] === 'food' ? 'Add a dish' : 'Add an item') . ' | /items/new');
             } else {
                 my_shop();
                 // A badge belongs to the shop we visited, under the name we saw.
@@ -98,16 +98,16 @@ function seller_routes(): array {
             agreed(); $shop = my_shop();
             $old = number('id') ? my_item() : null;
             if ($old && ($old['deleted'] || $old['status'] === 'refused')) fail('This item can’t be changed any more.');
-            // Food is never used, sealed or too big for a bike.
+            // Food is never used, sealed or too big for a bike. A name and a price are enough for it.
             $food = $shop['side'] === 'food';
             $i = ['name' => text('name', 48), 'kind' => pick('kind', KINDS[$shop['side']]), 'about' => text('about', 600, true), 'used' => (int) (!$food && yes('used')), 'sealed' => (int) (!$food && yes('sealed') && !yes('used')), 'large' => (int) (!$food && yes('large')), 'price' => number('price'), 'was' => number('was')];
             $photos = own_files(is_array(input()['photos'] ?? null) ? input()['photos'] : [], 'photo', 6);
             $before = $old ? json($old['photos']) : [];
             check([
-                'photos' => !$photos ? 'Add at least one photo' : false,
+                'photos' => !$food && !$photos ? 'Add at least one photo' : false,
                 'name' => mb_strlen($i['name']) < 3 ? 'Give it a name buyers would search for' : false,
                 'kind' => !$i['kind'] ? ($food ? 'Choose where buyers will find it' : 'Choose what kind of item it is') : false,
-                'about' => mb_strlen($i['about']) < 10 ? 'Say a little more about it' : false,
+                'about' => !$food && mb_strlen($i['about']) < 10 ? 'Say a little more about it' : false,
                 'used' => !$food && !is_bool(input()['used'] ?? null) ? 'Say if it’s new or used' : false,
                 'price' => $i['price'] < 50 ? 'Set a price' : false,
                 'was' => $i['was'] && $i['was'] <= $i['price'] ? 'The old price has to be higher than the price now' : false,
@@ -124,8 +124,10 @@ function seller_routes(): array {
                 $row += ['status' => 'checking', 'passed' => 0, 'note' => '', 'sent' => now(), 'ai' => json_encode($look, JSON_UNESCAPED_UNICODE)];
             }
             if ($old) update('items', (int) $old['id'], $row);
-            else { limit('items' . $shop['id'], 60, 1440, 'You’ve added a lot today. Come back tomorrow for more.'); insert('items', $row + ['shop_id' => $shop['id'], 'created' => now()]); }
-            if (!$same) tell_team("$shop[name] sent $i[name] to be checked." . ($look['problems'] ? ' Our check noticed something about it.' : ''));
+            else { limit('items' . $shop['id'], $food ? 120 : 60, 1440, 'You’ve added a lot today. Come back tomorrow for more.'); insert('items', $row + ['shop_id' => $shop['id'], 'created' => now()]); }
+            // A kitchen sends its whole menu at once, and the team hears about that once.
+            if (!$same && $food) { if ((int) val('SELECT COUNT(*) FROM items WHERE shop_id=? AND status=\'checking\' AND deleted=0 AND sent>?', [$shop['id'], now() - 600000]) === 1) tell_team("$shop[name] sent food to be checked."); }
+            elseif (!$same) tell_team("$shop[name] sent $i[name] to be checked." . ($look['problems'] ? ' Our check noticed something about it.' : ''));
             return ['how' => $same ? 'saved' : 'checking'] + seller_state();
         },
         'POST seller/item/show' => function () {

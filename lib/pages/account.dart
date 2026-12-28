@@ -167,7 +167,7 @@ class _Member extends StatelessWidget {
                   borderRadius: rounded(20),
                 ),
                 child: Row(spacing: 14, children: [
-                  Thumb(o.lines.first.photo, w: 56, h: 62),
+                  Thumb(o.lines.first.photo, w: 56, h: 62, round: o.food),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       tx(store.aboutOrder(o).$1, 17, 700, null, -.3, 1.25),
@@ -495,7 +495,7 @@ class _AddressPageState extends PageState<AddressPage> with Fields {
     }
     store.syncAddresses();
     // Added on the way to paying, so use it for this order.
-    if (store.form.addressId == a.id || const {'details', 'plate', 'fhome'}.contains(nav.under?.name)) store.useAddress(a);
+    if (store.form.addressId == a.id || const {'details', 'basket', 'fhome'}.contains(nav.under?.name)) store.useAddress(a);
     nav.back(drop: true);
     nav.toast(isNew ? 'Address added' : 'Address saved');
   }

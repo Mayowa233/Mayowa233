@@ -106,8 +106,8 @@ Product _product(J i, int rank) {
   );
 }
 
-/// Each kitchen's plates have an edge in one of these.
-const _rims = [
+/// The light behind each kitchen's dishes is one of these.
+const _glows = [
   Color(0xFFB5482F), Color(0xFF2F6B4F), Color(0xFF3B5B8C), Color(0xFFC98A1B), Color(0xFF8A3B5E), //
 ];
 
@@ -118,18 +118,17 @@ void stockKitchens(J front) {
   };
   final items = [
     for (final i in front.l('items'))
-      if (open.containsKey(i.s('shop')) && i.words('photos').isNotEmpty) i,
+      if (open.containsKey(i.s('shop'))) i,
   ];
   if (items.isEmpty) {
     _fill(kitchens, sampleKitchens);
     return _fill(dishes, sampleDishes);
   }
   final cooks = {for (final i in items) i.s('shop')};
-  // The one most people rated, or the newest.
-  String best(String shop) => items
-      .where((i) => i.s('shop') == shop)
-      .reduce((a, b) => b.n('count') > a.n('count') ? b : a)
-      .s('id');
+  // The one most people rated, or the newest. One with a photo goes before one without.
+  int rank(J i) => (_photo(i) == null ? 0 : 1000000) + i.n('count');
+  String best(String shop) =>
+      items.where((i) => i.s('shop') == shop).reduce((a, b) => rank(b) > rank(a) ? b : a).s('id');
   _fill(kitchens, {
     for (final MapEntry(key: id, value: s) in open.entries)
       if (cooks.contains(id))
@@ -137,7 +136,7 @@ void stockKitchens(J front) {
           id: id,
           name: s.s('name'),
           kind: s.s('kind'),
-          rim: _rims[s.n('id') % _rims.length],
+          glow: _glows[s.n('id') % _glows.length],
           rating: s.d('rating'),
           count: s.n('count'),
           minutes: 0,
@@ -156,6 +155,9 @@ void stockKitchens(J front) {
   _fill(dishes, {for (final i in items) i.s('id'): _dish(i)});
 }
 
+/// The kitchen's own photo of a dish. The server sends our drawing when there's none.
+String? _photo(J i) => i.words('photos').where((p) => !dishDrawings.containsKey(p)).firstOrNull;
+
 Dish _dish(J i) {
   final c = _counts(i), kind = i.s('kind');
   final labels = [for (final e in c.of.entries) if (e.key.isNotEmpty && e.value > 0) e.key];
@@ -167,13 +169,12 @@ Dish _dish(J i) {
     section: kind,
     kinds: [foodKinds.first.$1, kind],
     about: i.s('about'),
-    photo: i.words('photos').first,
+    photo: _photo(i),
     asks: labels.length > 1 ? [Ask('Which one?', [for (final l in labels) (l, 0)], must: true)] : const [],
     gone: c.left == 0,
     left: c.left,
     label: labels.length == 1 ? labels.first : '',
     small: kind == 'Drinks' || kind == 'Snacks',
-    big: 1,
     rating: i.d('rating'),
     count: i.n('count'),
   );

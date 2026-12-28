@@ -119,7 +119,6 @@ void main() {
       }
     }
     expect(contrast(F.on, F.orange), greaterThan(4.5));
-    expect(contrast(F.on, F.enamel), greaterThan(4.5));
     expect(contrast(F.link, F.on), greaterThan(4.5));
     // The button that leads to the shop has to stand out.
     expect(contrast(C.plate, F.page), greaterThan(4.5));

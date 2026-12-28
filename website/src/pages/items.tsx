@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { kinds } from '../art';
 import { go, setDirty } from '../router';
 import { sendPhoto, useBusy, type Bad, type Problem } from '../api';
-import { isFood, itemBy, left, thing, things, naira, now, removeItem, saveItem, setStock, showItem, small, toast, withFee, type Ask, type Item, type Stock } from '../store';
+import { drawn, isFood, itemBy, left, thing, things, naira, now, removeItem, saveItem, setStock, showItem, small, toast, withFee, type Ask, type Item, type Stock } from '../store';
 import { Empty, Field, Head, Ic, Pick, Sheet, Switch, Tick, toFirstError, toneOf } from '../ui';
 
 export const itemSays = (i: Item) => (i.status === 'checking' ? 'In review' : i.status === 'fix' ? 'Needs a fix' : i.status === 'refused' ? 'Not accepted' : i.status === 'hidden' ? 'Hidden' : left(i) ? 'Live' : 'Sold out');
@@ -15,9 +15,9 @@ export function Items() {
   const list = now().items.filter((i) => (shown === 'All' || itemSays(i) === shown) && `${i.name} ${i.kind}`.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <>
-      <Head title={isFood() ? 'Menu' : 'Items'}>{now().items.length > 0 && <a class="btn small" href="/items/new"><Ic name="plus" size={20} />{isFood() ? 'Add a dish' : 'Add an item'}</a>}</Head>
+      <Head title={isFood() ? 'Menu' : 'Items'}>{now().items.length > 0 && <a class="btn small" href="/items/new"><Ic name="plus" size={20} />{isFood() ? 'Add dishes' : 'Add an item'}</a>}</Head>
       <div class="page">
-        {!now().items.length ? <Empty title={isFood() ? 'Your menu is empty' : 'Nothing on the shelf yet'} icon="tag" action={<a class="btn" href="/items/new">Add your first {thing()}</a>}>Add a photo, a price and a few words. We’ll check it, and then buyers can order it.</Empty> : (
+        {!now().items.length ? <Empty title={isFood() ? 'Your menu is empty' : 'Nothing on the shelf yet'} icon="tag" action={<a class="btn" href="/items/new">{isFood() ? 'Add your dishes' : 'Add your first item'}</a>}>{isFood() ? 'Your dishes show up here.' : 'Your items show up here.'}</Empty> : (
           <>
             <div class="tools">
               <div class="pills scroll" role="group" aria-label="Show">{there.map((f) => <button key={f} class="pill" aria-pressed={shown === f} onClick={() => setShow(f)}>{f}{f !== 'All' && <small>{now().items.filter((i) => itemSays(i) === f).length}</small>}</button>)}</div>
@@ -30,7 +30,7 @@ export function Items() {
                 return (
                   <li key={i.id} class={says.replace(/ /g, '-').toLowerCase()}>
                     <a href={`/items/${i.id}`} aria-label={`${i.name}, ${says}`}>
-                      <span class={`stand ${toneOf(i.kind)}`}><span class="in">{i.photos[0] && <img src={small(i.photos[0])} class="full" alt="" loading="lazy" />}{shut && <span class="shutdoor"><b>{says}</b></span>}</span>{says === 'Sold out' && <b class="gone">Sold out</b>}</span>
+                      <span class={`stand ${toneOf(i.kind)}`}><span class="in"><img src={small(i.pic)} class="full" alt="" loading="lazy" />{shut && <span class="shutdoor"><b>{says}</b></span>}</span>{says === 'Sold out' && <b class="gone">Sold out</b>}</span>
                       <b>{i.name}</b><span>{naira(i.price)}<small>Buyers pay {naira(withFee(i.price, now().fee))}</small></span>
                     </a>
                     {i.status === 'fix' || i.status === 'refused' ? <p class="why">{i.note}</p> : <button class="stockline" onClick={() => setCounting(i.id)}>{left(i) ? `${left(i)} left` : 'None left'}<span>Change<span class="sr"> stock of {i.name}</span></span></button>}
@@ -41,7 +41,7 @@ export function Items() {
           </>
         )}
       </div>
-      {counting && itemBy(counting) && <Sheet title={itemBy(counting)!.name} onClose={() => setCounting('')}><p>How many do you have? Buyers see the change straight away.</p><Counts item={itemBy(counting)!} /></Sheet>}
+      {counting && itemBy(counting) && <Sheet title={itemBy(counting)!.name} onClose={() => setCounting('')}><Counts item={itemBy(counting)!} /></Sheet>}
     </>
   );
 }
@@ -49,7 +49,7 @@ export function Items() {
 const Counts = ({ item }: { item: Item }) => (
   <ul class="counts">{item.stock.map((s, at) => <li key={s.label}><b>{s.label ? `Size ${s.label}` : 'In stock'}</b><Count n={s.left} label={s.label ? `size ${s.label}` : item.name} onChange={(n) => setStock(item.id, at, n)} /></li>)}</ul>
 );
-const Count = ({ n, onChange, label }: { n: number; onChange: (n: number) => void; label: string }) => (
+export const Count = ({ n, onChange, label }: { n: number; onChange: (n: number) => void; label: string }) => (
   <span class="count">
     <button type="button" aria-label={`One less, ${label}`} disabled={!n} onClick={() => onChange(n - 1)}><Ic name="minus" size={20} /></button>
     <input inputMode="numeric" aria-label={`How many, ${label}`} value={String(n)} onFocus={(e) => e.currentTarget.select()} onInput={(e) => onChange(Math.min(999, Number(e.currentTarget.value.replace(/\D/g, ''))))} />
@@ -57,8 +57,10 @@ const Count = ({ n, onChange, label }: { n: number; onChange: (n: number) => voi
   </span>
 );
 
+export const number = (t: string) => Number(t.replace(/\D/g, '')) || 0;
+export const money = (t: string) => { const n = number(t).toString().slice(0, 8); return n === '0' ? '' : n; };
 const sizeSets: Record<string, string[]> = { Shoes: ['36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46'], Clothes: ['S', 'M', 'L', 'XL', 'XXL'] };
-type Draft = Omit<Item, 'id' | 'price' | 'was' | 'status' | 'note' | 'passed' | 'sent' | 'used'> & { used: boolean | null };
+type Draft = Omit<Item, 'id' | 'pic' | 'price' | 'was' | 'status' | 'note' | 'passed' | 'sent' | 'used'> & { used: boolean | null };
 const words = ['name', 'kind', 'about', 'used', 'sealed'] as const;
 
 export function ItemPage({ id }: { id?: string }) {
@@ -68,7 +70,6 @@ export function ItemPage({ id }: { id?: string }) {
   const [ask, setAsk] = useState<Ask | null>(null), sure = useRef({}), [bad, setBad] = useState<Bad>({}), [asking, setAsking] = useState(false), [adding, setAdding] = useState(0);
   const showBad = (b: Bad) => { setBad(b); toFirstError(); };
   const [busy, run] = useBusy(showBad), file = useRef<HTMLInputElement>(null), typed = useRef('');
-  const number = (t: string) => Number(t.replace(/\D/g, '')) || 0;
   const draft = { ...d, name: d.name.trim(), about: d.about.trim(), price: number(price), was: number(was) };
   typed.current = JSON.stringify([d, price, was]);
   const [start] = useState(typed.current);
@@ -111,9 +112,9 @@ export function ItemPage({ id }: { id?: string }) {
   const save = (e: Event) => {
     e.preventDefault();
     const b: Bad = {};
-    if (!d.photos.length) b.photos = 'Add a photo';
+    if (!food && !d.photos.length) b.photos = 'Add a photo';
     if (draft.name.length < 3) b.name = 'Give it a name buyers would search for';
-    if (draft.about.length < 10) b.about = 'Say a little more about it';
+    if (!food && draft.about.length < 10) b.about = 'Say a little more about it';
     if (draft.price < 50) b.price = 'Set a price';
     if (d.used === null) b.used = 'Say if it’s new or used';
     if (draft.was && draft.was <= draft.price) b.was = 'The old price has to be higher than the price now';
@@ -122,7 +123,6 @@ export function ItemPage({ id }: { id?: string }) {
     sure.current = {};
     submit();
   };
-  const money = (t: string) => { const n = number(t).toString().slice(0, 8); return n === '0' ? '' : n; };
   const state = d.used === null ? '' : d.used ? 'Fairly used' : 'New', { fee } = now(), buyers = withFee(draft.price, fee);
 
   return (
@@ -132,25 +132,25 @@ export function ItemPage({ id }: { id?: string }) {
         <div>
           {old?.status === 'fix' && <div class="fix"><Ic name="pen" /><div><b>We need something fixed</b><p>{old.note}</p></div></div>}
           {old?.status === 'checking' && <p class="aside"><Ic name="clock" size={20} />This is in review. You can still change it.</p>}
-          <fieldset class={`field photos${bad.photos ? ' wrong' : ''}`}><legend>Photos</legend>
+          <fieldset class={`field photos${bad.photos ? ' wrong' : ''}`}><legend>Photos{food && <span> optional</span>}</legend>
             <ul>
               {d.photos.map((p, i) => (
                 <li key={p}><img src={small(p)} alt={`Photo ${i + 1}`} class="full" />{i === 0 ? <span>First photo</span> : <button type="button" class="first" onClick={() => set({ photos: [p, ...d.photos.filter((x) => x !== p)] })}>Make first</button>}<button type="button" class="off" aria-label={`Remove photo ${i + 1}`} onClick={() => set({ photos: d.photos.filter((x) => x !== p) })}><Ic name="x" size={18} /></button></li>
               ))}
+              {food && !d.photos.length && <li><img src={drawn(d.kind)} alt="" class="full" /></li>}
               {d.photos.length < 6 && <li class="add"><label><input ref={file} type="file" accept="image/*" multiple disabled={adding > 0} onChange={(e) => add(e.currentTarget.files)} /><Ic name="cam" size={30} />{adding ? 'Adding…' : d.photos.length ? 'Add more' : 'Add photos'}</label></li>}
             </ul>
-            {bad.photos ? <p class="error" role="alert">{bad.photos}</p> : <p class="hint">{food ? 'Use your own photos of the food you serve. Up to 6.' : 'Use your own photos of the one you’re selling. Up to 6.'}</p>}
+            {bad.photos ? <p class="error" role="alert">{bad.photos}</p> : <p class="hint">{food ? 'Up to 6.' : 'Use your own photos of the one you’re selling. Up to 6.'}</p>}
           </fieldset>
           <Field label="Name" maxLength={48} value={d.name} onInput={(e) => set({ name: e.currentTarget.value })} error={bad.name} hint={food ? 'Like “Jollof rice and chicken”' : 'Like “Canvas backpack”'} />
           <Field label="Your price" error={bad.price} hint={draft.price ? undefined : `What you want to get for it. We add our ${fee}% fee on top, and show you the new price here.`}>{(p) => <span class="money"><b>₦</b><input class="input" inputMode="numeric" value={price && Number(price).toLocaleString('en-NG')} onInput={(e) => { setPrice(money(e.currentTarget.value)); setBad(({ price: _, ...r }) => r); }} {...p} /></span>}</Field>
           {draft.price > 0 && <dl class="facts split" aria-live="polite"><div><dt>You get</dt><dd>{naira(draft.price)}</dd></div><div><dt>Malete’s {fee}% fee, added on top</dt><dd>{naira(buyers - draft.price)}</dd></div><div class="sum"><dt>Buyers pay</dt><dd>{naira(buyers)}</dd></div></dl>}
-          <Field label="Description" error={bad.about} hint={food ? 'What’s in it, how much there is, and how hot it is.' : 'What it is, and anything wrong with it.'}>{(p) => <textarea class="input" rows={3} maxLength={600} value={d.about} onInput={(e) => set({ about: e.currentTarget.value })} {...p} />}</Field>
+          <Field label="Description" optional={food} error={bad.about} hint={food ? 'What’s in it, how much there is, and how hot it is.' : 'What it is, and anything wrong with it.'}>{(p) => <textarea class="input" rows={3} maxLength={600} value={d.about} onInput={(e) => set({ about: e.currentTarget.value })} {...p} />}</Field>
           <Pick label={food ? 'Where it goes on your menu' : 'Kind'} name="kind" options={list} value={d.kind} onPick={kindTo} />
           <fieldset class="field"><legend>{food ? 'How many you can serve' : sizes ? 'Sizes and stock' : 'Stock'}</legend>
             {sizes && <div class="pills">{sizes.map((s) => <button type="button" class="pill size" key={s} aria-pressed={d.stock.some((x) => x.label === s)} aria-label={`Size ${s}`} onClick={() => toggle(s)}>{s}</button>)}</div>}
             {sizes && !sized && <p class="hint">Pick the sizes you have, or leave them if it only comes in one.</p>}
-            <ul class="counts">{d.stock.map((s, at) => <li key={s.label}><b>{s.label ? `Size ${s.label}` : food ? 'Plates or packs' : 'How many you have'}</b><Count n={s.left} label={s.label ? `size ${s.label}` : `this ${thing()}`} onChange={(n) => set({ stock: d.stock.map((x, i) => (i === at ? { ...x, left: n } : x)) })} /></li>)}</ul>
-            {food && <p class="hint">Buyers can’t order more than this. Change it whenever you cook more.</p>}
+            <ul class="counts">{d.stock.map((s, at) => <li key={s.label}><b>{s.label ? `Size ${s.label}` : food ? 'Portions' : 'How many you have'}</b><Count n={s.left} label={s.label ? `size ${s.label}` : `this ${thing()}`} onChange={(n) => set({ stock: d.stock.map((x, i) => (i === at ? { ...x, left: n } : x)) })} /></li>)}</ul>
           </fieldset>
           {!food && <><Pick label="Is it new or used?" name="used" options={['New', 'Fairly used']} value={state} onPick={(v) => set({ used: v === 'Fairly used', sealed: false })} error={bad.used} />
           <Tick on={d.large} onChange={(large) => set({ large })} label="It’s too big for a bike">Like a fridge, a bed or a sofa. You deliver it yourself, or the buyer picks it up.</Tick></>}
@@ -160,10 +160,10 @@ export function ItemPage({ id }: { id?: string }) {
           </details>
           {old?.passed && old.status !== 'checking' && <Switch on={old.status !== 'hidden'} label="Show to buyers" onChange={(v) => run(async () => { await showItem(old.id, v); toast(v ? 'Buyers can see it again' : 'Hidden from buyers'); })}>Hiding it keeps everything for later</Switch>}
           {old && <button type="button" class="link red" onClick={() => setAsking(true)}>Delete this {thing()}</button>}
-          <div class="savebar"><p>{recheck ? 'Buyers see it once we’ve checked it.' : 'Price and stock changes show straight away.'}</p><button class="btn" disabled={busy || adding > 0}>{busy ? (recheck ? 'Checking it…' : 'Sending…') : recheck ? 'Send for review' : 'Save'}</button></div>
+          <div class="savebar"><button class="btn" disabled={busy || adding > 0}>{busy ? (recheck ? 'Checking it…' : 'Sending…') : recheck ? 'Send for review' : 'Save'}</button></div>
         </div>
         <aside class="asbuyer"><h2>How buyers will see it</h2>
-          <div class="card"><span class={`stand ${toneOf(d.kind)}`}><span class="in">{d.photos[0] ? <img src={small(d.photos[0])} class="full" alt="" /> : <Ic name="photo" size={34} />}</span></span>
+          <div class="card"><span class={`stand ${toneOf(d.kind)}`}><span class="in">{d.photos[0] || food ? <img src={d.photos[0] ? small(d.photos[0]) : drawn(d.kind)} class="full" alt="" /> : <Ic name="photo" size={34} />}</span></span>
             <span>{draft.name || `Your ${thing()}’s name`}</span><b>{naira(buyers)}{draft.was > draft.price && <s>{naira(withFee(draft.was, fee))}</s>}</b><small>{now().shop.name}{!food && d.used !== null && `, ${d.used ? 'fairly used' : 'new'}`}</small>{d.large && <small>Delivered by the seller, or picked up</small>}
             {left(draft) === 0 ? <em>Sold out</em> : left(draft) <= 3 && <em>Only {left(draft)} left</em>}</div>
         </aside>

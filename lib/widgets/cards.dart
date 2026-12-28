@@ -16,10 +16,13 @@ import 'pic.dart';
 
 /// A small tile with an item on it, for lists.
 class Thumb extends StatelessWidget {
-  const Thumb(this.photo, {super.key, required this.w, required this.h, this.dim = false, this.more = 0});
+  const Thumb(this.photo, {super.key, required this.w, required this.h, this.dim = false, this.round = false, this.more = 0});
   final String photo;
   final double w, h;
   final bool dim;
+
+  /// Food is in a circle.
+  final bool round;
 
   /// How many other items there are.
   final int more;
@@ -28,13 +31,15 @@ class Thumb extends StatelessWidget {
   Widget build(BuildContext context) {
     final picture = Opacity(
       opacity: dim ? .45 : 1,
-      child: Tile(
-        photo: photo,
-        width: w,
-        height: h,
-        r: w > 66 ? 16 : 13,
-        child: fromServer(photo) ? Cover(photo) : Pic(photo, maxW: w * .82, maxH: h * .78),
-      ),
+      child: round
+          ? ClipOval(child: Cover(photo, width: w, height: w))
+          : Tile(
+              photo: photo,
+              width: w,
+              height: h,
+              r: w > 66 ? 16 : 13,
+              child: fills(photo) ? Cover(photo) : Pic(photo, maxW: w * .82, maxH: h * .78),
+            ),
     );
     if (more == 0) return picture;
     return Stack(clipBehavior: Clip.none, children: [
@@ -233,33 +238,44 @@ class ShopPhoto extends StatelessWidget {
   final String id;
   final double width, height, r;
 
+  @override
+  Widget build(BuildContext context) {
+    final s = shops[id]!, photo = s.photo;
+    return ExcludeSemantics(
+      child: photo == null
+          ? ClipRRect(borderRadius: rounded(r), child: Signed('s-shop', s.name, width: width, height: height))
+          : fromServer(photo)
+          ? Cover(photo, width: width, height: height, r: r)
+          : ClipRRect(borderRadius: rounded(r), child: FillPic(photo, width: width, height: height)),
+    );
+  }
+}
+
+/// Our drawing of a shop or a kitchen, with a name on its sign.
+class Signed extends StatelessWidget {
+  const Signed(this.drawing, this.name, {super.key, required this.width, required this.height});
+  final String drawing, name;
+  final double width, height;
+
   static const _sign = Rect.fromLTRB(264, 128, 696, 205);
 
   @override
   Widget build(BuildContext context) {
-    final s = shops[id]!, name = s.photo ?? 's-shop';
-    if (fromServer(name)) return ExcludeSemantics(child: Cover(name, width: width, height: height, r: r));
-    final k = FillPic.scale(name, width, height), all = imgSizes[name]! * k;
-    final photo = FillPic(name, width: width, height: height);
-    return ExcludeSemantics(
-      child: ClipRRect(
-        borderRadius: rounded(r),
-        child: s.photo != null || width < 150
-            ? photo
-            : Stack(children: [
-                photo,
-                Positioned.fromRect(
-                  rect: Rect.fromLTRB(_sign.left * k, _sign.top * k, _sign.right * k, _sign.bottom * k)
-                      .shift(Offset((width - all.width) / 2, (height - all.height) / 2))
-                      .deflate(8 * k),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(s.name, style: ts(64 * k, w: 750, ls: -1.2 * k, lh: 1, c: C.main), textScaler: TextScaler.noScaling),
-                  ),
-                ),
-              ]),
+    final k = FillPic.scale(drawing, width, height), all = imgSizes[drawing]! * k;
+    final picture = FillPic(drawing, width: width, height: height);
+    if (width < 150) return picture;
+    return Stack(children: [
+      picture,
+      Positioned.fromRect(
+        rect: Rect.fromLTRB(_sign.left * k, _sign.top * k, _sign.right * k, _sign.bottom * k)
+            .shift(Offset((width - all.width) / 2, (height - all.height) / 2))
+            .deflate(8 * k),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(name, style: ts(64 * k, w: 750, ls: -1.2 * k, lh: 1, c: C.main), textScaler: TextScaler.noScaling),
+        ),
       ),
-    );
+    ]);
   }
 }
 

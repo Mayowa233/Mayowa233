@@ -12,7 +12,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/icons.dart';
 import '../widgets/motion.dart';
-import '../widgets/plate.dart';
+import '../widgets/dishes.dart';
 import 'food.dart' show Cover;
 
 /// One kitchen and everything it makes. Its photo folds away as the page moves up.
@@ -104,6 +104,8 @@ class _KitchenPageState extends PageState<KitchenPage> {
                 const SizedBox(height: 5),
                 ft('${kitchen.kind}. ${kitchen.area}.', 16, 400, F.mute, 1.45),
                 if (kitchen.sample) const Padding(padding: EdgeInsets.only(top: 9), child: SampleTag()),
+                const SizedBox(height: 22),
+                foodHead('Menu', 28),
               ]),
             ),
           ),
@@ -116,7 +118,10 @@ class _KitchenPageState extends PageState<KitchenPage> {
           SliverToBoxAdapter(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (final (i, e) in _sections.entries.indexed) ...[
-                FoodHd(e.key, key: _keys[e.key], top: i == 0 ? 10 : 30),
+                if (_sections.length > 1)
+                  FoodHd(e.key, key: _keys[e.key], top: i == 0 ? 10 : 26)
+                else
+                  SizedBox(key: _keys[e.key], height: 4),
                 for (final d in e.value) DishRow(d),
               ],
               Padding(
@@ -204,7 +209,7 @@ class _Front extends SliverPersistentHeaderDelegate {
       o.kitchen != kitchen || o.safe != safe || o.maxExtent != maxExtent;
 }
 
-/// One dish on the biggest plate that fits, and how to have it.
+/// One dish in the biggest circle that fits, and how to have it.
 /// With [line] it changes something that's already in the order.
 class DishPage extends StatefulWidget {
   const DishPage(this.id, {super.key, this.line});
@@ -216,7 +221,6 @@ class DishPage extends StatefulWidget {
 
 class _DishPageState extends PageState<DishPage> {
   late final dish = dishes[widget.id]!;
-  final _scroll = ScrollController();
   FoodLine? _old;
   late Set<String> _picks;
   late Pepper _pepper;
@@ -234,12 +238,6 @@ class _DishPageState extends PageState<DishPage> {
     _picks = {...start.picks};
     _pepper = start.pepper;
     _n = start.quantity;
-  }
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
   }
 
   FoodLine get _line => FoodLine(dish: dish.id, picks: {..._picks}, pepper: _pepper, quantity: _n);
@@ -268,34 +266,26 @@ class _DishPageState extends PageState<DishPage> {
   Widget build(BuildContext context) {
     final k = kitchens[dish.kitchen]!, can = !dish.gone;
     final screen = MediaQuery.sizeOf(context), wide = math.min(screen.width, 560.0);
-    final size = math.min(wide * .86, screen.height * .42);
+    final size = math.min(wide * .8, screen.height * .4);
     final sum = naira(store.priceOfLine(_line));
     final safe = MediaQuery.paddingOf(context).top;
     return Pg(
       full: true,
       body: Stack(children: [
-        Scroll(controller: _scroll, [
+        Scroll([
           Padding(
             padding: EdgeInsets.fromLTRB(0, safe + 20, 0, 34),
             child: Center(
-              // Light from the kitchen's own colour, behind the plate.
+              // Light in the kitchen's own colour, behind the photo.
               child: Glow(
-                k.rim.withValues(alpha: .5),
+                k.glow.withValues(alpha: .5),
                 radius: size * .84,
                 child: Play(
                   ms: 720,
                   curve: slideCurve,
                   builder: (_, t) => Transform.scale(
                     scale: .82 + .18 * t,
-                    child: ListenableBuilder(
-                      listenable: _scroll,
-                      builder: (_, _) => Plate(
-                        dish,
-                        size: size,
-                        turn: -.9 * (1 - t) + (_scroll.hasClients ? _scroll.offset / 420 : 0),
-                        dim: !can,
-                      ),
-                    ),
+                    child: RoundPic(dish.picture, size: size, dim: !can),
                   ),
                 ),
               ),
@@ -311,8 +301,7 @@ class _DishPageState extends PageState<DishPage> {
                   child: Text(naira(dish.price), style: fs(25, w: 700, ls: -.2)),
                 ),
               ]),
-              const SizedBox(height: 9),
-              ft(dish.about, 17, 400, F.soft, 1.45),
+              if (dish.about.isNotEmpty) ...[const SizedBox(height: 9), ft(dish.about, 17, 400, F.soft, 1.45)],
               if (dish.sample) const Padding(padding: EdgeInsets.only(top: 12), child: SampleTag()),
               Tap(
                 onTap: () => nav.go('kitchen', [k.id]),

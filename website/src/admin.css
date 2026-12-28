@@ -102,3 +102,5 @@ html body { background: var(--panel); }
   .box.list .send { flex-wrap: wrap; } .page.board { padding-bottom: 40px; }
 }
 @media (max-height: 480px) and (max-width: 1000px) and (orientation: landscape) { .menu .phoneonly { display: flex; } }
+.sentmenu { margin-bottom: 26px; } .sentmenu ul { margin: 8px 0 14px; } .sentmenu li + li { border-top: 1px solid var(--line); }
+.sentmenu a { display: flex; align-items: center; gap: 14px; padding: 10px 0; color: var(--ink); font-weight: 400; } .sentmenu a:hover { text-decoration: none; } .sentmenu a:hover b { color: var(--link); } .sentmenu a > span:not(.thumb) { flex: 1; } .sentmenu b, .sentmenu small { display: block; } .sentmenu small { color: var(--mute); font-size: 15px; } .sentmenu em { font-style: normal; font-weight: 600; } .sentmenu .thumb { border-radius: 50%; }

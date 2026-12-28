@@ -1,6 +1,7 @@
+import 'dart:io';
+
 import 'package:malete_marketplace/data/catalog.dart';
 import 'package:malete_marketplace/logic/search.dart';
-import 'package:malete_marketplace/widgets/pic.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -154,7 +155,7 @@ void main() {
 
   test('every sample dish has a photo, a kitchen and a kind', () {
     for (final d in sampleDishes.values) {
-      expect(imgSizes, contains(d.picture), reason: d.id);
+      expect(File('assets/img/${d.picture}.webp').existsSync(), isTrue, reason: d.id);
       expect(sampleKitchens, contains(d.kitchen), reason: d.id);
       expect([for (final k in foodKinds) k.$1], containsAll(d.kinds), reason: d.id);
     }

@@ -21,7 +21,7 @@ import '../widgets/doors.dart';
 import '../widgets/fields.dart';
 import '../widgets/board.dart';
 import '../widgets/icons.dart';
-import '../widgets/plate.dart';
+import '../widgets/dishes.dart';
 
 /// The total and the button that moves things on.
 class PayBar extends StatelessWidget {
@@ -675,7 +675,7 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
 
 /// One line in an order: picture, name, choice and price.
 class ItemLine extends StatelessWidget {
-  const ItemLine(this.photo, this.name, this.note, this.price, {super.key, this.onTap, this.w = 52, this.h = 56});
+  const ItemLine(this.photo, this.name, this.note, this.price, {super.key, this.onTap, this.w = 52, this.h = 56, this.round = false});
 
   /// Something in the cart.
   factory ItemLine.cart(Store store, CartItem i) => ItemLine(
@@ -689,13 +689,14 @@ class ItemLine extends StatelessWidget {
   final int price;
   final VoidCallback? onTap;
   final double w, h;
+  final bool round;
 
   @override
   Widget build(BuildContext context) {
     final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(children: [
-        Thumb(photo, w: w, h: h),
+        Thumb(photo, w: w, h: h, round: round),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -817,7 +818,7 @@ class _PaymentPageState extends PageState<PaymentPage> with Buys {
         ),
         const Facts(
           margin: EdgeInsets.fromLTRB(20, 0, 20, 26),
-          [('shield', 'Your money is safe', 'The shop is paid 2 days after you get your order')],
+          [('shield', 'Your money is safe', 'If something is wrong, you get it back')],
         ),
       ]),
       bottom: Foot([
@@ -1028,7 +1029,7 @@ class _Placed extends StatelessWidget {
       body: Scroll([
         const SizedBox(height: 6),
         if (food)
-          Center(child: PhotoPlate(photos.first, size: 190))
+          Center(child: RoundPic(photos.first, size: 190))
         else
           PlacedDoors(photos.first, photos.elementAtOrNull(1)),
         Padding(
@@ -1054,7 +1055,7 @@ class _Placed extends StatelessWidget {
               pad: const EdgeInsets.symmetric(horizontal: 4),
               child: RowLink(
                 store.orderName(o),
-                lead: food ? PhotoPlate(o.lines.first.photo, size: 54) : Thumb(o.lines.first.photo, w: 54, h: 58),
+                lead: food ? RoundPic(o.lines.first.photo, size: 54) : Thumb(o.lines.first.photo, w: 54, h: 58),
                 sub: '${o.shopName}, ${o.id}',
                 minHeight: 78,
                 onTap: () => nav.openOrder(o.id),

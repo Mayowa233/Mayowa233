@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../data/menu.dart' show dishDrawings;
 import '../theme.dart';
 import 'icons.dart';
 
@@ -13,6 +14,9 @@ Future<Uint8List> Function(String url) loadPhoto = (url) async => throw StateErr
 
 /// Photos taken by sellers have an address. The rest come with the app and have a name.
 bool fromServer(String name) => name.startsWith('/');
+
+/// Photos that fill the space they're given. The others are cut out, and stand on a tile.
+bool fills(String name) => fromServer(name) || name.startsWith('f-');
 
 /// A photo from the server. It's kept on the phone, so it only uses data once.
 @immutable
@@ -88,10 +92,13 @@ class Cover extends StatelessWidget {
       child: LayoutBuilder(builder: (context, b) {
         final dots = b.biggest.longestSide * MediaQuery.devicePixelRatioOf(context) * (LiteMode.of(context) ? .5 : 1);
         final fit = whole ? BoxFit.contain : BoxFit.cover;
-        if (!fromServer(name)) {
+        final ours = fromServer(name) ? dishDrawings[name] : name;
+        if (ours != null) {
           return SizedBox.expand(
             child: Image.asset(
-              'assets/img/$name.webp',
+              'assets/img/$ours.webp',
+              cacheWidth: whole || !dots.isFinite || b.biggest.aspectRatio > 1.05 ? null : math.max(dots.ceil(), 48),
+              filterQuality: FilterQuality.medium,
               fit: fit,
               gaplessPlayback: true,
               semanticLabel: label,
@@ -129,42 +136,14 @@ class Cover extends StatelessWidget {
 
 /// Pixel size of every photo, so a photo has its shape before it has loaded.
 const imgSizes = <String, Size>{
-  // Food starts with f, and the kitchens' own photos with c.
+  // The kitchens' own photos start with c. The last is the drawing for one that hasn't added a photo.
   'c-akara': Size(960, 640),
   'c-crunch': Size(960, 640),
   'c-iya': Size(960, 640),
+  'c-kitchen': Size(960, 600),
   'c-oven': Size(960, 640),
   'c-sip': Size(960, 640),
   'c-suya': Size(960, 640),
-  'f-akara': Size(640, 319),
-  'f-amala': Size(590, 640),
-  'f-bbq': Size(640, 547),
-  'f-beans': Size(527, 528),
-  'f-burger': Size(617, 545),
-  'f-chickenrice': Size(640, 551),
-  'f-crispy': Size(640, 632),
-  'f-dodo': Size(640, 516),
-  'f-doughnut': Size(640, 521),
-  'f-eggrice': Size(640, 635),
-  'f-egusi': Size(640, 403),
-  'f-fish': Size(640, 450),
-  'f-friedrice': Size(640, 478),
-  'f-fries': Size(640, 487),
-  'f-jollof': Size(610, 640),
-  'f-mango': Size(459, 640),
-  'f-noodles': Size(640, 584),
-  'f-orange': Size(279, 640),
-  'f-pancakes': Size(549, 436),
-  'f-parfait': Size(388, 640),
-  'f-pie': Size(640, 505),
-  'f-pizza': Size(627, 640),
-  'f-puff': Size(606, 640),
-  'f-ricebeans': Size(503, 513),
-  'f-ricestew': Size(575, 640),
-  'f-shawarma': Size(640, 545),
-  'f-spaghetti': Size(640, 638),
-  'f-suya': Size(357, 640),
-  'f-zobo': Size(512, 640),
   // Shops start with s. The last is the drawing for a shop that hasn't added a photo.
   's-campus': Size(960, 600),
   's-fola': Size(960, 600),
@@ -343,7 +322,7 @@ class FillPic extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => fromServer(name) ? Cover(name, width: width, height: height) : SizedBox(
+  Widget build(BuildContext context) => fills(name) ? Cover(name, width: width, height: height) : SizedBox(
     width: width,
     height: height,
     child: OverflowBox(
@@ -375,7 +354,7 @@ class Pic extends StatelessWidget {
 
   static Size sizeFor(String name, double? maxW, double? maxH) {
     // Sellers' photos fill the space there is.
-    if (fromServer(name)) return Size(maxW ?? maxH ?? 80, maxH ?? maxW ?? 80);
+    if (fills(name)) return Size(maxW ?? maxH ?? 80, maxH ?? maxW ?? 80);
     final s = imgSizes[name]!;
     final k = math.min((maxW ?? double.infinity) / s.width, (maxH ?? double.infinity) / s.height);
     return k.isFinite ? s * k : s;
@@ -384,7 +363,7 @@ class Pic extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = sizeFor(name, maxW, maxH);
-    if (fromServer(name)) return Cover(name, width: s.width, height: s.height, r: math.min(14, s.shortestSide * .16), label: label);
+    if (fills(name)) return Cover(name, width: s.width, height: s.height, r: math.min(14, s.shortestSide * .16), label: label);
     final px = MediaQuery.devicePixelRatioOf(context) * (LiteMode.of(context) ? .5 : 1);
     final natural = imgSizes[name]!.width;
     final photo = Image.asset(

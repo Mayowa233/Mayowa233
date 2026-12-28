@@ -21,7 +21,7 @@ function front(): array {
     return [
         'shops' => array_map(fn ($s) => ['id' => (int) $s['id']] + hours_now($s) + ['badge' => (int) $s['badge'] === 3, 'since' => (int) $s['created']] + shop_out($s) + rated($stars['shop'][$s['id']] ?? null), $shops),
         'items' => array_map(fn ($i) => ['id' => (int) $i['id'], 'shop' => (int) $i['shop_id'], 'name' => $i['name'], 'kind' => $i['kind'], 'price' => with_fee((int) $i['price']), 'was' => $i['was'] ? with_fee((int) $i['was']) : 0, 'about' => $i['about'], 'large' => (bool) $i['large'], 'used' => (bool) $i['used'], 'sealed' => (bool) $i['sealed'],
-            'photos' => array_map('photo_url', json($i['photos'])), 'stock' => json($i['stock']), 'at' => (int) $i['created']] + rated($stars['item'][$i['id']] ?? null), $items),
+            'photos' => array_map('photo_url', json($i['photos']) ?: [first_photo($i)]), 'stock' => json($i['stock']), 'at' => (int) $i['created']] + rated($stars['item'][$i['id']] ?? null), $items),
         'delivery' => DELIVERY, 'transfer' => (bool) pay_bank(), 'google' => setting('google_client') ?: null];
 }
 

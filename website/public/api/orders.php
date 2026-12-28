@@ -52,7 +52,7 @@ function create_order(int $shopId, array $wants, array $o, bool $test = false): 
             if (!$found) fail("$i[name] doesn’t come in that size.");
             if (!$test) update('items', (int) $i['id'], ['stock' => json_encode($stock)]);
             $large[] = (bool) $i['large'];
-            $lines[] = ['item' => (int) $i['id'], 'name' => $i['name'], 'photo' => json($i['photos'])[0] ?? '', 'option' => $w['label'] === '' ? '' : "Size $w[label]", 'label' => $w['label'], 'price' => with_fee((int) $i['price']), 'gets' => (int) $i['price'], 'qty' => $w['qty']];
+            $lines[] = ['item' => (int) $i['id'], 'name' => $i['name'], 'photo' => first_photo($i), 'option' => $w['label'] === '' ? '' : "Size $w[label]", 'label' => $w['label'], 'price' => with_fee((int) $i['price']), 'gets' => (int) $i['price'], 'qty' => $w['qty']];
         }
         if (count(array_unique($large)) > 1) fail('Large items are ordered on their own, because the seller delivers them.');
         if ($large[0]) $o['way'] = 'seller'; elseif ($o['way'] === 'seller') $o['way'] = 'delivery';

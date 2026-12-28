@@ -102,6 +102,8 @@ class Server extends Api {
     addItem(21, 4, 'Smoky jollof rice', 'Rice', 2200, ['f-jollof'], left: 20);
     addItem(22, 4, 'Egusi and pounded yam', 'Swallow', 2800, ['f-egusi'], sizes: {'Small': 5, 'Large': 5});
     addItem(23, 4, 'Fried plantain', 'Sides', 800, ['f-dodo'], left: 30);
+    addItem(25, 4, 'Amala and ewedu', 'Swallow', 1800, [], left: 12, about: '');
+    addItem(26, 4, 'Cold zobo', 'Drinks', 600, [], left: 40, about: '');
     addItem(24, 5, 'Pepperoni pizza', 'Pizza', 6500, ['f-pizza'], left: 6);
     review(item: 11, shop: 1, name: 'Musa', stars: 5, words: 'Very comfortable, and it came the same day.');
     review(item: 11, shop: 1, name: 'Grace', stars: 4, words: 'Good shoe. A little tight at first.');
@@ -130,10 +132,12 @@ class Server extends Api {
   }
 
   void addItem(int id, int shop, String name, String kind, int price, List<String> photos,
-          {Map<String, int>? sizes, int left = 5, bool large = false, bool used = false, int was = 0}) =>
+          {Map<String, int>? sizes, int left = 5, bool large = false, bool used = false, int was = 0, String about = 'It’s in good shape, and it works well.'}) =>
       items.add({
         'id': id, 'shop': shop, 'name': name, 'kind': kind, 'price': price, 'was': was, 'large': large, 'used': used, //
-        'about': 'It’s in good shape, and it works well.', 'photos': [for (final p in photos) _photo(p)], 'at': now - id * hour,
+        'about': about, 'at': now - id * hour,
+        // The real server sends a drawing for a dish without a photo.
+        'photos': photos.isEmpty ? ['/img/dish-${kind.toLowerCase()}.webp'] : [for (final p in photos) _photo(p)],
         'stock': [for (final e in (sizes ?? {'': left}).entries) {'label': e.key, 'left': e.value}],
       });
 

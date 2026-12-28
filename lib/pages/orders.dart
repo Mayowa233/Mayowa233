@@ -15,12 +15,12 @@ import '../widgets/fetching.dart';
 import '../widgets/doors.dart';
 import '../widgets/icons.dart';
 import '../widgets/pic.dart';
-import '../widgets/plate.dart';
+import '../widgets/dishes.dart';
 import 'buying.dart';
 
-/// What was bought, as a plate or a tile.
+/// What was bought: food in a circle, and the rest on a tile.
 Widget linePic(Order o, {double size = 78, int more = 0}) => o.food
-    ? PhotoPlate(o.lines.first.photo, size: size)
+    ? RoundPic(o.lines.first.photo, size: size)
     : Thumb(o.lines.first.photo, w: size, h: size * 1.1, more: more);
 
 /// The code to show at the shop, one digit in each door.
@@ -299,6 +299,7 @@ class _OrderPageState extends PageState<OrderPage> {
               l.price * l.quantity,
               w: 62,
               h: 66,
+              round: o.food,
               onTap: !o.food && products.containsKey(l.item) ? () => nav.go('product', [l.item]) : null,
             ),
           ),

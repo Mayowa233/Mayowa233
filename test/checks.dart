@@ -6,7 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:malete_marketplace/pages/buying.dart' show Steps;
 import 'package:malete_marketplace/shell.dart';
 import 'package:malete_marketplace/widgets/common.dart';
-import 'package:malete_marketplace/widgets/plate.dart';
+import 'package:malete_marketplace/widgets/dishes.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'robot.dart';
@@ -105,7 +105,7 @@ Future<List<String>> faint(Robot r) async {
 
   // The tabs, and the food order over them.
   final bars = [
-    for (final f in [find.byWidgetPredicate((w) => '${w.runtimeType}' == '_Tabs'), find.byType(PlateBar)])
+    for (final f in [find.byWidgetPredicate((w) => '${w.runtimeType}' == '_Tabs'), find.byType(BasketBar)])
       for (final b in f.evaluate()) r.t.getRect(find.byElementPredicate((e) => e == b)),
   ];
   for (final e in r.within(find.byType(RichText)).evaluate()) {

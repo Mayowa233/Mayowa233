@@ -12,19 +12,19 @@ import '../widgets/cards.dart';
 import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/icons.dart';
-import '../widgets/plate.dart';
+import '../widgets/dishes.dart';
 import 'buying.dart' show Buys;
-import 'eating.dart' show EmptyPlate;
+import 'eating.dart' show EmptyFood;
 import 'food.dart' show pickWhere;
 
 /// The whole order on one page: what's in it, where it goes and what it costs.
-class PlatePage extends StatefulWidget {
-  const PlatePage({super.key});
+class BasketPage extends StatefulWidget {
+  const BasketPage({super.key});
   @override
-  State<PlatePage> createState() => _PlatePageState();
+  State<BasketPage> createState() => _BasketPageState();
 }
 
-class _PlatePageState extends PageState<PlatePage> with Fields, Buys {
+class _BasketPageState extends PageState<BasketPage> with Fields, Buys {
   @override
   List<String> get fieldOrder => [for (final p in store.readyPots) 'note ${p.kitchen.id}'];
 
@@ -118,8 +118,8 @@ class _PlatePageState extends PageState<PlatePage> with Fields, Buys {
       return Pg(
         top: const Bar('Your order'),
         body: Scroll([
-          EmptyPlate(
-            title: 'Your plate is empty',
+          EmptyFood(
+            title: 'Nothing here yet',
             text: 'Add something and it shows here.',
             button: Btn('Find something to eat', onTap: () => nav.tab('fhome')),
           ),
@@ -221,7 +221,7 @@ class _Line extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 15, children: [
-        Plate(d, size: MediaQuery.sizeOf(context).width <= 350 ? 70 : 84),
+        RoundPic(d.picture, size: MediaQuery.sizeOf(context).width <= 350 ? 70 : 84),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 10, children: [
@@ -250,7 +250,7 @@ class _Line extends StatelessWidget {
 class WherePage extends StatefulWidget {
   const WherePage({super.key, this.pay = false});
 
-  /// It's for the order on the plate.
+  /// It's for the order being made.
   final bool pay;
   @override
   State<WherePage> createState() => _WherePageState();

@@ -44,7 +44,7 @@ List<(String, String, String)> tabsOf(Side s) => switch (s) {
 
 /// Pages that are only in one place. The rest are the marketplace's.
 const _only = {
-  Side.food: {'fhome', 'fsearch', 'forders', 'faccount', 'kitchen', 'dish', 'plate', 'fwhere'},
+  Side.food: {'fhome', 'fsearch', 'forders', 'faccount', 'kitchen', 'dish', 'basket', 'fwhere'},
   Side.shop: {'today', 'sales', 'sale', 'record', 'desk', 'hours'},
   Side.ride: {'rides', 'job', 'earned', 'rider'},
 };
@@ -57,7 +57,7 @@ const _sharedPages = {
 };
 
 /// Where the food order so far is shown at the bottom.
-const _withPlate = {'fhome', 'fsearch', 'kitchen'};
+const _withBasket = {'fhome', 'fsearch', 'kitchen'};
 
 /// Pages that have to be fetched. Without a connection, one that wasn't open before has to wait.
 const _fetched = {
@@ -71,7 +71,7 @@ const authPages = {'signup', 'login', 'code', 'forgot', 'newpass', 'apply'};
 const _withoutTabs = {
   'search', 'product', 'reviews', 'details', 'payment', 'transfer', 'order', 'chat', //
   'edit', 'addr', 'password', 'delacc', 'wallet', 'cashout', 'alerts', ...wordPages, ...authPages, //
-  'kitchen', 'dish', 'plate', 'fwhere', 'sale', 'record', 'hours', 'job',
+  'kitchen', 'dish', 'basket', 'fwhere', 'sale', 'record', 'hours', 'job',
 };
 
 /// Pages for doing one thing. Once it's done, Back doesn't return to them.
@@ -182,7 +182,7 @@ class Nav extends ChangeNotifier {
   static bool hasTabs(Entry e) => !_withoutTabs.contains(e.name);
   bool get showsTabs => hasTabs(top);
   /// The bar with the food order so far belongs on this page.
-  bool showsPlate(Entry e) => _withPlate.contains(e.name) && store.food.isNotEmpty;
+  bool showsBasket(Entry e) => _withBasket.contains(e.name) && store.food.isNotEmpty;
 
   /// Home and Account are different pages on each side.
   String _here(String name) => switch (name) {
@@ -218,7 +218,7 @@ class Nav extends ChangeNotifier {
     if (at >= 0) {
       pages = pages.sublist(0, at);
       // What was in it has been bought.
-      while (pages.isNotEmpty && (pages.last.name == 'cart' && store.live.isEmpty || pages.last.name == 'plate' && store.food.isEmpty)) {
+      while (pages.isNotEmpty && (pages.last.name == 'cart' && store.live.isEmpty || pages.last.name == 'basket' && store.food.isEmpty)) {
         pages.removeLast();
       }
     }
@@ -435,7 +435,7 @@ class Nav extends ChangeNotifier {
           if (side != Side.ride) work(Side.ride);
           tab(id == 'done' ? 'earned' : 'rides');
         });
-      case 'cart' || 'plate':
+      case 'cart' || 'basket':
         _begin(() {
           final to = what == 'cart' ? Side.market : Side.food, was = store.side;
           if (was != to) _settle(to);

@@ -165,7 +165,7 @@ const BLURRY = 12;
 function look_at_item(int $shop, array $i, array $photos, bool $food = false, ?array $old = null): array {
     $out = [...words_problems($i, $food), ...price_problems($i, $old), ...photo_problems($photos, $shop)];
     // What's in the photo, next to what it's called. The program knows common things only, and says nothing about the rest.
-    $said = matcher('look', ['name' => $i['name'], 'kind' => $i['kind'], 'photos' => array_values(array_filter(array_map('photo_bytes', array_slice($photos, 0, 3))))], 10);
+    $said = !$photos ? [] : matcher('look', ['name' => $i['name'], 'kind' => $i['kind'], 'photos' => array_values(array_filter(array_map('photo_bytes', array_slice($photos, 0, 3))))], 10);
     if ($said['looks'] ?? '') $out[] = ['kind' => 'different_item', 'say' => "The photo looks like $said[looks]. Check that it shows $i[name]."];
     return ['size' => !$food && sounds_big($i['name']) ? 'too_big' : 'unsure', 'problems' => array_slice($out, 0, 5)];
 }

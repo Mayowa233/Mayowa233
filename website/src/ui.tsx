@@ -100,7 +100,7 @@ export const Switch = ({ on, onChange, label, children }: { on: boolean; onChang
 
 /** After a failed save, goes to the first box that needs fixing. */
 export const toFirstError = () => requestAnimationFrame(() => requestAnimationFrame(() => {
-  const el = document.querySelector<HTMLElement>('.field.wrong :is(input, textarea, select, button)');
+  const box = document.querySelector('.field.wrong'), el = box?.querySelector<HTMLElement>(':is(input:not([type=file]), textarea, select)') ?? box?.querySelector<HTMLElement>(':is(input, button)');
   el?.focus({ preventScroll: true });
   el?.closest('.field')?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }));

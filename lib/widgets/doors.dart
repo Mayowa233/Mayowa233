@@ -585,13 +585,14 @@ class Trip extends StatelessWidget {
     final k = compact ? .56 : narrow ? .62 : .74;
     final road = compact ? 20.0 : 26.0;
     final riding = st == 2 && o.delivery, waiting = st == 1 && o.biker != null;
-    Widget thing(double h, double w) => Pic(
-          o.lines.first.photo,
-          maxW: compact ? math.min(42, w) : w,
-          maxH: compact ? math.min(50, h) : h,
-          shadow: .2,
-          drop: 3,
-        );
+    Widget thing(double h, double w) {
+      final maxW = compact ? math.min(42.0, w) : w, maxH = compact ? math.min(50.0, h) : h, photo = o.lines.first.photo;
+      if (!o.food) return Pic(photo, maxW: maxW, maxH: maxH, shadow: .2, drop: 3);
+      final d = math.min(maxW, maxH);
+      return ClipOval(child: Cover(photo, width: d, height: d));
+    }
+
+
     final plate = plateName(o.name.isEmpty ? context.store.who?.name : o.name);
 
     return ExcludeSemantics(

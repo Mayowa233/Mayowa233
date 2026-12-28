@@ -4,13 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/models.dart' show Side;
-import '../logic/food.dart';
 import '../nav.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
 import '../widgets/pic.dart';
-import '../widgets/plate.dart';
+import '../widgets/dishes.dart';
 
 /// Marketplace or Food? Two big circles. The one that's tapped grows until you're inside it.
 class ChoosePage extends StatelessWidget {
@@ -190,7 +189,7 @@ class _Doorway extends StatelessWidget {
   );
 }
 
-/// A plate of jollof that never stops turning, with something cold beside it.
+/// A pot of jollof seen from above, turning slowly, with something cold beside it.
 class _Table extends StatelessWidget {
   const _Table(this.d);
   final double d;
@@ -199,23 +198,20 @@ class _Table extends StatelessWidget {
   Widget build(BuildContext context) => Positioned(
     left: 0,
     right: 0,
-    top: d * .045,
+    top: d * .05,
     height: d * .62,
-    child: Stack(alignment: Alignment.topCenter, clipBehavior: Clip.none, children: [
+    child: Stack(clipBehavior: Clip.none, children: [
       Positioned(
-        left: d * .15,
+        left: d * .17,
         child: Loop(
           ms: 90000,
-          builder: (_, t) => Plate(sampleDishes['jollof']!, size: d * .61, turn: t * 2 * math.pi),
+          builder: (_, t) => Transform.rotate(angle: t * 2 * math.pi, child: RoundPic('f-jollof', size: d * .58)),
         ),
       ),
       Positioned(
         right: d * .1,
-        bottom: -d * .01,
-        child: _Bob(
-          by: d * .012,
-          child: Pic('f-zobo', maxW: d * .22, maxH: d * .29, shadow: .6, drop: d * .02),
-        ),
+        bottom: d * .0,
+        child: _Bob(by: d * .012, child: RoundPic('f-zobo', size: d * .27)),
       ),
     ]),
   );

@@ -123,6 +123,22 @@ select.input { appearance: none; padding-right: 40px; background: var(--card) ur
 .asbuyer { position: sticky; top: 24px; }
 .asbuyer > h2 { margin-bottom: 14px; font-size: 16.500px; font-weight: 600; letter-spacing: 0; color: var(--mute); }
 
+/* ——— A kitchen's menu ——— */
+.adding > * { max-width: 760px; }
+.newdishes > li { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: start; margin: 0; padding: 18px 0; border-top: 1px solid var(--line); }
+.newdishes > li:first-child { border-top: 0; }
+.newdishes > li > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; } .newdishes > li > div > .input:first-child { width: calc(100% - 42px); } .newdishes .money .input { padding-right: 8px; } .newdishes select.input { padding: 10px 34px 10px 14px; background-position: right 12px center; } .newdishes > li > div > :is(.input:first-child, p, .asks) { grid-column: 1 / -1; margin: 0; }
+.newdishes .hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; min-height: 24px; } .newdishes .hint .link { flex: none; white-space: nowrap; min-height: 44px; margin: -10px 0; font-size: 15px; }
+.newdishes > li > .icon { position: absolute; right: -10px; top: 22px; color: var(--mute); }
+.asks { display: grid; justify-items: start; gap: 10px; }
+.snap { position: relative; display: block; width: 92px; height: 92px; cursor: pointer; }
+.snap input, .morerows input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.snap img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; transition: opacity .15s; } .snap.busy img { opacity: .4; }
+.snap i { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 34px; height: 34px; border: 3px solid var(--page); border-radius: 50%; background: var(--main); color: var(--on); pointer-events: none; } .snap.has i { background: var(--raised); color: var(--ink); }
+.snap:focus-within { outline: 3px solid var(--link); outline-offset: 3px; border-radius: 50%; }
+.morerows { display: flex; flex-wrap: wrap; gap: 12px; margin: 14px 0 26px; } .morerows .btn { position: relative; flex: 1 1 auto; padding-inline: 14px; white-space: nowrap; overflow: hidden; }
+.serve { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 16px 0; border-top: 1px solid var(--line); } .serve b { font-weight: 600; }
+
 /* ——— Signing up ——— */
 .enter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.050fr); min-height: 100vh; min-height: 100dvh; }
 .enter aside { position: sticky; top: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100vh; height: 100dvh; background: var(--dusk); overflow: hidden; }
@@ -202,6 +218,8 @@ s { margin-left: 7px; color: var(--mute); font-weight: 400; }
 .shutdoor b { position: absolute; left: 10px; bottom: 10px; padding: 5px 12px; border-radius: 9px; background: #fffefc; color: #35211e; font-size: 14.500px; font-weight: 700; }
 .needs-a-fix .shutdoor b { background: #ffc24b; }
 .gone { position: absolute; left: 10px; bottom: 10px; padding: 5px 12px; border-radius: 9px; background: #35211e; color: #fffbf6; font-size: 15px; }
+:root[data-side=food] :is(.stand, .thumb) { border-radius: 50%; } :root[data-side=food] .stand :is(.shutdoor b, .gone) { left: 50%; bottom: 12%; transform: translateX(-50%); white-space: nowrap; }
+:root[data-side=food] .shelf-list a { text-align: center; }
 .stockline { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; color: var(--mute); font-size: 15.5px; } .stockline span { color: var(--link); font-weight: 600; }
 .sold-out .stockline { color: var(--red); font-weight: 600; }
 .why { margin-top: 8px; padding-left: 11px; border-left: 3px solid var(--knob); font-size: 15px; line-height: 1.4; color: var(--soft); }
@@ -329,6 +347,7 @@ address { font-style: normal; margin: 8px 0 18px; } address b { font-size: 18px;
   .facade { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 0 20px; } .facade .view { margin: 0 -20px; } .facade .front { border-radius: 0 0 26px 26px; } .facade + .page { padding-top: 22px; }
   .orders a { grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 14px; } .orders .stack { grid-row: span 2; align-self: start; width: 76px; } .stack .thumb + .thumb { display: none; } .orders .state { grid-column: 2 / -1; display: flex; gap: 8px; align-items: baseline; } .orders .price { grid-row: 1; grid-column: 3; align-self: start; }
   .tools { flex-direction: column-reverse; align-items: stretch; gap: 12px; } .find { flex: none; } .tools .pills { margin-inline: -20px; padding-inline: 20px; }
+  .snap { width: 80px; height: 80px; } .newdishes > li { gap: 14px; }
   .shelf-list { grid-template-columns: 1fr 1fr; gap: 26px 16px; } .shutdoor b { font-size: 14px; }
   .talk { display: block; height: auto; } .talk .none, .talk.in .people { display: none; } .people { border: 0; } .people .head, .people a { padding-inline: 20px; }
   .talk.in { height: 100vh; height: 100dvh; } .thread { height: 100%; } .thread .head .icon { display: grid; }
@@ -370,3 +389,4 @@ address { font-style: normal; margin: 8px 0 18px; } address b { font-size: 18px;
 .choose ul img { width: 100%; height: auto; } .choose ul a > span { flex: 1; padding: 18px 58px 20px 22px; } .choose ul b { display: block; font-size: 25px; font-weight: 750; letter-spacing: -.02em; } .choose ul small { display: block; margin-top: 4px; font-size: 16px; line-height: 1.4; } .choose ul .ic { position: absolute; right: 20px; bottom: 26px; }
 .choose .market { background: #f6d8c4; color: #35211e; } .choose .market .ic { color: #8a2a30; } .choose .food { background: #4b1a1e; color: #fff4e6; } .choose .food .ic { color: #ff8f45; } .choose .food small { color: #f3dbcf; } .choose .market small { color: #523c38; }
 @media (max-width: 640px) { .choose > div { margin: 0; } .choose ul { grid-template-columns: 1fr; gap: 16px; } .choose ul img { height: 150px; object-fit: cover; object-position: 50% 62%; } .choose ul a > span { padding: 14px 54px 16px 18px; } .choose ul b { font-size: 22px; } .choose ul .ic { bottom: 24px; } }
+@media (max-width: 370px) { .newdishes > li > div { grid-template-columns: minmax(0, 1fr); } }

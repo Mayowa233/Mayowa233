@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/widgets.dart';
 
 import '../actions.dart';
@@ -24,15 +22,11 @@ Text ft(
   int? max,
 ]) => tx(s, size, w, c, 0, lh, align, max);
 
-/// A dish on an enamel plate, with its kitchen's colour around the edge. Food is always shown
-/// this way, so photos taken in very different places look like they came from one table.
-class Plate extends StatelessWidget {
-  const Plate(this.dish, {super.key, required this.size, this.turn = 0, this.dim = false});
-  final Dish dish;
+/// Food in a circle: a photo, or our drawing when the kitchen hasn't added one.
+class RoundPic extends StatelessWidget {
+  const RoundPic(this.photo, {super.key, required this.size, this.dim = false});
+  final String photo;
   final double size;
-
-  /// Turns the food, in radians. The plate stays still, so the light on it does too.
-  final double turn;
 
   /// It can't be ordered now.
   final bool dim;
@@ -41,122 +35,39 @@ class Plate extends StatelessWidget {
   Widget build(BuildContext context) => ExcludeSemantics(
     child: Opacity(
       opacity: dim ? .45 : 1,
-      child: BarePlate(
-        size: size,
-        rim: (kitchens[dish.kitchen] ?? sampleKitchens[dish.kitchen]!).rim,
-        child: Transform.rotate(
-          angle: turn,
-          child: fromServer(dish.picture)
-              // A seller's photo has its own plate, so it's cut to a circle that fills this one.
-              ? ClipOval(child: Cover(dish.picture, width: size * .84, height: size * .84))
-              : Pic(
-            dish.picture,
-            maxW: size * dish.big,
-            maxH: size * dish.big,
-            shadow: .42,
-            drop: size * .03,
-          ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: F.panel,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(color: const Color(0x70200608), blurRadius: size * .09, offset: Offset(0, size * .045)),
+          ],
         ),
+        child: ClipOval(child: Cover(photo, width: size, height: size)),
       ),
     ),
   );
 }
 
-/// A dish from an order. It's shown as it was, even if the kitchen has taken it off since.
-class PhotoPlate extends StatelessWidget {
-  const PhotoPlate(this.photo, {super.key, required this.size});
-  final String photo;
+/// A circle with a drawing in it, for pages with nothing on them yet.
+class RoundIcon extends StatelessWidget {
+  const RoundIcon(this.icon, {super.key, this.size = 148});
+  final String icon;
   final double size;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: BarePlate(
-      size: size,
-      rim: F.orange,
-      child: fromServer(photo)
-          ? ClipOval(child: Cover(photo, width: size * .84, height: size * .84))
-          : Pic(photo, maxW: size * .8, maxH: size * .8, shadow: .42, drop: size * .03),
+    child: Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(color: F.chosen, shape: BoxShape.circle),
+      child: Ic(icon, size: size * .42, color: F.orange, width: 1.7),
     ),
   );
 }
 
-/// The plate itself.
-class BarePlate extends StatelessWidget {
-  const BarePlate({super.key, required this.size, required this.rim, this.child});
-  final double size;
-  final Color rim;
-  final Widget? child;
-
-  @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: size,
-    child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-      RepaintBoundary(child: CustomPaint(size: Size.square(size), painter: _Enamel(rim))),
-      ?child,
-    ]),
-  );
-}
-
-class _Enamel extends CustomPainter {
-  const _Enamel(this.rim);
-  final Color rim;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = size.width / 2, c = Offset(r, r), box = Offset.zero & size;
-    canvas
-      ..drawCircle(
-        c + Offset(0, r * .09),
-        r * .97,
-        Paint()
-          ..color = const Color(0x80200608)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * .09),
-      )
-      ..drawCircle(
-        c,
-        r,
-        Paint()
-          ..shader = LinearGradient(
-            begin: const Alignment(-.6, -1),
-            end: const Alignment(.6, 1),
-            colors: [
-              Color.lerp(rim, const Color(0xFFFFFFFF), .28)!,
-              rim,
-              Color.lerp(rim, const Color(0xFF000000), .3)!,
-            ],
-          ).createShader(box),
-      )
-      ..drawCircle(
-        c,
-        r * .945,
-        Paint()
-          ..shader = const RadialGradient(
-            center: Alignment(-.35, -.5),
-            radius: .95,
-            colors: [F.enamelLight, F.enamel, F.enamelDark],
-            stops: [0, .55, 1],
-          ).createShader(box),
-      )
-      // Where the plate dips.
-      ..drawCircle(
-        c,
-        r * .77,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = math.max(1, r * .022)
-          ..shader = const LinearGradient(
-            begin: Alignment(-.5, -1),
-            end: Alignment(.5, 1),
-            colors: [Color(0x66A08F76), Color(0x14A08F76), Color(0x99FFFBF2)],
-          ).createShader(box),
-      );
-  }
-
-  @override
-  bool shouldRepaint(_Enamel o) => o.rim != rim;
-}
-
-/// Soft light behind a plate. It has no edge, and runs on under whatever is around it.
+/// Soft light behind a picture. It has no edge, and runs on under whatever is around it.
 class Glow extends StatelessWidget {
   const Glow(this.color, {super.key, required this.radius, required this.child});
   final Color color;
@@ -339,15 +250,15 @@ class FoodFacts extends StatelessWidget {
 }
 
 /// The order so far: how many, and what it comes to. It floats at the bottom until it's paid for.
-class PlateBar extends StatelessWidget {
-  const PlateBar({super.key});
+class BasketBar extends StatelessWidget {
+  const BasketBar({super.key});
   static const height = 60.0;
 
   @override
   Widget build(BuildContext context) {
     final store = context.store, n = store.foodCount, sum = naira(store.foodSubtotal);
     return Tap(
-      onTap: () => context.nav.go('plate'),
+      onTap: () => context.nav.go('basket'),
       label: 'View your order, ${plural(n, 'item')}, $sum',
       child: Container(
         height: height,
@@ -411,7 +322,7 @@ class FoodHd extends StatelessWidget {
   );
 }
 
-/// One dish in a list: what it is on the left, the plate on the right.
+/// One dish in a list: what it is on the left, how it looks on the right.
 class DishRow extends StatelessWidget {
   const DishRow(this.dish, {super.key, this.kitchen = false});
   final Dish dish;
@@ -443,7 +354,7 @@ class DishRow extends StatelessWidget {
                       ]),
                       style: ts(15, c: F.mute, lh: 1.35),
                     )
-                  else
+                  else if (kitchen || dish.about.isNotEmpty)
                     ft(kitchen ? '${k.name}, ${uncap(k.time)}' : dish.about, 15, 400,
                         F.mute, 1.35, null, 2),
                   const SizedBox(height: 7),
@@ -454,7 +365,7 @@ class DishRow extends StatelessWidget {
                 ]),
               ),
               const SizedBox(width: 16),
-              Plate(dish, size: narrow ? 94 : 112, dim: !can),
+              RoundPic(dish.picture, size: narrow ? 88 : 104, dim: !can),
             ]),
           ),
         ),
@@ -464,7 +375,7 @@ class DishRow extends StatelessWidget {
   }
 }
 
-/// A small plate with its name and price under it.
+/// A small picture with its name and price under it.
 class DishBit extends StatelessWidget {
   const DishBit(this.dish, {super.key, this.width = 124});
   final Dish dish;
@@ -477,7 +388,7 @@ class DishBit extends StatelessWidget {
       Tap(
         onTap: () => context.nav.go('dish', [dish.id]),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Plate(dish, size: width),
+          RoundPic(dish.picture, size: width),
           const SizedBox(height: 12),
           ft(dish.name, 15.5, 600, F.ink, 1.25),
           const SizedBox(height: 2),

@@ -1,6 +1,6 @@
 import 'package:malete_marketplace/pages/buying.dart';
 import 'package:malete_marketplace/widgets/common.dart';
-import 'package:malete_marketplace/widgets/plate.dart';
+import 'package:malete_marketplace/widgets/dishes.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,7 +34,7 @@ void main() {
         for (final f in [
           r.within(find.byType(Foot)),
           r.within(find.byType(PayBar)),
-          find.byType(PlateBar),
+          find.byType(BasketBar),
           if (r.nav.showsTabs) find.byWidgetPredicate((w) => '${w.runtimeType}' == '_Tabs'),
         ])
           ...f.evaluate().map((e) => t.getRect(find.byElementPredicate((x) => x == e)).top),

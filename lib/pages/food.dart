@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -12,10 +13,11 @@ import '../logic/text.dart';
 import '../nav.dart';
 import '../sheets.dart';
 import '../theme.dart';
+import '../widgets/cards.dart' show Signed;
 import '../widgets/common.dart';
 import '../widgets/icons.dart';
 import '../widgets/pic.dart' hide Cover;
-import '../widgets/plate.dart';
+import '../widgets/dishes.dart';
 import 'account.dart' show Working;
 import 'shopping.dart' show SearchBox;
 
@@ -64,7 +66,7 @@ class _FoodHomePageState extends PageState<FoodHomePage> {
         const SizedBox(height: 18),
         _Kinds(_kind, onPick: (k) => setState(() => _kind = k)),
         const SizedBox(height: 20),
-        PlateWheel(store.foodOf(_kind), key: ValueKey(_kind)),
+        DishWheel(store.foodOf(_kind), key: ValueKey(_kind)),
         if (all && coming == null && eaten != null) _Again(eaten),
         FoodHd(all ? 'Kitchens near you' : 'Who makes it'),
         for (final k in store.kitchensFor(_kind)) KitchenCard(k),
@@ -121,7 +123,7 @@ class _Where extends StatelessWidget {
   }
 }
 
-/// Kinds of food on small round plates. The page below changes without leaving it.
+/// Kinds of food in small circles. The page below changes without leaving it.
 class _Kinds extends StatelessWidget {
   const _Kinds(this.at, {required this.onPick});
   final String at;
@@ -151,7 +153,7 @@ class _Kinds extends StatelessWidget {
                     width: 3,
                   ),
                 ),
-                child: Plate(sampleDishes[dish]!, size: 62),
+                child: RoundPic(sampleDishes[dish]!.picture, size: 62),
               ),
               const SizedBox(height: 6),
               FittedBox(
@@ -165,16 +167,16 @@ class _Kinds extends StatelessWidget {
   );
 }
 
-/// Dishes on big plates that roll past. The food turns as its plate moves.
-class PlateWheel extends StatefulWidget {
-  const PlateWheel(this.dishes, {super.key});
+/// Dishes in big circles that roll past by themselves, until someone touches them.
+class DishWheel extends StatefulWidget {
+  const DishWheel(this.dishes, {super.key});
   final List<Dish> dishes;
 
   @override
-  State<PlateWheel> createState() => _PlateWheelState();
+  State<DishWheel> createState() => _DishWheelState();
 }
 
-class _PlateWheelState extends State<PlateWheel> {
+class _DishWheelState extends State<DishWheel> {
   int get _n => widget.dishes.length;
 
   /// With three or more it goes round and round, so there's always one on each side.
@@ -184,8 +186,43 @@ class _PlateWheelState extends State<PlateWheel> {
 
   Dish _dish(int i) => widget.dishes[i % _n];
 
+  /// How long a dish stays in the middle, and how long it stays after someone has touched it.
+  static const _stay = Duration(milliseconds: 3200), _rest = Duration(seconds: 7);
+  Timer? _next;
+  bool _held = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _wait(_stay);
+  }
+
+  void _wait(Duration time) {
+    _next?.cancel();
+    if (_n > 1) _next = Timer(time, _roll);
+  }
+
+  void _roll() {
+    if (!mounted) return;
+    _wait(_stay);
+    // It stands still when another page is in front, and for people who want less movement or use a screen reader.
+    if (_held || calm(context) || MediaQuery.accessibleNavigationOf(context)) return;
+    if (!TickerMode.valuesOf(context).enabled || !_pages.hasClients || _pages.position.isScrollingNotifier.value) return;
+    _pages.animateToPage(
+      _round ? _at + 1 : (_at + 1) % _n,
+      duration: const Duration(milliseconds: 700),
+      curve: Curves.easeInOutCubic,
+    );
+  }
+
+  void _hold(bool on) {
+    _held = on;
+    on ? _next?.cancel() : _wait(_rest);
+  }
+
   @override
   void dispose() {
+    _next?.cancel();
     _pages.dispose();
     super.dispose();
   }
@@ -201,44 +238,44 @@ class _PlateWheelState extends State<PlateWheel> {
     final can = !d.gone, k = kitchens[d.kitchen]!;
     return Column(children: [
       SizedBox(
-        height: size * .98,
-        child: PageView.builder(
-          controller: _pages,
-          clipBehavior: Clip.none,
-          itemCount: _round ? null : _n,
-          onPageChanged: (i) => setState(() => _at = i),
-          itemBuilder: (context, i) => AnimatedBuilder(
-            animation: _pages,
-            builder: (context, _) {
-              final here = _pages.position.haveDimensions ? _pages.page! : _at.toDouble();
-              final off = (i - here).clamp(-1.6, 1.6), far = off.abs();
-              return Align(
-                alignment: Alignment.topCenter,
-                child: Transform.translate(
-                  offset: Offset(0, size * .13 * far * far),
-                  child: Transform.scale(
-                    scale: 1 - .3 * far.clamp(0, 1),
-                    child: Opacity(
-                      opacity: 1 - .4 * far.clamp(0, 1),
-                      child: Tap(
-                        onTap: () => i == _at ? context.nav.go('dish', [_dish(i).id]) : _show(i),
-                        label: i == _at ? 'See ${_dish(i).name}' : _dish(i).name,
-                        child: Plate(
-                          _dish(i),
-                          size: size,
-                          turn: off * 1.15,
-                          dim: _dish(i).gone,
+        height: size * 1.03,
+        child: Listener(
+          onPointerDown: (_) => _hold(true),
+          onPointerUp: (_) => _hold(false),
+          onPointerCancel: (_) => _hold(false),
+          child: PageView.builder(
+            controller: _pages,
+            clipBehavior: Clip.none,
+            itemCount: _round ? null : _n,
+            onPageChanged: (i) => setState(() => _at = i),
+            itemBuilder: (context, i) => AnimatedBuilder(
+              animation: _pages,
+              builder: (context, _) {
+                final here = _pages.position.haveDimensions ? _pages.page! : _at.toDouble();
+                final off = (i - here).clamp(-1.6, 1.6), far = off.abs();
+                return Align(
+                  alignment: Alignment.topCenter,
+                  child: Transform.translate(
+                    offset: Offset(0, size * .13 * far * far),
+                    child: Transform.scale(
+                      scale: 1 - .3 * far.clamp(0, 1),
+                      child: Opacity(
+                        opacity: 1 - .4 * far.clamp(0, 1),
+                        child: Tap(
+                          onTap: () => i == _at ? context.nav.go('dish', [_dish(i).id]) : _show(i),
+                          label: i == _at ? 'See ${_dish(i).name}' : _dish(i).name,
+                          child: RoundPic(_dish(i).picture, size: size, dim: _dish(i).gone),
                         ),
                       ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ),
-      const SizedBox(height: 6),
+      const SizedBox(height: 8),
       AnimatedSwitcher(
         duration: Duration(milliseconds: calm(context) ? 0 : 260),
         transitionBuilder: (child, t) => FadeTransition(
@@ -301,7 +338,7 @@ class _Coming extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(12, 12, 16, 12),
           decoration: BoxDecoration(color: F.chosen, borderRadius: rounded(20)),
           child: Row(spacing: 14, children: [
-            PhotoPlate(order.lines.first.photo, size: 74),
+            RoundPic(order.lines.first.photo, size: 74),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(title, style: fs(20, w: 700, ls: -.2, lh: 1.15)),
@@ -334,7 +371,7 @@ class _Again extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(12, 12, 18, 12),
           decoration: BoxDecoration(color: F.panel, borderRadius: rounded(20)),
           child: Row(spacing: 14, children: [
-            PhotoPlate(order.lines.first.photo, size: 70),
+            RoundPic(order.lines.first.photo, size: 70),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Order this again', style: fs(20, w: 700, ls: -.2, lh: 1.15)),
@@ -350,14 +387,16 @@ class _Again extends StatelessWidget {
   }
 }
 
-/// A kitchen: a photo of its food, with the dish it's known for on a plate in front.
+/// A kitchen: a photo of its food, with the dish it's known for in a circle in front.
 class KitchenCard extends StatelessWidget {
   const KitchenCard(this.kitchen, {super.key});
   final Kitchen kitchen;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-    final w = box.maxWidth - 40, h = w * .52, plate = math.min(w * .3, 124.0);
+    final w = box.maxWidth - 40, h = w * .52, known = dishes[kitchen.known]!;
+    // One photo isn't shown twice.
+    final round = kitchen.cover == null ? 0.0 : math.min(w * .28, 116.0);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
       child: Tap(
@@ -369,7 +408,7 @@ class KitchenCard extends StatelessWidget {
               if (kitchen.sample) const Positioned(left: 12, top: 12, child: SampleTag()),
             ]),
             Padding(
-              padding: EdgeInsets.only(top: 13, left: 2, right: plate + 4),
+              padding: EdgeInsets.only(top: 13, left: 2, right: round == 0 ? 0 : round + 4),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(kitchen.name, style: fs(24, w: 700, ls: -.3, lh: 1.12)),
                 const SizedBox(height: 3),
@@ -381,34 +420,36 @@ class KitchenCard extends StatelessWidget {
               child: FoodFacts(kitchen),
             ),
           ]),
-          Positioned(
-            right: 12,
-            top: h - plate * .56,
-            child: Plate(dishes[kitchen.known]!, size: plate),
-          ),
+          if (round > 0)
+            Positioned(right: 12, top: h - round * .56, child: RoundPic(known.picture, size: round)),
         ]),
       ),
     );
   });
 }
 
-/// The kitchen's photo. Darker while it's closed.
+/// The kitchen's photo, or one of its food, or our drawing. Darker while it's closed.
 class Cover extends StatelessWidget {
   const Cover(this.kitchen, {super.key, required this.width, required this.height, this.radius = 20});
   final Kitchen kitchen;
   final double width, height, radius;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: rounded(radius),
-    child: ColorFiltered(
-      colorFilter: ColorFilter.mode(
-        kitchen.open ? const Color(0x1F4B1A1E) : const Color(0xA84B1A1E),
-        BlendMode.srcATop,
+  Widget build(BuildContext context) {
+    final known = dishes[kitchen.known]!, photo = kitchen.cover ?? (known.hasPhoto ? known.picture : null);
+    return ClipRRect(
+      borderRadius: rounded(radius),
+      child: ColorFiltered(
+        colorFilter: ColorFilter.mode(
+          kitchen.open ? const Color(0x1F4B1A1E) : const Color(0xA84B1A1E),
+          BlendMode.srcATop,
+        ),
+        child: photo == null
+            ? Signed('c-kitchen', kitchen.name, width: width, height: height)
+            : FillPic(photo, width: width, height: height),
       ),
-      child: FillPic(kitchen.cover ?? dishes[kitchen.known]!.picture, width: width, height: height),
-    ),
-  );
+    );
+  }
 }
 
 class FoodSearchPage extends StatefulWidget {
@@ -490,7 +531,7 @@ class _FoodSearchPageState extends PageState<FoodSearchPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(32, 40, 32, 0),
             child: Column(children: [
-              const BarePlate(size: 150, rim: Color(0xFFB5482F)),
+              const RoundIcon('se'),
               const SizedBox(height: 26),
               foodHead('Nobody is cooking “$typed”', 27, align: TextAlign.center),
               const SizedBox(height: 8),
@@ -554,9 +595,11 @@ class FoodAccountPage extends StatelessWidget {
               margin: const EdgeInsets.fromLTRB(20, 0, 20, 14),
               pad: const EdgeInsets.fromLTRB(16, 16, 18, 16),
               child: Row(spacing: 16, children: [
-                BarePlate(
-                  size: 66,
-                  rim: const Color(0xFFB5482F),
+                Container(
+                  width: 62,
+                  height: 62,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(color: F.orange, shape: BoxShape.circle),
                   child: Text(cap(firstName(u.name)).characters.first, style: fs(30, c: F.on, ls: 0)),
                 ),
                 Expanded(

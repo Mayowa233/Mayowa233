@@ -35,7 +35,7 @@ import 'theme.dart';
 import 'widgets/common.dart';
 import 'widgets/icons.dart';
 import 'widgets/motion.dart';
-import 'widgets/plate.dart';
+import 'widgets/dishes.dart';
 
 /// Every page in the app, by name.
 Widget pageFor(Entry e, {required bool isTab}) {
@@ -84,7 +84,7 @@ Widget pageFor(Entry e, {required bool isTab}) {
     'faccount' => const FoodAccountPage(),
     'kitchen' => KitchenPage(a),
     'dish' => DishPage(a, line: int.tryParse(b)),
-    'plate' => const PlatePage(),
+    'basket' => const BasketPage(),
     'fwhere' => WherePage(pay: a == 'pay'),
     'wallet' => const WalletPage(),
     'cashout' => const CashOutPage(),
@@ -178,7 +178,7 @@ class Shell extends StatelessWidget {
               keyboard + 16,
               floor +
                   92 +
-                  (const {'addresses', 'cart'}.contains(top.name) || nav.showsPlate(top) ? 72 : 0),
+                  (const {'addresses', 'cart'}.contains(top.name) || nav.showsBasket(top) ? 72 : 0),
             ),
             child: SkinScope(skin: skin, child: const _Toast()),
           ),
@@ -271,8 +271,8 @@ class _SideView extends StatelessWidget {
                 // Pages run behind the tabs, and are told how much is covered.
                 covered: keyboard > 0
                     ? 0
-                    : (Nav.hasTabs(e) ? _tabsHeight + mq.padding.bottom + (side == Side.food ? _plateUp : 0) : mq.padding.bottom) +
-                        (nav.showsPlate(e) ? PlateBar.height + (Nav.hasTabs(e) ? 8 : 16) : 0),
+                    : (Nav.hasTabs(e) ? _tabsHeight + mq.padding.bottom + (side == Side.food ? _markUp : 0) : mq.padding.bottom) +
+                        (nav.showsBasket(e) ? BasketBar.height + (Nav.hasTabs(e) ? 8 : 16) : 0),
               ),
           ]),
         ),
@@ -283,10 +283,10 @@ class _SideView extends StatelessWidget {
           curve: slideCurve,
           left: 16,
           right: 16,
-          bottom: tabsShown ? mq.padding.bottom + _tabsHeight + _plateUp + 6 : floor,
+          bottom: tabsShown ? mq.padding.bottom + _tabsHeight + _markUp + 6 : floor,
           child: _Rises(
-            show: nav.showsPlate(top) && keyboard == 0,
-            child: const PlateBar(),
+            show: nav.showsBasket(top) && keyboard == 0,
+            child: const BasketBar(),
           ),
         ),
       Positioned(
@@ -564,10 +564,10 @@ class _PageHostState extends State<_PageHost> with SingleTickerProviderStateMixi
 
 const _tabsHeight = 64.0;
 
-/// How far Food's plate stands above the bar.
-const _plateUp = 14.0;
+/// How far Food's circle stands above the bar.
+const _markUp = 14.0;
 
-/// The tabs at the bottom. A short line marks the one you're at. In Food it's a plate.
+/// The tabs at the bottom. A short line marks the one you're at. In Food it's a circle.
 class _Tabs extends StatelessWidget {
   const _Tabs(this.side);
   final Side side;
@@ -602,11 +602,11 @@ class _Tabs extends StatelessWidget {
                 duration: Duration(milliseconds: quick ? 0 : 380),
                 curve: slideCurve,
                 left: w * (at + .5) - wide / 2,
-                top: food ? -_plateUp - 2 : -2,
+                top: food ? -_markUp - 2 : -2,
                 width: wide,
                 height: food ? wide : 3.5,
                 child: food
-                    ? BarePlate(size: wide, rim: F.orange)
+                    ? const DecoratedBox(decoration: BoxDecoration(color: F.orange, shape: BoxShape.circle))
                     : const DecoratedBox(
                         decoration: BoxDecoration(
                           color: C.link,
@@ -638,7 +638,7 @@ class _Tabs extends StatelessWidget {
     bool quick,
     Skin skin,
   ) {
-    final plate = on && side == Side.food;
+    final round = on && side == Side.food;
     return Tap(
         tab: true,
         selected: on,
@@ -650,14 +650,14 @@ class _Tabs extends StatelessWidget {
             AnimatedPositioned(
               duration: Duration(milliseconds: quick ? 0 : 320),
               curve: slideCurve,
-              top: plate ? -3 : 9,
+              top: round ? -3 : 9,
               child: Stack(clipBehavior: Clip.none, children: [
-                Ic(icon, size: 26, color: plate ? skin.on : on ? C.link : C.mute),
+                Ic(icon, size: 26, color: round ? skin.on : on ? C.link : C.mute),
                 if (count > 0)
                   Positioned(
                     right: -10,
                     top: -6,
-                    child: CountDot(count, color: plate ? F.page : null),
+                    child: CountDot(count, color: round ? F.page : null),
                   ),
               ]),
             ),
@@ -673,7 +673,7 @@ class _Tabs extends StatelessWidget {
                   on ? 700 : 550,
                   !on
                       ? C.mute
-                      : plate
+                      : round
                       ? C.ink
                       : C.link,
                   0,

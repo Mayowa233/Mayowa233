@@ -59,7 +59,7 @@ flutter test
 | `lib/nav.dart`, `lib/shell.dart` | Moving between screens, and between the two sides |
 | `lib/theme.dart` | The colours. The marketplace is light and Food is dark, in one family of colours: deep pepper red, orange and warm near-white. Food has its own headings. Shared parts ask `context.skin` which side they're on |
 | `lib/widgets/pic.dart` | The photos, and the light tile behind each one in a pale shade of its own colour |
-| `lib/widgets/plate.dart` | The plates every dish is served on, with a rim in its kitchen's colour, and Food's other shared parts |
+| `lib/widgets/dishes.dart` | The round photo of every dish, and Food's other shared parts |
 | `lib/widgets/board.dart` | The flat surface under chips, small buttons and trays |
 | `lib/widgets/icons.dart` | Malete's own icons, drawn in two tones of one colour. To add one, write its layers on a 24 by 24 grid |
 | `android/app/src/main/kotlin` | The ringing (`Alerts`), listening while the app is closed (`Listening`) and the website inside the app (`SiteActivity`) |

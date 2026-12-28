@@ -191,6 +191,11 @@ class MessagesPage extends StatelessWidget {
   }
 }
 
+/// Whether what the chat is about is food.
+bool _isFood(Store store, Chat c) => store.side == Side.shop
+    ? store.desk?.food ?? false
+    : store.chatOrder(c)?.food ?? dishes.containsKey(c.item);
+
 /// The picture of what a chat is about.
 String? _photoOf(Store store, Chat c) {
   final o = c.order == null ? null : store.chatOrder(c);
@@ -198,7 +203,7 @@ String? _photoOf(Store store, Chat c) {
   final sold = store.desk?.items.where((i) => i.s('id') == c.item).firstOrNull;
   return store.side == Side.shop
       ? sold?.words('photos').firstOrNull
-      : products[c.item]?.images.first ?? dishes[c.item]?.photo;
+      : products[c.item]?.images.first ?? dishes[c.item]?.picture;
 }
 
 /// A shop's own picture, or the first letter of the name.
@@ -268,7 +273,7 @@ class _ChatRow extends StatelessWidget {
               _line(store.chatSubject(c), 14, 400, C.mute),
             ]),
           ),
-          if (photo != null) ...[const SizedBox(width: 13), Thumb(photo, w: 46, h: 50)],
+          if (photo != null) ...[const SizedBox(width: 13), Thumb(photo, w: 46, h: 50, round: _isFood(store, c))],
         ]),
       ),
     );
@@ -428,7 +433,7 @@ class _ChatPageState extends PageState<ChatPage> {
           child: Tap(
             onTap: open,
             child: Row(children: [
-              if (photo != null) Thumb(photo, w: 46, h: 50),
+              if (photo != null) Thumb(photo, w: 46, h: 50, round: _isFood(store, c)),
               const SizedBox(width: 11),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -553,7 +558,7 @@ class _ChatPageState extends PageState<ChatPage> {
               tx('We hid the account number', 16.5, 650),
               tx(
                 _selling
-                    ? 'Buyers pay on the order, and we pay you 2 days after they get it.'
+                    ? 'Buyers pay in the app. Money sent outside it isn’t covered.'
                     : 'If you pay a shop yourself, we can’t get that money back for you.',
                 15,
                 400,

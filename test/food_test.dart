@@ -1,8 +1,10 @@
+import 'dart:io';
+
 import 'package:malete_marketplace/logic/text.dart' show naira, nb;
 import 'package:malete_marketplace/pages/choose.dart';
 import 'package:malete_marketplace/theme.dart';
 import 'package:malete_marketplace/widgets/common.dart';
-import 'package:malete_marketplace/widgets/plate.dart';
+import 'package:malete_marketplace/widgets/dishes.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'robot.dart';
@@ -56,6 +58,68 @@ void main() {
         }
       });
     }
+  });
+
+  group('pictures', () {
+    eater('the big dishes roll past by themselves', motion: true, (r) async {
+      String middle() => [for (final d in dishes.values) if (r.shows('See ${d.name}')) d.name].single;
+      final seen = <String>[middle()];
+      for (var i = 0; i < 3; i++) {
+        await r.t.pump(const Duration(milliseconds: 3300));
+        await r.settle(900);
+        seen.add(middle());
+      }
+      expect(seen.toSet(), hasLength(4), reason: '$seen');
+
+      // They wait while a finger is on them, and for a while after.
+      final finger = await r.t.startGesture(r.t.getCenter(find.byType(PageView).first));
+      for (var i = 0; i < 4; i++) {
+        await r.t.pump(const Duration(milliseconds: 3300));
+      }
+      expect(middle(), seen.last);
+      await finger.cancel();
+      await r.t.pump(const Duration(milliseconds: 3300));
+      await r.settle(900);
+      expect(middle(), seen.last);
+      await r.t.pump(const Duration(milliseconds: 4000));
+      await r.settle(900);
+      expect(middle(), isNot(seen.last));
+
+      // And while another page is in front.
+      final now = middle();
+      await r.go('settings');
+      await r.settle(900);
+      await r.t.pump(const Duration(milliseconds: 3300));
+      await r.t.pump(const Duration(milliseconds: 3300));
+      r.nav.back();
+      await r.settle(900);
+      expect(middle(), now);
+    });
+
+    eater('they stand still for people who want less movement', (r) async {
+      expect(r.shows('See Smoky jollof rice'), isTrue);
+      await r.t.pump(const Duration(seconds: 12));
+      await r.settle();
+      expect(r.shows('See Smoky jollof rice'), isTrue);
+    });
+
+    eater('a dish without a photo has our drawing, and can be ordered', member: true, (r) async {
+      await r.go('kitchen', ['4']);
+      r.has(['Menu', 'Amala and ewedu', 'Cold zobo']);
+      final pictures = {for (final p in r.t.widgetList<RoundPic>(find.byType(RoundPic))) p.photo};
+      expect(pictures, containsAll(['/img/dish-swallow.webp', '/img/dish-drinks.webp']));
+      expect(dishes['25']!.hasPhoto, isFalse);
+      expect(dishes['21']!.hasPhoto, isTrue);
+      await r.tap('Add Cold zobo');
+      await r.go('basket');
+      r.has(['Cold zobo', '₦600']);
+    });
+
+    test('every drawing and every sample has its file', () {
+      for (final name in [...dishDrawings.values, for (final d in sampleDishes.values) d.picture, 'c-kitchen']) {
+        expect(File('assets/img/$name.webp').existsSync(), isTrue, reason: name);
+      }
+    });
   });
 
   group('switching', () {
@@ -138,7 +202,7 @@ void main() {
     eater('from the first look to the kitchen having it', member: true, (r) async {
       await r.tap('Add Smoky jollof rice');
       expect(r.store.foodCount, 1);
-      expect(find.byType(PlateBar), findsOneWidget);
+      expect(find.byType(BasketBar), findsOneWidget);
 
       await r.go('kitchen', ['4']);
       await r.tap('Egusi and pounded yam');
@@ -149,13 +213,13 @@ void main() {
       await r.tap('Add, ₦5,600');
       expect(r.page, 'kitchen');
       await r.pick('View your order, 3 items, ₦7,800');
-      expect(r.page, 'plate');
+      expect(r.page, 'basket');
       r.has(['Smoky jollof rice', 'Egusi and pounded yam', 'Large', '₦7,800', '₦1,200', '₦9,000']);
 
       await r.tap('Change Egusi and pounded yam');
       await r.tap('Small');
       await r.tap('Save, ₦5,600');
-      expect(r.page, 'plate');
+      expect(r.page, 'basket');
       r.has(['Small']);
       await r.fill('note 4', 'No onions');
       await r.tap('Continue');
@@ -168,7 +232,7 @@ void main() {
       await r.fill('phone', '08030000000');
       await r.fill('address', 'Block C, Room 4');
       await r.tap('Save');
-      if (r.page == 'plate') await r.tap('Pay ₦9,000');
+      if (r.page == 'basket') await r.tap('Pay ₦9,000');
       expect(r.page, 'transfer');
       r.has(['₦9,000', '5012345678']);
       expect(r.store.food, isEmpty);
@@ -181,8 +245,8 @@ void main() {
     });
 
     eater('collecting it is free and needs no address', member: true, (r) async {
-      fillPlate(r);
-      await r.go('plate');
+      fillBasket(r);
+      await r.go('basket');
       await r.tap('I’ll collect it');
       if (r.shows('Continue')) {
         await r.tap('Continue');
@@ -198,8 +262,8 @@ void main() {
 
     eater('a guest logs in on the way to paying', (r) async {
       fillForm(r);
-      fillPlate(r);
-      await r.go('plate');
+      fillBasket(r);
+      await r.go('basket');
       await r.tap('Pay ₦9,200');
       expect(r.page, 'login');
       await r.fill('email', Server.email);
@@ -218,11 +282,11 @@ void main() {
         ..give(2000, 'Money back for MM-20001');
       await r.store.refresh();
       fillForm(r);
-      fillPlate(r);
+      fillBasket(r);
       await r.go('dish', ['24']);
       await r.tap('Add, ₦6,500');
       expect(r.store.foodCount, 5);
-      await r.go('plate');
+      await r.go('basket');
       r.has(['Iya Basira Kitchen', 'The Oven Boys', 'Delivery from 2 kitchens', '₦2,400', '₦2,000']);
       r.hasNot(['Goes well with it', 'Closed now']);
       // 8,000 for the food, 6,500 for the pizza, a trip for each, and what the wallet has.
@@ -246,8 +310,8 @@ void main() {
       final had = r.store.mine!.wallet;
       expect(had, greaterThan(9200));
       fillForm(r);
-      fillPlate(r);
-      await r.go('plate');
+      fillBasket(r);
+      await r.go('basket');
       await r.tap('Pay from wallet');
       r.has(['Order placed']);
       expect(r.server.wallet, had - 9200);
@@ -264,19 +328,19 @@ void main() {
 
     eater('a closed kitchen’s food waits on the plate', member: true, (r) async {
       fillForm(r);
-      fillPlate(r);
+      fillBasket(r);
       await r.go('kitchen', ['5']);
       r.has(['Opens tomorrow at 9 am']);
       await r.tap('Add Pepperoni pizza');
       expect(r.toast, 'Added. The Oven Boys opens tomorrow at 9${nb}am');
-      await r.go('plate');
+      await r.go('basket');
       r.has(['Closed now', 'Pepperoni pizza', 'Opens tomorrow at 9 am', 'Remind me']);
       await r.tap('Pay ₦9,200');
       expect(r.page, 'transfer');
       expect(r.server.orders.single.shop['id'], 4);
       expect([for (final l in r.store.food) l.dish], ['24']);
 
-      await r.go('plate');
+      await r.go('basket');
       expect(r.enabled('Opens tomorrow at 9 am'), isFalse);
       r.hasNot(['To pay']);
       r.server.shut(5, false);
@@ -286,8 +350,8 @@ void main() {
     });
 
     eater('taking the last one out can be undone', (r) async {
-      fillPlate(r);
-      await r.go('plate');
+      fillBasket(r);
+      await r.go('basket');
       final n = r.store.food.length;
       await r.tap('One less Fried plantain');
       expect(r.store.food, hasLength(n - 1));
@@ -312,7 +376,7 @@ void main() {
       await r.news();
       await r.tab('Orders');
       await r.tap('Buy Smoky jollof rice again');
-      expect(r.page, 'plate');
+      expect(r.page, 'basket');
       expect(r.store.foodCount, 2);
     });
   });
@@ -349,7 +413,7 @@ void main() {
 
   eater('everything still moves and settles with animations on', member: true, motion: true, (r) async {
     fillForm(r);
-    fillPlate(r);
+    fillBasket(r);
     final o = mine(r.server, shop: 4, what: const [(21, '', 2)]);
     await r.news();
     Future<void> watch() async {
@@ -361,7 +425,7 @@ void main() {
     for (final (n, a) in [
       ('kitchen', ['4']),
       ('dish', ['22']),
-      ('plate', <String>[]),
+      ('basket', <String>[]),
       ('order', [o.ref]),
     ]) {
       await r.go(n, a);

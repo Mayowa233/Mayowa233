@@ -85,7 +85,7 @@ void fillCart(Robot r) => r.store.cart = [
       CartItem(id: '14'),
     ];
 
-void fillPlate(Robot r) => r.store.food = [
+void fillBasket(Robot r) => r.store.food = [
       FoodLine(dish: '21', quantity: 2),
       FoodLine(dish: '22', picks: {'Large'}),
       FoodLine(dish: '23'),
@@ -382,28 +382,29 @@ final scenes = <Scene>[
     ('dish', ['21']),
     ('dish', ['22']),
     ('dish', ['24']),
-    ('plate', []),
+    ('dish', ['25']),
+    ('basket', []),
     ('login', []),
     ('settings', []),
   ])
     Scene('food, $name ${args.join(' ')}'.trim(), (r) => r.go(name, args), side: Side.food),
-  for (final p in const ['fhome', 'kitchen', 'plate', 'fwhere'])
-    Scene('a full plate, $p', (r) async {
-      fillPlate(r);
-      if (p == 'plate') fillForm(r);
+  for (final p in const ['fhome', 'kitchen', 'basket', 'fwhere'])
+    Scene('a full basket, $p', (r) async {
+      fillBasket(r);
+      if (p == 'basket') fillForm(r);
       await r.open('fhome', p == 'fhome' ? null : p, [if (p == 'kitchen') '4']);
     }, side: Side.food, member: true),
   for (final open in const [true, false])
-    Scene('a plate from two kitchens${open ? '' : ', one closed'}', (r) async {
-      fillPlate(r);
+    Scene('a basket from two kitchens${open ? '' : ', one closed'}', (r) async {
+      fillBasket(r);
       r.store.food.add(FoodLine(dish: '24'));
       fillForm(r);
-      await r.open('fhome', 'plate');
+      await r.open('fhome', 'basket');
     }, side: Side.food, member: true, before: (s) => s.shut(5, !open)),
   Scene('food, transfer', (r) async {
-    fillPlate(r);
+    fillBasket(r);
     fillForm(r);
-    await r.open('fhome', 'plate');
+    await r.open('fhome', 'basket');
     await r.tap('Pay ');
   }, side: Side.food, member: true),
 

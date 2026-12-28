@@ -4,11 +4,11 @@ import { useBusy } from '../api';
 import { go } from '../router';
 import { Badge, Empty, Head, ShopFront, Thumb } from '../ui';
 import { count, first, lower, naira, small, toast, when, withFee } from '../words';
-import { act, boss, Call, Chip, Facts, Filter, Find, HOME, Noticed, now, shortly, Shots, sideName, Table, useLoad, Why, type DriverRow, type LiveItem, type ShopRow } from './parts';
+import { act, boss, Call, Chip, Facts, Filter, Find, HOME, Noticed, now, shortly, Shots, sideName, Table, useLoad, Why, type DriverRow, type LiveItem, type Queue, type ShopRow } from './parts';
 
 // ——— Items
 
-const dishWhy = ['The photos are too dark.', 'The photos are from the internet. Use your own.', 'Say what’s in it.', 'Say how much people get.', 'The price looks wrong.'];
+const dishWhy = ['The photos are too dark.', 'The photos are from the internet. Use your own.', 'The name isn’t clear.', 'Say what’s in it.', 'The price looks wrong.'];
 const itemWhy = ['The photos are too dark.', 'The photos are from the internet. Use your own.', 'We need a photo of the label or model.', 'The description doesn’t match the photos.', 'The price looks wrong.'];
 const Both = ({ on }: { on: 'items' | 'live' }) => <nav class="tabs links" aria-label="Items"><a href={`${HOME}/items`} aria-current={on === 'items' ? 'page' : undefined}>To check{now().items.length > 0 && ` (${now().items.length})`}</a><a href={`${HOME}/live`} aria-current={on === 'live' ? 'page' : undefined}>On sale ({now().live.length})</a></nav>;
 export const Items = () => {
@@ -17,7 +17,7 @@ export const Items = () => {
     <><Head title="Items" /><div class="page board"><Both on="items" />
       {!items.length ? <Empty title="Nothing to check" icon="chk" action={<a class="btn soft" href={`${HOME}/live`}>See what’s on sale</a>}>New items and dishes from sellers show up here. We’ll email you too.</Empty>
         : <Table name="Items to check" first="Item" rows={items} id={(i) => i.id} href={(i) => `${HOME}/items/${i.id}`}
-          main={(i) => ({ pic: <Thumb src={i.photos[0]} size={52} />, title: i.name, sub: i.noticed.length ? 'Look closely at this one' : i.again ? 'Sent again' : i.large ? 'Large item' : undefined, phone: `${i.shop}, ${naira(i.price)}` })}
+          main={(i) => ({ pic: <Thumb src={i.pic} size={52} />, title: i.name, sub: i.noticed.length ? 'Look closely at this one' : i.again ? 'Sent again' : i.large ? 'Large item' : undefined, phone: `${i.shop}, ${naira(i.price)}` })}
           cols={[{ head: 'Shop', cell: (i) => i.shop }, { head: 'Side', cell: (i) => sideName(i.side) }, { head: 'Kind', cell: (i) => i.kind }, { head: 'Seller’s price', num: true, cell: (i) => naira(i.price) }, { head: 'Sent', cell: (i) => when(i.sent), end: true }]} />}
     </div></>
   );
@@ -26,26 +26,39 @@ export const Items = () => {
 export function Review({ id }: { id: string }) {
   const { items } = now(), at = items.findIndex((i) => i.id === id), i = items[at], [ask, setAsk] = useState<'' | 'fix' | 'refuse'>(''), [busy, run] = useBusy();
   if (!i) return <><Head title="Item" back={`${HOME}/items`} /><div class="page"><Empty title="This one is done" action={<a class="btn" href={`${HOME}/items`}>See what’s left</a>}>Someone has checked it, or the seller deleted it.</Empty></div></>;
+  const fine = items.filter((x) => x.side === 'food' && x.shopId === i.shopId && !x.noticed.length);
   const next = items[at + 1] ?? items[at - 1], onward = () => go(next ? `${HOME}/items/${next.id}` : `${HOME}/items`, { replace: true });
   const send = (what: string, note = '') => act('item', { id: i.id, sent: i.sent, do: what, note });
   return (
     <><Head title={i.name} back={`${HOME}/items`} />
       <div class="page review">
         <div>
+          {i.side === 'food' && fine.length > 1 && <Menu dishes={fine} />}
           <Noticed title="Our check noticed this" list={i.noticed}><p>The seller saw it and sent the item anyway.</p></Noticed>
-          <Shots files={i.photos.map((p, n) => [`Photo ${n + 1}`, p])} />
+          {i.photos.length ? <Shots files={i.photos.map((p, n) => [`Photo ${n + 1}`, p])} /> : <Shots files={[['No photo', i.pic]]} />}
         </div>
         <aside class="action">
           <h2>Check that</h2>
-          <ul class="must"><li>The photos are their own, and clear</li><li>The description matches the photos{i.sealed && ', and names the model'}</li>{i.used && <li>Any damage is shown or mentioned</li>}{i.side === 'food' ? <li>It says what’s in it and how much they get</li> : <li>{i.large ? 'It’s really too big for a bike' : 'A bike can carry it'}</li>}<li>The price makes sense, and it’s something we allow</li></ul>
+          <ul class="must">{i.side === 'food' ? <><li>It’s food or a drink, with a name buyers will understand</li>{i.photos.length > 0 && <li>The photos are their own, and show this dish</li>}</> : <><li>The photos are their own, and clear</li><li>The description matches the photos{i.sealed && ', and names the model'}</li>{i.used && <li>Any damage is shown or mentioned</li>}<li>{i.large ? 'It’s really too big for a bike' : 'A bike can carry it'}</li></>}<li>The price makes sense, and it’s something we allow</li></ul>
           <button class="btn" disabled={busy} onClick={() => run(async () => { await send('approve'); toast(`${i.name} is live`); onward(); })}>Approve it</button>
           <div class="both"><button class="btn soft" onClick={() => setAsk('fix')}>Ask for a fix</button><button class="btn soft redder" onClick={() => setAsk('refuse')}>Refuse it</button></div>
-          <Facts rows={[['Buyers pay', <>{naira(withFee(i.price, now().fee))}{i.was && <s>{naira(withFee(i.was, now().fee))}</s>}</>], ['The seller gets', naira(i.price)], ['Delivery', i.large ? 'Too big for a bike, so the seller handles it' : 'By bike'], ['Kind', i.kind], ['Condition', i.side === 'market' && (i.used ? 'Fairly used' : i.sealed ? 'New, still sealed' : 'New')], [i.side === 'food' ? 'Can serve' : 'In stock', i.stock.map((s) => (s.label ? `${s.label}: ${s.left}` : s.left)).join(', ')], ['Shop', <>{i.shop}{i.badge && <Badge size={18} />}</>], ['Seller', <>{i.owner}, <Call phone={i.phone} /></>], ['Sent', when(i.sent)]]} />
-          <p class="about">{i.about}</p>
+          <Facts rows={[['Buyers pay', <>{naira(withFee(i.price, now().fee))}{i.was && <s>{naira(withFee(i.was, now().fee))}</s>}</>], ['The seller gets', naira(i.price)], ['Delivery', i.large ? 'Too big for a bike, so the seller handles it' : 'By bike'], ['Kind', i.side === 'market' && i.kind], ['Goes under', i.side === 'food' && i.kind], ['Condition', i.side === 'market' && (i.used ? 'Fairly used' : i.sealed ? 'New, still sealed' : 'New')], [i.side === 'food' ? 'Can serve' : 'In stock', i.stock.map((s) => (s.label ? `${s.label}: ${s.left}` : s.left)).join(', ')], ['Shop', <>{i.shop}{i.badge && <Badge size={18} />}</>], ['Seller', <>{i.owner}, <Call phone={i.phone} /></>], ['Sent', when(i.sent)]]} />
+          {i.about && <p class="about">{i.about}</p>}
         </aside>
       </div>
       {ask && <Why key={ask} title={ask === 'fix' ? 'What needs fixing?' : 'Why can’t we list it?'} lead={ask === 'fix' ? 'They can change it and send it again.' : 'They can’t send this item again. Use this for things we don’t allow, or for fakes.'} ready={ask === 'fix' ? (i.side === 'food' ? dishWhy : itemWhy) : ['This looks like a copy of a brand.', 'We don’t allow this kind of item.', 'You’ve sent something different from what you’re selling.']} button={ask === 'fix' ? 'Send it back' : 'Refuse it'} onClose={() => setAsk('')} onSend={async (note) => { await send(ask, note); toast(ask === 'fix' ? 'Sent back to the seller' : 'Refused'); onward(); }} />}
     </>
+  );
+}
+
+/** The rest of what a kitchen sent, to approve in one go. What our check noticed something about stays out of it. */
+function Menu({ dishes }: { dishes: Queue[] }) {
+  const [busy, run] = useBusy(), { shop, shopId } = dishes[0];
+  return (
+    <section class="box sentmenu"><h2>{shop} sent {count(dishes.length, 'dish', 'dishes')}</h2>
+      <ul>{dishes.map((d) => <li key={d.id}><a href={`${HOME}/items/${d.id}`}><Thumb src={d.pic} size={52} /><span><b>{d.name}</b><small>{d.kind}{!d.photos.length && ', no photo'}</small></span><em>{naira(withFee(d.price, now().fee))}</em></a></li>)}</ul>
+      <button class="btn" disabled={busy} onClick={() => run(async () => { await act('menu', { shop: shopId, dishes: dishes.map(({ id, sent }) => ({ id, sent })) }); toast(`${dishes.length} dishes from ${shop} are live`); go(`${HOME}/items`, { replace: true }); })}>Approve all {dishes.length}</button>
+    </section>
   );
 }
 

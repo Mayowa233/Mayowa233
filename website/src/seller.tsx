@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect } from 'preact/hooks';
 import { wear } from './art';
 import type { IconName } from './icons';
 import { ItemPage, Items } from './pages/items';
+import { MenuPage } from './pages/menu';
 import { LogIn, SignUp, Terms } from './pages/enter';
 import { Messages } from './pages/messages';
 import { OrderPage, Orders } from './pages/orders';
@@ -23,7 +24,7 @@ function page(path: string) {
   switch (first) {
     case '': case 'today': return <Today />;
     case 'orders': return id ? <OrderPage key={id} id={id} /> : <Orders />;
-    case 'items': return id === 'new' ? <ItemPage key="new" /> : id ? <ItemPage key={id} id={id} /> : <Items />;
+    case 'items': return id === 'new' ? (isFood() ? <MenuPage /> : <ItemPage key="new" />) : id ? <ItemPage key={id} id={id} /> : <Items />;
     case 'messages': return <Messages id={id} />;
     case 'sales': return <Sales />;
     case 'shop': return <MyShop />;

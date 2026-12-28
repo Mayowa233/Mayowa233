@@ -46,7 +46,7 @@ class RidesPage extends StatelessWidget {
           if (r.free.isEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-              child: tx('Your phone rings when there’s one.', 16, 400, C.mute),
+              child: tx('Nothing nearby yet.', 16, 400, C.mute),
             ),
           for (final j in r.free) FreeJob(j, alone: r.free.length == 1, key: ValueKey(j.id)),
         ],
@@ -227,7 +227,7 @@ class _FreeJobState extends PageState<FreeJob> {
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Row(spacing: 12, children: [
-              Thumb(l.photo, w: 48, h: 52),
+              Thumb(l.photo, w: 48, h: 52, round: j.food),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   tx(l.name, 16, 600, null, 0, 1.3),
@@ -265,7 +265,7 @@ class _Mine extends StatelessWidget {
           child: Box(
             color: context.skin.chosen,
             child: Row(spacing: 13, children: [
-              Thumb(j.photo, w: 60, h: 64),
+              Thumb(j.photo, w: 60, h: 64, round: j.food),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   tx(
@@ -408,7 +408,7 @@ class _JobPageState extends PageState<JobPage> with Fields {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
             child: Row(spacing: 13, children: [
-              Thumb(l.photo, w: 70, h: 76),
+              Thumb(l.photo, w: 70, h: 76, round: j.food),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   tx(l.name, 16.5, 600, null, 0, 1.3),

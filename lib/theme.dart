@@ -97,11 +97,6 @@ abstract final class F {
 
   /// Behind a choice that's been made.
   static const chosen = Color(0xFF702C24);
-
-  // The plates: cream enamel, like the ones at home. Each kitchen has its own rim.
-  static const enamel = Color(0xFFE6DBC8);
-  static const enamelLight = Color(0xFFF3EADB);
-  static const enamelDark = Color(0xFFC9BCA6);
 }
 
 /// The colours shared parts take on. Marketplace and Food each have their own, so a page that

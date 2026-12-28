@@ -8,7 +8,7 @@ class Kitchen {
     required this.id,
     required this.name,
     required this.kind,
-    required this.rim,
+    required this.glow,
     required this._rating,
     required this._count,
     required this.minutes,
@@ -36,8 +36,8 @@ class Kitchen {
   /// [pickup]: buyers can come for their food. [verified]: we've been there.
   final bool pickup, verified;
 
-  /// The colour around the edge of its plates.
-  final Color rim;
+  /// The light behind its dishes.
+  final Color glow;
   final double _rating;
   final int _count;
 
@@ -82,6 +82,17 @@ class Ask {
   final bool must;
 }
 
+/// What stands for a dish without a photo: a drawing for each part of a menu. The server sends
+/// their addresses, and the app has its own copies.
+const dishDrawings = {
+  '/img/dish-rice.webp': 'dish-rice',
+  '/img/dish-swallow.webp': 'dish-swallow',
+  '/img/dish-grills.webp': 'dish-grills',
+  '/img/dish-snacks.webp': 'dish-snacks',
+  '/img/dish-breakfast.webp': 'dish-breakfast',
+  '/img/dish-drinks.webp': 'dish-drinks',
+};
+
 class Dish {
   const Dish({
     required this.id,
@@ -96,7 +107,6 @@ class Dish {
     this.hot = false,
     this.gone = false,
     this.small = false,
-    this.big = .7,
     this.words = '',
     this.left,
     this.label = '',
@@ -118,9 +128,6 @@ class Dish {
   /// A side, a snack or a drink, so it can be suggested next to a meal.
   final bool small;
 
-  /// How much of the plate it covers.
-  final double big;
-
   /// How many can still be ordered.
   final int? left;
 
@@ -130,7 +137,15 @@ class Dish {
   final int count;
 
   bool get sample => int.tryParse(id) == null;
-  String get picture => sample ? 'f-${photo ?? id}' : photo!;
+
+  /// Its photo, or our drawing if it has none.
+  String get picture => sample ? 'f-${photo ?? id}' : photo ?? _drawing;
+  String get _drawing {
+    final d = '/img/dish-${section.toLowerCase()}.webp';
+    return dishDrawings.containsKey(d) ? d : dishDrawings.keys.first;
+  }
+
+  bool get hasPhoto => sample || photo != null;
 
   /// Something has to be chosen before it can be cooked.
   bool get mustChoose => asks.any((a) => a.must);
@@ -156,7 +171,7 @@ const _withRice = Ask('Add to it', [
 ]);
 const _cup = Ask('Which size?', [('Small', 0), ('Large', 400)], must: true);
 
-/// The round plates at the top of the home page: name, and the dish on the plate.
+/// The circles at the top of the home page: name, and the dish that stands for it.
 const foodKinds = [
   ('Popular', 'jollof'),
   ('Rice', 'friedrice'),
@@ -175,7 +190,7 @@ const sampleKitchens = <String, Kitchen>{
     id: 'iya',
     name: 'Iya Moji Kitchen',
     kind: 'Rice, soups and swallow',
-    rim: Color(0xFFB5482F),
+    glow: Color(0xFFB5482F),
     rating: 4.8,
     count: 312,
     minutes: 25,
@@ -187,7 +202,7 @@ const sampleKitchens = <String, Kitchen>{
     id: 'suya',
     name: 'Suya Junction',
     kind: 'Suya, fish and chicken off the fire',
-    rim: Color(0xFF1F7D78),
+    glow: Color(0xFF1F7D78),
     rating: 4.7,
     count: 186,
     minutes: 30,
@@ -199,7 +214,7 @@ const sampleKitchens = <String, Kitchen>{
     id: 'crunch',
     name: 'Crunch Corner',
     kind: 'Burgers, shawarma and chicken',
-    rim: Color(0xFFC4851A),
+    glow: Color(0xFFC4851A),
     rating: 4.6,
     count: 241,
     minutes: 20,
@@ -211,7 +226,7 @@ const sampleKitchens = <String, Kitchen>{
     id: 'akara',
     name: 'Morning Akara',
     kind: 'Akara, noodles and pancakes',
-    rim: Color(0xFF4A7A4B),
+    glow: Color(0xFF4A7A4B),
     rating: 4.9,
     count: 97,
     minutes: 15,
@@ -223,7 +238,7 @@ const sampleKitchens = <String, Kitchen>{
     id: 'sip',
     name: 'Sip Sip',
     kind: 'Cold drinks and parfait',
-    rim: Color(0xFF8E3560),
+    glow: Color(0xFF8E3560),
     rating: 4.8,
     count: 128,
     minutes: 15,
@@ -235,7 +250,7 @@ const sampleKitchens = <String, Kitchen>{
     id: 'oven',
     name: 'Oven Door',
     kind: 'Pizza, pies and doughnuts',
-    rim: Color(0xFF9A5530),
+    glow: Color(0xFF9A5530),
     rating: 4.5,
     count: 73,
     minutes: 35,
@@ -271,7 +286,6 @@ const _dishes = [
     kinds: ['Rice'],
     about: 'With sweetcorn, spring onion and a dark, sweet sauce.',
     asks: [_withRice],
-    big: .74,
     words: 'corn',
   ),
   Dish(
@@ -320,7 +334,6 @@ const _dishes = [
     about: 'Ground melon seed soup with plenty of leaf.',
     asks: [_swallow, _meat],
     hot: true,
-    big: .76,
     words: 'eba fufu semo pounded yam soup',
   ),
   Dish(
@@ -355,7 +368,6 @@ const _dishes = [
     section: 'On the side',
     kinds: [],
     about: 'Hibiscus with ginger and clove.',
-    big: .62,
     small: true,
   ),
   Dish(
@@ -371,7 +383,6 @@ const _dishes = [
       Ask('Add to it', [('Extra yaji', 0), ('Bread', 300)]),
     ],
     hot: true,
-    big: .78,
     words: 'meat stick yaji',
     small: true,
   ),
@@ -387,7 +398,6 @@ const _dishes = [
       Ask('Add to it', [('Chips', 800), ('Dodo', 400)]),
     ],
     hot: true,
-    big: .8,
     words: 'point and kill tilapia barbecue bbq',
   ),
   Dish(
@@ -402,7 +412,6 @@ const _dishes = [
       Ask('Add to it', [('Dodo', 400), ('Coleslaw', 300)]),
     ],
     hot: true,
-    big: .76,
     words: 'bbq barbecue curry',
   ),
   Dish(
@@ -445,7 +454,6 @@ const _dishes = [
       Ask('Add to it', [('One sausage', 300), ('Two sausages', 600), ('Extra chicken', 900)]),
     ],
     hot: true,
-    big: .74,
     words: 'sharwama shawama wrap',
   ),
   Dish(
@@ -471,7 +479,6 @@ const _dishes = [
     section: 'Chicken and chips',
     kinds: ['Snacks'],
     about: 'Cut thin and salted while they’re hot.',
-    big: .76,
     words: 'fries potato',
     small: true,
   ),
@@ -486,7 +493,6 @@ const _dishes = [
     asks: [
       Ask('Add to it', [('Bread', 300), ('Pap', 400)]),
     ],
-    big: .84,
     words: 'bean cake koose ogi',
     small: true,
   ),
@@ -540,7 +546,6 @@ const _dishes = [
     section: 'Something sweet',
     kinds: ['Breakfast'],
     about: 'A tall pile with sliced banana.',
-    big: .74,
   ),
   Dish(
     id: 'puff',
@@ -564,7 +569,6 @@ const _dishes = [
     kinds: ['Drinks'],
     about: 'Hibiscus, ginger and clove over ice.',
     asks: [_cup],
-    big: .62,
     words: 'hibiscus sobo',
     small: true,
   ),
@@ -577,7 +581,6 @@ const _dishes = [
     kinds: ['Drinks'],
     about: 'Only ripe mango, blended when you order.',
     asks: [_cup],
-    big: .74,
     words: 'smoothie',
     small: true,
   ),
@@ -590,7 +593,6 @@ const _dishes = [
     kinds: ['Drinks'],
     about: 'Pressed this morning. No sugar added.',
     asks: [_cup],
-    big: .76,
     gone: true,
     small: true,
   ),
@@ -602,7 +604,6 @@ const _dishes = [
     section: 'With a spoon',
     kinds: ['Popular', 'Breakfast', 'Drinks'],
     about: 'Yoghurt, strawberry and crunchy oats in layers.',
-    big: .74,
     words: 'yogurt granola',
     small: true,
   ),
@@ -618,7 +619,6 @@ const _dishes = [
       Ask('Which size?', [('Medium', 0), ('Large', 2500)], must: true),
     ],
     hot: true,
-    big: .78,
   ),
   Dish(
     id: 'pie',
@@ -628,7 +628,6 @@ const _dishes = [
     section: 'From the oven',
     kinds: ['Snacks'],
     about: 'Beef and potato in a flaky crust.',
-    big: .76,
     words: 'meatpie',
     small: true,
   ),
@@ -640,7 +639,6 @@ const _dishes = [
     section: 'Something sweet',
     kinds: ['Snacks'],
     about: 'Dark chocolate and sprinkles.',
-    big: .8,
     words: 'donut',
     small: true,
   ),

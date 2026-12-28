@@ -23,7 +23,7 @@ function team_state(): array {
         'me' => ['id' => (int) $me['id'], 'name' => $me['name'], 'manager' => $boss],
         'items' => array_map(fn ($i) => item_out($i) + ['noticed' => noticed($i['ai']), 'shop' => $i['shop'], 'side' => $i['side'], 'shopId' => (int) $i['shop_id'], 'badge' => (int) $i['badge'] === 3, 'owner' => $i['owner'], 'phone' => phone_text($i['phone']), 'again' => $i['sent'] - $i['created'] > 5000],
             rows("SELECT i.*, s.name shop, s.side, s.badge, u.name owner, u.phone FROM items i JOIN shops s ON s.id=i.shop_id JOIN users u ON u.id=s.user_id WHERE i.status='checking' AND i.deleted=0 AND s.blocked=0 ORDER BY i.sent LIMIT 200")),
-        'live' => array_map(fn ($i) => ['id' => (int) $i['id'], 'name' => $i['name'], 'price' => with_fee((int) $i['price']), 'large' => (bool) $i['large'], 'photo' => photo_url(json($i['photos'])[0] ?? ''), 'kind' => $i['kind'], 'shop' => $i['shop'], 'shopId' => (int) $i['shop_id']],
+        'live' => array_map(fn ($i) => ['id' => (int) $i['id'], 'name' => $i['name'], 'price' => with_fee((int) $i['price']), 'large' => (bool) $i['large'], 'photo' => photo_url(first_photo($i)), 'kind' => $i['kind'], 'shop' => $i['shop'], 'shopId' => (int) $i['shop_id']],
             rows("SELECT i.*, s.name shop FROM items i JOIN shops s ON s.id=i.shop_id WHERE i.status='live' AND i.deleted=0 ORDER BY i.id DESC LIMIT 500")),
         'shops' => $shops, 'drivers' => $drivers,
         'orders' => array_map('team_order', rows(TEAM_ORDER . 'ORDER BY o.id DESC LIMIT 200')),
@@ -83,6 +83,21 @@ function team_routes(): array {
                 alert((int) $i['uid'], $fix ? "$i[name] needs a fix" : "We can’t list $i[name]", $note, $fix ? "/items/$i[id]" : '/items');
             }
             did(['approve' => 'Approved', 'fix' => 'Asked for a fix to', 'refuse' => 'Refused', 'takedown' => 'Took down'][$do] . " $i[name] from $i[shop]");
+            return team_state();
+        },
+        // A whole menu at once: the seller hears about it once. Anything changed or decided since the page was opened is left out.
+        'POST team/menu' => function () {
+            team(); $sent = [];
+            foreach (array_slice(is_array(input()['dishes'] ?? null) ? input()['dishes'] : [], 0, 200) as $d) if (is_array($d)) $sent[(int) ($d['id'] ?? 0)] = (int) ($d['sent'] ?? 0);
+            $s = one('SELECT s.name, u.id uid, u.email FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [number('shop')]) ?? fail('We can’t find that shop.', 404);
+            $now = array_filter(rows("SELECT id,name,sent FROM items WHERE shop_id=? AND status='checking' AND deleted=0", [number('shop')]), fn ($i) => ($sent[(int) $i['id']] ?? -1) === (int) $i['sent']);
+            if (!$now) fail('These have changed since you opened the page. Look at them again.', 409);
+            foreach ($now as $i) update('items', (int) $i['id'], ['status' => 'live', 'passed' => 1, 'note' => '']);
+            $n = count($now); $names = array_column($now, 'name');
+            $what = $n === 1 ? "$names[0] is" : ($n < 4 ? implode(', ', array_slice($names, 0, -1)) . ' and ' . end($names) . ' are' : "$n dishes are");
+            email($s['email'], "$what live", "Now on the menu at $s[name]:\n\n" . implode("\n", $names) . "\n\nSee your menu | /items");
+            alert((int) $s['uid'], "$what live", 'Buyers can order now.', '/items');
+            did("Approved $n " . ($n === 1 ? 'dish' : 'dishes') . " from $s[name]: " . implode(', ', $names));
             return team_state();
         },
         'POST team/badge' => function () {

@@ -643,7 +643,7 @@ class _ProductPageState extends PageState<ProductPage> {
             ('truck', 'Delivery in Malete for ${naira(store.deliveryFee)}', '${naira(p.price + store.deliveryFee)} in total'),
             if (s.pickup) ('bag', 'Free pickup', s.area),
           ],
-          ('shield', 'Your money is safe', 'The shop is paid 2 days after you get your order'),
+          ('shield', 'Your money is safe', 'If something is wrong, you get it back'),
         ]),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),

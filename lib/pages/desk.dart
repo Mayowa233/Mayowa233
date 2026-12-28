@@ -97,7 +97,7 @@ class _TodayPageState extends PageState<TodayPage> {
             '/items/new',
             icon: 'plus',
             title: d.food ? 'Add your first dish' : 'Add your first item',
-            sub: 'A photo, a price and a few words',
+            sub: d.food ? 'Get your kitchen ready' : 'Get your shop ready',
           ),
           const SizedBox(height: 14),
         ],
@@ -413,7 +413,7 @@ class _NewSale extends StatelessWidget {
           Tap(
             onTap: open,
             child: Row(spacing: 13, children: [
-              Thumb(o.lines.first.photo, w: 66, h: 70, more: o.lines.length - 1),
+              Thumb(o.lines.first.photo, w: 66, h: 70, round: o.food, more: o.lines.length - 1),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   tx(_what(o), 17, 650, null, -.2, 1.25),
@@ -448,7 +448,7 @@ class SaleRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 13),
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.skin.line))),
         child: Row(spacing: 13, children: [
-          Thumb(o.lines.first.photo, w: 60, h: 64, more: o.lines.length - 1),
+          Thumb(o.lines.first.photo, w: 60, h: 64, round: o.food, more: o.lines.length - 1),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               tx(_what(o), 16, 650, null, 0, 1.3),
@@ -633,6 +633,7 @@ class _SalePageState extends PageState<SalePage> with Fields {
               l.gets * l.quantity,
               w: 62,
               h: 66,
+              round: o.food,
             ),
           ),
         Container(
