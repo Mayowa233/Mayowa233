@@ -273,7 +273,7 @@ input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; } .a
 .best li { display: flex; align-items: center; gap: 15px; padding: 10px 0; } .best li > span:nth-child(2) { flex: 1; } .best i { display: block; height: 9px; margin-top: 6px; border-radius: 5px; background: var(--bar-on); } .best .qty { color: var(--mute); font-size: 15px; } .best .qty b { color: var(--ink); font-size: 16.500px; }
 
 /* ——— Empty, sheets and toasts ——— */
-.empty { max-width: 430px; margin: 0 auto; padding: 60px 20px; text-align: center; } .empty h2 { font-size: 25px; } .empty p { margin: 9px 0 20px; color: var(--mute); }
+.empty { overflow-wrap: anywhere; max-width: 430px; margin: 0 auto; padding: 60px 20px; text-align: center; } .empty h2 { font-size: 25px; } .empty p { margin: 9px 0 20px; color: var(--mute); }
 .empty > .blob { width: 76px; height: 76px; margin: 0 auto 20px; border-radius: 24px; }
 .sheet { width: min(480px, 100vw - 32px); max-height: calc(100vh - 40px); max-height: min(720px, 100dvh - 40px); padding: 0; border: 0; border-radius: 26px; background: var(--panel); color: var(--ink); overflow: auto; } .sheet::backdrop { background: rgb(53 33 30 / .55); } .sheet[open] { animation: up .28s var(--ease); }
 @keyframes up { from { transform: translateY(40px); opacity: 0; } }

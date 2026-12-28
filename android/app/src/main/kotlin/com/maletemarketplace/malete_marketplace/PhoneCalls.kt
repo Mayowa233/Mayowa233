@@ -93,7 +93,7 @@ class PhoneCalls(private val on: Activity, messenger: BinaryMessenger) : MethodC
                 result.success(
                     mapOf(
                         "build" to if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) me.longVersionCode.toInt() else me.versionCode,
-                        "version" to (me.versionName ?? ""),
+                        "version" to (me.versionName ?: ""),
                         "phone" to "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
                     ),
                 )

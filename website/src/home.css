@@ -58,8 +58,8 @@ li:nth-child(1) .case { background: var(--t-sky); } li:nth-child(2) .case { back
 .badge { background: var(--road); padding: clamp(64px, 9vw, 120px) 0; }
 .badge .wide { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(36px, 7vw, 110px); }
 .badge p { margin-top: 18px; max-width: 42ch; color: var(--soft); }
-.badge .name { display: inline-flex; align-items: center; gap: 12px; margin-top: 38px; padding: 16px 26px; border-radius: 18px; background: var(--plate); color: var(--plate-ink); font-weight: 700; font-size: clamp(24px, 2.600vw, 36px); letter-spacing: -.03em; }
-.badge .name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.badge .wide > * { min-width: 0; } .badge .name { display: inline-flex; max-width: 100%; align-items: center; gap: 12px; margin-top: 38px; padding: 16px 26px; border-radius: 18px; background: var(--plate); color: var(--plate-ink); font-weight: 700; font-size: clamp(24px, 2.600vw, 36px); letter-spacing: -.03em; }
+.badge .name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge .name svg { flex: none; width: 1.150em; }
 .steps { counter-reset: s; }
 .steps li { position: relative; padding: 0 0 30px 62px; color: var(--soft); }
