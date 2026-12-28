@@ -240,6 +240,9 @@ function order_returned(array $o): void {
 /** True only the first time it's asked about something. */
 function once(string $what): bool { return (bool) q('INSERT IGNORE INTO limits (k,n,until) VALUES (?,1,?)', [hash('sha256', $what), now() + 4 * DAY_MS])->rowCount(); }
 
+/** True once in so many minutes. */
+function once_in(string $what, int $minutes): bool { return tally($what, $minutes) === 1; }
+
 /** Once a minute, looks for orders that are stuck. */
 function sweep(): void {
     if ((int) val('SELECT COUNT(*) FROM limits WHERE k=? AND until>?', [hash('sha256', 'sweep'), now()])) return;
@@ -278,9 +281,13 @@ function sweep(): void {
     foreach (rows("SELECT * FROM orders WHERE way<>'delivery' AND stage=2 AND cancelled='' AND test=0 AND packed<? AND packed>?", [now() - 7 * DAY_MS, now() - 30 * DAY_MS]) as $o)
         if (once("slow$o[id]")) tell_team(order_ref($o) . ' has been ready for over 7 days, and the buyer still doesn’t have it. Call them both.');
     q('DELETE FROM limits WHERE until<?', [now() - DAY_MS]);
+    q('DELETE FROM answers WHERE created<?', [now() - 3600000]);
+    q('DELETE FROM slips WHERE last<?', [now() - 30 * DAY_MS]);
+    closings();
     old_videos();
     q('DELETE FROM mail_sent WHERE created<?', [now() - 2 * DAY_MS]);
     q('DELETE FROM bells WHERE created<?', [now() - 30 * DAY_MS]);
+    newer_app();
 }
 
 // ——— Money

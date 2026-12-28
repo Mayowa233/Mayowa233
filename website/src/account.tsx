@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { mailOn, post, useBusy, type Bad, type Problem, type Who } from './api';
 import { phoneApp, Ways } from './google';
 import { useStep } from './router';
-import { Field, Ic, Password, Tick, toFirstError } from './ui';
+import { Empty, Field, Ic, Password, Tick, toFirstError } from './ui';
 import { emailOk, phoneOk, phoneText, phoneWrong, toast } from './words';
 
 /** Our phone app has an arrow of its own above the page. */
@@ -138,6 +138,11 @@ export function Agree({ points, onYes, onOut }: { points: string[]; onYes: () =>
 }
 
 /** Changing the password, on the settings pages. */
+/** Where an account is deleted, the same page for everyone. */
+export const DeleteLink = () => <a class="link leave" href="/delete-account"><Ic name="bin" size={20} />Delete my account</a>;
+/** They asked us to delete it, and we're still sending their money. */
+export const Leaving = ({ who }: { who: Who }) => <main class="wait"><Empty title="We’re closing your account" icon="bin" action={<a class="btn soft" href="/delete-account">Keep my account</a>}>It’s deleted once we’ve sent you your money. We’ll email {who.user.email} when it’s done.</Empty></main>;
+
 export function NewPassword() {
   const [d, setD] = useState({ old: '', password: '' }), [bad, check, clear, setBad] = useBad(), [busy, run] = useBusy(setBad);
   return (

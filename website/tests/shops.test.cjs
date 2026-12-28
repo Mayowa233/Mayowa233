@@ -172,7 +172,7 @@ test('a helper checks things, and never sees money or people', async () => {
   await p.getByLabel('Full name').fill('Help Er'); await p.getByLabel('Email').fill('help@example.com'); await p.getByLabel('Phone number').fill('08030000077'); await p.getByLabel('Choose a password').fill(pw);
   await button(p, 'Continue').click();
   await p.getByRole('heading', { level: 1, name: 'Items' }).waitFor();
-  assert.deepEqual((await p.locator('.menu .tab:visible').allInnerTexts()).map((x) => x.trim()), ['Orders', 'Items', 'Shops', 'Reviews', 'Points', 'Bikers', 'Settings']);
+  assert.deepEqual((await p.locator('.menu .tab:visible').allInnerTexts()).map((x) => x.trim()), ['Orders', 'Items', 'Shops', 'Help', 'Reviews', 'Points', 'Bikers', 'Settings']);
   for (const at of ['money', 'people', 'emails', 'team']) { await p.goto(`${s.site}${HOME}/${at}`); await p.locator('main h1').waitFor(); assert.match(await p.locator('main h1').innerText(), /Orders|Items|Settings/, at); }
 });
 

@@ -4,6 +4,7 @@ import { useBusy, type Who } from '../api';
 import { drawing, kinds, wear, type Side } from '../art';
 import { HoursFields, hoursWrong } from '../hours';
 import { go } from '../router';
+import { Tour } from '../tour';
 import { live, openShop, redraw, refresh } from '../store';
 import { Field, Ic, Pick, ShopFront } from '../ui';
 import { phoneOk, phoneText, phoneWrong } from '../words';
@@ -59,6 +60,7 @@ export function SignUp() {
           {noPhone && <Field label="Your phone number" type="tel" autocomplete="tel" value={f.phone} onInput={(e) => set('phone')(e.currentTarget.value)} onBlur={() => phoneOk(f.phone) && set('phone')(phoneText(f.phone))} error={bad.phone} hint="Bikers call you on this." />}
           <button class="btn" disabled={busy}>{busy ? 'Opening…' : food ? 'Open my kitchen' : 'Open my shop'}</button>
           <p class="other"><button type="button" class="link" onClick={() => live.logOut()}>Use a different account</button></p>
+          <Tour name="shop-form" food={food} />
         </form>
       )}
     </Enter>

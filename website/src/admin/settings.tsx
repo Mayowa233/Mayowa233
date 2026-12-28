@@ -17,7 +17,7 @@ export function Settings() {
       {!mail && <div class="fix"><Ic name="msg" /><div><b>Email isn’t set up yet</b><p>Sellers and bikers can use the website, but nobody gets emails or sign-up codes until it is.</p></div></div>}
       <div class="halves">
         {boss() && <div class="pile"><Shares /><MailDay /></div>}
-        <div class="pile">{boss() && <><PayBank /><Prices /><Google /></>}
+        <div class="pile">{boss() && <><PayBank /><Prices /><Google /><TheApp /></>}
         <section class="box"><Alerts title="Alerts on this phone" url={HOME}>Your phone tells you when an item, a shop or a biker needs checking.</Alerts>
           <h2>You</h2><p class="how">{me.name}, {live.who?.user.email}</p><LogOut /></section></div>
       </div>
@@ -64,6 +64,17 @@ function Google() {
       <form noValidate onSubmit={(e) => { e.preventDefault(); run(async () => { await act('google', { client }); toast('Saved'); }); }}>
         <Field label="Web client ID" autocomplete="off" value={client} error={bad.client} onInput={(e) => { setClient(e.currentTarget.value.trim()); setBad({}); }} />
         <button class="btn soft" disabled={busy || client === is}>Save</button></form></section>
+  );
+}
+/** Which app people have, and what went wrong in it. */
+function TheApp() {
+  const { app, slips } = now(), [least, setLeast] = useState(app?.least ? String(app.least) : ''), [bad, setBad] = useState<Bad>({}), [busy, run] = useBusy(setBad);
+  return (
+    <section class="box"><h2>The phone app</h2><p class="how">{app ? <>The newest is build {app.build}. <a href={app.url}>Download it</a></> : 'We haven’t found a build yet.'}</p>
+      {app && <form noValidate onSubmit={(e) => { e.preventDefault(); run(async () => { await act('app', { least: Number(least) || 0 }); toast('Saved'); }); }}>
+        <Field label="Oldest build people can still use" optional inputMode="numeric" value={least} error={bad.least} onInput={(e) => { setLeast(whole(e.currentTarget.value, 5)); setBad({}); }} hint="Anyone with an older one has to update before it opens." />
+        <button class="btn soft" disabled={busy || Number(least || 0) === app.least}>Save</button></form>}
+      {slips.length > 0 && <><h3>Problems on people’s phones</h3><ul class="log">{slips.map((x, i) => <li key={i}>{x.what}<small>{x.phone || 'Unknown phone'}, build {x.build}, {count(x.n, 'time')}, {lower(when(x.last))}</small></li>)}</ul></>}</section>
   );
 }
 function Shares() {

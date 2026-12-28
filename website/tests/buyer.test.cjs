@@ -304,10 +304,12 @@ test('Google logs people in, and only Google can say who they are', async () => 
 test('someone can change their details, and close their account', async () => {
   assert.ok((await zee.post('me/edit', { name: 'Zee', phone: '08030000010' })).fields.phone, 'that’s Fola’s number');
   assert.equal((await zee.post('me/edit', { name: 'Zee Musa', phone: '08030000078' })).who.user.phone, '0803 000 0078');
-  assert.equal((await seller.post('me/delete')).status, 400, 'a shop has to be closed with us');
-  give('zee@example.com', 100); assert.match((await zee.post('me/delete')).error, /wallet/); s.sql('DELETE FROM wallet');
+  s.sql("UPDATE sessions SET by_code=0"); s.sql('DELETE FROM wallet'); s.sql("DELETE FROM cashouts");
+  give('zee@example.com', 100); s.sql("UPDATE orders SET report='' WHERE stage=3");
   s.sql("UPDATE orders SET cancelled='Before' WHERE stage<3 AND cancelled=''");
-  assert.equal((await zee.post('me/delete')).status, 200);
+  assert.match((await zee.post('me/delete', { password: pw })).error, /₦100 in your wallet/); s.sql('DELETE FROM wallet');
+  assert.ok((await zee.post('me/delete')).fields.pw); assert.ok((await zee.post('me/delete', { password: 'something else' })).fields.pw);
+  assert.equal((await zee.post('me/delete', { password: pw })).gone, true);
   assert.equal((await zee.get('buyer/state')).status, 401);
   assert.equal(s.sql("SELECT COUNT(*) n FROM users WHERE email='zee@example.com' OR phone='08030000078'")[0].n, 0);
 });

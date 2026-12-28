@@ -2,11 +2,12 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useBusy } from '../api';
 import type { Side } from '../art';
+import { go } from '../router';
 import { Empty, Head, Ic } from '../ui';
 import { count, first, lower, naira, toast, when } from '../words';
-import { act, Call, cash, Chip, Facts, Filter, Find, HOME, Loading, now, Table, useLoad, Why } from './parts';
+import { act, Call, cash, Certain, Chip, Facts, Filter, Find, HOME, Loading, now, Table, useLoad, Why } from './parts';
 
-export interface Person { id: number; name: string; email: string; phone: string; since: number; shop: string | null; shopId: number; side: Side | null; driver: string | null; driverId: number; team: number; blocked: boolean; news: boolean; proved: boolean; orders: number; spent: number }
+export interface Person { id: number; name: string; email: string; phone: string; since: number; shop: string | null; shopId: number; side: Side | null; driver: string | null; driverId: number; team: number; blocked: boolean; closing: number; gone: number; news: boolean; proved: boolean; orders: number; spent: number }
 interface Wallet { sum: number; lines: { id: number; sum: number; why: string; at: number }[] }
 type Whole = Person & { agreed: number; wallet: Wallet; bought: { id: string; shop: string; what: string; sum: number; at: number; stage: number; cancelled: boolean }[] };
 type Who = 'everyone' | 'customers' | 'shops' | 'drivers' | 'paused';
@@ -23,14 +24,14 @@ export function People() {
       {!value ? <Loading bad={bad} again={again} /> : !value.people.length ? <Empty title={sent ? `Nobody for “${sent}”` : 'Nobody here yet'} icon="people">{sent ? 'Try part of their name, or their number.' : 'People show up here when they make an account.'}</Empty> : <>
         <p class="counted">{count(value.count, 'person', 'people')}</p>
         <Table name="People" first="Name" rows={value.people} id={(p) => p.id} href={(p) => `${HOME}/people/${p.id}`} main={(p) => ({ title: p.name, sub: p.email, phone: p.shop || undefined })}
-          cols={[{ head: 'Phone', tight: true, cell: (p) => p.phone }, { head: 'They are', cell: (p) => (p.blocked ? <Chip tone="bad">Paused</Chip> : is(p)), end: true }, { head: 'Shop', cell: (p) => p.shop || '–' }, { head: 'Orders', num: true, cell: (p) => p.orders }, { head: 'Spent', num: true, cell: (p) => naira(p.spent) }, { head: 'Joined', tight: true, cell: (p) => when(p.since) }]} />
+          cols={[{ head: 'Phone', tight: true, cell: (p) => p.phone }, { head: 'They are', cell: (p) => (p.blocked ? <Chip tone="bad">Paused</Chip> : p.closing ? <Chip tone="look">Leaving</Chip> : is(p)), end: true }, { head: 'Shop', cell: (p) => p.shop || '–' }, { head: 'Orders', num: true, cell: (p) => p.orders }, { head: 'Spent', num: true, cell: (p) => naira(p.spent) }, { head: 'Joined', tight: true, cell: (p) => when(p.since) }]} />
         {last > 0 && <nav class="turn" aria-label="Pages"><button class="btn soft small" disabled={!page} onClick={() => setPage(page - 1)}>Newer</button><span>Page {page + 1} of {last + 1}</span><button class="btn soft small" disabled={page >= last} onClick={() => setPage(page + 1)}>Older</button></nav>}</>}
     </div></>
   );
 }
 
 export function PersonPage({ id }: { id: string }) {
-  const { value, bad, again, put } = useLoad<{ person: Whole }>(`person?id=${id}`), [ask, setAsk] = useState(false), [busy, run] = useBusy(), p = value?.person;
+  const { value, bad, again, put } = useLoad<{ person: Whole }>(`person?id=${id}`), [ask, setAsk] = useState(false), [erase, setErase] = useState(false), [busy, run] = useBusy(), p = value?.person;
   if (!p) return <><Head title="Customer" back={`${HOME}/people`} /><div class="page"><Loading bad={bad} again={again} /></div></>;
   return (
     <><Head title={p.name} back={`${HOME}/people`} /><div class="page review">
@@ -43,7 +44,9 @@ export function PersonPage({ id }: { id: string }) {
         <a class="btn" href={`${HOME}/emails?to=${p.id}`}>Email {first(p.name)}</a>
         <Facts rows={[['They are', is(p)], ['Phone', p.phone && <Call phone={p.phone} />], ['Email', p.proved ? p.email : `${p.email}, not checked yet`], ['Shop', p.shop && <a href={`${HOME}/shops/${p.shopId}`}>{p.shop}</a>], ['Biker', p.driver && <a href={`${HOME}/drivers/${p.driverId}`}>See their papers</a>], ['Gets our news emails', p.news ? 'Yes' : 'No, they turned them off'], ['Joined', when(p.since)], ['Agreed to the terms', p.agreed > 0 && when(p.agreed)]]} />
         {p.blocked ? <button class="btn soft" disabled={busy} onClick={() => run(async () => { put(await act('person', { id: p.id, blocked: false })); toast('They can log in again'); })}>Let them back in</button> : !p.team && p.id !== now().me.id && <button class="link red" onClick={() => setAsk(true)}>Pause this account</button>}
+        {!p.team && p.id !== now().me.id && <button class="link red" onClick={() => setErase(true)}>Delete this account</button>}
       </aside>
+      {erase && <Certain ask={{ title: `Delete ${p.name}?`, text: 'Only do this when they’ve asked for it. Their details, shop, papers and messages are gone for good.', yes: 'Delete it', done: 'Account deleted', send: async () => { await act('erase', { id: p.id }); go(`${HOME}/people`, { force: true }); } }} onClose={() => setErase(false)} />}
       {ask && <Why title={`Pause ${first(p.name)}?`} lead={`They’re logged out and can’t log in until you let them back.${p.shop ? ' Their shop stays open unless you pause it too.' : ''}`} ready={['We think someone else is using your account.', 'We couldn’t reach you about an order.', 'Your orders broke our rules.']} button="Pause it" onClose={() => setAsk(false)} onSend={async (note) => { put(await act('person', { id: p.id, blocked: true, note })); toast('Account paused'); }} />}
     </div></>
   );

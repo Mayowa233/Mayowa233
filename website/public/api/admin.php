@@ -65,7 +65,7 @@ function sums_out(int $days): array {
     return ['days' => $days, 'from' => $from, 'by' => $by, 'bars' => $bars, 'now' => sums($orders) + ['people' => $new('users', $from, now() + 1), 'shops' => $new('shops', $from, now() + 1)],
         'before' => $days ? sums(real_orders($was, $then)) + ['people' => $new('users', $was, $then), 'shops' => $new('shops', $was, $then)] : null,
         'topShops' => top_list($shops), 'topItems' => top_list($items),
-        'all' => ['people' => (int) val('SELECT COUNT(*) FROM users'), 'shops' => (int) val('SELECT COUNT(*) FROM shops'), 'kitchens' => (int) val("SELECT COUNT(*) FROM shops WHERE side='food'"), 'drivers' => (int) val("SELECT COUNT(*) FROM drivers WHERE status='approved'"), 'items' => (int) val("SELECT COUNT(*) FROM items WHERE status='live' AND deleted=0"), 'boosted' => count(boosted())] + rated(array_map('intval', array_values(one('SELECT COUNT(*) n, COALESCE(SUM(stars),0) s FROM reviews WHERE hidden=0'))))];
+        'all' => ['people' => (int) val('SELECT COUNT(*) FROM users WHERE gone=0'), 'shops' => (int) val('SELECT COUNT(*) FROM shops s JOIN users u ON u.id=s.user_id WHERE u.gone=0'), 'kitchens' => (int) val("SELECT COUNT(*) FROM shops s JOIN users u ON u.id=s.user_id WHERE u.gone=0 AND s.side='food'"), 'drivers' => (int) val("SELECT COUNT(*) FROM drivers WHERE status='approved'"), 'items' => (int) val("SELECT COUNT(*) FROM items WHERE status='live' AND deleted=0"), 'boosted' => count(boosted())] + rated(array_map('intval', array_values(one('SELECT COUNT(*) n, COALESCE(SUM(stars),0) s FROM reviews WHERE hidden=0'))))];
 }
 // ——— Reviews
 
@@ -101,17 +101,17 @@ function driver_dues(int $driver = 0): array {
 
 /** Who an email or a list can be about. */
 const GROUPS = [
-    'everyone' => '1=1',
-    'customers' => 'u.team=0 AND NOT EXISTS (SELECT 1 FROM shops s WHERE s.user_id=u.id) AND NOT EXISTS (SELECT 1 FROM drivers d WHERE d.user_id=u.id)',
-    'shops' => 'EXISTS (SELECT 1 FROM shops s WHERE s.user_id=u.id)',
-    'market' => "EXISTS (SELECT 1 FROM shops s WHERE s.user_id=u.id AND s.side='market')",
-    'food' => "EXISTS (SELECT 1 FROM shops s WHERE s.user_id=u.id AND s.side='food')",
-    'drivers' => "EXISTS (SELECT 1 FROM drivers d WHERE d.user_id=u.id AND d.status='approved')",
+    'everyone' => 'u.gone=0',
+    'customers' => 'u.gone=0 AND u.team=0 AND NOT EXISTS (SELECT 1 FROM shops s WHERE s.user_id=u.id) AND NOT EXISTS (SELECT 1 FROM drivers d WHERE d.user_id=u.id)',
+    'shops' => 'u.gone=0 AND EXISTS (SELECT 1 FROM shops s WHERE s.user_id=u.id)',
+    'market' => "u.gone=0 AND EXISTS (SELECT 1 FROM shops s WHERE s.user_id=u.id AND s.side='market')",
+    'food' => "u.gone=0 AND EXISTS (SELECT 1 FROM shops s WHERE s.user_id=u.id AND s.side='food')",
+    'drivers' => "u.gone=0 AND EXISTS (SELECT 1 FROM drivers d WHERE d.user_id=u.id AND d.status='approved')",
 ];
 const PERSON = 'SELECT u.*, s.id shop_id, s.name shop, s.side, s.blocked shop_blocked, d.id driver_id, d.status driver FROM users u LEFT JOIN shops s ON s.user_id=u.id LEFT JOIN drivers d ON d.user_id=u.id WHERE ';
 function person_row(array $u, array $orders): array {
     $mine = array_filter($orders, fn ($o) => $o['buyer_id'] === $u['id'] && $o['cancelled'] === '');
-    return ['id' => (int) $u['id']] + person($u) + ['shop' => $u['shop'], 'shopId' => (int) $u['shop_id'], 'side' => $u['side'], 'driver' => $u['driver'], 'driverId' => (int) $u['driver_id'], 'team' => (int) $u['team'], 'blocked' => (bool) $u['blocked'], 'news' => (bool) $u['news'], 'proved' => (bool) $u['email_ok'],
+    return ['id' => (int) $u['id'], 'closing' => (int) $u['closing'], 'gone' => (int) $u['gone']] + person($u) + ['shop' => $u['shop'], 'shopId' => (int) $u['shop_id'], 'side' => $u['side'], 'driver' => $u['driver'], 'driverId' => (int) $u['driver_id'], 'team' => (int) $u['team'], 'blocked' => (bool) $u['blocked'], 'news' => (bool) $u['news'], 'proved' => (bool) $u['email_ok'],
         'orders' => count($mine), 'spent' => array_sum(array_map(fn ($o) => order_total($o) + (int) $o['fee'], $mine))];
 }
 function bought_by(array $ids): array { return $ids ? rows('SELECT o.*, s.name shop FROM orders o JOIN shops s ON s.id=o.shop_id WHERE o.test=0 AND o.paid=1 AND o.buyer_id IN (' . implode(',', array_map('intval', $ids)) . ') ORDER BY o.id DESC') : []; }
@@ -119,7 +119,7 @@ const PEOPLE_PAGE = 40;
 function people_out(): array {
     manager();
     $who = (string) ($_GET['who'] ?? ''); $q = mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 60); $page = max(0, (int) ($_GET['page'] ?? 0));
-    $where = $who === 'paused' ? 'u.blocked=1' : (GROUPS[$who] ?? GROUPS['everyone']); $args = [];
+    $where = $who === 'paused' ? 'u.blocked=1 AND u.gone=0' : (GROUPS[$who] ?? GROUPS['everyone']); $args = [];
     if ($q !== '') {
         $like = '%' . addcslashes($q, '%_\\') . '%'; $digits = preg_replace('/\D/', '', $q);
         $where .= ' AND (u.name LIKE ? OR u.email LIKE ? OR EXISTS (SELECT 1 FROM shops x WHERE x.user_id=u.id AND x.name LIKE ?)' . (strlen($digits) > 3 ? ' OR u.phone LIKE ?' : '') . ')';
@@ -201,7 +201,7 @@ function admin_routes(): array {
         },
         'POST team/person' => function () {
             $m = manager(); $id = number('id'); $u = one('SELECT * FROM users WHERE id=?', [$id]) ?? fail('We can’t find that person.', 404); $block = yes('blocked');
-            if ($id === (int) $m['id']) fail('You can’t pause yourself.');
+            if ($id === (int) $m['id']) fail('You can’t pause yourself.'); if ($u['gone']) fail('This account has been deleted.', 409);
             if ($block && $u['team']) fail('Take them off the team first.');
             $note = $block ? reason() : '';
             update('users', $id, ['blocked' => (int) $block]);
@@ -260,6 +260,11 @@ function admin_routes(): array {
             return ['mail' => mail_state()];
         },
         'POST team/mail-day' => function () { manager(); $n = number('day'); check(['day' => $n < 20 ? 'Use at least 20' : false]); set_setting('mail_day', (string) min(100000, $n)); did("Set the emails in a day to $n"); return ['mail' => mail_state()]; },
+        // An app older than this has to be changed for a newer one before it opens.
+        'POST team/app' => function () {
+            manager(); $n = number('least'); $a = json(setting('app')); check(['least' => $n > (int) ($a['build'] ?? 0) ? 'There’s no app that new yet' : false]);
+            set_setting('app', json_encode(['least' => $n] + $a)); did($n ? "Asked everyone with an app older than build $n to update" : 'Let people keep older apps'); return team_state();
+        },
         'POST team/role' => function () {
             $m = manager(); $id = number('id'); if ($id === (int) $m['id']) fail('Someone else has to change what you can do.');
             $u = one('SELECT name FROM users WHERE id=? AND team>0', [$id]) ?? fail('They’re not on the team.'); $boss = yes('manager');

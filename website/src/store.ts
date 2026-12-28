@@ -35,7 +35,7 @@ export interface Shop { name: string; side: Side; /** Their own picture, or noth
 export interface Bank { bank: string; number: string; name: string }
 /** 0 not asked, 1 sent, 2 details fine and visit booked, 3 verified. */
 export interface Check { stage: 0 | 1 | 2 | 3; note: string; address: string; landmark: string; id: string; day: string; time: string }
-export interface State { user: User; shop: Shop; items: Item[]; orders: Order[]; chats: Chat[]; days: number[]; /** Percent added to each price. */ fee: number; /** The most days a seller can ask a buyer to wait. */ most: number; ai: boolean; check: Check; bank: Bank | null }
+export interface State { user: User; /** Answers from the Malete team they haven't read. */ help: number; shop: Shop; items: Item[]; orders: Order[]; chats: Chat[]; days: number[]; /** Percent added to each price. */ fee: number; /** The most days a seller can ask a buyer to wait. */ most: number; ai: boolean; check: Check; bank: Bank | null }
 
 // ——— Stock is typed quickly, so it shows at once and is sent when the tapping stops
 const typing = new Map<string, { stock: Stock[]; timer: number }>();

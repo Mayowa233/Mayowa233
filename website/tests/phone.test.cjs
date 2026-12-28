@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const { chromium } = require('playwright');
 const { mp4, person, png, serve } = require('./serve.cjs');
+const { toured } = require('./browser.cjs');
 
 const root = path.join(__dirname, '../dist'), img = (n) => path.join(root, 'img', `${n}.webp`), pw = 'plenty good words';
 const phones = [['small', 320, 568], ['android', 360, 640], ['large', 412, 915], ['sideways', 740, 360], ['computer', 1280, 800]];
@@ -50,14 +51,15 @@ before(async () => {
   const dish = (await boss.get('team/state')).state.items.find((i) => i.side === 'food'); await boss.post('team/item', { id: dish.id, sent: dish.sent, do: 'approve' });
   const meal = await made(dish, 'delivery');
   const chats = (await seller.get('seller/state')).state.chats, st = (await boss.get('team/state')).state;
+  await seller.post('help/send', { text: 'How long does it take before a new item shows up?' }); const help = (await boss.get('team/help')).asks[0].id; await boss.post('team/help', { id: help, text: 'Usually the same day.' });
   if (process.env.SEE) console.log(JSON.stringify({ orders: st.orders.map((o) => [o.id, o.ref, o.stage, o.way]), chats: chats.map((c) => c.id) }));
   pages.push(
     [null, ['/', '/terms', '/privacy', '/signup', '/login', '/drive', '/drive/join', '/drive/login', '/vis-ghf1', '/signup?side=food']],
-    [seller, ['/today', '/orders', ...['done', 'free', 'pickup', 'large', 'new'].map((k) => `/orders/${orders[k].ref ?? orders[k].id}`), '/items', '/items/new', `/items/${items[0].id}`, `/items/${bad.id}`, '/messages', ...chats.slice(0, 1).map((c) => `/messages/${c.id}`), '/sales', '/shop', '/verify', '/settings', '/nowhere']],
+    [seller, ['/today', '/orders', ...['done', 'free', 'pickup', 'large', 'new'].map((k) => `/orders/${orders[k].ref ?? orders[k].id}`), '/items', '/items/new', `/items/${items[0].id}`, `/items/${bad.id}`, '/messages', ...chats.slice(0, 1).map((c) => `/messages/${c.id}`), '/sales', '/shop', '/verify', '/settings', '/help', '/delete-account', '/nowhere']],
     [cook, ['/today', '/items', '/items/new', '/shop', '/orders', `/orders/${meal.id}`, '/messages', '/sales', '/settings']],
     [fresh, ['/signup?side=market', '/drive/apply']],
-    [driver, ['/drive', '/drive/done', '/drive/me']],
-    [boss, ['/vis-ghf1', '/vis-ghf1/points', '/vis-ghf1/reviews', '/vis-ghf1/items', '/vis-ghf1/live', `/vis-ghf1/items/${st.items[0]?.id}`, '/vis-ghf1/shops', `/vis-ghf1/shops/${st.shops[0]?.id}`, '/vis-ghf1/drivers', `/vis-ghf1/drivers/${st.drivers[0]?.id}`, '/vis-ghf1/orders', `/vis-ghf1/orders/${orders.done.id}`, `/vis-ghf1/orders/${orders.new.id}`, '/vis-ghf1/money', '/vis-ghf1/people', `/vis-ghf1/people/${st.team[0].id}`, '/vis-ghf1/emails', '/vis-ghf1/team', '/vis-ghf1/settings', '/vis-ghf1/more', '/vis-ghf1/ai']],
+    [driver, ['/drive', '/drive/done', '/drive/me', '/drive/help']],
+    [boss, ['/vis-ghf1', '/vis-ghf1/points', '/vis-ghf1/reviews', '/vis-ghf1/help', `/vis-ghf1/help/${help}`, '/vis-ghf1/items', '/vis-ghf1/live', `/vis-ghf1/items/${st.items[0]?.id}`, '/vis-ghf1/shops', `/vis-ghf1/shops/${st.shops[0]?.id}`, '/vis-ghf1/drivers', `/vis-ghf1/drivers/${st.drivers[0]?.id}`, '/vis-ghf1/orders', `/vis-ghf1/orders/${orders.done.id}`, `/vis-ghf1/orders/${orders.new.id}`, '/vis-ghf1/money', '/vis-ghf1/people', `/vis-ghf1/people/${st.team[0].id}`, '/vis-ghf1/emails', '/vis-ghf1/team', '/vis-ghf1/settings', '/vis-ghf1/more', '/vis-ghf1/ai']],
   );
 });
 after(async () => { await b?.close(); s?.stop(); });
@@ -103,7 +105,7 @@ const troubles = () => {
 for (const [size, width, height] of phones) test(`${size}, ${width} by ${height}`, async () => {
   const found = {}, errors = [];
   await Promise.all(pages.map(async ([who, all], k) => {
-    const c = await b.newContext({ viewport: { width, height }, isMobile: size !== 'computer', hasTouch: size !== 'computer', deviceScaleFactor: process.env.SHOTS ? 2 : 1, reducedMotion: 'reduce' });
+    const c = await b.newContext({ viewport: { width, height }, isMobile: size !== 'computer', hasTouch: size !== 'computer', deviceScaleFactor: process.env.SHOTS ? 2 : 1, reducedMotion: 'reduce' }); await toured(c);
     if (who) { const [name, value] = who.cookie.split('='); await c.addCookies([{ name, value, url: s.site }]); }
     const p = await c.newPage(); p.on('pageerror', (e) => errors.push(`${p.url()} ${e.message}`));
     p.on('response', (r) => { if (r.status() >= 400 && !/\/api\//.test(r.url())) errors.push(`${r.status()} ${r.url()} on ${p.url()}`); });
@@ -120,7 +122,7 @@ for (const [size, width, height] of phones) test(`${size}, ${width} by ${height}
 
 test('a long shop name stays on the sign from the first moment', { timeout: 40000 }, async () => {
   for (const [, width, height] of phones) {
-    const c = await b.newContext({ viewport: { width, height } }), [name, value] = seller.cookie.split('=');
+    const c = await b.newContext({ viewport: { width, height } }), [name, value] = seller.cookie.split('='); await toured(c);
     await c.addCookies([{ name, value, url: s.site }]);
     const p = await c.newPage();
     await p.route('**/*.woff2', async (r) => { await new Promise((ok) => setTimeout(ok, 400)); await r.continue(); });

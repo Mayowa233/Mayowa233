@@ -24,7 +24,32 @@ function front(): array {
         'shops' => array_map(fn ($s) => ['id' => (int) $s['id']] + hours_now($s) + ['badge' => (int) $s['badge'] === 3, 'since' => (int) $s['created']] + shop_out($s) + rated($stars['shop'][$s['id']] ?? null), $shops),
         'items' => array_map(fn ($i) => ['id' => (int) $i['id'], 'shop' => (int) $i['shop_id'], 'name' => $i['name'], 'kind' => $i['kind'], 'price' => with_fee((int) $i['price']), 'was' => $i['was'] ? with_fee((int) $i['was']) : 0, 'about' => $i['about'], 'large' => (bool) $i['large'], 'used' => (bool) $i['used'], 'sealed' => (bool) $i['sealed'],
             'photos' => array_map('photo_url', json($i['photos']) ?: [first_photo($i)]), 'stock' => json($i['stock']), 'at' => (int) $i['created']] + rated($stars['item'][$i['id']] ?? null) + (isset($on[$i['id']]) ? ['boost' => $on[$i['id']]['power']] : []), $items),
-        'delivery' => DELIVERY, 'transfer' => (bool) pay_bank(), 'google' => setting('google_client') ?: null];
+        'app' => app_out(), 'delivery' => DELIVERY, 'transfer' => (bool) pay_bank(), 'google' => setting('google_client') ?: null];
+}
+
+/** Where the app is published. It sends people on to the newest build. */
+const APP_AT = 'https://github.com/Mayowa233/Mayowa233/releases/latest';
+/** The newest app, so people with an old one hear about it. A build older than "least" has to be changed first. */
+function app_out(): ?array {
+    $a = json(setting('app')); return empty($a['build']) ? null : ['build' => (int) $a['build'], 'least' => (int) ($a['least'] ?? 0), 'url' => (string) $a['url']];
+}
+/** Once an hour, looks for a newer app where they're published. */
+function newer_app(): void {
+    if (!($at = config('app_at', APP_AT)) || !once_in('app', 60)) return;
+    $c = curl_init($at); curl_setopt_array($c, [CURLOPT_NOBODY => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_FOLLOWLOCATION => false]);
+    curl_exec($c); $to = (string) curl_getinfo($c, CURLINFO_REDIRECT_URL);
+    if (preg_match('~^(https://\S+)/tag/build-(\d+)$~', $to, $m) && (int) $m[2] > (int) (json(setting('app'))['build'] ?? 0)) set_setting('app', json_encode(['build' => (int) $m[2], 'url' => "$m[1]/download/build-$m[2]/malete-marketplace.apk"] + json(setting('app'))));
+}
+
+// ——— What they keep
+
+function saved(int $user, string $kind): array { return array_map('intval', array_column(rows('SELECT thing FROM saves WHERE user_id=? AND kind=? ORDER BY created, thing', [$user, $kind]), 'thing')); }
+function kept(int $user): array { return ['items' => saved($user, 'item'), 'shops' => saved($user, 'shop'), 'places' => json(val('SELECT places FROM users WHERE id=?', [$user]) ?: null)]; }
+/** People who follow a shop hear about something new in it, at most once a day for each shop. */
+function tell_followers(int $shop, string $what, string $url): void {
+    $s = one('SELECT * FROM shops WHERE id=? AND blocked=0', [$shop]); $who = $s ? rows("SELECT user_id FROM saves WHERE kind='shop' AND thing=? AND user_id<>? LIMIT 2000", [$shop, $s['user_id']]) : [];
+    if (!$who || !once_in("new|$shop", 24 * 60)) return;
+    foreach ($who as $w) alert((int) $w['user_id'], "New from $s[name]", $what, $url, 'message');
 }
 
 // ——— The wallet
@@ -61,13 +86,14 @@ function payment_off(array $p, string $why = 'It wasn’t paid for.'): bool {
     return together(function () use ($p, $why) {
         if (!q("UPDATE payments SET status='never', done=? WHERE id=? AND status IN ('waiting','said')", [now(), $p['id']])->rowCount()) return false;
         foreach (orders_of($p) as $o) cancel_order($o, $why);
+        forget_answer((int) $p['user_id'], 'buy');
         if ($p['wallet']) wallet_add((int) $p['user_id'], (int) $p['wallet'], 'Returned for ' . payment_ref($p));
         return true;
     });
 }
 /** One order for each shop, and one payment for all of them. */
 function buy(): array {
-    $m = me(); limit("buy|$m[id]", 30, 60);
+    $m = me(); staying(); limit("buy|$m[id]", 30, 60);
     $parts = array_values(array_filter(array_slice(is_array(input()['parts'] ?? null) ? input()['parts'] : [], 0, 10), 'is_array')) ?: fail('There’s nothing to buy yet.');
     $far = (bool) array_filter($parts, fn ($p) => ($p['way'] ?? '') !== 'pickup');
     $name = text('name', 80); $phone = phone(text('phone', 30)); $place = text('place', 200);
@@ -125,7 +151,7 @@ function buyer_state(): array {
         'payments' => array_map('payment_out', rows("SELECT * FROM payments WHERE user_id=? AND status IN ('waiting','said') ORDER BY id DESC", [$id])), 'bank' => pay_bank(),
         'chats' => array_map(fn ($c) => ['id' => (string) $c['id'], 'shop' => (int) $c['shop_id'], 'shopName' => $c['shop'], 'item' => $c['item_id'] ? (int) $c['item_id'] : null, 'order' => $c['order_id'] ? "MM-$c[order_id]" : null, 'unread' => (int) $c['buyer_unread'], 'messages' => $words[$c['id']] ?? []], $chats),
         'bells' => array_map('bell_out', rows('SELECT * FROM bells WHERE user_id=? ORDER BY id DESC LIMIT 60', [$id])),
-        'reminds' => array_map('strval', array_column(rows('SELECT shop_id FROM reminds WHERE user_id=?', [$id]), 'shop_id')),
+        'kept' => kept($id), 'reminds' => array_map('strval', array_column(rows('SELECT shop_id FROM reminds WHERE user_id=?', [$id]), 'shop_id')),
     ]];
 }
 
@@ -199,6 +225,7 @@ function buyer_routes(): array {
             $o = my_buy();
             if ($o['accepted'] && $o['cancelled'] === '') fail('The shop has accepted this order, so it can’t be cancelled now.', 409);
             if (!can_cancel($o) || !cancel_order($o, 'The buyer cancelled it.', true, ' AND accepted=0', true)) fail('This order can’t be cancelled now.', 409);
+            forget_answer((int) $o['buyer_id'], 'buy');
             tell_seller($o, 'An order was cancelled', "$o[buyer] cancelled " . order_ref($o) . ', so you don’t need to send it', kind: 'problem');
             return buyer_state();
         },
@@ -244,7 +271,7 @@ function buyer_routes(): array {
 
         // Money in the wallet can be spent here, or sent to a bank. Someone on the team sends it.
         'POST wallet/cashout' => function () {
-            $m = me(); $sum = number('sum'); $bank = bank_sent();
+            $m = me(); limit("cashout$m[id]", 10, 60); $sum = number('sum'); $bank = bank_sent();
             check((bank_rules() ?: ['bank' => $bank ? false : 'Enter the bank’s name']) + ['sum' => $sum < 100 ? 'Enter at least ₦100' : false]);
             together(function () use ($m, $sum, $bank) {
                 if (lock_wallet((int) $m['id']) < $sum) check(['sum' => 'You don’t have that much in your wallet']);
@@ -260,14 +287,32 @@ function buyer_routes(): array {
             update('users', (int) $m['id'], ['name' => $name] + ($phone ? ['phone' => $phone] : []));
             return ['who' => who((int) $m['id'])];
         },
-        'POST me/delete' => function () {
-            $m = me(); $id = (int) $m['id'];
-            if ($m['team'] || val('SELECT COUNT(*) FROM shops WHERE user_id=?', [$id]) || val('SELECT COUNT(*) FROM drivers WHERE user_id=?', [$id])) fail('This account sells, delivers or is on the team. Email us, and we’ll close it with you.');
-            if (wallet_of($id) > 0) fail('There’s still money in your wallet. Send it to your bank first.');
-            if (val("SELECT COUNT(*) FROM orders WHERE buyer_id=? AND paid=1 AND stage<3 AND cancelled=''", [$id])) fail('You still have an order on its way. Wait until you have it.');
-            q("UPDATE users SET name='Deleted account', email=CONCAT('deleted-',id,'@deleted.invalid'), phone=NULL, google=NULL, pass='', email_ok=0, news=0, blocked=1 WHERE id=?", [$id]);
-            foreach (['sessions', 'bells', 'pushes', 'reminds'] as $t) q("DELETE FROM $t WHERE user_id=?", [$id]);
-            session_cookie('', 1);
+        // What they've saved, the shops they follow and where they live, all at once. The phone sends it after a change.
+        'POST me/saved' => function () {
+            $m = me(); $id = (int) $m['id']; limit("saved$id", 240, 60);
+            $ids = fn (string $k) => array_slice(array_values(array_unique(array_filter(array_map('intval', is_array(input()[$k] ?? null) ? array_filter(input()[$k], 'is_scalar') : [])))), 0, 300);
+            $places = [];
+            foreach (array_slice(is_array(input()['places'] ?? null) ? input()['places'] : [], 0, 10) as $p) if (is_array($p)) {
+                $w = fn (string $k, int $max) => mb_substr(trim((string) preg_replace('/\p{C}+/u', ' ', is_string($p[$k] ?? null) ? $p[$k] : '')), 0, $max);
+                if ($w('address', 200) !== '') $places[] = ['label' => $w('label', 30), 'address' => $w('address', 200), 'landmark' => $w('landmark', 120), 'who' => $w('who', 80), 'phone' => $w('phone', 30), 'main' => ($p['main'] ?? false) === true];
+            }
+            together(function () use ($id, $ids, $places) {
+                q('SELECT id FROM users WHERE id=? FOR UPDATE', [$id]);
+                foreach (['item' => 'items', 'shop' => 'shops'] as $kind => $k) {
+                    $want = $ids($k); $have = saved($id, $kind); $table = $kind === 'item' ? 'items' : 'shops';
+                    foreach (array_diff($have, $want) as $x) q('DELETE FROM saves WHERE user_id=? AND kind=? AND thing=?', [$id, $kind, $x]);
+                    foreach (array_diff($want, $have) as $x) q("INSERT IGNORE INTO saves (user_id,kind,thing,created) SELECT ?,?,id,? FROM $table WHERE id=?", [$id, $kind, now(), $x]);
+                }
+                update('users', $id, ['places' => json_encode($places, JSON_UNESCAPED_UNICODE)]);
+            });
+            return ['kept' => kept($id)];
+        },
+        // News and offers by email. The ones about their orders and their account always come.
+        'POST me/news' => function () { update('users', (int) me()['id'], ['news' => (int) yes('on')]); return ['who' => who((int) me()['id'])]; },
+        // The app stopped working somewhere. Nothing about the person comes with it.
+        'POST slip' => function () {
+            limit('slip|' . ip(), 20, 60); $what = text('what', 300); $spot = text('spot', 600); if ($what === '') return;
+            q('INSERT INTO slips (k,what,spot,build,phone,last) VALUES (?,?,?,?,?,?) ON DUPLICATE KEY UPDATE n=n+1, last=VALUES(last), phone=VALUES(phone)', [hash('sha256', number('build') . "|$what|$spot"), $what, $spot, number('build'), text('phone', 80), now()]);
         },
     ];
 }

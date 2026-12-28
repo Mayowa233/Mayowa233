@@ -9,16 +9,16 @@ function person(array $r): array { return ['name' => $r['name'], 'email' => $r['
 function team_state(): array {
     $me = team(); $boss = (int) $me['team'] === MANAGER;
     $shops = []; $stars = stars(); $on = boosted();
-    foreach (rows("SELECT s.*, u.name owner, u.email, u.phone, (SELECT COUNT(*) FROM items i WHERE i.shop_id=s.id AND i.deleted=0 AND i.status='live') live, (SELECT COUNT(*) FROM items i WHERE i.shop_id=s.id AND i.status='refused') refused FROM shops s JOIN users u ON u.id=s.user_id ORDER BY s.id DESC LIMIT 1000") as $s) {
+    foreach (rows("SELECT s.*, u.name owner, u.email, u.phone, (SELECT COUNT(*) FROM items i WHERE i.shop_id=s.id AND i.deleted=0 AND i.status='live') live, (SELECT COUNT(*) FROM items i WHERE i.shop_id=s.id AND i.status='refused') refused FROM shops s JOIN users u ON u.id=s.user_id WHERE u.gone=0 ORDER BY s.id DESC LIMIT 1000") as $s) {
         $b = json($s['badge_info']);
-        $shops[] = ['id' => (int) $s['id'], 'shop' => $s['name'], 'side' => $s['side'], 'photo' => photo_url($s['photo']), 'kind' => $s['kind'], 'area' => $s['area'], 'badge' => (int) $s['badge'], 'blocked' => (bool) $s['blocked'], 'live' => (int) $s['live'], 'refused' => (int) $s['refused'], 'owner' => $s['owner'], 'email' => $s['email'], 'phone' => phone_text($s['phone']), 'since' => (int) $s['created']] + rated($stars['shop'][$s['id']] ?? null) + [
+        $shops[] = ['id' => (int) $s['id'], 'shop' => $s['name'], 'side' => $s['side'], 'photo' => photo_url($s['photo']), 'kind' => $s['kind'], 'area' => $s['area'], 'badge' => (int) $s['badge'], 'blocked' => (bool) $s['blocked'], 'leaving' => (int) $s['blocked'] === LEAVING, 'live' => (int) $s['live'], 'refused' => (int) $s['refused'], 'owner' => $s['owner'], 'email' => $s['email'], 'phone' => phone_text($s['phone']), 'since' => (int) $s['created']] + rated($stars['shop'][$s['id']] ?? null) + [
             'ask' => in_array((int) $s['badge'], [1, 2], true) ? ['id' => $b['id'], 'address' => $b['address'], 'landmark' => $b['landmark'], 'day' => $b['day'], 'time' => $b['time'], 'files' => array_map('private_url', $b['files'])] : null];
     }
     $drivers = array_map(function ($d) {
         $p = json($d['papers']);
         return ['id' => (int) $d['id'], 'status' => $d['status'], 'note' => $d['note'], 'duty' => (bool) $d['on_duty'], 'vehicle' => $d['vehicle'], 'plate' => $d['plate'], 'area' => $d['area'], 'idKind' => $d['id_kind'], 'backer' => $d['backer'], 'backerPhone' => phone_text($d['backer_phone']), 'sent' => (int) $d['sent'], 'done' => (int) $d['done'],
             'face' => photo_url($p['face']), 'files' => array_filter(['ID' => private_url($p['paper']), 'Licence' => private_url($p['licence']), $d['vehicle'] => private_url($p['ride'])])] + person($d);
-    }, rows('SELECT d.*, u.name, u.email, u.phone, (SELECT COUNT(*) FROM orders o WHERE o.driver_id=d.id AND o.stage=3 AND o.test=0) done FROM drivers d JOIN users u ON u.id=d.user_id ORDER BY d.sent LIMIT 1000'));
+    }, rows('SELECT d.*, u.name, u.email, u.phone, (SELECT COUNT(*) FROM orders o WHERE o.driver_id=d.id AND o.stage=3 AND o.test=0) done FROM drivers d JOIN users u ON u.id=d.user_id WHERE u.gone=0 ORDER BY d.sent LIMIT 1000'));
     return ['state' => [
         'me' => ['id' => (int) $me['id'], 'name' => $me['name'], 'manager' => $boss],
         'items' => array_map(fn ($i) => item_out($i) + ['noticed' => noticed($i['ai']), 'shop' => $i['shop'], 'side' => $i['side'], 'shopId' => (int) $i['shop_id'], 'badge' => (int) $i['badge'] === 3, 'owner' => $i['owner'], 'phone' => phone_text($i['phone']), 'again' => $i['sent'] - $i['created'] > 5000],
@@ -27,10 +27,11 @@ function team_state(): array {
             rows("SELECT i.*, s.name shop FROM items i JOIN shops s ON s.id=i.shop_id WHERE i.status='live' AND i.deleted=0 ORDER BY i.id DESC LIMIT 500")),
         'shops' => $shops, 'drivers' => $drivers,
         'orders' => array_map('team_order', rows(TEAM_ORDER . 'ORDER BY o.id DESC LIMIT 200')),
-        'mail' => mail_on(), 'fee' => FEE, 'delivery' => DELIVERY,
+        'mail' => mail_on(), 'fee' => FEE, 'delivery' => DELIVERY, 'help' => (int) val(HELP_WAITING),
     ] + (!$boss ? [] : [
         'team' => array_map(fn ($u) => ['id' => (int) $u['id'], 'manager' => (int) $u['team'] === MANAGER] + person($u), rows('SELECT * FROM users WHERE team>0 ORDER BY id')),
         'log' => array_map(fn ($l) => ['who' => $l['name'], 'did' => $l['did'], 'at' => (int) $l['created']], rows('SELECT l.*, u.name FROM team_log l JOIN users u ON u.id=l.user_id ORDER BY l.id DESC LIMIT 60')),
+        'app' => app_out(), 'slips' => array_map(fn ($x) => ['what' => $x['what'], 'spot' => $x['spot'], 'build' => (int) $x['build'], 'phone' => $x['phone'], 'n' => (int) $x['n'], 'last' => (int) $x['last']], rows('SELECT * FROM slips ORDER BY last DESC LIMIT 30')),
         'pay' => (int) setting('driver_pay', '0'), 'payBank' => pay_bank(), 'google' => setting('google_client'), 'money' => money(), 'shares' => shares(),
     ])];
 }
@@ -77,6 +78,7 @@ function team_routes(): array {
                 update('items', (int) $i['id'], ['status' => 'live', 'passed' => 1, 'note' => '']);
                 email($i['email'], "$i[name] is live", "We checked $i[name], and buyers can now see it in $i[shop].\n\nWhen someone orders it, we’ll tell you straight away.\n\nSee your items | /items");
                 alert((int) $i['uid'], "$i[name] is live", 'Buyers can see it now.', '/items');
+                if (!$i['passed']) tell_followers((int) $i['shop_id'], $i['name'], "/item/$i[id]");
             } else {
                 $note = reason(); $fix = $do !== 'refuse';
                 update('items', (int) $i['id'], ['status' => $fix ? 'fix' : 'refused', 'passed' => 0, 'note' => $note]);
@@ -98,6 +100,7 @@ function team_routes(): array {
             $what = $n === 1 ? "$names[0] is" : ($n < 4 ? implode(', ', array_slice($names, 0, -1)) . ' and ' . end($names) . ' are' : "$n dishes are");
             email($s['email'], "$what live", "Now on the menu at $s[name]:\n\n" . implode("\n", $names) . "\n\nSee your menu | /items");
             alert((int) $s['uid'], "$what live", 'Buyers can order now.', '/items');
+            tell_followers(number('shop'), $n < 4 ? implode(', ', $names) : "$n new dishes", $n === 1 ? '/item/' . reset($now)['id'] : '/shops/' . number('shop'));
             did("Approved $n " . ($n === 1 ? 'dish' : 'dishes') . " from $s[name]: " . implode(', ', $names));
             return team_state();
         },
@@ -126,7 +129,7 @@ function team_routes(): array {
         'POST team/shop' => function () {
             team();
             $s = one('SELECT s.*, u.email FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [number('id')]) ?? fail('We can’t find that shop.', 404);
-            $block = yes('blocked'); $note = $block ? reason() : '';
+            $block = yes('blocked'); if ((int) $s['blocked'] === LEAVING) fail('The owner is closing this shop.', 409); $note = $block ? reason() : '';
             update('shops', (int) $s['id'], ['blocked' => (int) $block]);
             email($s['email'], $block ? "$s[name] is paused" : "$s[name] is open again", $block ? "Buyers can’t see your shop for now.\n\n$note\n\nReply to this email to sort it out." : "Buyers can see your shop again.\n\nOpen your shop | /today");
             did(($block ? 'Paused ' : 'Reopened ') . $s['name']);

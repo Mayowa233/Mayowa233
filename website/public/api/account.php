@@ -6,7 +6,8 @@ defined('MALETE') or exit;
 function who(int $id): array {
     $u = one('SELECT * FROM users WHERE id=?', [$id]);
     return ['user' => ['name' => $u['name'], 'email' => $u['email'], 'phone' => phone_text($u['phone'])], 'team' => (bool) $u['team'], 'manager' => (int) $u['team'] === MANAGER,
-        'shop' => (bool) val('SELECT COUNT(*) FROM shops WHERE user_id=?', [$id]), 'driver' => val('SELECT status FROM drivers WHERE user_id=?', [$id]) ?: null, 'agreed' => $u['terms'] >= TERMS];
+        'shop' => (bool) val('SELECT COUNT(*) FROM shops WHERE user_id=?', [$id]), 'driver' => val('SELECT status FROM drivers WHERE user_id=?', [$id]) ?: null, 'agreed' => $u['terms'] >= TERMS,
+        'news' => (bool) $u['news'], 'password' => $u['pass'] !== '', 'closing' => (int) $u['closing'], 'help' => help_unread($id)];
 }
 function email_of(): string { $e = mb_strtolower(text('email', 190)); return filter_var($e, FILTER_VALIDATE_EMAIL) ? $e : ''; }
 function password_wrong(string $pw, string $phone = ''): string|false {
@@ -128,6 +129,7 @@ function account_routes(): array {
             check(['old' => !$recent && !password_verify(raw_password('old'), $m['pass']) ? 'That’s not your password now. Log out and use an emailed code if you’ve forgotten it.' : false, 'pw' => password_wrong(raw_password(), (string) $m['phone'])]);
             update('users', (int) $m['id'], ['pass' => password_hash(raw_password(), PASSWORD_DEFAULT)]);
             q('DELETE FROM sessions WHERE user_id=? AND token<>?', [$m['id'], $m['token']]);
+            email($m['email'], 'Your password was changed', "The password of your Malete Marketplace account was just changed, and every other phone was logged out.\n\nIf this wasn’t you, log in with a code from your email and change it back.");
         },
         'POST account' => function () {
             $m = me(); $name = text('name', 80); $phone = phone(text('phone', 30));
@@ -135,7 +137,10 @@ function account_routes(): array {
                 'phone' => !$phone ? 'Enter an 11-digit number' : (val('SELECT COUNT(*) FROM users WHERE phone=? AND id<>?', [$phone, $m['id']]) ? 'Another account uses this number' : false)] + bank_rules());
             update('users', (int) $m['id'], ['name' => $name, 'phone' => $phone]);
             $bank = bank_sent() ? json_encode(bank_sent(), JSON_UNESCAPED_UNICODE) : null;
-            q((text('for') === 'driver' ? 'UPDATE drivers' : 'UPDATE shops') . ' SET bank=? WHERE user_id=?', [$bank, $m['id']]);
+            $table = text('for') === 'driver' ? 'drivers' : 'shops'; $was = val("SELECT bank FROM $table WHERE user_id=?", [$m['id']]) ?: null;
+            q("UPDATE $table SET bank=? WHERE user_id=?", [$bank, $m['id']]);
+            // Someone else using this account would change where the money goes first.
+            if ($was && json($was) != json($bank)) email($m['email'], 'Your bank account was changed', 'We’ll now pay you into ' . ($bank ? bank_sent()['bank'] . ', the account that ends in ' . substr(bank_sent()['number'], -4) : 'no account, until you add one') . ".\n\nIf this wasn’t you, change your password now and reply to this email.");
         },
     ];
 }

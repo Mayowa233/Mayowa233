@@ -31,7 +31,7 @@ function seller_state(): array {
         $words[$w['chat_id']][] = ['me' => (bool) $w['by_shop'], 'text' => $w['words'], 'auto' => (bool) $w['auto'], 'at' => (int) $w['created']];
     $badge = json($s['badge_info']); $items = rows('SELECT * FROM items WHERE shop_id=? AND deleted=0 ORDER BY id DESC', [$id]); $stars = stars()['item']; $on = boosted();
     return ['state' => [
-        'user' => who((int) $m['id'])['user'], 'shop' => shop_out($s) + ['now' => hours_now($s)],
+        'user' => who((int) $m['id'])['user'], 'help' => help_unread((int) $m['id']), 'followers' => (int) val("SELECT COUNT(*) FROM saves WHERE kind='shop' AND thing=?", [$id]), 'shop' => shop_out($s) + ['now' => hours_now($s)],
         'items' => array_map(fn ($i) => item_out($i) + rated($stars[$i['id']] ?? null) + ['boost' => isset($on[$i['id']]) ? array_intersect_key($on[$i['id']], ['power' => 1, 'until' => 1, 'then' => 1]) : null], $items), 'points' => points_out($s, $items),
         'orders' => array_map('order_out', rows('SELECT * FROM orders WHERE shop_id=? AND paid=1 ORDER BY id DESC LIMIT 300', [$id])),
         'chats' => array_map(fn ($c) => ['id' => (string) $c['id'], 'buyer' => $c['buyer'], 'item' => $c['item_id'] ? (string) $c['item_id'] : null, 'order' => $c['order_id'] ? "MM-$c[order_id]" : null, 'unread' => (int) $c['unread'], 'messages' => $words[$c['id']] ?? []], $chats),

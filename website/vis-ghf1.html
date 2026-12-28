@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#fffbf8">
 <meta name="color-scheme" content="light">
+<script src="/first.js"></script>
 <link rel="manifest" href="/vis-ghf1.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png?2">
 <link rel="icon" href="/logo.svg?2" type="image/svg+xml">
@@ -18,10 +19,6 @@
 </head>
 <body>
 <div id="app"></div>
-<script>
-// If the page is still empty after a while, say so.
-setTimeout(function () { var a = document.getElementById('app'); if (a && !a.firstChild) a.innerHTML = '<div class="late"><h1>Still opening</h1><p>If nothing happens, your connection may be slow or your browser too old. Update Chrome in the Play Store, or open this page in another browser.</p></div>'; }, 9000);
-</script>
 <noscript><p style="padding:24px">This page needs JavaScript. Please turn it on in your browser and open this page again.</p></noscript>
 <script type="module" src="/src/admin.tsx"></script>
 </body>

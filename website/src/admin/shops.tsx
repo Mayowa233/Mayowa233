@@ -94,7 +94,7 @@ export function Shops() {
         {!list.length ? <Empty title={q ? `Nothing for “${q}”` : 'None right now'} icon="se">{q ? 'Try a shorter word.' : 'Shops like this show up here.'}</Empty>
           : <Table name="Shops" first="Shop" rows={list} id={(s) => s.id} href={(s) => `${HOME}/shops/${s.id}`}
             main={(s) => ({ pic: <img class="shoppic" src={s.photo ? small(s.photo) : `/img/${s.side === 'food' ? 'kitchen' : 'shop'}.svg`} alt="" loading="lazy" />, title: <span class="named">{s.shop}{s.badge === 3 && <Badge size={18} />}</span>, phone: `${s.owner}, ${count(s.live, 'item')} on sale` })}
-            cols={[{ head: 'Owner', cell: (s) => s.owner }, { head: 'Side', cell: (s) => sideName(s.side) }, { head: 'Sells', cell: (s) => s.kind }, { head: 'Rating', tight: true, cell: (s) => <Rating {...s} /> }, { head: 'On sale', num: true, cell: (s) => s.live }, { head: 'Opened', tight: true, cell: (s) => when(s.since) }, { head: 'Now', cell: (s) => (s.blocked ? <Chip tone="bad">Paused</Chip> : s.badge === 1 ? <Chip tone="look">Wants the badge</Chip> : s.badge === 2 ? <Chip tone="look">Visit {s.ask!.day}</Chip> : <Chip tone="good">Selling</Chip>), end: true }]} />}</>}
+            cols={[{ head: 'Owner', cell: (s) => s.owner }, { head: 'Side', cell: (s) => sideName(s.side) }, { head: 'Sells', cell: (s) => s.kind }, { head: 'Rating', tight: true, cell: (s) => <Rating {...s} /> }, { head: 'On sale', num: true, cell: (s) => s.live }, { head: 'Opened', tight: true, cell: (s) => when(s.since) }, { head: 'Now', cell: (s) => (s.leaving ? <Chip tone="look">Closing</Chip> : s.blocked ? <Chip tone="bad">Paused</Chip> : s.badge === 1 ? <Chip tone="look">Wants the badge</Chip> : s.badge === 2 ? <Chip tone="look">Visit {s.ask!.day}</Chip> : <Chip tone="good">Selling</Chip>), end: true }]} />}</>}
     </div></>
   );
 }
@@ -120,7 +120,7 @@ export function ShopPage({ id }: { id: string }) {
         {m && m.about && <p class="about">{m.about}</p>}
         {boss() && m && <a class="btn soft" href={`${HOME}/emails?to=${m.userId}`}>Email {first(s.owner)}</a>}
         {s.badge === 3 && <button class="link red" onClick={() => setAsk('remove')}>Remove the badge</button>}
-        {s.blocked ? <button class="btn soft" disabled={busy} onClick={() => run(async () => { await act('shop', { id: s.id, blocked: false }); toast('Shop reopened'); })}>Reopen this shop</button> : <button class="link red" onClick={() => setAsk('pause')}>Pause this shop</button>}
+        {s.leaving ? <p class="how">The owner is deleting their account. It goes once they’ve been paid.</p> : s.blocked ? <button class="btn soft" disabled={busy} onClick={() => run(async () => { await act('shop', { id: s.id, blocked: false }); toast('Shop reopened'); })}>Reopen this shop</button> : <button class="link red" onClick={() => setAsk('pause')}>Pause this shop</button>}
       </aside>
       {ask === 'points' && m && <GivePoints shop={{ id: s.id, shop: s.shop, has: m.points }} onClose={() => setAsk('')} onDone={() => more.again()} />}
       {ask === 'back' && <Why title="Why are you sending it back?" lead="They can keep selling, and ask again." ready={['The photo of your ID isn’t clear.', 'We can’t see your shop’s sign.', 'The shop we visited doesn’t match your photos.', 'Nobody was there when we came.']} button="Send it back" onClose={() => setAsk('')} onSend={(n) => badge('back', 'Sent back', n)} />}

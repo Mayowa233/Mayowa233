@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
-import { NewPassword } from '../account';
+import { DeleteLink, NewPassword } from '../account';
+import { TourLink } from '../tour';
 import { Alerts, forgetPhone } from '../alerts';
 import { useBusy, type Bad } from '../api';
 import { kinds, type Side } from '../art';
@@ -151,7 +152,7 @@ export function Settings() {
         <form noValidate onSubmit={save}>
           <h2>You</h2>
           <Field label="Full name" autocomplete="name" value={d.name} onInput={(e) => set({ name: e.currentTarget.value })} error={bad.name} />
-          <Field label="Phone number" type="tel" autocomplete="tel" value={d.phone} onInput={(e) => set({ phone: e.currentTarget.value })} error={bad.phone} hint="Drivers and the Malete team call you on this." />
+          <Field label="Phone number" type="tel" autocomplete="tel" value={d.phone} onInput={(e) => set({ phone: e.currentTarget.value })} error={bad.phone} hint="Bikers and the Malete team call you on this." />
           <p class="hint mail">We email you at <b>{user.email}</b> about orders and checks.</p>
           <h2>Where we send your money</h2>
           <Field label="Bank" value={d.bank} onInput={(e) => set({ bank: e.currentTarget.value })} error={bad.bank} />
@@ -160,9 +161,12 @@ export function Settings() {
           <div class="savebar"><button class="btn" disabled={!changed || busy}>Save changes</button></div>
         </form>
         <Alerts title="Alerts on this phone" url="/today">Know as soon as someone buys from you.</Alerts>
+        <TourLink to="/today" />
+        <a class="row boxed" href="/help"><span class="blob"><Ic name="ask" /></span><span><b>Get help</b><small>{now().help ? 'You have an answer' : 'Write to the Malete team'}</small></span><Ic name="right" size={20} /></a>
         <NewPassword />
         <p class="legal"><a href="/terms" target="_blank" rel="noopener">Terms</a><a href="/privacy" target="_blank" rel="noopener">Privacy</a></p>
         <button class="link red" disabled={busy} onClick={() => run(async () => { await forgetPhone(); await live.logOut(); go('/login', { force: true }); })}><Ic name="out" size={20} />Log out</button>
+        <DeleteLink />
       </div>
     </>
   );

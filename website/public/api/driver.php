@@ -6,7 +6,7 @@ const VEHICLES = ['Motorbike', 'Tricycle', 'Car', 'Van', 'Bicycle'];
 
 function driver_state(): array {
     $m = me(); $d = one('SELECT * FROM drivers WHERE user_id=?', [$m['id']]);
-    $out = ['user' => who((int) $m['id'])['user'], 'driver' => null, 'free' => [], 'mine' => [], 'past' => [], 'pay' => (int) setting('driver_pay', '0')];
+    $out = ['user' => who((int) $m['id'])['user'], 'help' => help_unread((int) $m['id']), 'driver' => null, 'free' => [], 'mine' => [], 'past' => [], 'pay' => (int) setting('driver_pay', '0')];
     if (!$d) return ['state' => $out];
     $p = json($d['papers']);
     $out['driver'] = ['status' => $d['status'], 'note' => $d['note'], 'duty' => (bool) $d['on_duty'], 'byEmail' => (bool) $d['by_email'], 'vehicle' => $d['vehicle'], 'plate' => $d['plate'], 'area' => $d['area'], 'idKind' => $d['id_kind'], 'backer' => $d['backer'], 'backerPhone' => phone_text($d['backer_phone']),
@@ -58,6 +58,8 @@ function driver_routes(): array {
             agreed(); $d = my_driver();
             if ((int) val("SELECT COUNT(*) FROM orders WHERE driver_id=? AND stage IN (1,2) AND cancelled=''", [$d['id']]) >= 3) fail('You have 3 deliveries already. Finish one first.');
             $id = (int) preg_replace('/\D/', '', text('id'));
+            // It may be theirs already, and the phone never heard.
+            if (val("SELECT COUNT(*) FROM orders WHERE id=? AND driver_id=? AND stage IN (1,2) AND cancelled=''", [$id, $d['id']])) return driver_state();
             // Whoever's request arrives first changes the row. Everyone after finds nothing to change.
             if (!q("UPDATE orders SET driver_id=?, taken=? WHERE id=? AND way='delivery' AND stage=1 AND driver_id IS NULL AND cancelled=''", [$d['id'], now(), $id])->rowCount()) throw new Halt(['error' => 'Another biker got this one first.'] + driver_state(), 409);
             $s = one('SELECT u.id,u.email FROM orders o JOIN shops s ON s.id=o.shop_id JOIN users u ON u.id=s.user_id WHERE o.id=?', [$id]);

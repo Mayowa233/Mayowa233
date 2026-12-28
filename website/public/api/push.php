@@ -76,9 +76,9 @@ function push_routes(): array {
     return [
         'GET push/key' => fn () => ['key' => push_key()[1]],
         'POST push/on' => function () {
-            $e = is_string(input()['endpoint'] ?? null) ? input()['endpoint'] : '';
+            $m = me(); $e = is_string(input()['endpoint'] ?? null) ? input()['endpoint'] : '';
             if (strlen($e) > 700 || !push_host_ok($e)) fail('This browser’s alerts aren’t supported. Try Chrome.');
-            q('INSERT INTO pushes (user_id,endpoint,hash,created) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id)', [me()['id'], $e, hash('sha256', $e), now()]);
+            q('INSERT INTO pushes (user_id,endpoint,hash,created) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id)', [$m['id'], $e, hash('sha256', $e), now()]);
         },
         'POST push/off' => fn () => q('DELETE FROM pushes WHERE user_id=? AND hash=?', [me()['id'], hash('sha256', text('endpoint', 700))]) ? null : null,
         'POST push/test' => function () { limit('pushtest' . me()['id'], 10, 60); alert(me()['id'], 'Alerts are working', 'You’ll hear from us like this, even when the website is closed.', text('url', 60) === '/drive' ? '/drive' : '/today'); },

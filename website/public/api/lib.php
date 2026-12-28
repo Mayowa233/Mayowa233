@@ -42,6 +42,7 @@ function answer(array $say, int $status = 200): never {
     header('Content-Type: application/json; charset=utf-8');
     header('X-Content-Type-Options: nosniff');
     echo json_encode($say, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    remember($say, $status);
     if (function_exists('litespeed_finish_request')) litespeed_finish_request();
     elseif (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
     try { sweep(); send_pushes(); send_outbox(); } catch (Throwable $e) { error_log('malete after: ' . $e->getMessage()); }
@@ -120,6 +121,43 @@ function limit(string $name, int $max, int $minutes, string $say = 'That’s a l
 function clear_limit(string $name): void { q('DELETE FROM limits WHERE k=?', [hash('sha256', $name)]); }
 function ip(): string { return $_SERVER['REMOTE_ADDR'] ?? ''; }
 
+// ——— Doing something only once
+
+/**
+ * On a weak network our answer can get lost after the work is done. The phone then asks again with the same id,
+ * and hears the first answer instead of ordering, paying or writing twice.
+ */
+function only_once(string $route, string $id): void {
+    global $once;
+    if (!preg_match('/^[\w-]{20,64}$/', $id)) return;
+    $m = me(false); $k = hash('sha256', ($m['id'] ?? 'new') . "|$route|$id");
+    for ($i = 0; $i < 120; $i++) {
+        if (q('INSERT IGNORE INTO answers (k,user_id,route,created) VALUES (?,?,?,?)', [$k, $m['id'] ?? 0, mb_substr($route, 0, 40), now()])->rowCount()) { $once = $k; return; }
+        $a = one('SELECT * FROM answers WHERE k=?', [$k]);
+        if ($a && $a['said'] !== null) {
+            // They joined or logged in, and the phone never got its pass.
+            if (!$m && $a['user_id'] && now() - $a['created'] < 5 * 60000) start_session((int) $a['user_id']);
+            answer(json(gzuncompress($a['said'])));
+        }
+        // The first one stopped halfway, so this one takes over.
+        if ($a && $a['created'] < now() - 60000 && q('UPDATE answers SET created=? WHERE k=? AND created=? AND said IS NULL', [now(), $k, $a['created']])->rowCount()) { $once = $k; return; }
+        usleep(150000);
+    }
+    fail('This is taking longer than usual. Try again in a minute.', 503);
+}
+function remember(array $say, int $status): void {
+    global $once, $joined;
+    if (empty($once)) return;
+    $k = $once; $once = null;
+    try {
+        // Nothing was done, so they can try again.
+        if ($status >= 400) q('DELETE FROM answers WHERE k=?', [$k]);
+        else q('UPDATE answers SET said=?, user_id=GREATEST(user_id,?) WHERE k=?', [gzcompress(json_encode($say, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), 6), (int) $joined, $k]);
+    } catch (Throwable $e) { error_log('malete once: ' . $e->getMessage()); }
+}
+/** They stopped it, so doing the same again is a new one. */
+function forget_answer(int $user, string $route): void { q('DELETE FROM answers WHERE user_id=? AND route=? AND said IS NOT NULL', [$user, $route]); }
+
 // ——— Who is asking
 
 const COOKIE = 'malete';
@@ -129,6 +167,7 @@ const STAY_DAYS = 60;
 /** The app says what it is, and so do the pages of this website that it opens. */
 function from_app(): bool { return str_contains($_SERVER['HTTP_USER_AGENT'] ?? '', 'MaleteApp/'); }
 function start_session(int $user, bool $byCode = false): void {
+    global $joined; $joined = $user;
     $token = bin2hex(random_bytes(32));
     insert('sessions', ['token' => hash('sha256', $token), 'user_id' => $user, 'seen' => now(), 'by_code' => $byCode ? now() : 0, 'app' => (int) from_app()]);
     q('DELETE FROM sessions WHERE app=0 AND seen<?', [now() - STAY_DAYS * DAY_MS]);
@@ -154,6 +193,7 @@ function me(bool $must = true): ?array {
 }
 function my_shop(): array {
     $s = one('SELECT * FROM shops WHERE user_id=?', [me()['id']]) ?? fail('Set up your shop first.', 409);
+    if ((int) $s['blocked'] === LEAVING) fail('You asked us to delete this shop. To open it again, keep your account.', 403);
     if ($s['blocked']) fail('This shop is paused. Reply to our last email so we can sort it out.', 403);
     return $s;
 }
@@ -163,7 +203,9 @@ function my_driver(bool $approved = true): array {
     return $d;
 }
 /** Selling and delivering need a yes to the terms. */
-function agreed(): void { if (me()['terms'] < TERMS) fail('Read our terms and agree to them first. Open this page again to see them.', 409); }
+function agreed(): void { staying(); if (me()['terms'] < TERMS) fail('Read our terms and agree to them first. Open this page again to see them.', 409); }
+/** Someone whose account is being deleted can't start anything new. */
+function staying(): void { if ((int) me()['closing']) fail('You asked us to delete this account. Choose to keep it first.', 409); }
 /** Everyone on the team. Helpers check things and follow orders. */
 function team(): array { $m = me(); return $m['team'] ? $m : fail('This page is for the Malete team.', 403); }
 /** Managers also see the money, email everyone and change the settings. */

@@ -3,7 +3,7 @@ import { useRef, useState } from 'preact/hooks';
 import { redraw, toast } from './words';
 
 export interface User { name: string; email: string; phone: string }
-export interface Who { user: User; team: boolean; manager?: boolean; shop: boolean; driver: string | null; /** Said yes to the terms as they are now. */ agreed: boolean }
+export interface Who { user: User; team: boolean; manager?: boolean; shop: boolean; driver: string | null; /** Said yes to the terms as they are now. */ agreed: boolean; /** They have one, so they can be asked for it. */ password: boolean; /** When they asked us to delete the account, while we still owe them money. */ closing: number }
 
 export type Bad = Record<string, string>;
 export class Problem extends Error {
@@ -12,10 +12,26 @@ export class Problem extends Error {
 const OFF = 'We can’t reach the internet. Check your connection and try again.';
 const ours = { 'X-Malete': '1' };
 
-async function ask(method: string, at: string, body?: BodyInit, headers: Record<string, string> = {}): Promise<any> {
-  let r: Response;
-  try { r = await fetch(`/api/${at}`, { method, body, headers: method === 'POST' ? { ...ours, ...headers } : headers }); } catch { throw new Problem(OFF, 0); }
-  const data = await r.json().catch(() => ({ error: 'Something went wrong on our side. Please try again in a minute.' }));
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Asks once. Gives up after a while, because a weak network can leave us waiting for ever. */
+async function reach(method: string, at: string, body: BodyInit | undefined, headers: Record<string, string>, wait: number): Promise<[Response, any]> {
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), wait);
+  try {
+    const r = await fetch(`/api/${at}`, { method, body, headers: method === 'POST' ? { ...ours, ...headers } : headers, signal: stop.signal }), text = await r.text();
+    let data: any = null;
+    try { data = JSON.parse(text); } catch { /* Our program always answers in JSON, so this came from something in between. */ }
+    if (!data && r.status !== 413) throw new Error('No answer');
+    return [r, data ?? { error: 'That file is too big to send.' }];
+  } finally { clearTimeout(timer); }
+}
+/** Asks again when nothing came back. `tries` is 1 for things that must not be repeated. */
+async function ask(method: string, at: string, body?: BodyInit, headers: Record<string, string> = {}, tries = 3, wait = 30000): Promise<any> {
+  let got: [Response, any] | null = null;
+  for (let n = 1; !got; n += 1) {
+    try { got = await reach(method, at, body, headers, wait); } catch { if (n >= tries || !navigator.onLine) throw new Problem(OFF, 0); await pause(n * 900); }
+  }
+  const [r, data] = got;
   if (!r.ok || data.error) throw new Problem(data.error, r.ok ? 500 : r.status, data.fields ?? {}, data);
   return data;
 }
@@ -24,7 +40,17 @@ export let mailOn = true;
 /** The name Google knows our website by. Empty until the team adds it. */
 export let googleId = '';
 export const get = (at: string) => ask('GET', at);
-export const post = (at: string, body: object = {}) => ask('POST', at, JSON.stringify(body), { 'Content-Type': 'application/json' });
+/** Things we sent that nobody answered. Sending the same again carries the same name, so the server never does it twice. */
+const lost = new Map<string, { id: string; at: number }>();
+const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+export async function post(at: string, body: object = {}) {
+  const words = JSON.stringify(body), key = `${at} ${words}`, before = lost.get(key), id = before && Date.now() - before.at < 9e5 ? before.id : newId();
+  lost.delete(key);
+  try { return await ask('POST', at, words, { 'Content-Type': 'application/json', 'X-Once': id }); } catch (e) {
+    if ((e as Problem).status === 0 || (e as Problem).status === 503) lost.set(key, { id, at: Date.now() });
+    throw e;
+  }
+}
 
 /** What one of the three apps (sellers, bikers, team) knows. It asks again every so often while the page is open. */
 export class Live<S> {
@@ -33,11 +59,16 @@ export class Live<S> {
   /** starting, ready, lost (no connection), or stopped by the team. */
   phase: 'starting' | 'ready' | 'lost' | 'stopped' = 'starting';
   why = '';
+  /** We were in, and now nothing answers. */
+  cut = false;
   private turn = 0;
   constructor(private at: string, private has: (w: Who) => boolean, every: number, private keep: (next: S) => S = (n) => n) {
     const again = () => { if (!document.hidden && this.value) this.pull().catch(() => {}); };
     setInterval(again, every);
     document.addEventListener('visibilitychange', again);
+    // The connection is back, so what's on the page is brought up to date.
+    addEventListener('online', () => { if (this.value) again(); else if (this.phase === 'lost') this.start(); });
+    addEventListener('offline', () => { if (this.value && !this.cut) { this.cut = true; redraw(); } });
   }
   private put(s: S) {
     s = this.keep(s);
@@ -65,11 +96,12 @@ export class Live<S> {
     const turn = ++this.turn;
     try {
       const r = await get(this.at);
+      if (this.cut) { this.cut = false; redraw(); }
       // Something was changed while we were asking, so this answer is already old.
       if (turn === this.turn) this.put(r.state);
     } catch (e) {
       if (this.phase !== 'ready') throw e;
-      if ([401, 403].includes((e as Problem).status)) { this.stop(e); redraw(); }
+      if ([401, 403].includes((e as Problem).status)) { this.stop(e); redraw(); } else if (!(e as Problem).status && !this.cut) { this.cut = true; redraw(); }
     }
   }
   async post(at: string, body: object = {}) {
@@ -131,5 +163,5 @@ export async function sendPhoto(file: File, kind: 'photo' | 'private' = 'photo')
   const f = new FormData();
   f.set('kind', kind);
   f.set('file', await shrink(file, kind === 'private' ? 1800 : 1200), 'photo.jpg');
-  return (await ask('POST', 'upload/photo', f)).url;
+  return (await ask('POST', 'upload/photo', f, {}, 3, 120000)).url;
 }

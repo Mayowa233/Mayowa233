@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-sides>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,10 +7,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#fffbf8">
 <meta name="color-scheme" content="light">
-<script>
-// A kitchen opens dark straight away, from the last time it was open on this phone.
-try { if (localStorage.getItem('malete-side') === 'food') { document.documentElement.setAttribute('data-side', 'food'); document.querySelector('meta[name=theme-color]').setAttribute('content', '#4b1a1e'); } } catch (e) {}
-</script>
+<script src="/first.js"></script>
 <link rel="manifest" href="/seller.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png?2">
 <link rel="icon" href="/logo.svg?2" type="image/svg+xml">
@@ -21,10 +18,6 @@ try { if (localStorage.getItem('malete-side') === 'food') { document.documentEle
 </head>
 <body>
 <div id="app"></div>
-<script>
-// If the page is still empty after a while, say so.
-setTimeout(function () { var a = document.getElementById('app'); if (a && !a.firstChild) a.innerHTML = '<div class="late"><h1>Still opening</h1><p>If nothing happens, your connection may be slow or your browser too old. Update Chrome in the Play Store, or open this page in another browser.</p></div>'; }, 9000);
-</script>
 <noscript><p style="padding:24px">Your shop needs JavaScript. Please turn it on in your browser and open this page again.</p></noscript>
 <script type="module" src="/src/seller.tsx"></script>
 </body>

@@ -13,7 +13,7 @@ RewriteRule ^(api|media|private)(/|$) /api/index.php [L]
 
 # Each address that isn't a file belongs to one of the apps.
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule ^(vis-ghf1|drive|privacy|terms)(/[^.]*)?$ /$1.html [L]
+RewriteRule ^(vis-ghf1|drive|privacy|terms|delete-account)(/[^.]*)?$ /$1.html [L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^(?!$)[^.]*$ /seller.html [L]
 
@@ -23,10 +23,15 @@ RewriteRule ^(?!$)[^.]*$ /seller.html [L]
   Header set X-Frame-Options "SAMEORIGIN"
   Header set Referrer-Policy "strict-origin-when-cross-origin"
   Header set Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+  Header set Strict-Transport-Security "max-age=31536000"
+  # Only our own files run on our pages, and Google's button for logging in.
+  <FilesMatch "\.html$">
+    Header set Content-Security-Policy "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; connect-src 'self' https://accounts.google.com/gsi/; frame-src 'self' https://accounts.google.com/gsi/; img-src 'self' data: blob: https://*.googleusercontent.com; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+  </FilesMatch>
   <FilesMatch "^(seller|vis-ghf1)\.html$">
     Header set X-Robots-Tag "noindex"
   </FilesMatch>
-  <FilesMatch "(\.html|\.webmanifest|^sw\.js)$">
+  <FilesMatch "(\.html|\.webmanifest|^sw\.js|^first\.js)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
   <FilesMatch "\.(webp|woff2|svg|png)$">

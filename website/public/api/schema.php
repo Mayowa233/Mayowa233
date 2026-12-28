@@ -70,6 +70,15 @@ function changes(): array {
         'ALTER TABLE items DROP boost',
         "ALTER TABLE points ADD note VARCHAR(200) NOT NULL DEFAULT ''",
         'ALTER TABLE reviews ADD hidden TINYINT NOT NULL DEFAULT 0',
+        // The answers we gave, for a phone that asks again because it never heard one.
+        "CREATE TABLE IF NOT EXISTS answers (k CHAR(64) PRIMARY KEY, user_id INT UNSIGNED NOT NULL DEFAULT 0, route VARCHAR(40) NOT NULL, said MEDIUMBLOB, created BIGINT NOT NULL, KEY (created), KEY (user_id, route))$end",
+        // Saved items, followed shops and addresses, so they're there on a new phone. And when an account was closed.
+        "CREATE TABLE IF NOT EXISTS saves (user_id INT UNSIGNED NOT NULL, kind CHAR(4) NOT NULL, thing INT UNSIGNED NOT NULL, created BIGINT NOT NULL, PRIMARY KEY (user_id, kind, thing), KEY (kind, thing))$end",
+        'ALTER TABLE users ADD places TEXT, ADD closing BIGINT NOT NULL DEFAULT 0, ADD gone BIGINT NOT NULL DEFAULT 0, ADD help_at BIGINT NOT NULL DEFAULT 0, ADD KEY (closing), ADD KEY (help_at)',
+        "UPDATE users SET gone=UNIX_TIMESTAMP()*1000 WHERE email LIKE '%@deleted.invalid'",
+        "CREATE TABLE IF NOT EXISTS helps ($id, user_id INT UNSIGNED NOT NULL, by_team TINYINT NOT NULL, staff INT UNSIGNED NOT NULL DEFAULT 0, about VARCHAR(80) NOT NULL DEFAULT '', words VARCHAR(1000) NOT NULL, seen TINYINT NOT NULL DEFAULT 0, created BIGINT NOT NULL, KEY (user_id, id))$end",
+        // Mistakes in the app, so we hear about phones it doesn't work well on.
+        "CREATE TABLE IF NOT EXISTS slips (k CHAR(64) PRIMARY KEY, what VARCHAR(300) NOT NULL, spot VARCHAR(600) NOT NULL, build INT NOT NULL, phone VARCHAR(80) NOT NULL, n INT NOT NULL DEFAULT 1, last BIGINT NOT NULL, KEY (last))$end",
     ];
 }
 

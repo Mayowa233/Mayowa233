@@ -7,8 +7,10 @@ const { serve, person } = require('./serve.cjs');
 const root = path.join(__dirname, '../dist'), img = (n) => path.join(root, 'img', `${n}.webp`), pw = 'plenty good words', phone = { width: 390, height: 844 };
 let s, b;
 const errors = [];
-const open = async (size = phone) => {
-  const c = await b.newContext({ viewport: size, reducedMotion: 'reduce', deviceScaleFactor: process.env.SHOTS ? 2 : 1 }), p = await c.newPage();
+/** Nobody sees the tour, unless a test is about it. */
+const toured = (c) => c.addInitScript(() => { if (!localStorage.getItem('malete-tours')) localStorage.setItem('malete-tours', JSON.stringify({ 'shop-form': -1, shop: -1, 'bike-form': -1, bike: -1 })); });
+const open = async (size = phone, { tour = false, touch = false } = {}) => {
+  const c = await b.newContext({ viewport: size, reducedMotion: 'reduce', deviceScaleFactor: process.env.SHOTS ? 2 : 1, hasTouch: touch, isMobile: touch }); if (!tour) await toured(c); const p = await c.newPage();
   p.on('pageerror', (e) => errors.push(`${p.url()} ${e.message}`));
   p.on('console', (m) => { if (m.type() === 'error' && !/status of (4\d\d)/.test(m.text())) errors.push(`${p.url()} ${m.text()}`); });
   if (process.env.LOG) p.on('response', async (r) => { if (/api\//.test(r.url()) && r.request().method() === 'POST') fs.appendFileSync(process.env.LOG, `${r.status()} ${r.url()} ${r.ok() ? '' : await r.text().catch(() => '')}\n`); });
@@ -59,11 +61,11 @@ const start = async (port, match) => {
 };
 const stop = async () => { await b?.close(); s?.stop(); };
 /** Opens a page already logged in as someone made without a browser. */
-const as = async (who) => { const p = await open(), [name, value] = who.cookie.split('='); await p.context().addCookies([{ name, value, url: s.site }]); return p; };
+const as = async (who, ...how) => { const p = await open(...how), [name, value] = who.cookie.split('='); await p.context().addCookies([{ name, value, url: s.site }]); return p; };
 const sign = async (name, email, number) => {
   const u = person(s.site), n = s.mail().length;
   await u.post('signup', { name, email, phone: number, password: pw, agree: true });
   await u.post('signup/code', { email, code: (await s.mailTo(email, 'is your Malete', n)).subject.replace(/\D/g, '') });
   return u;
 };
-module.exports = { errors, open, shot, wide, tidy, button, pill, join, paper, start, stop, as, sign, img, pw };
+module.exports = { errors, toured, open, shot, wide, tidy, button, pill, join, paper, start, stop, as, sign, img, pw };
