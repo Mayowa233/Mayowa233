@@ -99,12 +99,12 @@ class Server extends Api {
     addItem(15, 3, 'Headphones', 'Gadgets', 22000, ['headphones'], left: 4, was: 26000);
     addItem(16, 3, 'Smart watch', 'Gadgets', 30000, ['watch'], left: 0);
     addItem(17, 3, 'Game controller for phones and laptops, with a very long name', 'Gadgets', 18500, ['game-controller'], left: 2, used: true);
-    addItem(21, 4, 'Smoky jollof rice', 'Rice', 2200, ['f-jollof'], left: 20);
-    addItem(22, 4, 'Egusi and pounded yam', 'Swallow', 2800, ['f-egusi'], sizes: {'Small': 5, 'Large': 5});
-    addItem(23, 4, 'Fried plantain', 'Sides', 800, ['f-dodo'], left: 30);
+    addItem(21, 4, 'Smoky jollof rice', 'Rice', 2200, ['f-jollof'], left: 20, about: 'Party jollof with peppered beef.');
+    addItem(22, 4, 'Egusi and pounded yam', 'Swallow', 2800, ['f-egusi'], sizes: {'Small': 5, 'Large': 5}, about: 'Rich egusi with spinach and beef.');
+    addItem(23, 4, 'Fried plantain', 'Sides', 800, ['f-dodo'], left: 30, about: 'Sweet, soft and golden.');
     addItem(25, 4, 'Amala and ewedu', 'Swallow', 1800, [], left: 12, about: '');
     addItem(26, 4, 'Cold zobo', 'Drinks', 600, [], left: 40, about: '');
-    addItem(24, 5, 'Pepperoni pizza', 'Pizza', 6500, ['f-pizza'], left: 6);
+    addItem(24, 5, 'Pepperoni pizza', 'Pizza', 6500, ['f-pizza'], left: 6, about: 'Pepperoni, mozzarella and basil.');
     review(item: 11, shop: 1, name: 'Musa', stars: 5, words: 'Very comfortable, and it came the same day.');
     review(item: 11, shop: 1, name: 'Grace', stars: 4, words: 'Good shoe. A little tight at first.');
   }
