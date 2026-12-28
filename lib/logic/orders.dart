@@ -23,6 +23,19 @@ extension OrderLogic on Store {
   /// The food that's still coming.
   Order? get foodComing => ordersOf(food: true).where((o) => o.open && o.paid).firstOrNull;
 
+  /// The newest thing they have that nobody has given stars yet, for a few days.
+  Order? toRate({required bool food}) => ordersOf(food: food)
+      .where(
+        (o) =>
+            o.done &&
+            o.stars == 0 &&
+            o.report.isEmpty &&
+            !o.test &&
+            !unrated.contains(o.id) &&
+            now().difference(o.finished!) < const Duration(days: 5),
+      )
+      .firstOrNull;
+
   /// Something is happening today, so news about it should reach a phone in a pocket at once.
   /// An order that's a few days away can wait for the next time the phone looks.
   bool get waiting =>

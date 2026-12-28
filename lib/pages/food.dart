@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +8,7 @@ import '../logic/account.dart';
 import '../logic/chats.dart';
 import '../logic/food.dart';
 import '../logic/orders.dart';
+import '../logic/picks.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../sheets.dart';
@@ -18,6 +18,8 @@ import '../widgets/common.dart';
 import '../widgets/icons.dart';
 import '../widgets/pic.dart' hide Cover;
 import '../widgets/dishes.dart';
+import '../widgets/reviews.dart';
+import '../widgets/roller.dart';
 import 'account.dart' show Working;
 import 'shopping.dart' show SearchBox;
 
@@ -41,13 +43,19 @@ class _FoodHomePageState extends PageState<FoodHomePage> {
   String _kind = foodKinds.first.$1;
 
   @override
+  void initState() {
+    super.initState();
+    every(60000, () => setState(() {}));
+  }
+
+  @override
   Widget build(BuildContext context) {
+    // The last one of a kind can be taken off the menu while it's open.
+    if (!dishes.values.any((d) => d.kinds.contains(_kind))) _kind = foodKinds.first.$1;
     final all = _kind == foodKinds.first.$1, coming = store.foodComing;
     final eaten = store.ordersOf(food: true).where((o) => o.done && kitchens.containsKey(o.shop)).firstOrNull;
-    final cheap = [
-      for (final d in dishes.values)
-        if (d.price <= 1000 && store.canCook(d)) d,
-    ];
+    final cheap = store.pickDishes((d) => d.price <= 1000 && store.canCook(d));
+    final rate = coming == null ? store.toRate(food: true) : null;
     return Pg(
       top: const _Where(),
       body: Scroll([
@@ -63,13 +71,17 @@ class _FoodHomePageState extends PageState<FoodHomePage> {
           nav.tab('fsearch');
         }),
         if (coming != null) _Coming(coming),
+        if (rate != null) RateCard(rate, key: ValueKey(rate.id)),
         const SizedBox(height: 18),
         _Kinds(_kind, onPick: (k) => setState(() => _kind = k)),
         const SizedBox(height: 20),
-        DishWheel(store.foodOf(_kind), key: ValueKey(_kind)),
-        if (all && coming == null && eaten != null) _Again(eaten),
+        DishWheel(
+          store.pickDishes((d) => d.kinds.contains(_kind)).take(12).toList(),
+          key: ValueKey(_kind),
+        ),
+        if (all && coming == null && rate == null && eaten != null) _Again(eaten),
         FoodHd(all ? 'Kitchens near you' : 'Who makes it'),
-        for (final k in store.kitchensFor(_kind)) KitchenCard(k),
+        for (final k in store.pickKitchens(_kind)) KitchenCard(k),
         if (all && cheap.isNotEmpty) ...[
           const FoodHd('Small and cheap', top: 14),
           HRow(gap: 16, [for (final d in cheap) DishBit(d)]),
@@ -176,102 +188,46 @@ class DishWheel extends StatefulWidget {
   State<DishWheel> createState() => _DishWheelState();
 }
 
-class _DishWheelState extends State<DishWheel> {
-  int get _n => widget.dishes.length;
-
-  /// With three or more it goes round and round, so there's always one on each side.
-  bool get _round => _n > 2;
-  late int _at = _round ? _n * 400 : 0;
-  late final _pages = PageController(initialPage: _at, viewportFraction: .555);
-
-  Dish _dish(int i) => widget.dishes[i % _n];
-
-  /// How long a dish stays in the middle, and how long it stays after someone has touched it.
-  static const _stay = Duration(milliseconds: 3200), _rest = Duration(seconds: 7);
-  Timer? _next;
-  bool _held = false;
-
+class _DishWheelState extends State<DishWheel> with Rolling<DishWheel, Dish> {
   @override
-  void initState() {
-    super.initState();
-    _wait(_stay);
-  }
-
-  void _wait(Duration time) {
-    _next?.cancel();
-    if (_n > 1) _next = Timer(time, _roll);
-  }
-
-  void _roll() {
-    if (!mounted) return;
-    _wait(_stay);
-    // It stands still when another page is in front, and for people who want less movement or use a screen reader.
-    if (_held || calm(context) || MediaQuery.accessibleNavigationOf(context)) return;
-    if (!TickerMode.valuesOf(context).enabled || !_pages.hasClients || _pages.position.isScrollingNotifier.value) return;
-    _pages.animateToPage(
-      _round ? _at + 1 : (_at + 1) % _n,
-      duration: const Duration(milliseconds: 700),
-      curve: Curves.easeInOutCubic,
-    );
-  }
-
-  void _hold(bool on) {
-    _held = on;
-    on ? _next?.cancel() : _wait(_rest);
-  }
-
+  List<Dish> get things => widget.dishes;
   @override
-  void dispose() {
-    _next?.cancel();
-    _pages.dispose();
-    super.dispose();
-  }
-
-  void _show(int i) => calm(context)
-      ? _pages.jumpToPage(i)
-      : _pages.animateToPage(i, duration: const Duration(milliseconds: 420), curve: slideCurve);
+  String idOf(Dish d) => d.id;
+  @override
+  double get share => .555;
 
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context), width = math.min(screen.width, 560.0);
-    final size = math.min(width * .7, math.max(180.0, screen.height * .275)), d = _dish(_at);
+    final size = math.min(width * .7, math.max(180.0, screen.height * .275)), d = thing(at);
     final can = !d.gone, k = kitchens[d.kitchen]!;
     return Column(children: [
       SizedBox(
         height: size * 1.03,
-        child: Listener(
-          onPointerDown: (_) => _hold(true),
-          onPointerUp: (_) => _hold(false),
-          onPointerCancel: (_) => _hold(false),
-          child: PageView.builder(
-            controller: _pages,
-            clipBehavior: Clip.none,
-            itemCount: _round ? null : _n,
-            onPageChanged: (i) => setState(() => _at = i),
-            itemBuilder: (context, i) => AnimatedBuilder(
-              animation: _pages,
-              builder: (context, _) {
-                final here = _pages.position.haveDimensions ? _pages.page! : _at.toDouble();
-                final off = (i - here).clamp(-1.6, 1.6), far = off.abs();
-                return Align(
-                  alignment: Alignment.topCenter,
-                  child: Transform.translate(
-                    offset: Offset(0, size * .13 * far * far),
-                    child: Transform.scale(
-                      scale: 1 - .3 * far.clamp(0, 1),
-                      child: Opacity(
-                        opacity: 1 - .4 * far.clamp(0, 1),
-                        child: Tap(
-                          onTap: () => i == _at ? context.nav.go('dish', [_dish(i).id]) : _show(i),
-                          label: i == _at ? 'See ${_dish(i).name}' : _dish(i).name,
-                          child: RoundPic(_dish(i).picture, size: size, dim: _dish(i).gone),
-                        ),
+        child: roller(
+          (context, i) => AnimatedBuilder(
+            animation: pages,
+            builder: (context, _) {
+              final here = pages.position.haveDimensions ? pages.page! : at.toDouble();
+              final off = (i - here).clamp(-1.6, 1.6), far = off.abs(), dish = thing(i);
+              return Align(
+                alignment: Alignment.topCenter,
+                child: Transform.translate(
+                  offset: Offset(0, size * .13 * far * far),
+                  child: Transform.scale(
+                    scale: 1 - .3 * far.clamp(0, 1),
+                    child: Opacity(
+                      opacity: 1 - .4 * far.clamp(0, 1),
+                      child: Tap(
+                        onTap: () => i == at ? context.nav.go('dish', [dish.id]) : show(i),
+                        label: i == at ? 'See ${dish.name}' : dish.name,
+                        child: RoundPic(dish.picture, size: size, dim: dish.gone),
                       ),
                     ),
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -290,6 +246,17 @@ class _DishWheelState extends State<DishWheel> {
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Column(children: [
             FittedBox(fit: BoxFit.scaleDown, child: Text(d.name, style: fs(30))),
+            const SizedBox(height: 7),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              runSpacing: 5,
+              children: [
+                Rated(d.rating, d.count, size: 18.5),
+                if (d.boost) const Promoted(),
+              ],
+            ),
             const SizedBox(height: 5),
             ft(k.sample ? 'Sample' : '${k.name}, ${uncap(k.time)}', 16, k.open ? 400 : 600, k.open ? F.mute : C.amber, 1.35, TextAlign.center),
             const SizedBox(height: 14),

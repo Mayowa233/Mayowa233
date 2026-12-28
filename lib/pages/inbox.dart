@@ -515,7 +515,7 @@ class _ChatPageState extends PageState<ChatPage> {
           ChatFace(c, size: 84),
           const SizedBox(height: 12),
           heading(s.name, 21, ls: -.5, align: TextAlign.center),
-          if (s.count > 0) Rate(s.rating, plural(s.count, 'review')),
+          Rated(s.rating, s.count, word: 'review'),
           tx(s.verified ? 'Verified shop in ${s.area}' : s.area, 15, 400, C.mute, 0, 1.4, TextAlign.center),
         ]),
       );

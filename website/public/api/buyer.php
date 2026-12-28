@@ -21,7 +21,7 @@ function front(): array {
     return [
         'shops' => array_map(fn ($s) => ['id' => (int) $s['id']] + hours_now($s) + ['badge' => (int) $s['badge'] === 3, 'since' => (int) $s['created']] + shop_out($s) + rated($stars['shop'][$s['id']] ?? null), $shops),
         'items' => array_map(fn ($i) => ['id' => (int) $i['id'], 'shop' => (int) $i['shop_id'], 'name' => $i['name'], 'kind' => $i['kind'], 'price' => with_fee((int) $i['price']), 'was' => $i['was'] ? with_fee((int) $i['was']) : 0, 'about' => $i['about'], 'large' => (bool) $i['large'], 'used' => (bool) $i['used'], 'sealed' => (bool) $i['sealed'],
-            'photos' => array_map('photo_url', json($i['photos']) ?: [first_photo($i)]), 'stock' => json($i['stock']), 'at' => (int) $i['created']] + rated($stars['item'][$i['id']] ?? null), $items),
+            'photos' => array_map('photo_url', json($i['photos']) ?: [first_photo($i)]), 'stock' => json($i['stock']), 'at' => (int) $i['created']] + rated($stars['item'][$i['id']] ?? null) + ((int) $i['boost'] > now() ? ['boost' => true] : []), $items),
         'delivery' => DELIVERY, 'transfer' => (bool) pay_bank(), 'google' => setting('google_client') ?: null];
 }
 
@@ -215,6 +215,7 @@ function buyer_routes(): array {
             check(['stars' => $n < 1 || $n > 5 ? 'Choose from 1 to 5 stars' : false]);
             q('INSERT INTO reviews (order_id,shop_id,user_id,name,items,stars,words,created) VALUES (?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE stars=VALUES(stars), words=VALUES(words)',
                 [$o['id'], $o['shop_id'], $o['buyer_id'], $o['buyer'], implode(',', array_unique(array_column(json($o['bits']), 'item'))), $n, hide_accounts(text('words', 600, true))[0], now()]);
+            if ($n === 5) earn_for($o, 'stars'); else unearn($o, 'stars');
             return buyer_state();
         },
 

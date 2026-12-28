@@ -62,6 +62,9 @@ function changes(): array {
         "ALTER TABLE files ADD mark CHAR(16) NULL, ADD KEY (kind, created)",
         "DELETE FROM settings WHERE k IN ('ai','ai_most','ai_trouble')",
         'DROP TABLE IF EXISTS looks',
+        // Points a shop has earned or spent, and until when an item is shown more often.
+        "CREATE TABLE IF NOT EXISTS points ($id, shop_id INT UNSIGNED NOT NULL, what VARCHAR(60) NOT NULL, sum INT NOT NULL, created BIGINT NOT NULL, UNIQUE KEY (shop_id, what))$end",
+        'ALTER TABLE items ADD boost BIGINT NOT NULL DEFAULT 0',
     ];
 }
 

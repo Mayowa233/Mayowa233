@@ -6,7 +6,7 @@ const IDS = ['National ID (NIN)', 'Voter’s card', 'Driver’s licence', 'Inter
 
 function item_out(array $i, bool $team = false): array {
     return ['id' => (string) $i['id'], 'name' => $i['name'], 'kind' => $i['kind'], 'price' => (int) $i['price'], 'was' => (int) $i['was'] ?: null, 'about' => $i['about'], 'large' => (bool) $i['large'], 'used' => (bool) $i['used'], 'sealed' => (bool) $i['sealed'],
-        'photos' => array_map('photo_url', json($i['photos'])), 'pic' => photo_url(first_photo($i)), 'stock' => json($i['stock']), 'status' => $i['status'], 'passed' => (bool) $i['passed'], 'note' => $i['note'] ?: null, 'sent' => (int) $i['sent']];
+        'photos' => array_map('photo_url', json($i['photos'])), 'pic' => photo_url(first_photo($i)), 'stock' => json($i['stock']), 'boost' => (int) $i['boost'] > now() ? (int) $i['boost'] : 0, 'status' => $i['status'], 'passed' => (bool) $i['passed'], 'note' => $i['note'] ?: null, 'sent' => (int) $i['sent']];
 }
 /** What our checks noticed about something. */
 function noticed(?string $ai): array { return array_column(json($ai)['problems'] ?? [], 'say'); }
@@ -29,10 +29,10 @@ function seller_state(): array {
     $words = [];
     if ($chats) foreach (rows('SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY chat_id ORDER BY id DESC) n FROM messages WHERE chat_id IN (' . implode(',', array_map(fn ($c) => (int) $c['id'], $chats)) . ')) t WHERE n<=60 ORDER BY id') as $w)
         $words[$w['chat_id']][] = ['me' => (bool) $w['by_shop'], 'text' => $w['words'], 'auto' => (bool) $w['auto'], 'at' => (int) $w['created']];
-    $badge = json($s['badge_info']);
+    $badge = json($s['badge_info']); $items = rows('SELECT * FROM items WHERE shop_id=? AND deleted=0 ORDER BY id DESC', [$id]);
     return ['state' => [
         'user' => who((int) $m['id'])['user'], 'shop' => shop_out($s) + ['now' => hours_now($s)],
-        'items' => array_map('item_out', rows('SELECT * FROM items WHERE shop_id=? AND deleted=0 ORDER BY id DESC', [$id])),
+        'items' => array_map('item_out', $items), 'points' => points_out($s, $items),
         'orders' => array_map('order_out', rows('SELECT * FROM orders WHERE shop_id=? AND paid=1 ORDER BY id DESC LIMIT 300', [$id])),
         'chats' => array_map(fn ($c) => ['id' => (string) $c['id'], 'buyer' => $c['buyer'], 'item' => $c['item_id'] ? (string) $c['item_id'] : null, 'order' => $c['order_id'] ? "MM-$c[order_id]" : null, 'unread' => (int) $c['unread'], 'messages' => $words[$c['id']] ?? []], $chats),
         'days' => $days, 'fee' => FEE, 'most' => MOST_DAYS, 'bank' => $s['bank'] ? json($s['bank']) : null,

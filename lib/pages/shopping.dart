@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../actions.dart';
 import '../data/catalog.dart';
+import '../data/menu.dart';
 import '../data/models.dart';
 import '../logic/cart.dart';
 import '../logic/search.dart';
@@ -226,7 +227,7 @@ class _ListPageState extends PageState<ListPage> {
                 buttons: [Btn('Clear all filters', onTap: _clear)],
               )
             else
-              Grid2([for (final p in items) ProductCard(p.id, key: ValueKey(p.id))]),
+              Grid2([for (final p in items) ProductCard(p.id, key: ValueKey(p.id), shop: true)]),
           ]),
         ),
         const UnderBar(),
@@ -614,7 +615,7 @@ class _ProductPageState extends PageState<ProductPage> {
                   onTap: p.count == 0 ? null : () => nav.go('reviews', [p.id]),
                   child: SizedBox(
                     height: 44,
-                    child: Center(widthFactor: 1, child: Rated(p.rating, p.count)),
+                    child: Center(widthFactor: 1, child: Rated(p.rating, p.count, word: 'review')),
                   ),
                 ),
               ],
@@ -673,14 +674,14 @@ class _ProductPageState extends PageState<ProductPage> {
               ? const []
               : [
                   Hd('Reviews', link: 'See all ${p.count}', onTap: () => nav.go('reviews', [p.id])),
-                  ReviewSummary(p, l, onStars: (n) => nav.go('reviews', [p.id, '$n'])),
+                  ReviewSummary(p.rating, p.count, l, onStars: (n) => nav.go('reviews', [p.id, '$n'])),
                   ReviewCard(l.first),
                 ],
         ),
         if (similar.isNotEmpty) ...[
         Hd(p.cat == 'Shoes' ? 'Similar shoes' : 'Similar items'),
         HRow(pad: const EdgeInsets.fromLTRB(20, 0, 20, 26), [
-          for (final x in similar) SizedBox(width: 164, child: ProductCard(x.id, height: 164)),
+          for (final x in similar) SizedBox(width: 164, child: ProductCard(x.id, height: 164, shop: true)),
         ])] else const SizedBox(height: 26),
       ])),
       bottom: Foot([
@@ -812,9 +813,12 @@ class _ProductPageState extends PageState<ProductPage> {
 }
 
 class ReviewsPage extends StatefulWidget {
-  const ReviewsPage(this.id, {super.key, this.stars = 0});
+  const ReviewsPage(this.id, {super.key, this.stars = 0, this.kitchen = false});
+
+  /// Something in the shops, a dish, or a whole [kitchen].
   final String id;
   final int stars;
+  final bool kitchen;
   @override
   State<ReviewsPage> createState() => _ReviewsPageState();
 }
@@ -824,17 +828,20 @@ class _ReviewsPageState extends State<ReviewsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final p = products[widget.id]!;
+    final k = widget.kitchen ? kitchens[widget.id] : null, p = products[widget.id], d = dishes[widget.id];
+    final rating = k?.rating ?? p?.rating ?? d?.rating ?? 0, count = k?.count ?? p?.count ?? d?.count ?? 0;
     return Pg(
       top: const Bar('Reviews'),
       body: Scroll([
         ReviewsFor(
-          item: p.id,
+          item: widget.kitchen ? null : widget.id,
+          shop: widget.kitchen ? widget.id : null,
           builder: (all) {
             final shown = all.where((r) => _stars == 0 || r.stars == _stars).toList();
             return [
               ReviewSummary(
-                p,
+                rating,
+                count,
                 all,
                 on: _stars,
                 onStars: (n) => setState(() => _stars = _stars == n ? 0 : n),
@@ -951,7 +958,7 @@ class _ShopPageState extends PageState<ShopPage> {
                 tx(s.kind, 16, 400, C.mute),
                 const SizedBox(height: 10),
                 Wrap(spacing: 18, runSpacing: 4, children: [
-                  Rated(s.rating, s.count),
+                  Rated(s.rating, s.count, word: 'review'),
                   OpenText(s, hours: true),
                 ]),
                 const SizedBox(height: 5),
@@ -1016,7 +1023,7 @@ class _ShopPageState extends PageState<ShopPage> {
   List<Widget> _reviews(Shop s, List<Review> list) => [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
-          child: Align(alignment: Alignment.centerLeft, child: Rated(s.rating, s.count)),
+          child: Align(alignment: Alignment.centerLeft, child: Rated(s.rating, s.count, word: 'review')),
         ),
         for (final r in list) ReviewCard(r),
         const SizedBox(height: 20),

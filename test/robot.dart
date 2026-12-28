@@ -78,7 +78,10 @@ class Robot {
     server ??= Server();
     if (side == Side.shop && server.shop == null) server.makeSeller();
     if (side == Side.ride && server.biker == null) server.makeBiker();
-    final store = Store(api: server, prefs: prefs);
+    // The front pages keep one order, whatever the time is.
+    final store = Store(api: server, prefs: prefs)
+      ..luck = 94
+      ..mixedAt = DateTime(2026, 12, 28, 12);
     if (member || side != null && !side.buying) server.enter();
     if (welcomed) store.started = store.welcomed = true;
     store.side ??= side;

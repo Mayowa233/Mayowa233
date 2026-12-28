@@ -144,6 +144,17 @@ class Server extends Api {
   void review({required int item, required int shop, required String name, required int stars, required String words}) =>
       reviews.add({'item': item, 'shop': shop, 'name': name, 'stars': stars, 'words': words, 'at': now - 3 * day});
 
+  /// People have bought here for a while, and said what they think.
+  void liked() {
+    const names = ['Aisha', 'Musa', 'Grace', 'Sola', 'Kemi'], words = ['Very good, and it came fast.', 'I’ll buy it again.', '', 'Good, but the packing could be better.'];
+    const marks = {11: 12, 12: 5, 13: 3, 14: 8, 15: 4, 17: 6, 21: 38, 22: 21, 23: 9, 26: 14, 24: 17};
+    for (final MapEntry(key: item, value: n) in marks.entries) {
+      for (var i = 0; i < n; i++) {
+        review(item: item, shop: items.firstWhere((x) => x['id'] == item)['shop']! as int, name: names[i % 5], stars: (i + item) % 6 == 0 ? 3 : (i * item) % 4 == 1 ? 4 : 5, words: words[i % 4]);
+      }
+    }
+  }
+
   static String? _photo(String? name) => name == null ? null : '/media/$name.webp';
 
   Map<String, Object?> _rated(Iterable<Map<String, Object?>> l) => {
@@ -156,10 +167,50 @@ class Server extends Api {
           for (final s in shops)
             if (items.any((i) => i['shop'] == s['id'])) {...s, ..._hoursNow(s), ..._rated(reviews.where((r) => r['shop'] == s['id']))},
         ],
-        'items': [for (final i in items) {...i, ..._rated(reviews.where((r) => r['item'] == i['id']))}],
+        'items': [
+          for (final i in items)
+            {...i, 'boost': boosted(i['id']! as int), ..._rated(reviews.where((r) => r['item'] == i['id']))},
+        ],
         'delivery': 1200,
         'transfer': bank,
         'google': google,
+      };
+
+  // ---- points ----
+
+  /// What the shop has got and spent, newest first. The first times are ticked off by name.
+  final points = <Map<String, Object?>>[];
+
+  /// Until when things are seen more.
+  final boosts = <int, int>{};
+  bool boosted(int item) => (boosts[item] ?? 0) > now;
+  int get sum => points.fold(0, (n, p) => n + (p['sum']! as int));
+  void earn(String what, int sum, [String about = '']) {
+    if (points.any((p) => p['what'] == '$what$about')) return;
+    points.insert(0, {'what': '$what$about', 'name': _names[what] ?? what, 'about': about, 'sum': sum, 'at': now});
+  }
+
+  static const _names = {
+    'hours': 'Set your opening hours', 'photo': 'Add a picture of your shop', 'bank': 'Add your bank account', //
+    'about': 'Write about your shop', 'item': 'Your first item on sale', 'five': 'Five items on sale', 'badge': 'Get verified',
+    'match': 'Video matches 90% or more', 'quick': 'Accept an order in 10 minutes', 'done': 'Order delivered', 'stars': 'A 5-star rating',
+  };
+  static const _once = {'hours': 10, 'photo': 10, 'bank': 10, 'about': 5, 'item': 10, 'five': 20, 'badge': 30};
+  static const _each = {'match': 5, 'quick': 2, 'done': 5, 'stars': 5};
+  static const _deals = {1: 20, 3: 50, 7: 100};
+
+  Map<String, Object?> _points() => {
+        'sum': sum,
+        'once': [
+          for (final e in _once.entries)
+            {'id': e.key, 'name': _names[e.key], 'sum': e.value, 'done': points.any((p) => p['what'] == e.key)},
+        ],
+        'each': [
+          for (final e in _each.entries)
+            if (e.key != 'match' || shop!['side'] != 'food') {'id': e.key, 'name': _names[e.key], 'sum': e.value},
+        ],
+        'boosts': [for (final e in _deals.entries) {'days': e.key, 'cost': e.value}],
+        'lines': points,
       };
 
   // ---- the people ----
@@ -169,7 +220,11 @@ class Server extends Api {
 
   /// The shop has nothing in it yet.
   bool empty = false;
-  void makeSeller({int id = 1}) => shop = shops.firstWhere((s) => s['id'] == id);
+  void makeSeller({int id = 1}) {
+    shop = shops.firstWhere((s) => s['id'] == id);
+    earn('hours', 10);
+    earn('item', 10);
+  }
   void makeBiker({String status = 'approved', bool duty = true, String note = ''}) => biker = {
         'status': status, 'note': note, 'duty': duty, 'byEmail': false, 'vehicle': 'Motorcycle', 'plate': 'KWL 214 QA', //
         'area': 'Malete', 'face': null, 'bank': {'bank': 'GTBank', 'number': '0123456789', 'name': 'AISHA BELLO'},
@@ -324,9 +379,10 @@ class Server extends Api {
     return {
       'state': {
         'user': user, 'shop': {...own, 'now': _hoursNow(own)}, 'orders': [for (final o in mine) _toSeller(o)], //
-        'items': [for (final i in items) if (!empty && i['shop'] == own['id']) {...i, 'status': 'live'}],
+        'items': [for (final i in items) if (!empty && i['shop'] == own['id']) {...i, 'status': 'live', 'boost': boosts[i['id']] ?? 0}],
         'chats': [for (final c in chats) if (c['theirs'] == true) c], 'days': sold, 'most': 7, 'bells': bells,
         'bank': {'bank': 'GTBank', 'number': '0123456789', 'name': 'AISHA BELLO'},
+        'points': _points(),
       },
     };
   }
@@ -493,7 +549,10 @@ class Server extends Api {
       case 'buy/report':
         by(b.s('id')).report = b.s('what');
       case 'buy/rate':
-        by(b.s('id')).stars = b.n('stars');
+        final o = by(b.s('id'))..stars = b.n('stars');
+        for (final l in o.lines) {
+          review(item: l['item']! as int, shop: o.shop['id']! as int, name: 'Aisha', stars: o.stars, words: b.s('words'));
+        }
       case 'wallet/cashout':
         check({
           'number': b.s('number').length == 10 ? null : 'Enter the 10 digits',
@@ -594,12 +653,22 @@ class Server extends Api {
       shop!['hours'] = {'days': 'Some days', 'on': b.numbers('on'), 'opens': b.s('opens'), 'closes': b.s('closes'), 'set': true};
       return _shopState();
     }
+    if (at == 'seller/boost') {
+      final cost = _deals[b.n('days')] ?? fail('Choose for how long.');
+      if (sum < cost) fail('You don’t have enough points for that yet.', status: 409);
+      final id = b.n('id'), name = items.firstWhere((i) => i['id'] == id)['name'];
+      boosts[id] = math.max(now, boosts[id] ?? 0) + b.n('days') * day;
+      points.insert(0, {'what': 'boost $now', 'name': 'Boosted $name', 'about': '', 'sum': -cost, 'at': now});
+      return _shopState();
+    }
     final o = by(b.s('id'));
     if (o.shop != shop) fail('We can’t find that order.', status: 404);
     switch (at) {
       case 'seller/order/accept':
         if (o.stage > 0 || o.food && o.accepted > 0) fail('This order has moved on.', status: 409);
         if (!o.food && o.video.isEmpty) fail('Record the item first.');
+        if (!o.test && (o.score ?? 0) >= 90) earn('match', 5, o.ref);
+        if (!o.test && o.waitDay == 0) earn('quick', 2, o.ref);
         accept(o);
         if (!o.food) ready(o);
       case 'seller/order/days':
@@ -621,6 +690,7 @@ class Server extends Api {
       case 'seller/order/hand':
         check({'code': b.s('code') == o.code ? null : 'That’s not the code for this order.'});
         finish(o);
+        if (!o.test) earn('done', 5, o.ref);
       case 'seller/order/cancel' || 'seller/order/untaken':
         cancel(o, b.s('why'));
       case 'seller/order/returned':

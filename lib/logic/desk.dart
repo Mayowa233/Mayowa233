@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../data/models.dart';
 import '../data/times.dart';
+import 'api.dart' show J;
 import 'server.dart';
 import 'store.dart';
 import 'text.dart';
@@ -99,6 +100,15 @@ extension DeskLogic on Store {
   Future<void> openShop(bool open) => send('seller/open', {'open': open});
   Future<void> setHours(Set<int> days, String opens, String closes) =>
       send('seller/hours', {'on': [...days], 'opens': opens, 'closes': closes});
+
+  /// Uses points to have something seen more.
+  Future<void> boost(String item, int days) => send('seller/boost', {'id': item, 'days': days});
+
+  /// Until when it's seen more, or null if it isn't.
+  DateTime? boostOf(J item) {
+    final t = item.t('boost');
+    return t != null && t.isAfter(now()) ? t : null;
+  }
 
   /// Open until 6 pm, or when it opens.
   String get openText {

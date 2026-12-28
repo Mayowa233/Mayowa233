@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show Random;
 
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
@@ -123,6 +124,9 @@ class Desk {
   DateTime? get closesAt => shop.j('now').t('closesAt');
   J get hours => shop.j('hours');
 
+  /// How many points the shop has.
+  int get points => json.j('points').n('sum');
+
   /// The most days a buyer can be asked to wait.
   int get most => json.n('most') == 0 ? 7 : json.n('most');
 }
@@ -167,6 +171,13 @@ class Store extends ChangeNotifier {
   /// Marketplace, Food, a shop's own pages or a biker's. Null until one has been picked.
   Side? side;
 
+  /// Decides what the front pages show first. It's different every time the app opens.
+  int luck = Random().nextInt(1 << 30);
+
+  /// Holds the front pages still at one moment. Only tests set it.
+  @visibleForTesting
+  DateTime? mixedAt;
+
   // Shopping
   List<CartItem> cart = [];
   Map<String, Way> ways = {};
@@ -182,6 +193,9 @@ class Store extends ChangeNotifier {
   /// Said to each kitchen.
   Map<String, String> foodNotes = {};
   List<String> foodRecent = [];
+
+  /// Orders they'd rather not rate.
+  List<String> unrated = [];
 
   /// Which orders a seller is looking at.
   String? salesTab;
@@ -313,6 +327,7 @@ class Store extends ChangeNotifier {
     'food': [for (final l in food) l.toJson()],
     'foodNotes': foodNotes,
     'foodRecent': foodRecent,
+    'unrated': unrated,
   };
 
   void _load() {
@@ -365,6 +380,7 @@ class Store extends ChangeNotifier {
     food = dishes;
     foodNotes = {for (final k in j.j('foodNotes').map.keys) k: j.j('foodNotes').s(k)};
     foodRecent = j.words('foodRecent');
+    unrated = j.words('unrated');
     tidy();
   }
 

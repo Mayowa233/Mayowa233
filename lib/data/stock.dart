@@ -102,6 +102,7 @@ Product _product(J i, int rank) {
     condition: i.b('used') ? 'Fairly used' : 'New',
     full: true,
     large: i.b('large'),
+    boost: i.b('boost'),
     about: i.s('about').isEmpty ? null : i.s('about'),
   );
 }
@@ -175,6 +176,7 @@ Dish _dish(J i) {
     left: c.left,
     label: labels.length == 1 ? labels.first : '',
     small: kind == 'Drinks' || kind == 'Snacks',
+    boost: i.b('boost'),
     rating: i.d('rating'),
     count: i.n('count'),
   );

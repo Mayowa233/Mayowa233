@@ -185,7 +185,7 @@ class CartPage extends StatelessWidget {
               for (final id in savedIds)
                 SizedBox(
                   width: 164,
-                  child: ProductCard(id, key: ValueKey(id), height: 158, under: Under.nothing),
+                  child: ProductCard(id, key: ValueKey(id), height: 158),
                 ),
             ]),
           ];

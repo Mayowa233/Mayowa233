@@ -226,10 +226,10 @@ class PickOne extends StatelessWidget {
 
 /// Kitchen, time and stars, with a gap between them.
 class FoodFacts extends StatelessWidget {
-  const FoodFacts(this.kitchen, {super.key, this.size = 15.5, this.count = true});
+  const FoodFacts(this.kitchen, {super.key, this.size = 15.5, this.onStars});
   final Kitchen kitchen;
   final double size;
-  final bool count;
+  final VoidCallback? onStars;
 
   @override
   Widget build(BuildContext context) => Wrap(
@@ -237,7 +237,17 @@ class FoodFacts extends StatelessWidget {
     runSpacing: 2,
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
-      if (kitchen.count > 0) Rate(kitchen.rating, count ? '${kitchen.count}' : '', size: size),
+      if (onStars != null && kitchen.count > 0)
+        Tap(
+          onTap: onStars,
+          label: '${kitchen.rating.toStringAsFixed(1)} stars. See the reviews',
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Center(widthFactor: 1, heightFactor: 1, child: Rated(kitchen.rating, kitchen.count, size: size, word: 'review')),
+          ),
+        )
+      else
+        Rated(kitchen.rating, kitchen.count, size: size),
       if (kitchen.open)
         Row(mainAxisSize: MainAxisSize.min, spacing: 5, children: [
           const Ic('bike', size: 21, color: F.mute),
@@ -358,10 +368,11 @@ class DishRow extends StatelessWidget {
                     ft(kitchen ? '${k.name}, ${uncap(k.time)}' : dish.about, 15, 400,
                         F.mute, 1.35, null, 2),
                   const SizedBox(height: 7),
-                  if (can)
-                    ft(naira(dish.price), 17, 700)
-                  else
-                    ft('Finished for today', 16, 600, C.amber),
+                  Wrap(spacing: 14, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    if (can) ft(naira(dish.price), 17, 700) else ft('Finished for today', 16, 600, C.amber),
+                    Rated(dish.rating, dish.count),
+                    if (kitchen && dish.boost) const Promoted(),
+                  ]),
                 ]),
               ),
               const SizedBox(width: 16),
@@ -392,7 +403,10 @@ class DishBit extends StatelessWidget {
           const SizedBox(height: 12),
           ft(dish.name, 15.5, 600, F.ink, 1.25),
           const SizedBox(height: 2),
-          ft(naira(dish.price), 15.5, 500, F.mute, 1.3),
+          Wrap(spacing: 9, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            ft(naira(dish.price), 15.5, 500, F.mute, 1.3),
+            Rated(dish.rating, dish.count, size: 14.5, brief: true),
+          ]),
         ]),
       ),
       Positioned(right: -2, top: width - 42, child: AddBtn(dish)),

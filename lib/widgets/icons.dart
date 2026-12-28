@@ -23,6 +23,7 @@ const _marks = <String, String>{
 /// lines, with how thick they are.
 const _pictures = <String, List<String>>{
   'play': ['b M8 5.200a1.200 1.200 0 0 1 1.850-1l10.300 6.800a1.200 1.200 0 0 1 0 2L9.850 19.800a1.200 1.200 0 0 1-1.850-1z'],
+  'star': ['b $_starPath'],
   'home': [
     's M4.800 10.500h14.400v9a1.800 1.800 0 0 1-1.800 1.800H6.600a1.800 1.800 0 0 1-1.800-1.800z',
     'b M9.400 21.300v-4.100a2.600 2.600 0 0 1 5.200 0v4.100z',
@@ -320,23 +321,38 @@ class _IconPainter extends CustomPainter {
 
 /// One star, filled from the left by [amount] (0 to 1).
 class StarIcon extends StatelessWidget {
-  const StarIcon({super.key, this.size = 15, this.amount = 1});
+  const StarIcon({super.key, this.size = 15, this.amount = 1, this.hollow = false});
   final double size, amount;
+
+  /// Only its edge, for one that's waiting to be tapped.
+  final bool hollow;
 
   @override
   Widget build(BuildContext context) =>
-      CustomPaint(size: Size.square(size), painter: _StarPainter(amount, context.skin));
+      CustomPaint(size: Size.square(size), painter: _StarPainter(amount, context.skin, hollow));
 }
 
 class _StarPainter extends CustomPainter {
-  _StarPainter(this.amount, this.skin);
+  _StarPainter(this.amount, this.skin, this.hollow);
   final double amount;
   final Skin skin;
+  final bool hollow;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 24);
     final path = svgPath(_starPath);
+    if (hollow) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = skin.star
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = 1.7,
+      );
+      return;
+    }
     if (amount < 1) canvas.drawPath(path, Paint()..color = skin.line);
     if (amount <= 0) return;
     if (amount < 1) canvas.clipRect(Rect.fromLTWH(0, 0, 24 * amount, 24));
@@ -344,7 +360,7 @@ class _StarPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_StarPainter o) => o.amount != amount || o.skin != skin;
+  bool shouldRepaint(_StarPainter o) => o.amount != amount || o.skin != skin || o.hollow != hollow;
 }
 
 /// The tick shown beside shops that were checked.

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/models.dart' show Side;
 import '../logic/cart.dart';
+import '../logic/text.dart' show plural;
 import '../nav.dart';
 import '../theme.dart';
 import 'board.dart';
@@ -969,12 +970,12 @@ class Rate extends StatelessWidget {
     child: Says(
       TextSpan(
         children: [
-          const WidgetSpan(
+          WidgetSpan(
             alignment: PlaceholderAlignment.middle,
-            child: Padding(padding: EdgeInsets.only(right: 3), child: StarIcon()),
+            child: Padding(padding: const EdgeInsets.only(right: 3), child: StarIcon(size: size)),
           ),
           TextSpan(
-            text: '$rating',
+            text: rating.toStringAsFixed(1),
             style: const TextStyle(color: C.ink, fontWeight: FontWeight(650)),
           ),
           if (count.isNotEmpty)
@@ -987,6 +988,41 @@ class Rate extends StatelessWidget {
       style: ts(size, lh: 1.35),
     ),
   );
+}
+
+/// The stars, or that nobody has given any yet.
+class Rated extends StatelessWidget {
+  const Rated(this.rating, this.count, {super.key, this.size = 15.5, this.word, this.brief = false});
+  final double rating, size;
+  final int count;
+
+  /// What's counted, where there's room to say it: 31 reviews.
+  final String? word;
+
+  /// Only the number, for the smallest places.
+  final bool brief;
+
+  @override
+  Widget build(BuildContext context) => count > 0
+      ? Semantics(
+          label: '${rating.toStringAsFixed(1)} stars, ${plural(count, word ?? 'review')}',
+          excludeSemantics: true,
+          child: Rate(rating, brief ? '' : word == null ? '$count' : plural(count, word!), size: size),
+        )
+      : Semantics(
+          label: 'No reviews yet',
+          excludeSemantics: true,
+          child: Says(
+            TextSpan(children: [
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Padding(padding: const EdgeInsets.only(right: 3), child: StarIcon(size: size)),
+              ),
+              const TextSpan(text: 'New', style: TextStyle(color: C.ink, fontWeight: FontWeight(650))),
+            ]),
+            style: ts(size, lh: 1.35),
+          ),
+        );
 }
 
 class Stars extends StatelessWidget {
@@ -1548,6 +1584,21 @@ class AskRow extends StatelessWidget {
           const SizedBox(width: 14),
           Lk(link, onTap: onTap),
         ]),
+      );
+}
+
+/// On things a seller has boosted.
+class Promoted extends StatelessWidget {
+  const Promoted({super.key, this.over = false});
+
+  /// On top of a photo.
+  final bool over;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        decoration: BoxDecoration(color: over ? const Color(0xE6FFFEFC) : context.skin.wash, borderRadius: rounded(9)),
+        child: tx('Promoted', 12.5, 650, over ? C.plateInk : C.soft, 0, 1.3),
       );
 }
 

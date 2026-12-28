@@ -112,6 +112,7 @@ class Dish {
     this.label = '',
     this.rating = 0,
     this.count = 0,
+    this.boost = false,
   });
 
   final String id, name, kitchen, section, about, words;
@@ -123,7 +124,8 @@ class Dish {
   final List<Ask> asks;
 
   /// [hot] dishes can have more or less pepper. [gone] ones are finished for today.
-  final bool hot, gone;
+  /// [boost]: the kitchen has used points to have it seen more.
+  final bool hot, gone, boost;
 
   /// A side, a snack or a drink, so it can be suggested next to a meal.
   final bool small;

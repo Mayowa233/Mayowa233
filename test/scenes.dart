@@ -151,6 +151,28 @@ Scene _job(String what, void Function(Server s, Sale o) then, {int shop = 1, Lis
       },
     );
 
+Server s(Robot r) => r.server;
+
+void _liked(Server s) => s
+  ..liked()
+  ..boosts[14] = now + day
+  ..boosts[21] = now + 2 * day;
+
+/// A shop with some points, and something boosted.
+void _earned(Server s, int shop) {
+  s
+    ..makeSeller(id: shop)
+    ..earn('photo', 10)
+    ..earn('bank', 10)
+    ..earn('quick', 2, 'MM-20401')
+    ..earn('done', 5, 'MM-20401')
+    ..earn('stars', 5, 'MM-20401');
+  if (shop < 4) s.earn('match', 5, 'MM-20407');
+  s
+    ..earn('done', 5, 'MM-20407')
+    ..boosts[shop < 4 ? 11 : 21] = now + 2 * day;
+}
+
 /// A shop that has been busy for a while.
 void _busyShop(Server s, {int shop = 1}) {
   s.makeSeller(id: shop);
@@ -407,6 +429,48 @@ final scenes = <Scene>[
     await r.open('fhome', 'basket');
     await r.tap('Pay ');
   }, side: Side.food, member: true),
+
+  // Stars, and things that are seen more
+  for (final (name, args) in const <(String, List<String>)>[
+    ('home', []), ('list', ['Results', 'shoe']), ('product', ['11']), ('shop', ['1']), ('shops', []), ('saved', []), ('reviews', ['11']), //
+  ])
+    Scene('liked, $name', (r) async {
+      r.store.saved = {'11', '14', '15'};
+      await (name == 'home' || name == 'saved' ? r.open(name) : r.go(name, args));
+    }, member: true, before: _liked),
+  for (final (name, args) in const <(String, List<String>)>[
+    ('fhome', []), ('fsearch', []), ('dish', ['21']), ('dish', ['25']), ('kitchen', ['4']), ('reviews', ['21']), ('reviews', ['4', '', 'kitchen']), //
+  ])
+    Scene('liked, $name ${args.join(' ')}'.trim(), (r) async {
+      await (name.startsWith('f') ? r.open(name) : r.go(name, args));
+      if (name == 'fsearch') await r.t.enterText(r.within(find.byKey(const ValueKey('search'))), 'jollof');
+    }, side: Side.food, member: true, before: _liked),
+  for (final side in const [Side.market, Side.food])
+    Scene('to rate, ${side.name}', (r) => r.open(side == Side.food ? 'fhome' : 'home'), side: side, member: true, before: (s) {
+      _liked(s);
+      final o = side == Side.food ? mine(s, shop: 4, what: const [(21, '', 2), (23, '', 1)]) : mine(s);
+      s
+        ..accept(o)
+        ..ready(o)
+        ..finish(o);
+    }),
+
+  // Points
+  for (final shop in const [1, 4])
+    Scene('points, ${shop == 1 ? 'shop' : 'kitchen'}', (r) => r.go('points'), side: Side.shop, before: (s) => _earned(s, shop)),
+  Scene('points, first page', (r) => r.open('today'), side: Side.shop, before: (s) => _earned(s, 1)),
+  Scene('points, a new shop', (r) => r.go('points'), side: Side.shop),
+  Scene('points, boosting', (r) async {
+    await r.go('points');
+    await r.tap('Boost Classic slip-on');
+    await r.tap('3 days for');
+  }, side: Side.shop, before: (s) => _earned(s, 1)),
+  Scene('points, not enough', (r) async {
+    s(r).points.clear();
+    await r.news();
+    await r.go('points');
+    await r.tap('Boost Running shoes');
+  }, side: Side.shop),
 
   // Selling
   for (final p in const ['today', 'sales', 'messages', 'desk'])

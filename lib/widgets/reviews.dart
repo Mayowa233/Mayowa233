@@ -5,8 +5,11 @@ import '../logic/api.dart';
 import '../logic/search.dart';
 import '../logic/text.dart';
 import '../nav.dart';
+import '../sheets.dart';
 import '../theme.dart';
+import 'cards.dart' show Thumb;
 import 'common.dart';
+import 'icons.dart';
 
 /// Fetches what buyers said about an item or a shop, and hands it to [builder].
 class ReviewsFor extends StatefulWidget {
@@ -46,26 +49,27 @@ class _ReviewsForState extends PageState<ReviewsFor> {
 
 /// The big number and how many people gave each number of stars.
 class ReviewSummary extends StatelessWidget {
-  const ReviewSummary(this.product, this.all, {super.key, this.on = 0, required this.onStars});
-  final Product product;
+  const ReviewSummary(this.rating, this.count, this.all, {super.key, this.on = 0, required this.onStars});
+  final double rating;
+  final int count;
   final List<Review> all;
   final int on;
   final void Function(int) onStars;
 
   @override
   Widget build(BuildContext context) {
-    final p = product, counts = starCounts(all);
+    final counts = starCounts(all);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
       child: Row(children: [
         SizedBox(
           width: 112,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            tx('${p.rating}', 54, 700, null, -2, 1),
+            tx(rating.toStringAsFixed(1), 54, 700, null, -2, 1),
             const SizedBox(height: 6),
-            Stars(p.rating),
+            Stars(rating),
             const SizedBox(height: 4),
-            small(plural(p.count, 'review')),
+            small(plural(count, 'review')),
           ]),
         ),
         const SizedBox(width: 16),
@@ -92,13 +96,13 @@ class ReviewSummary extends StatelessWidget {
                           child: SizedBox(
                             height: 9,
                             child: ColoredBox(
-                              color: C.line,
+                              color: context.skin.line,
                               child: FractionallySizedBox(
                                 alignment: Alignment.centerLeft,
                                 widthFactor: all.isEmpty ? 0 : counts[i]! / all.length,
                                 child: DecoratedBox(
                                   decoration: BoxDecoration(
-                                    color: C.star,
+                                    color: context.skin.star,
                                     borderRadius: BorderRadius.circular(5),
                                   ),
                                 ),
@@ -142,4 +146,53 @@ class ReviewCard extends StatelessWidget {
           ],
         ]),
       );
+}
+
+/// Asks about the last thing that was delivered. A tap on a star is enough to start.
+class RateCard extends StatelessWidget {
+  const RateCard(this.order, {super.key});
+  final Order order;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.store, nav = context.nav, name = order.lines.first.name;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      padding: const EdgeInsets.fromLTRB(12, 12, 2, 8),
+      decoration: BoxDecoration(color: context.skin.panel, borderRadius: rounded(20)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [
+        Thumb(order.lines.first.photo, w: 66, h: 70, round: order.food, more: order.lines.length - 1),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const SizedBox(height: 3),
+            tx('How was it?', 17, 700, null, -.2, 1.25),
+            tx(name, 15, 400, C.mute, 0, 1.3, null, 1),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Transform.translate(
+                offset: const Offset(-6, 0),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (var i = 1; i < 6; i++)
+                    Tap(
+                      onTap: () => nav.sheet((_) => RateSheet(order, stars: i)),
+                      label: plural(i, 'star'),
+                      child: const Padding(padding: EdgeInsets.all(7), child: StarIcon(size: 30, hollow: true)),
+                    ),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+        Tap(
+          label: 'Not now',
+          onTap: () {
+            store.unrated = [order.id, ...store.unrated].take(30).toList();
+            store.changed();
+          },
+          child: const SizedBox.square(dimension: 46, child: Center(child: Ic('x', size: 18, color: C.mute))),
+        ),
+      ]),
+    );
+  }
 }

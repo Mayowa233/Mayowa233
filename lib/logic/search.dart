@@ -96,7 +96,7 @@ void toggle<T>(Set<T> set, T v) => set.remove(v) || set.add(v);
 List<Product> sorted(Iterable<Product> items, String sort) {
   final l = items.toList();
   final index = {for (final (i, p) in l.indexed) p.id: i};
-  int popular(Product a, Product b) => b.count.compareTo(a.count);
+  int popular(Product a, Product b) => a.boost != b.boost ? (a.boost ? -1 : 1) : b.count.compareTo(a.count);
   int by(Product a, Product b) => switch (sort) {
     'Newest first' => a.rank.compareTo(b.rank),
     'Lowest price' => a.price.compareTo(b.price),
@@ -133,11 +133,20 @@ List<Product> _hits(String q) {
       .trim()
       .split(RegExp(r'\s+'))
       .map((w) => w.length > 3 ? w.replaceFirst(RegExp(r'(es|s)$'), '') : w);
-  return products.values.where((p) {
-    final t = '${p.name} ${p.cat} ${p.keywords} ${shops[p.shop]!.name}'.toLowerCase();
-    return words.every(t.contains);
-  }).toList();
+  return boostFirst(
+    products.values.where((p) {
+      final t = '${p.name} ${p.cat} ${p.keywords} ${shops[p.shop]!.name}'.toLowerCase();
+      return words.every(t.contains);
+    }),
+    (p) => p.boost,
+  );
 }
+
+/// What sellers have boosted, and then the rest. Only for things that were being looked for anyway.
+List<T> boostFirst<T>(Iterable<T> found, bool Function(T) boost) => [
+  ...found.where(boost),
+  ...found.where((t) => !boost(t)),
+];
 
 /// One "sneaker" as well as "sneakers", so either can be misspelt.
 Set<String> _vocabulary() {

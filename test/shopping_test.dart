@@ -112,7 +112,7 @@ void main() {
     final p = products.values.first;
     expect(p.sample, isTrue);
     await r.go('product', [p.id]);
-    r.has(['A sample of what shops sell here', 'No reviews yet']);
+    r.has(['A sample of what shops sell here', 'New']);
     await r.tap('Add to cart');
     expect(r.store.cartCount, 0);
     expect(r.toast, contains('sample'));

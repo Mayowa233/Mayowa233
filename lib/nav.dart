@@ -45,14 +45,14 @@ List<(String, String, String)> tabsOf(Side s) => switch (s) {
 /// Pages that are only in one place. The rest are the marketplace's.
 const _only = {
   Side.food: {'fhome', 'fsearch', 'forders', 'faccount', 'kitchen', 'dish', 'basket', 'fwhere'},
-  Side.shop: {'today', 'sales', 'sale', 'record', 'desk', 'hours'},
+  Side.shop: {'today', 'sales', 'sale', 'record', 'desk', 'hours', 'points'},
   Side.ride: {'rides', 'job', 'earned', 'rider'},
 };
 
 /// Pages that open wherever you are, in its colours.
 const _sharedPages = {
   'edit', 'addresses', 'addr', 'settings', 'password', 'delacc', 'help', 'topic', 'answer', //
-  'chat', 'messages', 'notes', 'wallet', 'cashout', 'order', 'transfer', 'alerts', //
+  'chat', 'messages', 'notes', 'wallet', 'cashout', 'order', 'transfer', 'alerts', 'reviews', //
   ...wordPages, ...authPages,
 };
 
@@ -71,7 +71,7 @@ const authPages = {'signup', 'login', 'code', 'forgot', 'newpass', 'apply'};
 const _withoutTabs = {
   'search', 'product', 'reviews', 'details', 'payment', 'transfer', 'order', 'chat', //
   'edit', 'addr', 'password', 'delacc', 'wallet', 'cashout', 'alerts', ...wordPages, ...authPages, //
-  'kitchen', 'dish', 'basket', 'fwhere', 'sale', 'record', 'hours', 'job',
+  'kitchen', 'dish', 'basket', 'fwhere', 'sale', 'record', 'hours', 'points', 'job',
 };
 
 /// Pages for doing one thing. Once it's done, Back doesn't return to them.

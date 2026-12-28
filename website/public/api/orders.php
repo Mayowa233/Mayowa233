@@ -87,6 +87,7 @@ function accept_order(array $o): void {
     if (!$food && $o['video'] === '') fail('Record the item first. If you can’t, get the newest Malete app.');
     $new = ['accepted' => (int) $o['accepted'] ?: now(), 'film_by' => 0, 'problem' => ''] + ($ready ? ['stage' => $bike ? 1 : 2, 'packed' => now(), 'pay' => $bike ? (int) setting('driver_pay', '0') : 0] : []);
     if (!q('UPDATE orders SET ' . implode(',', array_map(fn ($k) => "$k=?", array_keys($new))) . " WHERE id=? AND stage=0 AND accepted=? AND video=? AND cancelled=''", [...array_values($new), $o['id'], $o['accepted'], $o['video']])->rowCount()) fail(MOVED, 409);
+    earn_accepted($o);
     $shop = shop_name($o); $how = $o['way'] === 'pickup' ? 'It’s ready to collect. Check it before you give them your code.' : 'It’s ready. Agree with them in your chat on how you’ll get it.';
     if (!$ready) tell_buyer($o, "$shop accepted your order", 'They’re making it. We’ll tell you when it’s ready to collect.');
     elseif (!$again) tell_buyer($o, "$shop accepted your order", $bike ? ($food ? 'They’re making it, and we’re finding you a biker.' : 'It’s ready, and we’re finding you a biker.') : $how);
@@ -178,12 +179,14 @@ function driver_card(?int $id): ?array {
 }
 function finish_order(int $id): void {
     update('orders', $id, ['stage' => 3, 'done' => now(), 'problem' => '']); $o = one('SELECT * FROM orders WHERE id=?', [$id]);
+    earn_for($o, 'done');
     tell_buyer($o, side_of($o) === 'food' ? 'Enjoy your food' : 'You have your order', 'If something is wrong with ' . order_ref($o) . ', tell us within 2 days. The shop is paid after that.');
 }
 
 /** The video was wrong, so the seller films the order again and gets another day to do it. */
 function film_again(array $o, string $problem): void {
     q("UPDATE orders SET stage=0, driver_id=NULL, taken=0, packed=0, video='', ai=NULL, film_by=?, problem=? WHERE id=? AND stage IN (1,2)", [now() + FILM, mb_substr($problem, 0, 300), $o['id']]);
+    unearn($o, 'match');
 }
 
 /** Ends an order, puts back what it had taken from the shop, and gives the buyer their money. False if it had already moved on. */
@@ -204,6 +207,7 @@ function cancel_order(array $o, string $why, bool $restock = true, string $only 
 }
 /** What the buyer paid goes to their wallet as soon as an order is cancelled. $why is for the buyer, unless they did it themselves. */
 function money_back(array $o, string $why): void {
+    unearn($o);
     if (!$o['paid'] || !$o['buyer_id']) return;
     $sum = $o['test'] ? 0 : refund_of($o);
     if ($sum && !q('UPDATE orders SET refunded=? WHERE id=? AND refunded=0', [now(), $o['id']])->rowCount()) return;

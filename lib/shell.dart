@@ -27,6 +27,7 @@ import 'pages/login.dart';
 import 'pages/offline.dart';
 import 'pages/orders.dart';
 import 'pages/record.dart';
+import 'pages/points.dart';
 import 'pages/ride.dart';
 import 'pages/shopping.dart';
 import 'pages/wallet.dart';
@@ -47,7 +48,7 @@ Widget pageFor(Entry e, {required bool isTab}) {
     'search' => SearchPage(scope: a, text: b),
     'none' => NoResultsPage(a, scope: b),
     'product' => ProductPage(a),
-    'reviews' => ReviewsPage(a, stars: int.tryParse(b) ?? 0),
+    'reviews' => ReviewsPage(a, stars: int.tryParse(b) ?? 0, kitchen: c == 'kitchen'),
     'loading' => LoadingPage(a),
     'offline' => OfflinePage(a),
     'shop' => ShopPage(a),
@@ -95,6 +96,7 @@ Widget pageFor(Entry e, {required bool isTab}) {
     'record' => RecordPage(a),
     'desk' => const DeskPage(),
     'hours' => const HoursPage(),
+    'points' => const PointsPage(),
     'rides' => const RidesPage(),
     'job' => JobPage(a),
     'earned' => const EarnedPage(),

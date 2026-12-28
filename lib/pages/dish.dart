@@ -13,6 +13,7 @@ import '../widgets/common.dart';
 import '../widgets/icons.dart';
 import '../widgets/motion.dart';
 import '../widgets/dishes.dart';
+import '../widgets/reviews.dart';
 import 'food.dart' show Cover;
 
 /// One kitchen and everything it makes. Its photo folds away as the page moves up.
@@ -100,7 +101,7 @@ class _KitchenPageState extends PageState<KitchenPage> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 foodHead(kitchen.name, 38),
                 const SizedBox(height: 7),
-                FoodFacts(kitchen, size: 16.5),
+                FoodFacts(kitchen, size: 16.5, onStars: () => nav.go('reviews', [kitchen.id, '', 'kitchen'])),
                 const SizedBox(height: 5),
                 ft('${kitchen.kind}. ${kitchen.area}.', 16, 400, F.mute, 1.45),
                 if (kitchen.sample) const Padding(padding: EdgeInsets.only(top: 9), child: SampleTag()),
@@ -301,7 +302,17 @@ class _DishPageState extends PageState<DishPage> {
                   child: Text(naira(dish.price), style: fs(25, w: 700, ls: -.2)),
                 ),
               ]),
-              if (dish.about.isNotEmpty) ...[const SizedBox(height: 9), ft(dish.about, 17, 400, F.soft, 1.45)],
+              if (dish.count == 0)
+                const Padding(padding: EdgeInsets.symmetric(vertical: 6), child: Rated(0, 0, size: 17))
+              else
+                Tap(
+                  onTap: () => nav.go('reviews', [dish.id]),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 46),
+                    child: Center(widthFactor: 1, heightFactor: 1, child: Rated(dish.rating, dish.count, size: 17, word: 'review')),
+                  ),
+                ),
+              if (dish.about.isNotEmpty) ft(dish.about, 17, 400, F.soft, 1.45),
               if (dish.sample) const Padding(padding: EdgeInsets.only(top: 12), child: SampleTag()),
               Tap(
                 onTap: () => nav.go('kitchen', [k.id]),
@@ -332,6 +343,28 @@ class _DishPageState extends PageState<DishPage> {
               ),
             ),
           ],
+          ReviewsFor(
+            key: ValueKey('reviews ${dish.id}'),
+            item: dish.id,
+            builder: (l) => l.isEmpty
+                ? const []
+                : [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 30, 20, 4),
+                      child: Row(children: [
+                        Expanded(child: foodHead('Reviews', 25)),
+                        Lk('See all ${dish.count}', onTap: () => nav.go('reviews', [dish.id])),
+                      ]),
+                    ),
+                    ReviewSummary(
+                      dish.rating,
+                      dish.count,
+                      l,
+                      onStars: (n) => nav.go('reviews', [dish.id, '$n']),
+                    ),
+                    ReviewCard(l.first),
+                  ],
+          ),
           const SizedBox(height: 34),
         ]),
         Positioned(left: 14, top: safe + 8, child: const BackBtn(over: true)),

@@ -29,6 +29,15 @@ compare the item with the seller's recording, collect it, and finish with the bu
 
 New orders, pickups and a biker at the door ring even when the phone is on silent.
 
+**Ratings.** Items, dishes, shops and kitchens show their stars everywhere, and *New* until somebody has rated them. After a
+delivery, the front page asks the buyer how it was.
+
+**The front pages** are mixed: every shop has the same chance however much it sells, a few things change every 15 minutes, and
+each phone gets its own mix. Closed shops and things that are sold out come last. The rules are in `lib/logic/picks.dart`.
+
+**Points** are earned by sellers in the app and spent on boosting an item for 1, 3 or 7 days. A boosted item is shown more often,
+comes first among the things that match a search, and is marked *Promoted*. The rules are in `website/public/api/points.php`.
+
 While a side has no real shops yet, it shows samples marked *Sample*, which can't be bought.
 
 ## Updating the app
@@ -54,7 +63,7 @@ flutter test
 | --- | --- |
 | `lib/data` | What a shop, item, order and message is, help answers and the short terms. Kitchens and dishes are in `menu.dart`, the samples and what the server sent are put together in `stock.dart` |
 | `lib/logic` | Talking to the server (`api`, `server`), the cart, orders and chats, selling and delivering (`desk`), and listening for alerts (`live`, `phone`). Food's own rules are in `food.dart` |
-| `lib/pages` | Every screen. Food's are `food`, `dish`, `food_order` and `eating`, sellers' are `desk` and `record`, bikers' are `ride`, and `choose` has the two circles |
+| `lib/pages` | Every screen. Food's are `food`, `dish`, `food_order` and `eating`, sellers' are `desk`, `record` and `points`, bikers' are `ride`, and `choose` has the two circles |
 | `lib/widgets` | Buttons, cards, tiles and other shared parts |
 | `lib/nav.dart`, `lib/shell.dart` | Moving between screens, and between the two sides |
 | `lib/theme.dart` | The colours. The marketplace is light and Food is dark, in one family of colours: deep pepper red, orange and warm near-white. Food has its own headings. Shared parts ask `context.skin` which side they're on |
@@ -82,6 +91,7 @@ TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
 | `public/api/index.php` | Every address the server answers |
 | `public/api/orders.php` | Orders and their money, from the shop to the buyer |
 | `public/api/buyer.php` | What the app needs for buyers: the shops, buying, the wallet, chats and reviews |
+| `public/api/points.php` | Points, what gives them, and boosting items |
 | `public/api/check.php` | The checks of new items and of the videos sellers record |
 | `public/api/schema.php` | The database tables. They make themselves; only add to the end of the list |
 | `public/sw.js`, `public/api/push.php` | Alerts: what rings, for whom, and when it stops |

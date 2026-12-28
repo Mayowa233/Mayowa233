@@ -95,18 +95,16 @@ class SaveBtn extends StatelessWidget {
 
 /// A product in a grid: its photo, price and name. Other photos can be swiped to.
 class ProductCard extends StatefulWidget {
-  const ProductCard(this.id, {super.key, this.height = 178, this.under = Under.rating});
+  const ProductCard(this.id, {super.key, this.height = 178, this.shop = false});
   final String id;
   final double height;
 
-  /// What the last line says.
-  final Under under;
+  /// Says who sells it, where that isn't clear from the page.
+  final bool shop;
 
   @override
   State<ProductCard> createState() => _ProductCardState();
 }
-
-enum Under { rating, shop, nothing }
 
 class _ProductCardState extends State<ProductCard> {
   int _at = 0;
@@ -185,16 +183,18 @@ class _ProductCardState extends State<ProductCard> {
                       : p.condition + (p.sizes.length == 1 ? ', ${p.sizeText(p.sizes.first)} only' : ''),
                   size: 14,
                 ),
-              if (widget.under == Under.rating)
-                p.count == 0 ? small(shops[p.shop]!.name, size: 14) : Rate(p.rating, '${p.count}', size: 14)
-              else if (widget.under == Under.shop)
-                small(shops[p.shop]!.name, size: 14),
+              const SizedBox(height: 2),
+              Rated(p.rating, p.count, size: 14.5),
+              if (widget.shop) small(shops[p.shop]!.name, size: 14),
             ]),
           ),
         ]),
       ),
       Positioned(right: 3, top: 3, child: SaveBtn(p.id)),
-      if (p.sample) const Positioned(left: 10, top: 10, child: SampleTag()),
+      if (p.sample)
+        const Positioned(left: 10, top: 10, child: SampleTag())
+      else if (p.boost)
+        const Positioned(left: 10, top: 10, child: Promoted(over: true)),
     ]);
   }
 }
@@ -217,19 +217,6 @@ class Price extends StatelessWidget {
           ),
         ],
       ]));
-}
-
-/// The stars, or that nobody has given any yet.
-class Rated extends StatelessWidget {
-  const Rated(this.rating, this.count, {super.key, this.size = 15.5, this.word = 'review'});
-  final double rating, size;
-  final int count;
-  final String word;
-
-  @override
-  Widget build(BuildContext context) => count == 0
-      ? small('No reviews yet', size: size)
-      : Rate(rating, plural(count, word), size: size);
 }
 
 /// The shop's own picture, or a drawing of a shop with its name on the sign.
@@ -317,7 +304,7 @@ class ShopCard extends StatelessWidget {
                 ShopName(id, size: 19.5),
                 const SizedBox(height: 4),
                 Wrap(spacing: 14, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  Rated(s.rating, s.count),
+                  Rated(s.rating, s.count, word: 'review'),
                   OpenText(s),
                 ]),
                 const SizedBox(height: 3),
@@ -524,6 +511,8 @@ class SavedCard extends StatelessWidget {
               Price(p, faint: p.sold),
               const SizedBox(height: 1),
               tx(p.name, 15.5, 450, p.sold ? C.mute : C.soft, 0, 1.3),
+              const SizedBox(height: 2),
+              Rated(p.rating, p.count, size: 14.5),
               small(note, size: 14, c: noteColor, w: noteColor == C.mute ? 400 : 600),
             ]),
           ),
@@ -609,6 +598,6 @@ class Popular extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(children: [
         Hd(title),
-        Grid2([for (final i in ids) ProductCard(i, under: Under.shop)]),
+        Grid2([for (final i in ids) ProductCard(i, shop: true)]),
       ]);
 }

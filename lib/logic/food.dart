@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import '../data/menu.dart';
 import '../data/models.dart';
 import 'cart.dart';
-import 'search.dart' show editDistance;
+import 'search.dart' show boostFirst, editDistance;
 import 'store.dart';
 import 'text.dart';
 
@@ -182,11 +182,6 @@ extension FoodLogic on Store {
   // ---- finding food ----
 
   /// Dishes that can be made now come first.
-  List<Dish> foodOf(String kind) => _openFirst([
-    for (final d in dishes.values)
-      if (d.kinds.contains(kind)) d,
-  ]);
-
   List<Dish> _openFirst(List<Dish> l) => [
     ...l.where(canCook),
     ...l.where((d) => !canCook(d)),
@@ -222,7 +217,7 @@ extension FoodLogic on Store {
       }
     }
     return (
-      dishes: _openFirst([...byName, ...others]),
+      dishes: _openFirst([...boostFirst(byName, (d) => d.boost), ...boostFirst(others, (d) => d.boost)]),
       kitchens: [
         for (final k in kitchens.values)
           if (all('${k.name} ${k.kind}')) k,

@@ -11,6 +11,7 @@ import 'package:malete_marketplace/logic/chats.dart';
 import 'package:malete_marketplace/logic/desk.dart';
 import 'package:malete_marketplace/logic/food.dart';
 import 'package:malete_marketplace/logic/orders.dart';
+import 'package:malete_marketplace/logic/picks.dart';
 import 'package:malete_marketplace/logic/server.dart';
 import 'package:malete_marketplace/logic/store.dart';
 
@@ -139,6 +140,26 @@ void main() {
     await zee.rate(mine(o.id), 5, 'Lovely shoes');
     await zee.pullFront();
     expect(products.values.firstWhere((p) => p.name == 'Running shoes').rating, 5);
+  });
+
+  test('that order gave the shop points, and they boost an item', () async {
+    await fola.pull();
+    final p = fola.desk!.json.j('points'), names = [for (final l in p.l('lines')) l.s('name')];
+    expect(names, containsAll(['Your first item on sale', 'Accept an order in 10 minutes', 'Order delivered', 'A 5-star rating']));
+    expect(names, isNot(contains('Get verified')));
+    expect(fola.desk!.points, p.l('lines').fold<int>(0, (n, l) => n + l.n('sum')));
+    final had = fola.desk!.points, chair = fola.desk!.items.firstWhere((i) => i.s('name') == 'Armchair');
+    expect(had, greaterThanOrEqualTo(20));
+    expect(products[chair.s('id')]!.boost, isFalse);
+    await fola.boost(chair.s('id'), 1);
+    expect(fola.desk!.points, had - 20);
+    final until = fola.boostOf(fola.desk!.items.firstWhere((i) => i.s('name') == 'Armchair'))!;
+    expect(until.difference(DateTime.now()).inHours, inInclusiveRange(23, 24));
+    await expectLater(fola.boost(chair.s('id'), 7), throwsA(isA<Problem>().having((p) => p.status, 'status', 409)));
+    await zee.pullFront();
+    expect(products[chair.s('id')]!.boost, isTrue);
+    // Zee's phone puts it on top, unless the shop is closed.
+    expect(zee.pickItems().first.name, 'Armchair');
   });
 
   test('days, waiting, and a cancelled order in the wallet', () async {

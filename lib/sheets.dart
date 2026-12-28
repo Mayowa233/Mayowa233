@@ -8,6 +8,7 @@ import 'logic/cart.dart';
 import 'logic/food.dart';
 import 'logic/orders.dart';
 import 'logic/search.dart';
+import 'logic/server.dart';
 import 'logic/text.dart';
 import 'nav.dart';
 import 'theme.dart';
@@ -260,14 +261,15 @@ class _SentSheetState extends PageState<SentSheet> with Fields {
 
 /// Stars and a few words about an order.
 class RateSheet extends StatefulWidget {
-  const RateSheet(this.order, {super.key});
+  const RateSheet(this.order, {super.key, this.stars = 0});
   final Order order;
+  final int stars;
   @override
   State<RateSheet> createState() => _RateSheetState();
 }
 
 class _RateSheetState extends PageState<RateSheet> with Fields {
-  int _stars = 0;
+  late int _stars = widget.stars;
 
   @override
   List<String> get fieldOrder => const ['words'];
@@ -278,6 +280,8 @@ class _RateSheetState extends PageState<RateSheet> with Fields {
     if (await attempt(() => store.rate(widget.order, _stars, value('words')))) {
       nav.close();
       nav.toast('Thank you');
+      // Its stars are on the front pages too.
+      store.pullFront().ignore();
     }
   }
 

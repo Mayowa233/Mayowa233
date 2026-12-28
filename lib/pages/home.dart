@@ -2,15 +2,19 @@ import 'package:flutter/widgets.dart';
 
 import '../data/catalog.dart';
 import '../data/models.dart';
-import '../data/stock.dart';
 import '../logic/chats.dart';
+import '../logic/orders.dart';
+import '../logic/picks.dart';
 import '../logic/search.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
 import '../widgets/cards.dart';
 import '../widgets/common.dart';
+import '../widgets/icons.dart';
 import '../widgets/pic.dart';
+import '../widgets/reviews.dart';
+import '../widgets/roller.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -22,12 +26,18 @@ class _HomePageState extends PageState<HomePage> {
   void _list(String name) => nav.go('list', [name]);
 
   @override
+  void initState() {
+    super.initState();
+    every(60000, () => setState(() {}));
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final fresh = newest(4), first = fresh.firstOrNull;
-    final cheap = itemsIn('Under ₦5,000').where((p) => !p.sold).take(6).toList();
-    final more = favourites(4, not: {for (final p in fresh) p.id});
-    final open = shops.values.toList()
-      ..sort((a, b) => a.open == b.open ? b.rating.compareTo(a.rating) : a.open ? -1 : 1);
+    final fresh = newest(4), rate = store.toRate(food: false);
+    final picks = store.pickItems(), top = picks.take(6).toList();
+    final cheap = store.pickItems((p) => p.price < 5000).take(6);
+    // What the slider doesn't have comes first.
+    final more = [...picks.skip(6), ...top].where((p) => !fresh.contains(p)).take(6);
     return Pg(
         top: Padding(
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
@@ -62,26 +72,24 @@ class _HomePageState extends PageState<HomePage> {
           const SizedBox(height: 18),
           const CategoryRow(),
           const SizedBox(height: 20),
-          if (samplesInShop)
-            _Feature(onTap: () => _list('Shoes'))
-          else if (first != null)
-            _New(first),
+          if (rate != null) ...[RateCard(rate, key: ValueKey(rate.id)), const SizedBox(height: 20)],
+          if (top.isNotEmpty) ItemWheel(top),
           Hd('Shops in Malete', top: 30, link: 'See all', onTap: () => nav.go('shops')),
-          HRow([for (final s in open.take(6)) ShopCard(s.id, width: 284)]),
+          HRow([for (final s in store.pickShops().take(6)) ShopCard(s.id, width: 284)]),
           if (fresh.isNotEmpty) ...[
             Hd('Just in', top: 30, link: 'See all', onTap: () => _list('New today')),
-            Grid2([for (final p in fresh) ProductCard(p.id, under: Under.shop)]),
+            Grid2([for (final p in fresh) ProductCard(p.id, shop: true)]),
           ],
           if (cheap.isNotEmpty) ...[
             Hd('Under ₦5,000', top: 4, link: 'See all', onTap: () => _list('Under ₦5,000')),
             HRow([
               for (final p in cheap)
-                SizedBox(width: 138, child: ProductCard(p.id, height: 138, under: Under.nothing)),
+                SizedBox(width: 138, child: ProductCard(p.id, height: 138)),
             ]),
           ],
           if (more.isNotEmpty) ...[
             const Hd('More to explore'),
-            Grid2([for (final p in more) ProductCard(p.id, under: Under.shop)]),
+            Grid2([for (final p in more) ProductCard(p.id, shop: true)]),
           ],
           const SizedBox(height: 8),
         ]),
@@ -89,9 +97,53 @@ class _HomePageState extends PageState<HomePage> {
   }
 }
 
-/// The newest thing in the shops, big.
-class _New extends StatelessWidget {
-  const _New(this.p);
+/// Big things from the shops, rolling past by themselves.
+class ItemWheel extends StatefulWidget {
+  const ItemWheel(this.items, {super.key});
+  final List<Product> items;
+
+  @override
+  State<ItemWheel> createState() => _ItemWheelState();
+}
+
+class _ItemWheelState extends State<ItemWheel> with Rolling<ItemWheel, Product> {
+  @override
+  List<Product> get things => widget.items;
+  @override
+  String idOf(Product p) => p.id;
+  @override
+  double get share => 1;
+  @override
+  Duration get stay => const Duration(milliseconds: 4200);
+
+  @override
+  Widget build(BuildContext context) {
+    // Room for three lines of a name, however big the letters are.
+    final tall = 186.0 * MediaQuery.textScalerOf(context).scale(10).clamp(10, 15) / 10;
+    return Column(children: [
+      SizedBox(height: tall, child: roller((context, i) => _Slide(thing(i)))),
+      if (count > 1)
+        Padding(
+          padding: const EdgeInsets.only(top: 11),
+          child: ExcludeSemantics(
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 6, children: [
+              for (var i = 0; i < count; i++)
+                AnimatedContainer(
+                  duration: Duration(milliseconds: calm(context) ? 0 : 260),
+                  width: i == place ? 18 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(color: i == place ? C.main : C.line, borderRadius: rounded(3)),
+                ),
+            ]),
+          ),
+        ),
+    ]);
+  }
+}
+
+/// One of them: what it is on the left, how it looks on the right.
+class _Slide extends StatelessWidget {
+  const _Slide(this.p);
   final Product p;
 
   @override
@@ -99,89 +151,59 @@ class _New extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Tap(
           onTap: () => context.nav.go('product', [p.id]),
-          label: 'Just in: ${p.name}, ${naira(p.price)}',
+          label: '${p.name}, ${naira(p.price)}, ${p.count == 0 ? 'no reviews yet' : '${p.rating.toStringAsFixed(1)} stars'}',
           child: Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(color: C.door, borderRadius: rounded(24)),
             child: LayoutBuilder(
-              builder: (_, b) => Stack(alignment: Alignment.centerLeft, children: [
-                Positioned(right: 0, top: 0, bottom: 0, width: b.maxWidth * .47, child: Cover(p.images.first)),
-                ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: 176, maxWidth: b.maxWidth * .53),
+              builder: (_, b) => Stack(children: [
+                if (p.full)
+                  Positioned(right: 0, top: 0, bottom: 0, width: b.maxWidth * .47, child: Cover(p.photos().first))
+                else
+                  Positioned(
+                    right: b.maxWidth * .02,
+                    top: 0,
+                    bottom: 0,
+                    width: b.maxWidth * .47,
+                    child: Center(
+                      child: Pic(p.photos().first, maxW: b.maxWidth * .46, maxH: b.maxHeight * .74, shadow: .3, drop: 10),
+                    ),
+                  ),
+                if (p.sample || p.boost)
+                  Positioned(right: 12, top: 12, child: p.sample ? const SampleTag() : const Promoted(over: true)),
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: b.maxWidth * .53,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 14, 20),
+                    padding: const EdgeInsets.fromLTRB(20, 14, 12, 14),
                     child: Column(
-                      mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        tx('Just in', 15, 650, C.on),
-                        Text(
-                          p.name,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: ts(23, w: 750, c: C.on, ls: -.6, lh: 1.12),
+                        Flexible(
+                          child: Text(
+                            p.name,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: ts(22, w: 750, c: C.on, ls: -.6, lh: 1.12),
+                          ),
                         ),
-                        const SizedBox(height: 5),
-                        tx(naira(p.price), 16, 600, C.on),
-                        const SizedBox(height: 13),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                          decoration: BoxDecoration(color: C.plate, borderRadius: rounded(12)),
-                          child: tx('See it', 15, 700, C.plateInk, 0, 1.3),
+                        const SizedBox(height: 6),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(spacing: 6, children: [
+                            const StarIcon(size: 16),
+                            tx(p.count == 0 ? 'New' : '${p.rating.toStringAsFixed(1)} (${p.count})', 15.5, 650, C.on, 0, 1.3),
+                          ]),
                         ),
+                        const SizedBox(height: 2),
+                        FittedBox(fit: BoxFit.scaleDown, child: tx(naira(p.price), 18, 700, C.on, -.3, 1.3)),
+                        const SizedBox(height: 1),
+                        tx(shops[p.shop]!.name, 14, 450, C.on, 0, 1.3, null, 1),
                       ],
                     ),
-                  ),
-                ),
-              ]),
-            ),
-          ),
-        ),
-      );
-}
-
-/// The one big thing on the page.
-class _Feature extends StatelessWidget {
-  const _Feature({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Tap(
-          onTap: onTap,
-          label: 'Bright shoes, just in. From ₦9,500 at Fola Wears',
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 176),
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(color: C.door, borderRadius: rounded(24)),
-            child: LayoutBuilder(
-              builder: (_, b) => Stack(alignment: Alignment.centerLeft, children: [
-                Positioned(
-                  right: -b.maxWidth * .08,
-                  bottom: 14,
-                  child: Pic('slip-y3', maxW: b.maxWidth * .61, maxH: 150, shadow: .3, drop: 10),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 0, 20),
-                  child: SizedBox(
-                    width: b.maxWidth * .47,
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      // Two lines, however narrow the phone is.
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: tx('Bright shoes,\njust in', 24, 750, C.on, -.7, 1.1),
-                      ),
-                      const SizedBox(height: 5),
-                      tx('From ₦9,500', 15.5, 550, C.on, 0, 1.3),
-                      const SizedBox(height: 14),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                        decoration: BoxDecoration(color: C.plate, borderRadius: rounded(12)),
-                        child: tx('Shop shoes', 15, 700, C.plateInk, 0, 1.3),
-                      ),
-                    ]),
                   ),
                 ),
               ]),

@@ -19,6 +19,7 @@ import '../widgets/icons.dart';
 import '../widgets/match.dart';
 import 'buying.dart' show ItemLine, Steps;
 import 'orders.dart' show Face;
+import 'points.dart' show PointsRow;
 
 /// 42 min, or 3 hours.
 String timeLeft(Duration d) {
@@ -117,6 +118,10 @@ class _TodayPageState extends PageState<TodayPage> {
             ]),
           ]),
         ),
+        if (d.json.has('points')) ...[
+          const SizedBox(height: 14),
+          Group([PointsRow(d)], margin: const EdgeInsets.symmetric(horizontal: 20)),
+        ],
         if (pack.isNotEmpty) ...[
           Hd(d.food ? 'Cook these' : 'Record these', link: pack.length > 3 ? 'See all' : null, onTap: () => _see('To do')),
           for (final o in pack.take(3)) SaleRow(o),
@@ -550,7 +555,10 @@ class _SalePageState extends PageState<SalePage> with Fields {
   Future<bool> _do(Future<void> Function() job, String done) async {
     if (_busy) return false;
     setState(() => _busy = true);
-    final ok = await nav.attempt(job, done: done);
+    final before = store.desk?.points ?? 0;
+    final ok = await nav.attempt(job);
+    final more = (store.desk?.points ?? 0) - before;
+    if (ok) nav.toast(more > 0 ? '$done${done.endsWith('.') ? '' : '.'} +${plural(more, 'point')}' : done);
     if (mounted) setState(() => _busy = false);
     return ok;
   }
@@ -575,7 +583,10 @@ class _SalePageState extends PageState<SalePage> with Fields {
   Future<void> submit() async {
     final o = _o!, code = value('code').replaceAll(RegExp(r'\D'), '');
     if (!check({'code': code.length == 4 ? null : 'Enter the 4 digits'})) return;
-    if (await attempt(() => store.handOver(o, code))) nav.toast('This order is done');
+    final before = store.desk?.points ?? 0;
+    if (!await attempt(() => store.handOver(o, code))) return;
+    final more = (store.desk?.points ?? 0) - before;
+    nav.toast(more > 0 ? 'This order is done. +${plural(more, 'point')}' : 'This order is done');
   }
 
   Future<void> _message(Order o) => nav.attempt(() async => nav.go('chat', [await store.writeToBuyer(o)]));
@@ -920,6 +931,8 @@ class DeskPage extends StatelessWidget {
             onTap: () => _setOpen(nav, !d.taking),
           ),
           RowLink('Working days and hours', icon: 'clock', sub: _hours(d), onTap: () => nav.go('hours')),
+          if (d.json.has('points'))
+            RowLink('Points', icon: 'star', sub: plural(d.points, 'point'), onTap: () => nav.go('points')),
           RowLink('Notifications', icon: 'bell', onTap: () => nav.go('alerts')),
         ]),
         Group([
