@@ -9,21 +9,21 @@ defined('MALETE') or exit;
 function stars(): array {
     $out = ['shop' => [], 'item' => []];
     $add = function (string $k, int $id, int $n) use (&$out) { $out[$k][$id] ??= [0, 0]; $out[$k][$id][0]++; $out[$k][$id][1] += $n; };
-    foreach (rows('SELECT shop_id,items,stars FROM reviews') as $r) { $add('shop', (int) $r['shop_id'], (int) $r['stars']); foreach (explode(',', $r['items']) as $i) $add('item', (int) $i, (int) $r['stars']); }
+    foreach (rows('SELECT shop_id,items,stars FROM reviews WHERE hidden=0') as $r) { $add('shop', (int) $r['shop_id'], (int) $r['stars']); foreach (explode(',', $r['items']) as $i) $add('item', (int) $i, (int) $r['stars']); }
     return $out;
 }
-function rated(?array $s): array { return ['count' => $s[0] ?? 0, 'rating' => $s ? round($s[1] / $s[0], 1) : 0]; }
+function rated(?array $s): array { return ['count' => $s[0] ?? 0, 'rating' => $s && $s[0] ? round($s[1] / $s[0], 1) : 0]; }
 function pay_bank(): ?array { return json(setting('pay_bank')) ?: null; }
 function front(): array {
     $stars = stars();
     // The newest ones, and everything that's boosted, however old it is.
-    $items = rows("SELECT i.* FROM items i JOIN shops s ON s.id=i.shop_id WHERE i.status='live' AND i.deleted=0 AND s.blocked=0 ORDER BY i.boost>? DESC, i.id DESC LIMIT 1500", [now()]);
-    usort($items, fn ($a, $b) => $b['id'] <=> $a['id']);
+    $items = rows("SELECT i.* FROM items i JOIN shops s ON s.id=i.shop_id LEFT JOIN (SELECT DISTINCT item_id FROM boosts WHERE ends>?) b ON b.item_id=i.id WHERE i.status='live' AND i.deleted=0 AND s.blocked=0 ORDER BY b.item_id IS NULL, i.id DESC LIMIT 1500", [now()]);
+    usort($items, fn ($a, $b) => $b['id'] <=> $a['id']); $on = boosted();
     $shops = rows("SELECT * FROM shops s WHERE blocked=0 AND EXISTS (SELECT 1 FROM items i WHERE i.shop_id=s.id AND i.status='live' AND i.deleted=0) ORDER BY id DESC");
     return [
         'shops' => array_map(fn ($s) => ['id' => (int) $s['id']] + hours_now($s) + ['badge' => (int) $s['badge'] === 3, 'since' => (int) $s['created']] + shop_out($s) + rated($stars['shop'][$s['id']] ?? null), $shops),
         'items' => array_map(fn ($i) => ['id' => (int) $i['id'], 'shop' => (int) $i['shop_id'], 'name' => $i['name'], 'kind' => $i['kind'], 'price' => with_fee((int) $i['price']), 'was' => $i['was'] ? with_fee((int) $i['was']) : 0, 'about' => $i['about'], 'large' => (bool) $i['large'], 'used' => (bool) $i['used'], 'sealed' => (bool) $i['sealed'],
-            'photos' => array_map('photo_url', json($i['photos']) ?: [first_photo($i)]), 'stock' => json($i['stock']), 'at' => (int) $i['created']] + rated($stars['item'][$i['id']] ?? null) + ((int) $i['boost'] > now() ? ['boost' => true] : []), $items),
+            'photos' => array_map('photo_url', json($i['photos']) ?: [first_photo($i)]), 'stock' => json($i['stock']), 'at' => (int) $i['created']] + rated($stars['item'][$i['id']] ?? null) + (isset($on[$i['id']]) ? ['boost' => $on[$i['id']]['power']] : []), $items),
         'delivery' => DELIVERY, 'transfer' => (bool) pay_bank(), 'google' => setting('google_client') ?: null];
 }
 
@@ -175,7 +175,7 @@ function buyer_routes(): array {
         },
         'GET reviews' => function () {
             $item = (int) ($_GET['item'] ?? 0); $shop = (int) ($_GET['shop'] ?? 0);
-            $r = $item ? rows("SELECT * FROM reviews WHERE FIND_IN_SET(?, items) ORDER BY id DESC LIMIT 60", [$item]) : rows('SELECT * FROM reviews WHERE shop_id=? ORDER BY id DESC LIMIT 60', [$shop]);
+            $r = $item ? rows("SELECT * FROM reviews WHERE FIND_IN_SET(?, items) AND hidden=0 ORDER BY id DESC LIMIT 60", [$item]) : rows('SELECT * FROM reviews WHERE shop_id=? AND hidden=0 ORDER BY id DESC LIMIT 60', [$shop]);
             return ['reviews' => array_map(fn ($r) => ['name' => first_name($r['name']), 'stars' => (int) $r['stars'], 'words' => $r['words'], 'at' => (int) $r['created']], $r)];
         },
         'POST google' => fn () => google_in(),
@@ -217,7 +217,7 @@ function buyer_routes(): array {
             check(['stars' => $n < 1 || $n > 5 ? 'Choose from 1 to 5 stars' : false]);
             q('INSERT INTO reviews (order_id,shop_id,user_id,name,items,stars,words,created) VALUES (?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE stars=VALUES(stars), words=VALUES(words)',
                 [$o['id'], $o['shop_id'], $o['buyer_id'], $o['buyer'], implode(',', array_unique(array_column(json($o['bits']), 'item'))), $n, hide_accounts(text('words', 600, true))[0], now()]);
-            if ($n === 5) earn_for($o, 'stars'); else unearn($o, 'stars');
+            if ($n === 5 && !val('SELECT hidden FROM reviews WHERE order_id=?', [$o['id']])) earn_for($o, 'stars'); else unearn($o, 'stars');
             return buyer_state();
         },
 

@@ -4,7 +4,8 @@ import { useBusy } from '../api';
 import { go } from '../router';
 import { Badge, Empty, Head, ShopFront, Thumb } from '../ui';
 import { count, first, lower, naira, small, toast, when, withFee } from '../words';
-import { act, boss, Call, Chip, Facts, Filter, Find, HOME, Noticed, now, shortly, Shots, sideName, Table, useLoad, Why, type DriverRow, type LiveItem, type Queue, type ShopRow } from './parts';
+import { act, boss, Call, Chip, Facts, Filter, Find, HOME, Noticed, now, shortly, Shots, sideName, Table, useLoad, Why, type DriverRow, type LiveItem, type Queue, type Rated, type ShopRow } from './parts';
+import { GivePoints, Rating } from './points';
 
 // ——— Items
 
@@ -70,14 +71,14 @@ export function OnSale() {
       <Find value={q} onValue={setQ} label="Search items and shops" />
       {!list.length ? <Empty title={q ? `Nothing for “${q}”` : 'Nothing is on sale yet'} icon="tag">{q ? 'Try a shorter word.' : 'Items show here once you approve them.'}</Empty>
         : <Table name="On sale" first="Item" rows={list} id={(i) => i.id} main={(i) => ({ pic: <Thumb src={i.photo} size={48} />, title: i.name, phone: `${i.shop}, ${naira(i.price)}` })}
-          cols={[{ head: 'Shop', cell: (i) => <a href={`${HOME}/shops/${i.shopId}`}>{i.shop}</a> }, { head: 'Kind', cell: (i) => i.kind }, { head: 'Buyers pay', num: true, cell: (i) => naira(i.price) }, { head: 'Change', cell: (i) => <button class="link red" onClick={() => setOff(i)}>Take down</button>, end: true }]} />}
+          cols={[{ head: 'Shop', cell: (i) => <a href={`${HOME}/shops/${i.shopId}`}>{i.shop}</a> }, { head: 'Kind', cell: (i) => i.kind }, { head: 'Rating', tight: true, cell: (i) => <Rating {...i} /> }, { head: 'Boost', tight: true, cell: (i) => (i.boost ? `${i.boost} a day` : '–') }, { head: 'Buyers pay', num: true, cell: (i) => naira(i.price) }, { head: 'Change', cell: (i) => <button class="link red" onClick={() => setOff(i)}>Take down</button>, end: true }]} />}
       {off && <Why title={`Take down ${off.name}?`} lead="Buyers stop seeing it. The seller can fix it and send it again." ready={['A buyer received something different.', 'This item isn’t allowed.', 'The price is wrong.']} button="Take it down" onClose={() => setOff(null)} onSend={async (note) => { await act('item', { id: off.id, do: 'takedown', note }); toast('Taken down'); }} />}
     </div></>
   );
 }
 // ——— Shops and badges
 
-interface Sold { about: string; hours: string; open: boolean; userId: number; orders: number; cancelled: number; gets: number; fee: number; items: { id: number; name: string; price: number; photo: string; status: string; left: number }[] }
+interface Sold { about: string; hours: string; open: boolean; userId: number; orders: number; cancelled: number; gets: number; fee: number; points: number; items: (Rated & { id: number; name: string; price: number; photo: string; status: string; left: number; boost: number })[] }
 const itemSays: Record<string, ['calm' | 'good' | 'look' | 'bad', string]> = { live: ['good', 'On sale'], checking: ['look', 'To check'], fix: ['calm', 'Needs a fix'], refused: ['bad', 'Refused'], hidden: ['calm', 'Hidden'] };
 type Show = 'all' | 'market' | 'food' | 'badge' | 'verified' | 'paused';
 const match: Record<Show, (s: ShopRow) => boolean> = { all: () => true, market: (s) => s.side === 'market', food: (s) => s.side === 'food', badge: (s) => !!s.ask, verified: (s) => s.badge === 3, paused: (s) => s.blocked };
@@ -93,13 +94,13 @@ export function Shops() {
         {!list.length ? <Empty title={q ? `Nothing for “${q}”` : 'None right now'} icon="se">{q ? 'Try a shorter word.' : 'Shops like this show up here.'}</Empty>
           : <Table name="Shops" first="Shop" rows={list} id={(s) => s.id} href={(s) => `${HOME}/shops/${s.id}`}
             main={(s) => ({ pic: <img class="shoppic" src={s.photo ? small(s.photo) : `/img/${s.side === 'food' ? 'kitchen' : 'shop'}.svg`} alt="" loading="lazy" />, title: <span class="named">{s.shop}{s.badge === 3 && <Badge size={18} />}</span>, phone: `${s.owner}, ${count(s.live, 'item')} on sale` })}
-            cols={[{ head: 'Owner', cell: (s) => s.owner }, { head: 'Side', cell: (s) => sideName(s.side) }, { head: 'Sells', cell: (s) => s.kind }, { head: 'On sale', num: true, cell: (s) => s.live }, { head: 'Opened', tight: true, cell: (s) => when(s.since) }, { head: 'Now', cell: (s) => (s.blocked ? <Chip tone="bad">Paused</Chip> : s.badge === 1 ? <Chip tone="look">Wants the badge</Chip> : s.badge === 2 ? <Chip tone="look">Visit {s.ask!.day}</Chip> : <Chip tone="good">Selling</Chip>), end: true }]} />}</>}
+            cols={[{ head: 'Owner', cell: (s) => s.owner }, { head: 'Side', cell: (s) => sideName(s.side) }, { head: 'Sells', cell: (s) => s.kind }, { head: 'Rating', tight: true, cell: (s) => <Rating {...s} /> }, { head: 'On sale', num: true, cell: (s) => s.live }, { head: 'Opened', tight: true, cell: (s) => when(s.since) }, { head: 'Now', cell: (s) => (s.blocked ? <Chip tone="bad">Paused</Chip> : s.badge === 1 ? <Chip tone="look">Wants the badge</Chip> : s.badge === 2 ? <Chip tone="look">Visit {s.ask!.day}</Chip> : <Chip tone="good">Selling</Chip>), end: true }]} />}</>}
     </div></>
   );
 }
 
 export function ShopPage({ id }: { id: string }) {
-  const s = now().shops.find((x) => String(x.id) === id), [ask, setAsk] = useState<'' | 'back' | 'remove' | 'pause' | 'picture'>(''), [busy, run] = useBusy(), more = useLoad<{ shop: Sold }>(`shop?id=${id}`), m = more.value?.shop;
+  const s = now().shops.find((x) => String(x.id) === id), [ask, setAsk] = useState<'' | 'back' | 'remove' | 'pause' | 'picture' | 'points'>(''), [busy, run] = useBusy(), more = useLoad<{ shop: Sold }>(`shop?id=${id}`), m = more.value?.shop;
   if (!s) return <><Head title="Shop" back={`${HOME}/shops`} /><div class="page"><Empty title="We can’t find that shop">It may have been removed.</Empty></div></>;
   const badge = (what: string, say: string, note = '') => act('badge', { id: s.id, do: what, note }).then(() => toast(say));
   return (
@@ -108,8 +109,8 @@ export function ShopPage({ id }: { id: string }) {
         <ShopFront name={s.shop} side={s.side} photo={s.photo} open={!s.blocked} badge={s.badge === 3} />
         {s.photo && <button class="link red" onClick={() => setAsk('picture')}>Take down this picture</button>}
         {s.ask && <Shots files={[['The front', s.ask.files.front], ['Inside', s.ask.files.inside], [s.ask.id, s.ask.files.paper], ['Business papers', s.ask.files.cac]]} />}
-        {m && <ul class="tiles three"><li class="box tile"><span>Orders</span><b>{m.orders.toLocaleString('en-NG')}</b>{m.cancelled > 0 && <small>{m.cancelled} cancelled</small>}</li><li class="box tile"><span>They get</span><b>{shortly(m.gets)}</b></li><li class="box tile"><span>Our fee</span><b>{shortly(m.fee)}</b></li></ul>}
-        {m && m.items.length > 0 && <section class="group"><h2>{s.side === 'food' ? 'Their menu' : 'Their items'}</h2><Table name="Items" first="Item" rows={m.items} id={(i) => i.id} main={(i) => ({ pic: <Thumb src={i.photo} size={44} />, title: i.name, phone: `${naira(i.price)}, ${i.left} left` })} cols={[{ head: 'Price', num: true, cell: (i) => naira(i.price) }, { head: 'Left', num: true, cell: (i) => i.left }, { head: 'Where it is', cell: (i) => { const [t, w] = itemSays[i.status] || ['calm', i.status]; return <Chip tone={t}>{w}</Chip>; }, end: true }]} /></section>}
+        {m && <ul class="tiles five"><li class="box tile"><span>Orders</span><b>{m.orders.toLocaleString('en-NG')}</b>{m.cancelled > 0 && <small>{m.cancelled} cancelled</small>}</li><li class="box tile"><span>They get</span><b>{shortly(m.gets)}</b></li><li class="box tile"><span>Our fee</span><b>{shortly(m.fee)}</b></li><li class="box tile"><span>Rating</span><b>{s.count ? s.rating.toFixed(1) : 'New'}</b>{s.count > 0 && <small>{count(s.count, 'review')}</small>}</li><li class="box tile"><span>Points</span><b>{m.points.toLocaleString('en-NG')}</b>{boss() && <button class="link" onClick={() => setAsk('points')}>Give or take</button>}</li></ul>}
+        {m && m.items.length > 0 && <section class="group"><h2>{s.side === 'food' ? 'Their menu' : 'Their items'}</h2><Table name="Items" first="Item" rows={m.items} id={(i) => i.id} main={(i) => ({ pic: <Thumb src={i.photo} size={44} />, title: i.name, sub: <>{i.count > 0 && <Rating {...i} />}{i.count > 0 && i.boost > 0 && ', '}{i.boost > 0 && `${i.boost} points a day`}</>, phone: `${naira(i.price)}, ${i.left} left` })} cols={[{ head: 'Price', num: true, cell: (i) => naira(i.price) }, { head: 'Left', num: true, cell: (i) => i.left }, { head: 'Where it is', cell: (i) => { const [t, w] = itemSays[i.status] || ['calm', i.status]; return <Chip tone={t}>{w}</Chip>; }, end: true }]} /></section>}
       </div>
       <aside class="action">
         {s.badge === 1 && <><h2>They want the badge</h2><ul class="must"><li>The sign shows “{s.shop}”</li><li>The name on the ID is {s.owner}</li><li>You can go on {s.ask!.day}, {lower(s.ask!.time)}</li></ul><button class="btn" disabled={busy} onClick={() => run(() => badge('book', 'Visit booked. We’ve emailed them.'))}>Book the visit</button></>}
@@ -121,6 +122,7 @@ export function ShopPage({ id }: { id: string }) {
         {s.badge === 3 && <button class="link red" onClick={() => setAsk('remove')}>Remove the badge</button>}
         {s.blocked ? <button class="btn soft" disabled={busy} onClick={() => run(async () => { await act('shop', { id: s.id, blocked: false }); toast('Shop reopened'); })}>Reopen this shop</button> : <button class="link red" onClick={() => setAsk('pause')}>Pause this shop</button>}
       </aside>
+      {ask === 'points' && m && <GivePoints shop={{ id: s.id, shop: s.shop, has: m.points }} onClose={() => setAsk('')} onDone={() => more.again()} />}
       {ask === 'back' && <Why title="Why are you sending it back?" lead="They can keep selling, and ask again." ready={['The photo of your ID isn’t clear.', 'We can’t see your shop’s sign.', 'The shop we visited doesn’t match your photos.', 'Nobody was there when we came.']} button="Send it back" onClose={() => setAsk('')} onSend={(n) => badge('back', 'Sent back', n)} />}
       {ask === 'remove' && <Why title="Remove the badge?" lead="They can keep selling without it." ready={['The shop has moved.', 'Buyers received the wrong items.']} button="Remove it" onClose={() => setAsk('')} onSend={(n) => badge('remove', 'Badge removed', n)} />}
       {ask === 'picture' && <Why title="Take down this picture?" lead="Buyers see our drawing instead. The seller can add another one." ready={['It doesn’t show your shop.', 'It’s someone else’s photo.', 'We can’t see it clearly.']} button="Take it down" onClose={() => setAsk('')} onSend={async (note) => { await act('shop-picture', { id: s.id, note }); toast('Picture taken down'); }} />}

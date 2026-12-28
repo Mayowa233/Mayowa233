@@ -169,7 +169,7 @@ class Server extends Api {
         ],
         'items': [
           for (final i in items)
-            {...i, 'boost': boosted(i['id']! as int), ..._rated(reviews.where((r) => r['item'] == i['id']))},
+            {...i, 'boost': ?boosted(i['id']! as int)?['power'], ..._rated(reviews.where((r) => r['item'] == i['id']))},
         ],
         'delivery': 1200,
         'transfer': bank,
@@ -181,9 +181,14 @@ class Server extends Api {
   /// What the shop has got and spent, newest first. The first times are ticked off by name.
   final points = <Map<String, Object?>>[];
 
-  /// Until when things are seen more.
-  final boosts = <int, int>{};
-  bool boosted(int item) => (boosts[item] ?? 0) > now;
+  /// What's seen more: how many points a day are on it, and until when.
+  final boosts = <({int item, int power, int until})>[];
+  void boost(int item, [int power = 20, int until = 0]) =>
+      boosts.add((item: item, power: power, until: until == 0 ? now + day : until));
+  Map<String, Object?>? boosted(int item) {
+    final on = [for (final b in boosts) if (b.item == item && b.until > now) b]..sort((a, b) => a.until - b.until);
+    return on.isEmpty ? null : {'power': on.fold<int>(0, (n, b) => n + b.power), 'until': on.first.until};
+  }
   int get sum => points.fold(0, (n, p) => n + (p['sum']! as int));
   void earn(String what, int sum, [String about = '']) {
     if (points.any((p) => p['what'] == '$what$about')) return;
@@ -197,7 +202,6 @@ class Server extends Api {
   };
   static const _once = {'hours': 10, 'photo': 10, 'bank': 10, 'about': 5, 'item': 10, 'five': 20, 'badge': 30};
   static const _each = {'match': 5, 'quick': 2, 'done': 5, 'stars': 5};
-  static const _deals = {1: 20, 3: 50, 7: 100};
 
   Map<String, Object?> _points() => {
         'sum': sum,
@@ -209,7 +213,16 @@ class Server extends Api {
           for (final e in _each.entries)
             if (e.key != 'match' || shop!['side'] != 'food') {'id': e.key, 'name': _names[e.key], 'sum': e.value},
         ],
-        'boosts': [for (final e in _deals.entries) {'days': e.key, 'cost': e.value}],
+        'least': 20,
+        'from': 1000,
+        'shops': shops.where((s) => s['side'] == shop!['side']).length,
+        'board': {
+          for (final i in items)
+            if (boosted(i['id']! as int) != null)
+              i['kind']! as String: [
+                for (final x in items) if (x['kind'] == i['kind']) ?(boosted(x['id']! as int)?['power']),
+              ],
+        },
         'lines': points,
       };
 
@@ -379,7 +392,7 @@ class Server extends Api {
     return {
       'state': {
         'user': user, 'shop': {...own, 'now': _hoursNow(own)}, 'orders': [for (final o in mine) _toSeller(o)], //
-        'items': [for (final i in items) if (!empty && i['shop'] == own['id']) {...i, 'status': 'live', 'boost': boosts[i['id']] ?? 0}],
+        'items': [for (final i in items) if (!empty && i['shop'] == own['id']) {...i, 'status': 'live', 'boost': boosted(i['id']! as int)}],
         'chats': [for (final c in chats) if (c['theirs'] == true) c], 'days': sold, 'most': 7, 'bells': bells,
         'bank': {'bank': 'GTBank', 'number': '0123456789', 'name': 'AISHA BELLO'},
         'points': _points(),
@@ -654,11 +667,13 @@ class Server extends Api {
       return _shopState();
     }
     if (at == 'seller/boost') {
-      final cost = _deals[b.n('days')] ?? fail('Choose for how long.');
+      final power = b.n('power'), days = b.n('days'), cost = power * days;
+      if (power < 20) fail('Use at least 20 points a day');
+      if (days < 1 || days > 7) fail('Choose for how long');
       if (sum < cost) fail('You don’t have enough points for that yet.', status: 409);
       final id = b.n('id'), name = items.firstWhere((i) => i['id'] == id)['name'];
-      boosts[id] = math.max(now, boosts[id] ?? 0) + b.n('days') * day;
-      points.insert(0, {'what': 'boost $now', 'name': 'Boosted $name', 'about': '', 'sum': -cost, 'at': now});
+      boost(id, power, now + days * day);
+      points.insert(0, {'what': 'boost $now', 'name': 'Boosted $name', 'about': '$power a day for ${days == 1 ? '1 day' : '$days days'}', 'sum': -cost, 'at': now});
       return _shopState();
     }
     final o = by(b.s('id'));

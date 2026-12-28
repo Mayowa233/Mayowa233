@@ -150,14 +150,17 @@ void main() {
     expect(fola.desk!.points, p.l('lines').fold<int>(0, (n, l) => n + l.n('sum')));
     final had = fola.desk!.points, chair = fola.desk!.items.firstWhere((i) => i.s('name') == 'Armchair');
     expect(had, greaterThanOrEqualTo(20));
-    expect(products[chair.s('id')]!.boost, isFalse);
-    await fola.boost(chair.s('id'), 1);
+    expect(products[chair.s('id')]!.boost, 0);
+    expect(fola.firstWith(chair, 20).kind, 1);
+    expect(fola.firstWith(chair, 100).all, greaterThan(fola.firstWith(chair, 20).all));
+    await fola.boost(chair.s('id'), 20, 1);
     expect(fola.desk!.points, had - 20);
-    final until = fola.boostOf(fola.desk!.items.firstWhere((i) => i.s('name') == 'Armchair'))!;
-    expect(until.difference(DateTime.now()).inHours, inInclusiveRange(23, 24));
-    await expectLater(fola.boost(chair.s('id'), 7), throwsA(isA<Problem>().having((p) => p.status, 'status', 409)));
+    final on = fola.boostOf(fola.desk!.items.firstWhere((i) => i.s('name') == 'Armchair'))!;
+    expect(on.power, 20);
+    expect(on.until.difference(DateTime.now()).inHours, inInclusiveRange(23, 24));
+    await expectLater(fola.boost(chair.s('id'), 200, 7), throwsA(isA<Problem>().having((p) => p.status, 'status', 409)));
     await zee.pullFront();
-    expect(products[chair.s('id')]!.boost, isTrue);
+    expect(products[chair.s('id')]!.boost, 20);
     // Zee's phone puts it on top, unless the shop is closed.
     expect(zee.pickItems().first.name, 'Armchair');
   });

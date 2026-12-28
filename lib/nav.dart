@@ -419,15 +419,16 @@ class Nav extends ChangeNotifier {
     final what = parts.firstOrNull ?? '', id = parts.length > 1 ? parts[1] : null;
     final w = store.who;
     if (w == null) {
-      if (const {'orders', 'chats', 'sales', 'today', 'items', 'verify'}.contains(what)) return _begin(() => work(Side.shop));
+      if (const {'orders', 'chats', 'sales', 'today', 'items', 'verify', 'points'}.contains(what)) return _begin(() => work(Side.shop));
       if (what == 'drive') return _begin(() => work(Side.ride));
       return;
     }
     switch (what) {
-      case 'orders' || 'chats' || 'sales' || 'today' || 'items' || 'verify' when w.shop:
+      case 'orders' || 'chats' || 'sales' || 'today' || 'items' || 'verify' || 'points' when w.shop:
         _begin(() {
           if (side != Side.shop) work(Side.shop);
           tab(what == 'orders' ? 'sales' : what == 'chats' ? 'messages' : 'today');
+          if (what == 'points') return go('points');
           if (id != null) go(what == 'orders' ? 'sale' : 'chat', [id]);
         });
       case 'drive' when w.biker != null:

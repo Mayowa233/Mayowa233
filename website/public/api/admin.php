@@ -65,7 +65,22 @@ function sums_out(int $days): array {
     return ['days' => $days, 'from' => $from, 'by' => $by, 'bars' => $bars, 'now' => sums($orders) + ['people' => $new('users', $from, now() + 1), 'shops' => $new('shops', $from, now() + 1)],
         'before' => $days ? sums(real_orders($was, $then)) + ['people' => $new('users', $was, $then), 'shops' => $new('shops', $was, $then)] : null,
         'topShops' => top_list($shops), 'topItems' => top_list($items),
-        'all' => ['people' => (int) val('SELECT COUNT(*) FROM users'), 'shops' => (int) val('SELECT COUNT(*) FROM shops'), 'kitchens' => (int) val("SELECT COUNT(*) FROM shops WHERE side='food'"), 'drivers' => (int) val("SELECT COUNT(*) FROM drivers WHERE status='approved'"), 'items' => (int) val("SELECT COUNT(*) FROM items WHERE status='live' AND deleted=0")]];
+        'all' => ['people' => (int) val('SELECT COUNT(*) FROM users'), 'shops' => (int) val('SELECT COUNT(*) FROM shops'), 'kitchens' => (int) val("SELECT COUNT(*) FROM shops WHERE side='food'"), 'drivers' => (int) val("SELECT COUNT(*) FROM drivers WHERE status='approved'"), 'items' => (int) val("SELECT COUNT(*) FROM items WHERE status='live' AND deleted=0"), 'boosted' => count(boosted())] + rated(array_map('intval', array_values(one('SELECT COUNT(*) n, COALESCE(SUM(stars),0) s FROM reviews WHERE hidden=0'))))];
+}
+// ——— Reviews
+
+const REVIEWS_PAGE = 30;
+/** What buyers said, the newest first. The hidden ones are here too, so they can be shown again. */
+function reviews_out(): array {
+    team(); $q = mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 60); $page = max(0, (int) ($_GET['page'] ?? 0)); $show = (string) ($_GET['show'] ?? ''); $args = [];
+    $where = ['low' => 'r.stars<=2', 'words' => "r.words<>''", 'hidden' => 'r.hidden=1'][$show] ?? '1=1';
+    if ($q !== '') { $like = '%' . addcslashes($q, '%_\\') . '%'; $where .= ' AND (s.name LIKE ? OR r.name LIKE ? OR r.words LIKE ? OR o.bits LIKE ?)'; $args = [$like, $like, $like, $like]; }
+    $from = "FROM reviews r JOIN shops s ON s.id=r.shop_id JOIN orders o ON o.id=r.order_id WHERE $where"; $by = array_fill(0, 5, 0);
+    foreach (rows('SELECT stars, COUNT(*) n FROM reviews WHERE hidden=0 GROUP BY stars') as $r) $by[5 - (int) $r['stars']] = (int) $r['n'];
+    return ['reviews' => array_map(fn ($r) => ['id' => (int) $r['id'], 'order' => "MM-$r[order_id]", 'shop' => $r['shop'], 'shopId' => (int) $r['shop_id'], 'buyer' => $r['name'], 'what' => order_what($r), 'stars' => (int) $r['stars'], 'words' => $r['words'], 'hidden' => (bool) $r['hidden'], 'at' => (int) $r['created']],
+        rows("SELECT r.*, s.name shop, o.bits $from ORDER BY r.id DESC LIMIT " . REVIEWS_PAGE . ' OFFSET ' . $page * REVIEWS_PAGE, $args)), 'count' => (int) val("SELECT COUNT(*) $from", $args), 'page' => $page, 'each' => REVIEWS_PAGE,
+        // How many gave 5 stars, 4 stars, and so on.
+        'by' => $by];
 }
 function days_asked(): int { $d = (int) ($_GET['days'] ?? 30); return in_array($d, [1, 7, 30, 90, 365, 0], true) ? $d : 30; }
 
@@ -146,14 +161,23 @@ function admin_routes(): array {
         'GET team/sums' => function () { manager(); return ['sums' => sums_out(days_asked())]; },
         'GET team/people' => fn () => people_out(),
         'GET team/person' => fn () => person_out((int) ($_GET['id'] ?? 0)),
+        'GET team/reviews' => fn () => reviews_out(),
+        // Something rude or untrue. Nobody sees it, and its stars don't count.
+        'POST team/review' => function () {
+            team(); $r = one('SELECT r.*, s.name shop FROM reviews r JOIN shops s ON s.id=r.shop_id WHERE r.id=?', [number('id')]) ?? fail('We can’t find that review.', 404); $hide = yes('hidden');
+            update('reviews', (int) $r['id'], ['hidden' => (int) $hide]); $o = one('SELECT * FROM orders WHERE id=?', [$r['order_id']]);
+            if ((int) $r['stars'] === 5) { if ($hide) unearn($o, 'stars'); else earn_for($o, 'stars'); }
+            did(($hide ? 'Hid' : 'Showed') . ' the review of ' . first_name($r['name']) . " about $r[shop]");
+            return ['hidden' => $hide];
+        },
         'GET team/mail' => fn () => ['mail' => mail_state()],
         // What a shop has sold since it opened, for its page.
         'GET team/shop' => function () {
             team(); $id = (int) ($_GET['id'] ?? 0);
             $s = one('SELECT * FROM shops WHERE id=?', [$id]) ?? fail('We can’t find that shop.', 404);
-            $o = rows('SELECT o.*, s.side FROM orders o JOIN shops s ON s.id=o.shop_id WHERE o.shop_id=? AND o.test=0 AND o.paid=1 ORDER BY o.id DESC', [$id]); $t = sums($o);
-            return ['shop' => ['about' => $s['about'], 'hours' => days_text($s['days']) . ", $s[opens] to $s[closes]", 'open' => (bool) $s['open'], 'userId' => (int) $s['user_id'], 'orders' => $t['orders'] - $t['cancelled'], 'cancelled' => $t['cancelled'], 'gets' => $t['sellers'], 'fee' => $t['fee'],
-                'items' => array_map(fn ($i) => ['id' => (int) $i['id'], 'name' => $i['name'], 'price' => (int) $i['price'], 'photo' => photo_url(first_photo($i)), 'status' => $i['status'], 'left' => array_sum(array_column(json($i['stock']), 'left'))], rows('SELECT * FROM items WHERE shop_id=? AND deleted=0 ORDER BY id DESC LIMIT 100', [$id]))]];
+            $o = rows('SELECT o.*, s.side FROM orders o JOIN shops s ON s.id=o.shop_id WHERE o.shop_id=? AND o.test=0 AND o.paid=1 ORDER BY o.id DESC', [$id]); $t = sums($o); $on = boosted(); $stars = stars()['item'];
+            return ['shop' => ['about' => $s['about'], 'hours' => days_text($s['days']) . ", $s[opens] to $s[closes]", 'open' => (bool) $s['open'], 'userId' => (int) $s['user_id'], 'orders' => $t['orders'] - $t['cancelled'], 'cancelled' => $t['cancelled'], 'gets' => $t['sellers'], 'fee' => $t['fee'], 'points' => points_of($id),
+                'items' => array_map(fn ($i) => ['id' => (int) $i['id'], 'name' => $i['name'], 'price' => (int) $i['price'], 'photo' => photo_url(first_photo($i)), 'status' => $i['status'], 'left' => array_sum(array_column(json($i['stock']), 'left')), 'boost' => $on[$i['id']]['power'] ?? 0] + rated($stars[$i['id']] ?? null), rows('SELECT * FROM items WHERE shop_id=? AND deleted=0 ORDER BY id DESC LIMIT 100', [$id]))]];
         },
         // Older orders than the 200 in team_state(), by number, buyer, phone, shop or what they bought.
         'GET team/orders' => function () {

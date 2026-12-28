@@ -10,10 +10,12 @@ import { Empty, Field, Ic, Sheet } from '../ui';
 import { naira, small, toast } from '../words';
 
 export type Queue = Item & { shop: string; shopId: number; side: Side; badge: boolean; owner: string; phone: string; again: boolean; noticed: string[] };
-export interface LiveItem { id: number; name: string; price: number; large: boolean; photo: string; kind: string; shop: string; shopId: number }
-export interface ShopRow { id: number; shop: string; side: Side; photo: string; kind: string; area: string; badge: number; blocked: boolean; live: number; refused: number; owner: string; email: string; phone: string; since: number; ask: { id: string; address: string; landmark: string; day: string; time: string; files: Record<string, string> } | null }
+/** How many people rated something, and what they gave it. */
+export interface Rated { count: number; rating: number }
+export interface LiveItem extends Rated { id: number; name: string; price: number; large: boolean; photo: string; kind: string; shop: string; shopId: number; /** Points a day. */ boost: number }
+export interface ShopRow extends Rated { id: number; shop: string; side: Side; photo: string; kind: string; area: string; badge: number; blocked: boolean; live: number; refused: number; owner: string; email: string; phone: string; since: number; ask: { id: string; address: string; landmark: string; day: string; time: string; files: Record<string, string> } | null }
 export interface DriverRow { id: number; status: string; note: string; duty: boolean; vehicle: string; plate: string; area: string; idKind: string; backer: string; backerPhone: string; sent: number; done: number; face: string; files: Record<string, string>; name: string; email: string; phone: string }
-export type TeamOrder = Order & { shop: string; shopId: number; side: Side; phone: string; fee: number; /** What our checks noticed in the video. */ noticed: string[]; code: string | null; fullPlace: string; packedAt: number; takenAt: number; collectedAt: number; doneAt: number; refundedAt: number; inWallet: boolean; driverPaidAt: number; /** Whoever delivered it, also after it's finished. */ by: { name: string; phone: string } | null };
+export type TeamOrder = Order & { shop: string; shopId: number; side: Side; phone: string; fee: number; /** What our checks noticed in the video. */ noticed: string[]; code: string | null; fullPlace: string; packedAt: number; takenAt: number; collectedAt: number; doneAt: number; refundedAt: number; inWallet: boolean; driverPaidAt: number; /** What the buyer gave it, or 0. */ stars: number; said: string; /** Whoever delivered it, also after it's finished. */ by: { name: string; phone: string } | null };
 export interface BankOf { bank: string; number: string; name: string }
 export interface Money { pay: { id: number; shop: string; phone: string; bank: BankOf | null; sum: number; less: number; count: number }[]; drivers: { id: number; name: string; phone: string; bank: BankOf | null; sum: number; count: number }[]; refund: { id: string; buyer: string; phone: string; why: string; sum: number }[]; held: number; heldCount: number; /** Transfers from buyers that someone has to find in the bank. */ pays: Payment[]; /** People who want the money in their wallet sent to their bank. */ cashouts: { id: number; name: string; phone: string; sum: number; bank: BankOf; at: number }[]; /** What is in everyone's wallets together. */ wallets: number }
 export interface Payment { id: number; ref: string; sum: number; wallet: number; status: 'waiting' | 'said' | 'never'; until: number; sender: string; at: number; saidAt: number; name: string; phone: string; what: string }
@@ -111,5 +113,5 @@ export function shortly(n: number, money = true): string {
   const a = Math.abs(n), s = a >= 1e6 ? `${+(a / 1e6).toFixed(a >= 1e7 ? 1 : 2)}M` : a >= 1e4 ? `${+(a / 1e3).toFixed(a >= 1e5 ? 0 : 1)}K` : Math.round(a).toLocaleString('en-NG');
   return `${n < 0 ? '−' : ''}${money ? '₦' : ''}${s}`;
 }
-export const cash = (n: number) => (n < 0 ? `−${naira(-n)}` : naira(n));
+export const cash = (n: number) => (n < 0 ? `−${naira(-n)}` : naira(n || 0));
 export const sideName = (s: Side) => (s === 'food' ? 'Food' : 'Marketplace');

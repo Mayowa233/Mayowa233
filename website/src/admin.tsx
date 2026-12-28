@@ -8,6 +8,7 @@ import { Emails } from './admin/emails';
 import { doubt, OrderPage, Orders } from './admin/orders';
 import { Overview } from './admin/overview';
 import { boss, HOME, live, now } from './admin/parts';
+import { Points, Reviews } from './admin/points';
 import { People, PersonPage } from './admin/people';
 import { More, Settings, Team } from './admin/settings';
 import { DriverPage, Drivers, Items, OnSale, Review, ShopPage, Shops } from './admin/shops';
@@ -42,6 +43,8 @@ const pages: Page[] = [
   { at: 'items', label: 'Items', icon: 'tag', main: true, dot: () => now().items.length, also: ['live'] },
   { at: 'shops', label: 'Shops', icon: 'shop', main: true, dot: () => now().shops.filter((s) => s.badge === 1).length },
   { at: 'people', label: 'Customers', icon: 'people', money: true },
+  { at: 'reviews', label: 'Reviews', icon: 'msg' },
+  { at: 'points', label: 'Points', icon: 'star' },
   { at: 'drivers', label: 'Bikers', icon: 'truck', dot: () => now().drivers.filter((d) => d.status === 'waiting').length },
   { at: 'money', label: 'Money', icon: 'bank', money: true, dot: () => { const m = now().money; return m.pays.filter((p) => p.status === 'said').length + m.cashouts.length + m.pay.length + m.refund.length + m.drivers.length; } },
   { at: 'emails', label: 'Emails', icon: 'mail', money: true },
@@ -61,7 +64,7 @@ function App() {
   const page = {
     '': () => <Overview />, orders: () => (one ? <OrderPage key={one} id={one} /> : <Orders />), items: () => (one ? <Review key={one} id={one} /> : <Items />), live: () => <OnSale />,
     shops: () => (one ? <ShopPage key={one} id={one} /> : <Shops />), people: () => (one ? <PersonPage key={one} id={one} /> : <People />), drivers: () => (one ? <DriverPage key={one} id={one} /> : <Drivers />),
-    money: () => <MoneyPage />, emails: () => <Emails key={location.search} />, team: () => <Team />, settings: () => <Settings />,
+    reviews: () => <Reviews />, points: () => <Points />, money: () => <MoneyPage />, emails: () => <Emails key={location.search} />, team: () => <Team />, settings: () => <Settings />,
     more: () => <More pages={tabs.filter((t) => t.wide)} />,
   }[at]!;
   const tabs: Tab[] = mine.map((p) => ({ href: p.at ? `${HOME}/${p.at}` : HOME, label: p.label, icon: p.icon, dot: p.dot?.() ?? 0, on: p.at === at || !!p.also?.includes(at), wide: !p.main }));

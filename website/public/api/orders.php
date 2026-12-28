@@ -266,6 +266,7 @@ function sweep(): void {
         if (!$o['test']) tell_team(order_ref($o) . ' was never recorded again, so it was cancelled.');
     }
     foreach (rows("SELECT * FROM payments WHERE status='waiting' AND created<?", [now() - PAY_WITHIN]) as $p) payment_off($p);
+    boosts_over();
     foreach (rows('SELECT s.*, r.user_id buyer FROM reminds r JOIN shops s ON s.id=r.shop_id WHERE s.blocked=0') as $s) if (open_now($s) && q('DELETE FROM reminds WHERE user_id=? AND shop_id=?', [$s['buyer'], $s['id']])->rowCount())
         alert((int) $s['buyer'], "$s[name] is open", 'Your things are still in your cart. Finish your order while they’re open.', $s['side'] === 'food' ? '/plate' : '/cart');
     q('DELETE FROM reminds WHERE created<?', [now() - 30 * DAY_MS]);

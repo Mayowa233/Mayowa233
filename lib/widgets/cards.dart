@@ -6,6 +6,7 @@ import '../actions.dart';
 import '../data/catalog.dart';
 import '../data/models.dart';
 import '../logic/cart.dart';
+import '../logic/picks.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
@@ -587,15 +588,19 @@ class Empty extends StatelessWidget {
       );
 }
 
-/// Two products people like, for pages with nothing on them.
-class Popular extends StatelessWidget {
-  const Popular(this.ids, {super.key, this.title = 'Popular this week'});
-  final List<String> ids;
-  final String title;
+/// A few things from the shops, for pages with nothing on them.
+class MoreToSee extends StatelessWidget {
+  const MoreToSee(this.n, {super.key});
+  final int n;
 
   @override
-  Widget build(BuildContext context) => Column(children: [
-        Hd(title),
-        Grid2([for (final i in ids) ProductCard(i, shop: true)]),
-      ]);
+  Widget build(BuildContext context) {
+    final l = context.store.pickItems().take(n);
+    return l.isEmpty
+        ? const SizedBox.shrink()
+        : Column(children: [
+            const Hd('More to explore'),
+            Grid2([for (final p in l) ProductCard(p.id, shop: true)]),
+          ]);
+  }
 }

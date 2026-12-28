@@ -155,8 +155,8 @@ Server s(Robot r) => r.server;
 
 void _liked(Server s) => s
   ..liked()
-  ..boosts[14] = now + day
-  ..boosts[21] = now + 2 * day;
+  ..boost(14, 40)
+  ..boost(21, 40);
 
 /// A shop with some points, and something boosted.
 void _earned(Server s, int shop) {
@@ -170,7 +170,7 @@ void _earned(Server s, int shop) {
   if (shop < 4) s.earn('match', 5, 'MM-20407');
   s
     ..earn('done', 5, 'MM-20407')
-    ..boosts[shop < 4 ? 11 : 21] = now + 2 * day;
+    ..boost(shop < 4 ? 11 : 21, 40, now + 2 * day);
 }
 
 /// A shop that has been busy for a while.
@@ -463,8 +463,12 @@ final scenes = <Scene>[
   Scene('points, boosting', (r) async {
     await r.go('points');
     await r.tap('Boost Classic slip-on');
-    await r.tap('3 days for');
+    await r.tap('More points');
   }, side: Side.shop, before: (s) => _earned(s, 1)),
+  Scene('points, adding to a boost', (r) async {
+    await r.go('points');
+    await r.tap('Add points to Smoky jollof rice');
+  }, side: Side.shop, before: (s) => _earned(s, 4)),
   Scene('points, not enough', (r) async {
     s(r).points.clear();
     await r.news();

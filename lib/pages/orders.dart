@@ -4,7 +4,6 @@ import '../actions.dart';
 import '../data/catalog.dart';
 import '../data/models.dart';
 import '../logic/orders.dart';
-import '../logic/search.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../sheets.dart';
@@ -77,7 +76,7 @@ class OrdersPage extends StatelessWidget {
                   : Btn('Log in', onTap: () => nav.go('login')),
             ],
           ),
-          Popular([for (final p in favourites(2)) p.id]),
+          const MoreToSee(2),
         ]),
       );
     }

@@ -89,7 +89,7 @@ class Product {
     this.about,
     this.was = 0,
     this.stock = const {},
-    this.boost = false,
+    this.boost = 0,
   });
 
   final String id, name, shop, cat, keywords, condition;
@@ -112,8 +112,10 @@ class Product {
   /// [mixed] items come in several colours that cannot be chosen.
   /// [full] photos fill their tile edge to edge.
   /// [large] items are too big for a bike.
-  /// [boost]: its seller has used points to have it seen more.
-  final bool sold, mixed, full, large, boost;
+  final bool sold, mixed, full, large;
+
+  /// The points a day its seller puts into having it seen more.
+  final int boost;
   final String? about;
 
   /// One of ours, to show what it will look like.

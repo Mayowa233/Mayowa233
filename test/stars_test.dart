@@ -207,9 +207,9 @@ void main() {
 
   group('boosted', () {
     testWidgets('goes to the top of what was searched for, and only there', (t) async {
-      final r = await liked(t, also: (s) => s.boosts[12] = now + day);
+      final r = await liked(t, also: (s) => s.boost(12));
       List<String> ids(String q) => [for (final p in r.store.inOrder(search(q).items)) p.id];
-      expect(products['12']!.boost, isTrue);
+      expect(products['12']!.boost, 20);
       expect(ids('shoe'), ['12', '11']);
       expect(ids('mug'), ['14']);
       // Not when they asked for the cheapest.
@@ -220,22 +220,23 @@ void main() {
       r.hasNot(['Promoted', 'Boost']);
     });
 
-    testWidgets('two shops with the same thing take turns', (t) async {
+    testWidgets('of two shops with the same thing, the one with more points is first more often', (t) async {
       final r = await liked(t, also: (s) {
         s
           ..addItem(31, 2, 'Orange juice', 'Drinks', 900, [], left: 9)
           ..addItem(32, 3, 'Fresh orange juice', 'Drinks', 900, [], left: 9)
-          ..boosts[31] = now + day
-          ..boosts[32] = now + day;
+          ..boost(31, 20)
+          ..boost(32, 60);
       });
-      final first = <String>{};
-      for (var i = 0; i < 40; i++) {
+      final first = <String>[];
+      for (var i = 0; i < 200; i++) {
         r.store.luck = i;
         final l = [for (final p in r.store.inOrder(search('juice').items)) p.id];
         expect(l.take(2).toSet(), {'31', '32'});
         first.add(l.first);
       }
-      expect(first, {'31', '32'});
+      // 20 points a day and 60.
+      expect(first.where((id) => id == '32').length, inInclusiveRange(125, 175));
       // A closed shop's boost waits until it opens.
       r.server.shut(3);
       await r.store.pullFront();
@@ -243,6 +244,55 @@ void main() {
         r.store.luck = i;
         expect(r.store.inOrder(search('juice').items).first.id, '31');
       }
+    });
+
+    testWidgets('doesn’t win from what was really searched for', (t) async {
+      final r = await liked(t, also: (s) => s
+        ..addItem(31, 2, 'Travel bag', 'Bags', 9000, [], left: 9, about: 'Looks good with any slip-on or shoe.')
+        ..boost(31, 500));
+      List<String> ids(String q) => [for (final p in r.store.inOrder(search(q).items, asked: q)) p.id];
+      expect(ids('shoes').last, '31');
+      expect(ids('bag').first, '31');
+      await r.go('list', ['Results', 'shoe']);
+      r.has(['Running shoes', 'Travel bag']);
+      expect(r.t.getCenter(find.text('Running shoes')).dy, lessThan(r.t.getCenter(find.text('Travel bag')).dy));
+    });
+
+    testWidgets('brings its shop up too, and what’s next to similar things', (t) async {
+      final r = await liked(t, also: (s) => s
+        ..addItem(31, 3, 'Sandals', 'Shoes', 6000, [], left: 9)
+        ..boost(31, 300));
+      var shop = 0, near = 0;
+      for (var i = 0; i < 200; i++) {
+        r.store.luck = i;
+        if (r.store.pickShops().first.id == '3') shop++;
+        if (r.store.pickItems((p) => p.cat == 'Shoes' && p.id != '11').first.id == '31') near++;
+      }
+      expect(shop, greaterThan(180));
+      expect(near, greaterThan(180));
+      await r.go('product', ['11']);
+      r.has(['Similar shoes', 'Sandals']);
+    });
+
+    testWidgets('is first as often as its seller was told', (t) async {
+      final r = await Robot.start(t, side: Side.shop, server: Server()
+        ..makeSeller()
+        ..addItem(31, 3, 'Sandals', 'Shoes', 6000, [], left: 9)
+        ..boost(11, 40)
+        ..boost(31, 60)
+        ..boost(14, 30));
+      await r.store.pullFront();
+      final told = r.store.firstWith(r.store.desk!.items.firstWhere((i) => i.s('id') == '11'), 40);
+      var kind = 0, all = 0;
+      const phones = 4000;
+      for (var i = 0; i < phones; i++) {
+        r.store.luck = i;
+        if (r.store.inOrder(itemsIn('Shoes')).first.id == '11') kind++;
+        if (r.store.pickItems().first.id == '11') all++;
+      }
+      expect(told.kind, .4);
+      expect(kind / phones, closeTo(told.kind, .03));
+      expect(all / phones, closeTo(told.all, .04));
     });
 
     testWidgets('the results stay as they are while somebody is looking', (t) async {
@@ -257,15 +307,15 @@ void main() {
     });
 
     testWidgets('goes to the top in Food search', (t) async {
-      final r = await liked(t, side: Side.food, also: (s) => s.boosts[25] = now + day);
+      final r = await liked(t, side: Side.food, also: (s) => s.boost(25));
       final found = r.store.findFood('swallow').dishes;
       expect([for (final d in found) d.id].first, '25');
       expect(found.length, greaterThan(1));
     });
 
     testWidgets('ends by itself', (t) async {
-      await liked(t, also: (s) => s.boosts[12] = now - 1);
-      expect(products['12']!.boost, isFalse);
+      await liked(t, also: (s) => s.boost(12, 20, now - 1));
+      expect(products['12']!.boost, 0);
     });
   });
 }

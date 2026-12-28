@@ -35,11 +35,15 @@ delivery, the front page asks the buyer how it was.
 **The front pages** are mixed: every shop has the same chance however much it sells, a few things change every 15 minutes, and
 each phone gets its own mix. Closed shops and things that are sold out come last. The rules are in `lib/logic/picks.dart`.
 
-**Points** are earned by sellers in the app and spent on boosting an item for 1, 3 or 7 days. A boosted item is shown more often,
-and goes to the top among the things that match a search. The rules are in `website/public/api/points.php`.
+**Points** are earned by sellers in the app and spent on boosting an item for 1, 3 or 7 days. The seller chooses how many points a
+day go on it, and can add more at any time. What gives points, and how many, is set in the admin pages. The rules are in
+`website/public/api/points.php`.
 
-When many sellers boost, they take turns: the order is different on each phone and changes every hour, and a shop's second
-boosted item comes after everybody's first. At most half of the places go to boosted items, so the others are still seen.
+**Boosts.** The more points a day an item has, the more often it's first: 40 a day is first twice as often as 20. That goes for the
+front pages, the categories, the lists of shops, "similar items" and searches, where it counts among the things that are called what
+was searched. Shops rise with the points on all their items. Each phone gets its own order, which changes every hour. Of any 4 places
+at most 3 go by points and at most one of those to the same shop, a closed shop's boost waits until it opens, and points never move
+something down. The rules are in `lib/logic/picks.dart`.
 
 While a side has no real shops yet, it shows samples marked *Sample*, which can't be bought.
 
@@ -88,7 +92,7 @@ TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
 | --- | --- |
 | `src/seller.tsx`, `src/pages` | The seller's shop |
 | `src/drive.tsx` | The drivers' pages |
-| `src/admin.tsx`, `src/admin` | The admin pages: sales and sums, orders, items, shops, customers, drivers, payments, emails, the team and settings. Managers see everything. Helpers only see orders, items, shops and drivers |
+| `src/admin.tsx`, `src/admin` | The admin pages: sales and sums, orders, items, shops, customers, drivers, payments, reviews, points and boosts, emails, the team and settings. Managers see everything. Helpers only see orders, items, shops, reviews, points and drivers |
 | `src/art.ts`, `src/picture.tsx` | The picture a shop starts with, and changing it |
 | `terms.html`, `privacy.html` | What everyone agrees to. `lib/data/terms.dart` has the buyers' short version, so change both. When a change matters, raise `TERMS` in `lib.php` and everyone is asked to agree again |
 | `public/api/index.php` | Every address the server answers |

@@ -65,6 +65,11 @@ function changes(): array {
         // Points a shop has earned or spent, and until when an item is shown more often.
         "CREATE TABLE IF NOT EXISTS points ($id, shop_id INT UNSIGNED NOT NULL, what VARCHAR(60) NOT NULL, sum INT NOT NULL, created BIGINT NOT NULL, UNIQUE KEY (shop_id, what))$end",
         'ALTER TABLE items ADD boost BIGINT NOT NULL DEFAULT 0',
+        // Boosts of their own, because an item can have more than one at a time. Why points came or went, and reviews that our team has hidden.
+        "CREATE TABLE IF NOT EXISTS boosts ($id, shop_id INT UNSIGNED NOT NULL, item_id INT UNSIGNED NOT NULL, power INT UNSIGNED NOT NULL, created BIGINT NOT NULL, ends BIGINT NOT NULL, KEY (item_id, ends), KEY (ends))$end",
+        'ALTER TABLE items DROP boost',
+        "ALTER TABLE points ADD note VARCHAR(200) NOT NULL DEFAULT ''",
+        'ALTER TABLE reviews ADD hidden TINYINT NOT NULL DEFAULT 0',
     ];
 }
 

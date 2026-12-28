@@ -4,6 +4,7 @@ import '../data/models.dart';
 import '../data/times.dart';
 import 'api.dart' show J;
 import 'server.dart';
+import 'picks.dart';
 import 'store.dart';
 import 'text.dart';
 
@@ -101,13 +102,25 @@ extension DeskLogic on Store {
   Future<void> setHours(Set<int> days, String opens, String closes) =>
       send('seller/hours', {'on': [...days], 'opens': opens, 'closes': closes});
 
-  /// Uses points to have something seen more.
-  Future<void> boost(String item, int days) => send('seller/boost', {'id': item, 'days': days});
+  /// Uses [power] points a day to have something seen more. It's added to what's there already.
+  Future<void> boost(String item, int power, int days) => send('seller/boost', {'id': item, 'power': power, 'days': days});
 
-  /// Until when it's seen more, or null if it isn't.
-  DateTime? boostOf(J item) {
-    final t = item.t('boost');
-    return t != null && t.isAfter(now()) ? t : null;
+  /// How many points a day are on something and until when, or null if there are none.
+  ({int power, DateTime until})? boostOf(J item) {
+    final b = item.j('boost'), t = b.t('until');
+    return t != null && t.isAfter(now()) ? (power: b.n('power'), until: t) : null;
+  }
+
+  /// How much of the time something comes first with [power] points a day, from 0 to 1: among its [kind], and
+  /// among everything. See [Draw].
+  ({double kind, double all}) firstWith(J item, int power) {
+    final p = desk!.json.j('points'), board = p.j('board'), mine = boostOf(item)?.power ?? 0, shops = p.n('shops');
+    int sum(Iterable<String> kinds) => [for (final k in kinds) ...board.numbers(k)].fold(power - mine, (n, x) => n + x);
+    if (power <= 0) return (kind: 0, all: 0);
+    return (
+      kind: power / sum([item.s('kind')]),
+      all: Draw.pull(power, shops) / (Draw.pull(sum(board.map.keys), shops) + shops),
+    );
   }
 
   /// Open until 6 pm, or when it opens.

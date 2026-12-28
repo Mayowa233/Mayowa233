@@ -57,7 +57,7 @@ before(async () => {
     [cook, ['/today', '/items', '/items/new', '/shop', '/orders', `/orders/${meal.id}`, '/messages', '/sales', '/settings']],
     [fresh, ['/signup?side=market', '/drive/apply']],
     [driver, ['/drive', '/drive/done', '/drive/me']],
-    [boss, ['/vis-ghf1', '/vis-ghf1/items', '/vis-ghf1/live', `/vis-ghf1/items/${st.items[0]?.id}`, '/vis-ghf1/shops', `/vis-ghf1/shops/${st.shops[0]?.id}`, '/vis-ghf1/drivers', `/vis-ghf1/drivers/${st.drivers[0]?.id}`, '/vis-ghf1/orders', `/vis-ghf1/orders/${orders.done.id}`, `/vis-ghf1/orders/${orders.new.id}`, '/vis-ghf1/money', '/vis-ghf1/people', `/vis-ghf1/people/${st.team[0].id}`, '/vis-ghf1/emails', '/vis-ghf1/team', '/vis-ghf1/settings', '/vis-ghf1/more', '/vis-ghf1/ai']],
+    [boss, ['/vis-ghf1', '/vis-ghf1/points', '/vis-ghf1/reviews', '/vis-ghf1/items', '/vis-ghf1/live', `/vis-ghf1/items/${st.items[0]?.id}`, '/vis-ghf1/shops', `/vis-ghf1/shops/${st.shops[0]?.id}`, '/vis-ghf1/drivers', `/vis-ghf1/drivers/${st.drivers[0]?.id}`, '/vis-ghf1/orders', `/vis-ghf1/orders/${orders.done.id}`, `/vis-ghf1/orders/${orders.new.id}`, '/vis-ghf1/money', '/vis-ghf1/people', `/vis-ghf1/people/${st.team[0].id}`, '/vis-ghf1/emails', '/vis-ghf1/team', '/vis-ghf1/settings', '/vis-ghf1/more', '/vis-ghf1/ai']],
   );
 });
 after(async () => { await b?.close(); s?.stop(); });

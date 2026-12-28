@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../actions.dart';
@@ -7,6 +9,7 @@ import '../logic/store.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
+import '../widgets/board.dart';
 import '../widgets/cards.dart' show Thumb;
 import '../widgets/common.dart';
 import '../widgets/icons.dart';
@@ -51,7 +54,7 @@ class _PointsPageState extends PageState<PointsPage> {
     final p = d.json.j('points');
     // Boosted ones are on top.
     final live = [for (final i in d.items) if (i.s('status') == 'live') i]
-      ..sort((a, b) => (store.boostOf(b) == null ? 0 : 1) - (store.boostOf(a) == null ? 0 : 1));
+      ..sort((a, b) => (store.boostOf(b)?.power ?? 0) - (store.boostOf(a)?.power ?? 0));
     final todo = [for (final t in p.l('once')) if (!t.b('done')) t], done = [for (final t in p.l('once')) if (t.b('done')) t];
     final lines = p.l('lines');
     return Pg(
@@ -103,6 +106,10 @@ class _PointsPageState extends PageState<PointsPage> {
         Group([
           for (final t in p.l('each')) _Line(t.s('name'), trail: _Plus(t.n('sum'))),
         ]),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(38, 9, 38, 0),
+          child: small(p.n('from') > 0 ? 'Orders from ${naira(p.n('from'))}, once a day for each buyer' : 'Once a day for each buyer'),
+        ),
         if (done.isNotEmpty) ...[
           const Hd('Done', top: 20),
           Group([
@@ -157,7 +164,7 @@ class _Boostable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final store = context.store, until = store.boostOf(item);
+    final store = context.store, on = store.boostOf(item);
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20),
       padding: const EdgeInsets.symmetric(vertical: 10),
@@ -167,15 +174,18 @@ class _Boostable extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             tx(item.s('name'), 16, 650, null, 0, 1.3, null, 2),
-            until == null
-                ? small(naira(item.n('price')))
-                : tx('Until ${store.when(until)}', 14.5, 600, C.green, 0, 1.35),
+            if (on == null)
+              small(naira(item.n('price')))
+            else ...[
+              tx('${on.power} a day until ${store.whenShort(on.until)}', 14.5, 600, C.green, 0, 1.35),
+              small('First in ${item.s('kind')} ${_often(store.firstWith(item, on.power).kind)}'),
+            ],
           ]),
         ),
         Pill(
-          until == null ? 'Boost' : 'Add days',
+          on == null ? 'Boost' : 'Add',
           toggles: false,
-          label: until == null ? 'Boost ${item.s('name')}' : 'Add days to ${item.s('name')}',
+          label: on == null ? 'Boost ${item.s('name')}' : 'Add points to ${item.s('name')}',
           onTap: () => context.nav.sheet((_) => BoostSheet(item)),
         ),
       ]),
@@ -209,7 +219,7 @@ class _Past extends StatelessWidget {
   }
 }
 
-/// For how many days one item is boosted.
+/// How many points a day go into one item, and for how long.
 class BoostSheet extends StatefulWidget {
   const BoostSheet(this.item, {super.key});
   final J item;
@@ -218,13 +228,21 @@ class BoostSheet extends StatefulWidget {
 }
 
 class _BoostSheetState extends PageState<BoostSheet> {
-  int _days = 0;
+  late final int _have = store.desk?.points ?? 0, _least = store.desk?.json.j('points').n('least') ?? 0;
+  late int _power = _least;
+  int _days = 1;
   bool _busy = false;
+
+  int _most(int days) => _have ~/ days;
+
+  /// Bigger steps for bigger numbers.
+  static int _step(int n) => n < 100 ? 10 : n < 300 ? 20 : 50;
+  void _set(int power) => setState(() => _power = power.clamp(_least, math.max(_least, _most(_days))));
 
   Future<void> _boost() async {
     if (_busy) return;
     setState(() => _busy = true);
-    final ok = await nav.attempt(() => store.boost(widget.item.s('id'), _days));
+    final ok = await nav.attempt(() => store.boost(widget.item.s('id'), _power, _days));
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) return;
@@ -234,52 +252,130 @@ class _BoostSheetState extends PageState<BoostSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final have = store.desk?.points ?? 0, deals = store.desk?.json.j('points').l('boosts') ?? const <J>[];
-    final cheapest = deals.firstOrNull?.n('cost') ?? 0;
+    final item = widget.item, on = store.boostOf(item), short = _least - _have;
+    final first = store.firstWith(item, _power + (on?.power ?? 0)), food = store.desk?.food ?? false;
+    Widget step(String icon, String label, VoidCallback? go) => Tap(
+          onTap: go,
+          label: label,
+          child: SizedBox.square(
+            dimension: 50,
+            child: Center(child: Ic(icon, size: 21, width: 2.4, color: go == null ? C.outline : C.ink)),
+          ),
+        );
     return SheetBody(
-      title: 'Boost for how long?',
+      title: 'Boost',
       foot: [
         Btn(
-          have < cheapest ? '${plural(cheapest - have, 'more point')} needed' : 'Boost',
+          short > 0 ? '${plural(short, 'more point')} needed' : 'Boost for ${_power * _days} points',
           busy: _busy,
-          onTap: _days == 0 ? null : _boost,
+          onTap: short > 0 ? null : _boost,
         ),
       ],
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: tx('${widget.item.s('name')}. You have ${plural(have, 'point')}.', 16, 400, C.soft),
+        Row(spacing: 13, children: [
+          Thumb(item.words('photos').firstOrNull ?? '', w: 56, h: 58, round: food),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              tx(item.s('name'), 16.5, 650, null, 0, 1.3, null, 2),
+              small('You have ${plural(_have, 'point')}', size: 15),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 20),
+        Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              tx('Points a day', 17, 650),
+              if (on != null) small('On top of ${on.power} now', size: 14.5),
+            ]),
+          ),
+          Board(
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              step('minus', 'Fewer points', _power <= _least ? null : () => _set((_power - 1) ~/ _step(_power - 1) * _step(_power - 1))),
+              Semantics(
+                liveRegion: true,
+                label: '$_power points a day',
+                excludeSemantics: true,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 52),
+                  child: tx('$_power', 22, 700, null, -.3, 1.3, TextAlign.center),
+                ),
+              ),
+              step('plus', 'More points', _power >= _most(_days) ? null : () => _set((_power ~/ _step(_power) + 1) * _step(_power))),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 16),
+        Row(spacing: 9, children: [
+          for (final d in const [1, 3, 7])
+            Expanded(
+              child: Opacity(
+                opacity: _most(d) < _least ? .45 : 1,
+                child: Pill(
+                  plural(d, 'day'),
+                  on: _days == d && _most(d) >= _least,
+                  fill: true,
+                  height: 50,
+                  onTap: _most(d) < _least
+                      ? null
+                      : () {
+                          _days = d;
+                          _set(_power);
+                        },
+                ),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 18),
+        Container(
+          padding: const EdgeInsets.fromLTRB(18, 15, 18, 19),
+          decoration: BoxDecoration(color: C.sand, borderRadius: rounded(18)),
+          child: Column(spacing: 15, children: [
+            _First(item.s('kind'), first.kind),
+            _First(food ? 'Food' : 'Marketplace', first.all),
+          ]),
         ),
-        for (final b in deals)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Opacity(
-              opacity: have < b.n('cost') ? .5 : 1,
-              child: Tap(
-                onTap: have < b.n('cost') ? null : () => setState(() => _days = b.n('days')),
-                label: '${plural(b.n('days'), 'day')} for ${plural(b.n('cost'), 'point')}',
-                checked: _days == b.n('days'),
-                radio: true,
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 60),
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: _days == b.n('days') ? context.skin.chosen : context.skin.panel,
-                    borderRadius: rounded(16),
-                    border: Border.all(color: _days == b.n('days') ? context.skin.link : const Color(0x00000000), width: 2),
-                  ),
-                  child: Row(children: [
-                    Expanded(child: tx(plural(b.n('days'), 'day'), 17.5, 650)),
-                    const StarIcon(size: 18),
-                    const SizedBox(width: 6),
-                    tx('${b.n('cost')}', 18, 700),
-                  ]),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+}
+
+/// How much of the time it's the first one there. Never all of it while somebody else is boosting too.
+String _often(double share) => '${share >= 1 ? 100 : (share * 100).round().clamp(1, 99)}% of the time';
+
+/// The same, as a bar that fills up.
+class _First extends StatelessWidget {
+  const _First(this.kind, this.share);
+  final String kind;
+  final double share;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'First in $kind ${_often(share)}',
+        liveRegion: true,
+        excludeSemantics: true,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
+          Wrap(alignment: WrapAlignment.spaceBetween, spacing: 12, children: [
+            tx('First in $kind', 16, 600, C.ink, 0, 1.35),
+            tx(_often(share), 16, 700, C.amber, 0, 1.35),
+          ]),
+          ClipRRect(
+            borderRadius: rounded(5),
+            child: SizedBox(
+              height: 9,
+              child: ColoredBox(
+                color: const Color(0x1F7A4A12),
+                child: AnimatedFractionallySizedBox(
+                  duration: Duration(milliseconds: calm(context) ? 0 : 320),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.centerLeft,
+                  widthFactor: share.clamp(.02, 1),
+                  child: DecoratedBox(decoration: BoxDecoration(color: C.amber, borderRadius: rounded(5))),
                 ),
               ),
             ),
           ),
-        const SizedBox(height: 4),
-      ],
-    );
-  }
+        ]),
+      );
 }

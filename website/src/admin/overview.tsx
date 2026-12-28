@@ -6,9 +6,10 @@ import { count } from '../words';
 import { Columns, type Bar } from './chart';
 import { doubt } from './orders';
 import { cash, Filter, HOME, Loading, now, shortly, useLoad } from './parts';
+import { Rating } from './points';
 
 interface Sums { orders: number; going: number; done: number; cancelled: number; paid: number; back: number; sellers: number; drivers: number; trips: number; fee: number; delivery: number; kept: number; sales: number; market: number; food: number; people: number; shops: number }
-interface Answer { sums: { days: number; from: number; by: 'day' | 'week' | 'month'; bars: { at: number; sales: number; market: number; food: number; orders: number; kept: number }[]; now: Sums; before: Sums | null; topShops: { id: number; name: string; sum: number; count: number }[]; topItems: { id: number; name: string; photo: string; shop: string; sum: number; count: number }[]; all: { people: number; shops: number; kitchens: number; drivers: number; items: number } } }
+interface Answer { sums: { days: number; from: number; by: 'day' | 'week' | 'month'; bars: { at: number; sales: number; market: number; food: number; orders: number; kept: number }[]; now: Sums; before: Sums | null; topShops: { id: number; name: string; sum: number; count: number }[]; topItems: { id: number; name: string; photo: string; shop: string; sum: number; count: number }[]; all: { people: number; shops: number; kitchens: number; drivers: number; items: number; boosted: number; count: number; rating: number } } }
 
 const periods: [string, string][] = [['1', 'Today'], ['7', '7 days'], ['30', '30 days'], ['90', '90 days'], ['365', '12 months'], ['0', 'All time']];
 const before: Record<string, string> = { 1: 'yesterday by this time', 7: 'the 7 days before', 30: 'the 30 days before', 90: 'the 90 days before', 365: 'the 12 months before' };
@@ -80,7 +81,7 @@ function Sheets({ s, dim, show, onShow, todo }: { s: Answer['sums']; dim: boolea
         </section>
         <section class="box todo"><h2>Waiting for you</h2>
           {todo.length ? <ul>{todo.map(([href, t, icon, k]) => <li key={t}><a href={href}><span class="blob"><Ic name={icon} /></span><span><b>{k}</b> {k === 1 ? one[t] : t}</span><Ic name="right" size={20} /></a></li>)}</ul> : <p class="calm"><Ic name="chk" size={20} />Nothing right now. New items, shops and problems show up here.</p>}
-          <dl class="ever"><div><dt>People signed up</dt><dd>{s.all.people.toLocaleString('en-NG')}</dd></div><div><dt>Shops</dt><dd>{(s.all.shops - s.all.kitchens).toLocaleString('en-NG')}</dd></div><div><dt>Kitchens</dt><dd>{s.all.kitchens.toLocaleString('en-NG')}</dd></div><div><dt>Things on sale</dt><dd>{s.all.items.toLocaleString('en-NG')}</dd></div><div><dt>Bikers</dt><dd>{s.all.drivers.toLocaleString('en-NG')}</dd></div></dl>
+          <dl class="ever"><div><dt>People signed up</dt><dd>{s.all.people.toLocaleString('en-NG')}</dd></div><div><dt>Shops</dt><dd>{(s.all.shops - s.all.kitchens).toLocaleString('en-NG')}</dd></div><div><dt>Kitchens</dt><dd>{s.all.kitchens.toLocaleString('en-NG')}</dd></div><div><dt>Things on sale</dt><dd>{s.all.items.toLocaleString('en-NG')}</dd></div><div><dt>Bikers</dt><dd>{s.all.drivers.toLocaleString('en-NG')}</dd></div><div><dt><a href={`${HOME}/points`}>Boosted now</a></dt><dd>{s.all.boosted.toLocaleString('en-NG')}</dd></div><div><dt><a href={`${HOME}/reviews`}>Reviews</a></dt><dd>{s.all.count ? <Rating {...s.all} /> : 0}</dd></div></dl>
         </section>
       </div>
       <ul class="tiles">

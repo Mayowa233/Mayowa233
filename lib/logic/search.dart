@@ -28,12 +28,6 @@ List<String> get searchWords => [
   if (!samplesInShop) ...{for (final p in products.values) p.name.toLowerCase()},
 ];
 
-/// What people buy most, and can buy now.
-List<Product> favourites(int n, {Set<String> not = const {}}) =>
-    ([...products.values.where((p) => !p.sold && !not.contains(p.id))]..sort((a, b) => b.count.compareTo(a.count)))
-        .take(n)
-        .toList();
-
 /// What came in last.
 List<Product> newest(int n) =>
     ([...products.values.where((p) => !p.sold)]..sort((a, b) => a.rank.compareTo(b.rank))).take(n).toList();
@@ -125,13 +119,19 @@ int editDistance(String a, String b) {
   return d[b.length];
 }
 
-List<Product> _hits(String q) {
-  final words = q
+List<String> _wordsOf(String q) => q
       .toLowerCase()
       .replaceAll(RegExp(r'size \d+'), '')
       .trim()
       .split(RegExp(r'\s+'))
-      .map((w) => w.length > 3 ? w.replaceFirst(RegExp(r'(es|s)$'), '') : w);
+      .map((w) => w.length > 3 ? w.replaceFirst(RegExp(r'(es|s)$'), '') : w)
+      .toList();
+
+/// Whether [p] is called [q], or is that kind of thing. Others only mention it.
+bool called(Product p, String q) => _wordsOf(q).every('${p.name} ${p.cat}'.toLowerCase().contains);
+
+List<Product> _hits(String q) {
+  final words = _wordsOf(q);
   return products.values.where((p) {
     final t = '${p.name} ${p.cat} ${p.keywords} ${shops[p.shop]!.name}'.toLowerCase();
     return words.every(t.contains);

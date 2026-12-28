@@ -10,7 +10,6 @@ import '../data/times.dart';
 import '../logic/chats.dart';
 import '../logic/orders.dart';
 import '../logic/phone.dart';
-import '../logic/search.dart';
 import '../logic/server.dart';
 import '../logic/store.dart';
 import '../logic/text.dart';
@@ -91,7 +90,7 @@ class _SavedPageState extends PageState<SavedPage> {
           ),
           buttons: [Btn('Start shopping', onTap: () => nav.tab('home'))],
         ),
-        Popular([for (final p in favourites(2)) p.id]),
+        const MoreToSee(2),
       ];
     }
     final dropped = all.where((p) => p.was > p.price).toList();
@@ -686,7 +685,7 @@ class _BubbleState extends State<_Bubble> {
 /// What an alert is about, as a small picture.
 const _bellIcons = {
   'market': 'bag', 'food': 'pot', 'pickup': 'truck', 'door': 'door', 'hurry': 'clock', 'problem': 'ask', //
-  'message': 'msg', 'order': 'truck', 'money': 'cash',
+  'message': 'msg', 'order': 'truck', 'money': 'cash', 'points': 'star',
 };
 
 class NotesPage extends StatefulWidget {

@@ -88,6 +88,8 @@ const terms = <Section>[
     title: 'Everything else',
     points: [
       'No threats, insults, fake orders, fake reviews or tricks. We may read a chat when there’s a problem with an order or when it looks like fraud.',
+      'Shops and items are mixed. Sellers can use points to have an item shown more often and higher up.',
+      'We can hide a review that’s rude, false or not about the order.',
       'We can pause or close an account that breaks these terms or puts people at risk. We tell you why, unless the law stops us, and orders already paid for are finished or refunded.',
       'We’re responsible for the money we hold and for doing our part with care. We’re not responsible for things we couldn’t control. For any order, the most we pay is what you paid for it, unless the law says it has to be more.',
       'Your rights under the Federal Competition and Consumer Protection Act stay as they are.',

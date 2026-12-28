@@ -118,7 +118,7 @@ class _ListPageState extends PageState<ListPage> {
   Widget build(BuildContext context) {
     final cat = categories.where((c) => c.name == widget.name).firstOrNull;
     final fits = _all.where((p) => _within(p) && _f.matches(p));
-    final items = _sort == sorts.first ? store.inOrder(fits, _draw) : sorted(fits, _sort);
+    final items = _sort == sorts.first ? store.inOrder(fits, at: _draw, asked: _found?.corrected ?? widget.query) : sorted(fits, _sort);
     final chosen = <(String, VoidCallback)>[
       for (final v in _f.prices) (priceBands[v].$1, () => _f.prices.remove(v)),
       for (final v in _f.sizes) ('Size $v', () => _f.sizes.remove(v)),
@@ -421,7 +421,7 @@ class _SearchPageState extends PageState<SearchPage> {
   }
 
   List<Widget> _suggestions(String v) {
-    final s = suggest(v, widget.scope, store.inOrder);
+    final s = suggest(v, widget.scope, (l) => store.inOrder(l, asked: v));
     if (s.isEmpty) {
       return [
         Padding(
@@ -555,7 +555,7 @@ class NoResultsPage extends StatelessWidget {
           child: tx('Browse instead', 15, 650, C.mute),
         ),
         const CategoryRow(pad: EdgeInsets.fromLTRB(20, 10, 20, 0)),
-        Popular([for (final p in favourites(4)) p.id]),
+        const MoreToSee(4),
       ]),
     );
   }
@@ -574,6 +574,9 @@ class _ProductPageState extends PageState<ProductPage> {
   final _sizes = GlobalKey();
   int _photo = 0;
   bool _missing = false, _help = false;
+
+  /// Nothing moves while somebody is looking.
+  late final _draw = store.draw;
 
   @override
   void dispose() {
@@ -601,7 +604,7 @@ class _ProductPageState extends PageState<ProductPage> {
   Widget build(BuildContext context) {
     final s = shops[p.shop]!, k = store.pick(p.id), saved = store.saved.contains(p.id);
     final photos = p.photos(k.colour);
-    final similar = products.values.where((x) => x.cat == p.cat && x != p).take(4).toList();
+    final similar = store.pickItems((x) => x.cat == p.cat && x.id != p.id, _draw).take(4).toList();
     if (_photo >= photos.length) _photo = 0;
     return Pg(
       body: _floating(saved, Scroll([
@@ -1063,8 +1066,11 @@ class ShopsPage extends StatefulWidget {
   State<ShopsPage> createState() => _ShopsPageState();
 }
 
-class _ShopsPageState extends State<ShopsPage> {
+class _ShopsPageState extends PageState<ShopsPage> {
   String _show = 'All';
+
+  /// Nothing moves while somebody is looking.
+  late final _draw = store.draw;
 
   static final _groups = <String, bool Function(Shop)>{
     'All': (_) => true,
@@ -1077,8 +1083,7 @@ class _ShopsPageState extends State<ShopsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final list = shops.values.where(_groups[_show]!).toList()
-      ..sort((a, b) => b.rating.compareTo(a.rating));
+    final list = store.pickShops(_groups[_show], _draw);
     return Pg(
       top: Bar('Shops', right: [
         Ib('se', 'Search shops by name', onTap: () => context.nav.go('search')),

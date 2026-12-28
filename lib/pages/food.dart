@@ -76,7 +76,7 @@ class _FoodHomePageState extends PageState<FoodHomePage> {
         _Kinds(_kind, onPick: (k) => setState(() => _kind = k)),
         const SizedBox(height: 20),
         DishWheel(
-          store.pickDishes((d) => d.kinds.contains(_kind)).take(12).toList(),
+          (all ? store.pickDishes() : store.dishesInOrder(dishes.values.where((d) => d.kinds.contains(_kind)))).take(12).toList(),
           key: ValueKey(_kind),
         ),
         if (all && coming == null && rate == null && eaten != null) _Again(eaten),
@@ -419,6 +419,9 @@ class FoodSearchPage extends StatefulWidget {
 class _FoodSearchPageState extends PageState<FoodSearchPage> {
   final _text = TextEditingController(), _focus = FocusNode();
 
+  /// Nothing moves while somebody is looking.
+  late final _draw = store.draw;
+
   static const _ideas = ['Jollof', 'Amala', 'Shawarma', 'Pizza', 'Zobo'];
 
   @override
@@ -484,7 +487,7 @@ class _FoodSearchPageState extends PageState<FoodSearchPage> {
           FoodHd('People order', top: store.foodRecent.isEmpty ? 16 : 30),
           _chips(_ideas),
           const FoodHd('All kitchens'),
-          for (final k in kitchens.values) KitchenCard(k),
+          for (final k in store.pickKitchens(foodKinds.first.$1, _draw)) KitchenCard(k),
         ] else if (nothing)
           Padding(
             padding: const EdgeInsets.fromLTRB(32, 40, 32, 0),
