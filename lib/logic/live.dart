@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../nav.dart';
+import '../widgets/pic.dart' show photosAgain;
 import 'orders.dart';
 import 'phone.dart';
 import 'server.dart';
@@ -16,12 +17,12 @@ class Live with WidgetsBindingObserver {
   Timer? _timer;
   int _beat = 0;
   Duty? _duty;
-  bool _pulling = false;
+  bool _pulling = false, _looking = false;
 
   Future<void> start() async {
     WidgetsBinding.instance.addObserver(this);
     store
-      ..onBack = store.refresh
+      ..onBack = _back
       ..addListener(_listen);
     Phone.listen(onBell: _pull, onOpen: nav.openUrl);
     _awake(true);
@@ -50,6 +51,11 @@ class Live with WidgetsBindingObserver {
     }
   }
 
+  void _back() {
+    photosAgain.value++;
+    store.refresh();
+  }
+
   void _awake(bool on) {
     Phone.awake(on);
     _timer?.cancel();
@@ -62,7 +68,18 @@ class Live with WidgetsBindingObserver {
     // Someone reading a chat, or waiting for a transfer or a biker, wants to know at once.
     final close = const {'chat', 'transfer', 'order', 'sale', 'job', 'rides'}.contains(nav.top.name);
     if (_beat % (close ? 1 : 4) == 0) _pull();
-    if (_beat % 15 == 0 && nav.side.buying) store.pullFront();
+    if (_beat % 15 == 0 && nav.side.buying || !store.stocked && _beat.isEven) _look();
+  }
+
+  /// The shops, once at a time however slow it is.
+  Future<void> _look() async {
+    if (_looking) return;
+    _looking = true;
+    try {
+      await store.pullFront();
+    } finally {
+      _looking = false;
+    }
   }
 
   Future<void> _pull() async {

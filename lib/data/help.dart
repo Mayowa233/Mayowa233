@@ -98,9 +98,9 @@ const helpTopics = <HelpTopic>[
       'I sent the money but nothing happened',
       [
         'Some banks take up to 10 minutes. Please don’t send it again.',
-        'If it still hasn’t arrived after that, email us a photo of your receipt.',
+        'If it still hasn’t arrived after that, send us the name on the account you paid from.',
       ],
-      link: 'Email us',
+      link: 'Message us',
       target: 'talk:help',
       keywords: 'transfer pending debit failed',
     ),

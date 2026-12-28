@@ -1,20 +1,26 @@
 import 'package:flutter/widgets.dart';
 
 import '../data/catalog.dart';
+import '../data/menu.dart' show dishes;
 import '../data/models.dart';
 import '../logic/chats.dart';
 import '../logic/orders.dart';
 import '../logic/picks.dart';
 import '../logic/search.dart';
+import '../logic/server.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
+import '../tour.dart' show Spot;
 import '../widgets/cards.dart';
 import '../widgets/common.dart';
+import '../widgets/doors.dart';
+import '../widgets/fetching.dart';
 import '../widgets/icons.dart';
 import '../widgets/pic.dart';
 import '../widgets/reviews.dart';
 import '../widgets/roller.dart';
+import 'version.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -58,24 +64,33 @@ class _HomePageState extends PageState<HomePage> {
               ),
             ),
             const SizedBox(width: 6),
-            Ib('msg', 'Messages, ${store.unreadMessages} new',
-                bare: true, badge: store.unreadMessages, onTap: () => nav.go('messages')),
-            Ib('bell', 'Notifications, ${store.unreadBells} new',
-                bare: true, size: 23, badge: store.unreadBells, onTap: () => nav.go('notes')),
+            Spot(
+              'msg',
+              child: Ib('msg', 'Messages, ${store.unreadMessages} new',
+                  bare: true, badge: store.unreadMessages, onTap: () => nav.go('messages')),
+            ),
+            Spot(
+              'bell',
+              child: Ib('bell', 'Notifications, ${store.unreadBells} new',
+                  bare: true, size: 23, badge: store.unreadBells, onTap: () => nav.go('notes')),
+            ),
             const SizedBox(width: 6),
-            const SwitchBtn(),
+            const Spot('switch', child: SwitchBtn()),
           ]),
         ),
-        body: Scroll([
+        body: Scroll(fresh: true, [
           const SizedBox(height: 4),
-          SearchLink('Search shoes, gadgets, drinks', onTap: () => nav.go('search')),
+          const NewVersion(),
+          if (!store.stocked) store.lost ? Unreachable(onTry: store.refresh) : const Bones()
+          else if (products.isEmpty) const _Soon()
+          else ...[
+          Spot('search', child: SearchLink('Search shoes, gadgets, drinks', onTap: () => nav.go('search'))),
           const SizedBox(height: 18),
-          const CategoryRow(),
+          const Spot('kinds', child: CategoryRow()),
           const SizedBox(height: 20),
           if (rate != null) ...[RateCard(rate, key: ValueKey(rate.id)), const SizedBox(height: 20)],
-          if (top.isNotEmpty) ItemWheel(top),
-          Hd('Shops in Malete', top: 30, link: 'See all', onTap: () => nav.go('shops')),
-          HRow([for (final s in store.pickShops().take(6)) ShopCard(s.id, width: 284)]),
+          if (top.isNotEmpty) Spot('items', child: ItemWheel(top)),
+          const _Shops(),
           if (fresh.isNotEmpty) ...[
             Hd('Just in', top: 30, link: 'See all', onTap: () => _list('New today')),
             Grid2([for (final p in fresh) ProductCard(p.id, shop: true)]),
@@ -91,9 +106,54 @@ class _HomePageState extends PageState<HomePage> {
             const Hd('More to explore'),
             Grid2([for (final p in more) ProductCard(p.id, shop: true)]),
           ],
+          ],
           const SizedBox(height: 8),
         ]),
       );
+  }
+}
+
+class _Shops extends StatelessWidget {
+  const _Shops();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.store.pickShops().take(6);
+    if (l.isEmpty) return const SizedBox();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Hd('Shops in Malete', top: 30, link: 'See all', onTap: () => context.nav.go('shops')),
+      HRow([for (final s in l) ShopCard(s.id, width: 284)]),
+    ]);
+  }
+}
+
+/// Before the first shop has something on sale.
+class _Soon extends StatelessWidget {
+  const _Soon();
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = context.nav, mine = context.store.who?.shop ?? false;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+        child: ClipRRect(
+          borderRadius: rounded(24),
+          child: const Street(items: ['backpack', 'slip-y3'], side: ['sunglasses', 'headphones']),
+        ),
+      ),
+      Empty(
+        art: null,
+        top: 26,
+        title: 'New shops are on the way',
+        text: 'Shoes, bags, gadgets and more from around Malete.',
+        buttons: [
+          Btn(mine ? 'Go to my shop' : 'Open a shop', onTap: () => nav.work(Side.shop)),
+          if (dishes.isNotEmpty) Btn('Order food', style: BtnStyle.soft, onTap: () => nav.cross(Side.food)),
+        ],
+      ),
+      const _Shops(),
+    ]);
   }
 }
 
@@ -157,19 +217,7 @@ class _Slide extends StatelessWidget {
             decoration: BoxDecoration(color: C.door, borderRadius: rounded(24)),
             child: LayoutBuilder(
               builder: (_, b) => Stack(children: [
-                if (p.full)
-                  Positioned(right: 0, top: 0, bottom: 0, width: b.maxWidth * .47, child: Cover(p.photos().first))
-                else
-                  Positioned(
-                    right: b.maxWidth * .02,
-                    top: 0,
-                    bottom: 0,
-                    width: b.maxWidth * .47,
-                    child: Center(
-                      child: Pic(p.photos().first, maxW: b.maxWidth * .46, maxH: b.maxHeight * .74, shadow: .3, drop: 10),
-                    ),
-                  ),
-                if (p.sample) const Positioned(right: 12, top: 12, child: SampleTag()),
+                Positioned(right: 0, top: 0, bottom: 0, width: b.maxWidth * .47, child: Cover(p.photos.first)),
                 Positioned(
                   left: 0,
                   top: 0,

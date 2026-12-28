@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../widgets/board.dart';
 import '../widgets/cards.dart' show Thumb;
 import '../widgets/common.dart';
+import '../widgets/fetching.dart';
 import '../widgets/icons.dart';
 
 /// How many points the shop has, for the first page.
@@ -50,7 +51,7 @@ class _PointsPageState extends PageState<PointsPage> {
   @override
   Widget build(BuildContext context) {
     final d = store.desk;
-    if (d == null) return const Pg(top: Bar('Points'), body: Center(child: Spinner()));
+    if (d == null) return const Fetching('Points');
     final p = d.json.j('points');
     // Boosted ones are on top.
     final live = [for (final i in d.items) if (i.s('status') == 'live') i]

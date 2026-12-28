@@ -23,7 +23,7 @@ Widget _heading(String s, {bool first = false}) => Padding(
       child: Semantics(header: true, child: tx(s, 17, 650, null, 0, 1.3)),
     );
 
-/// Choose a size and colour without leaving the page.
+/// Choose a size without leaving the page.
 class QuickAddSheet extends StatefulWidget {
   const QuickAddSheet(this.id, {super.key});
   final String id;
@@ -46,7 +46,7 @@ class _QuickAddSheetState extends PageState<QuickAddSheet> {
       ],
       children: [
         const SizedBox(height: 4),
-        ItemSummary(CartItem(id: p.id, colour: k.colour), lines: [
+        ItemSummary(CartItem(id: p.id), lines: [
           tx(naira(p.price), 16.5, 650),
           tx(shops[p.shop]!.name, 16, 400, C.mute),
         ]),
@@ -64,7 +64,7 @@ class AddedSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = context.store, nav = context.nav, k = store.pick(id);
-    final item = CartItem(id: id, colour: k.colour, size: k.size);
+    final item = CartItem(id: id, size: k.size);
     final choice = store.choiceText(item), shop = shops[products[id]!.shop]!;
     return SheetBody(
       title: 'Added to cart',
@@ -108,7 +108,6 @@ class _FilterSheetState extends PageState<FilterSheet> {
     final all = widget.items;
     final sizes = {for (final p in all) if (p.sized) ...p.sizes}.toList()
       ..sort((a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0));
-    final colours = {for (final p in all) ...p.colours};
     final sellers = {for (final p in all) p.shop};
     final n = all.where((p) => _f.matches(p) && widget.within(p)).length;
     int count(Filters only) => all.where(only.matches).length;
@@ -148,24 +147,6 @@ class _FilterSheetState extends PageState<FilterSheet> {
             onTap: (z) => setState(() => toggle(_f.sizes, z)),
           ),
         ],
-        if (colours.isNotEmpty) ...[_heading('Colour'),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final c in colours)
-            Pill(
-              c,
-              on: _f.colours.contains(c),
-              onTap: () => setState(() => toggle(_f.colours, c)),
-              lead: colourHex[c] == null ? null : Container(
-                width: 18,
-                height: 18,
-                decoration: BoxDecoration(
-                  color: Color(colourHex[c]!),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0x402E1A18)),
-                ),
-              ),
-            ),
-        ])],
         _heading('Condition'),
         for (final c in const ['New', 'Fairly used'])
           check(_f.conditions, c, c, Filters(conditions: {c})),
@@ -405,7 +386,7 @@ class ChatMenuSheet extends StatelessWidget {
       ),
       RowLink('Report this shop', icon: 'shield', arrow: false, onTap: () {
         nav.close();
-        nav.writeToUs('Report ${chat.name}');
+        nav.askUs('Report ${chat.name}');
       }),
     ]);
   }

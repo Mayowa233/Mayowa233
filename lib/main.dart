@@ -1,12 +1,16 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'licences.dart';
 import 'logic/api.dart';
+import 'logic/kept.dart';
 import 'logic/live.dart';
 import 'logic/net.dart';
+import 'logic/phone.dart';
 import 'logic/store.dart';
+import 'logic/version.dart';
 import 'nav.dart';
 import 'sheets.dart';
 import 'shell.dart';
@@ -30,10 +34,18 @@ Future<void> main() async {
   }
   // Another server, for testing.
   const at = String.fromEnvironment('SITE', defaultValue: siteUrl);
-  final store = Store(prefs: prefs, api: HttpApi(at: at));
+  final me = await Phone.about();
+  final api = HttpApi(at: at, version: '${me.build}');
+  if (kReleaseMode) {
+    Slips(api, me.build, me.phone).listen();
+    // One part that breaks doesn't fill the page with grey.
+    ErrorWidget.builder = (_) => const SizedBox();
+  }
+  final store = Store(prefs: prefs, api: api)..build = me.build;
   // Known before the first page is drawn, so the right one opens.
   await Net.watch(store);
   runApp(MaleteApp(store: store, live: true));
+  NetPhoto.tidy().ignore();
 }
 
 class MaleteApp extends StatefulWidget {
@@ -56,6 +68,7 @@ class MaleteAppState extends State<MaleteApp> {
   void initState() {
     super.initState();
     loadPhoto = widget.store.api.file;
+    widget.store.onChange = widget.store.sendKept;
     if (widget.live) _live.start();
   }
 

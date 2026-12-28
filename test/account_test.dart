@@ -125,17 +125,29 @@ void main() {
     // Money in the wallet has to go to a bank first.
     r.server.give(500, 'Money back for MM-20001');
     await r.tap('Delete account');
+    r.has(['Delete your account?', Server.email, '₦500 in your wallet']);
+    await r.fill('pw', 'blue kettle 22');
     await r.tap('Delete my account');
+    r.has(['Send it to your bank, or tick the box']);
     expect(r.store.who, isNotNull);
-    expect(r.toast, contains('Send it to your bank first'));
     await r.tap('Keep my account');
     expect(r.page, 'settings');
     r.server.give(-500, 'Sent to GTBank');
     await r.tap('Delete account');
+    r.hasNot(['in your wallet']);
+    await r.tap('Delete my account');
+    r.has(['Enter your password']);
+    await r.fill('pw', 'not this');
+    await r.tap('Delete my account');
+    r.has(['That’s not your password']);
+    await r.fill('pw', 'blue kettle 22');
     await r.tap('Delete my account');
     await r.settle(300);
-    expect(r.store.who, isNull);
-    expect(r.server.pass, isNull);
+    expect((r.store.who, r.server.pass, r.server.accounts.length), (null, null, 0));
+    expect(r.toast, 'Your account is deleted');
+    expect(r.page, 'account');
+    // Nothing of theirs is left on the phone.
+    expect([...r.store.saved, ...r.store.following, ...r.store.addresses], isEmpty);
   });
 
   buyer('the licences page opens', (r) async {
@@ -175,7 +187,7 @@ void main() {
         if (q.target.isEmpty) continue;
         await r.tap(q.link);
         if (q.target.startsWith('talk')) {
-          expect(r.asked.last.$1, 'mail', reason: q.question);
+          expect(r.page, 'support', reason: q.question);
           continue;
         }
         expect(r.page, isNot('answer'), reason: q.question);

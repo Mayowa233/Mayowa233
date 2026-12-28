@@ -1,7 +1,7 @@
-import 'dart:io';
 
 import 'package:malete_marketplace/data/catalog.dart';
 import 'package:malete_marketplace/logic/search.dart';
+import 'package:malete_marketplace/widgets/pic.dart' show imgSizes;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -106,58 +106,44 @@ void main() {
     expect(r.enabled('Sold out'), isFalse);
   });
 
-  testWidgets('samples can be looked at, not bought', (t) async {
-    final r = await Robot.start(t, server: Server(stocked: false), member: true);
-    r.has(['Sample']);
-    final p = products.values.first;
-    expect(p.sample, isTrue);
-    await r.go('product', [p.id]);
-    r.has(['A sample of what shops sell here', 'New']);
-    await r.tap('Add to cart');
-    expect(r.store.cartCount, 0);
-    expect(r.toast, contains('sample'));
-    await r.tap('Chat with seller');
-    expect(r.toast, 'This shop is only a sample');
-    expect(r.page, 'product');
-  });
-
-  testWidgets('samples leave once there’s something real', (t) async {
-    final s = Server(stocked: false);
-    final r = await Robot.start(t, server: s);
-    r.has(['Fola Wears', 'Sample']);
+  testWidgets('before the first shop, there’s a way to open one and nothing made up', (t) async {
+    final s = Server(stocked: false), r = await Robot.start(t, server: s, member: true);
+    r.has(['New shops are on the way', 'Open a shop']);
+    r.hasNot(['Sample', '₦', 'Just in', 'Shops in Malete']);
     s.stock();
     await r.store.pullFront();
     await r.settle();
-    r.has(['Fola Footwear']);
-    r.hasNot(['Fola Wears', 'Sample']);
+    r.has(['Fola Footwear', 'Just in']);
+    r.hasNot(['New shops are on the way']);
+  });
+
+  testWidgets('an empty category says so, without filters', (t) async {
+    final r = await Robot.start(t, server: Server(stocked: false));
+    await r.go('list', ['Shoes']);
+    r.has(['Nothing here yet']);
+    r.hasNot(['filters', 'Filter']);
+    await r.go('shops');
+    r.has(['No shops yet']);
   });
 
   testWidgets('small spelling mistakes still find things', (t) async {
-    await Robot.start(t, server: Server(stocked: false));
-    for (final typed in ['sneker', 'snekers', 'runing', 'bakpack', 'hedphones']) {
+    await Robot.start(t);
+    for (final typed in ['runing', 'runnin', 'hedphones', 'armchiar']) {
       expect(search(typed).items, isNotEmpty, reason: typed);
     }
     expect(search('drone').items, isEmpty);
   });
 
-  test('every picture named in the catalogue is in the app', () async {
+  test('every picture that comes with the app is in it, with its shape', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
     final files = manifest.listAssets().toSet();
-    for (final p in sampleProducts.values) {
-      for (final n in {...p.photos(), for (var c = 0; c < p.colours.length; c++) ...p.photos(c)}) {
-        expect(files, contains('assets/img/$n.webp'), reason: p.id);
-      }
-      expect(sampleShops, contains(p.shop));
-      expect(categories.map((c) => c.name), contains(p.cat));
+    for (final n in {...imgSizes.keys, for (final c in categories) c.image, for (final k in foodKinds) k.$2}) {
+      expect(files, contains('assets/img/$n.webp'), reason: n);
     }
-  });
-
-  test('every sample dish has a photo, a kitchen and a kind', () {
-    for (final d in sampleDishes.values) {
-      expect(File('assets/img/${d.picture}.webp').existsSync(), isTrue, reason: d.id);
-      expect(sampleKitchens, contains(d.kitchen), reason: d.id);
-      expect([for (final k in foodKinds) k.$1], containsAll(d.kinds), reason: d.id);
+    // Nothing is carried around for no reason.
+    for (final f in files.where((f) => f.startsWith('assets/shadow/'))) {
+      expect(files, contains(f.replaceFirst('shadow', 'img')), reason: f);
     }
   });
 }

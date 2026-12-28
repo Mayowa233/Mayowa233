@@ -46,19 +46,9 @@ extension Actions on Nav {
     });
   }
 
-  /// Adds at once, or asks for a size and colour first.
+  /// Adds at once, or asks for a size first.
   void quickAdd(String id) {
-    if (!canBuy(products[id]!)) return;
     products[id]!.needsChoice ? sheet((_) => QuickAddSheet(id)) : addNow(id);
-  }
-
-  /// False, with the reason, for a sample.
-  bool canBuy(Product p) {
-    if (p.sample) {
-      toast('This one is only a sample');
-      return false;
-    }
-    return true;
   }
 
   /// False if a size still has to be chosen.
@@ -87,7 +77,12 @@ extension Actions on Nav {
     Phone.call(number);
   }
 
-  void writeToUs([String about = 'Help']) => Phone.mail('info@maletemarketplace.tech', about);
+  /// Asks the Malete team something: in the app for people with an account, and by email for the rest.
+  Future<void> askUs([String about = '']) async {
+    if (store.who != null) return go('support', [about]);
+    const at = 'info@maletemarketplace.tech';
+    if (!await Phone.mail(at, about.isEmpty ? 'Help' : about)) await copy(at, 'Our email address');
+  }
 
   /// Does something on the server and says what went wrong, if it did. True if it worked.
   Future<bool> attempt(Future<void> Function() job, {String? done}) async {
@@ -112,7 +107,6 @@ extension Actions on Nav {
 
   /// Opens a chat with a shop about an item, an order, or nothing in particular.
   void talkToShop(String shop, {String? item, String? order}) {
-    if (int.tryParse(shop) == null) return toast('This shop is only a sample');
     loggedIn(() => attempt(() async {
       final id = await store.startChat(shop, item: item, order: order);
       go('chat', [id]);
@@ -155,24 +149,15 @@ extension Actions on Nav {
   }
 
   /// Adds a dish as it comes, or opens it first if something has to be chosen.
-  void addDish(Dish d) {
-    if (d.sample) return toast('This one is only a sample');
-    d.mustChoose ? go('dish', [d.id]) : addLine(store.plain(d));
-  }
+  void addDish(Dish d) => d.mustChoose ? go('dish', [d.id]) : addLine(store.plain(d));
 
-  /// False for a sample.
-  bool addLine(FoodLine l, {VoidCallback? then}) {
+  void addLine(FoodLine l, {VoidCallback? then}) {
     final d = dishes[l.dish]!, k = kitchens[d.kitchen]!;
-    if (d.sample) {
-      toast('This one is only a sample');
-      return false;
-    }
     store.addFood(l);
     HapticFeedback.lightImpact();
     close();
     then?.call();
     if (!k.open) toast('Added. ${closedText(k.name, k.opensAt)}');
-    return true;
   }
 
   /// Says when a closed shop opens, or stops that.

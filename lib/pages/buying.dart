@@ -174,7 +174,7 @@ class CartPage extends StatelessWidget {
       for (final g in shut) box(g),
     ];
     final savedIds = [
-      for (final id in store.saved)
+      for (final id in store.savedItems)
         if (!store.inCart(id)) id,
     ].take(5).toList();
     final fromSaved = savedIds.isEmpty
@@ -816,10 +816,6 @@ class _PaymentPageState extends PageState<PaymentPage> with Buys {
             naira(total - walletPart(total)),
           ),
         ),
-        const Facts(
-          margin: EdgeInsets.fromLTRB(20, 0, 20, 26),
-          [('shield', 'Your money is safe', 'If something is wrong, you get it back')],
-        ),
       ]),
       bottom: Foot([
         Expanded(
@@ -938,7 +934,7 @@ class _TransferPageState extends PageState<TransferPage> {
                   text: 'If you already sent the money, it goes into your wallet when it arrives.',
                   buttons: [
                     Btn('See your wallet', onTap: () => nav.swap('wallet')),
-                    Btn('Get help', style: BtnStyle.soft, onTap: () => nav.writeToUs('My transfer')),
+                    Btn('Get help', style: BtnStyle.soft, onTap: () => nav.askUs('My transfer')),
                   ],
                 ),
               ]),
@@ -994,7 +990,7 @@ class _TransferPageState extends PageState<TransferPage> {
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 26),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             p.said
-                ? Lk('Get help', pad: 12, onTap: () => nav.writeToUs('Transfer ${p.ref}'))
+                ? Lk('Get help', pad: 12, onTap: () => nav.askUs('Transfer ${p.ref}'))
                 : Lk('Cancel order', color: C.red, pad: 12, onTap: () => _drop(p)),
           ]),
         ),

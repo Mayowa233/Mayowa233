@@ -11,13 +11,13 @@ import '../logic/text.dart';
 import '../nav.dart';
 import '../sheets.dart';
 import '../theme.dart';
+import '../tour.dart' show Spot;
 import '../widgets/cards.dart';
 import '../widgets/choices.dart';
 import '../widgets/common.dart';
 import '../widgets/doors.dart';
 import '../widgets/board.dart';
 import '../widgets/icons.dart';
-import '../widgets/motion.dart';
 import '../widgets/pic.dart';
 import '../widgets/reviews.dart';
 import '../widgets/viewer.dart';
@@ -65,7 +65,7 @@ class CategoriesPage extends StatelessWidget {
               ]),
             ),
         ]),
-        Padding(
+        if (shops.isNotEmpty) Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
           child: Box(
             pad: const EdgeInsets.symmetric(horizontal: 4),
@@ -108,7 +108,7 @@ class _ListPageState extends PageState<ListPage> {
     super.dispose();
   }
 
-  bool _within(Product p) => _sub.isEmpty || p.searchText.contains(subKeyword[_sub]!);
+  bool _within(Product p) => _sub.isEmpty || subWords[_sub]!.hasMatch(p.searchText);
   void _clear() => setState(() {
         _f = Filters();
         _sub = '';
@@ -122,7 +122,6 @@ class _ListPageState extends PageState<ListPage> {
     final chosen = <(String, VoidCallback)>[
       for (final v in _f.prices) (priceBands[v].$1, () => _f.prices.remove(v)),
       for (final v in _f.sizes) ('Size $v', () => _f.sizes.remove(v)),
-      for (final v in _f.colours) (v, () => _f.colours.remove(v)),
       for (final v in _f.conditions) (v, () => _f.conditions.remove(v)),
       for (final v in _f.shops) (shops[v]!.name, () => _f.shops.remove(v)),
       if (_f.rating > 0)
@@ -163,7 +162,7 @@ class _ListPageState extends PageState<ListPage> {
                     style: ts(15.5),
                   ),
                 ),
-            ] else if (cat != null && cat.subs.isNotEmpty)
+            ] else if (cat != null && cat.subs.isNotEmpty && _all.isNotEmpty)
               HRow(gap: 8, pad: const EdgeInsets.fromLTRB(20, 8, 20, 0), [
                 for (final s in ['All', ...cat.subs])
                   Pill(
@@ -174,7 +173,7 @@ class _ListPageState extends PageState<ListPage> {
               ]),
           ]),
         ),
-        PinnedHeaderSliver(
+        if (_all.isNotEmpty) PinnedHeaderSliver(
           child: Afloat(scrolls: false, [
             Pill(
               'Filter',
@@ -205,7 +204,7 @@ class _ListPageState extends PageState<ListPage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 12, 20, 12),
-              child: Semantics(liveRegion: true, child: small(plural(items.length, 'item'))),
+              child: Semantics(liveRegion: true, child: small(_all.isEmpty ? '' : plural(items.length, 'item'))),
             ),
             if (chosen.isNotEmpty)
               HRow(
@@ -224,7 +223,13 @@ class _ListPageState extends PageState<ListPage> {
                   Lk('Clear all', pad: 6, onTap: _clear),
                 ],
               ),
-            if (items.isEmpty)
+            if (_all.isEmpty)
+              Empty(
+                title: 'Nothing here yet',
+                text: 'Try another category.',
+                buttons: [Btn('Go to Marketplace', style: BtnStyle.soft, onTap: () => nav.tab('home'))],
+              )
+            else if (items.isEmpty)
               Empty(
                 art: null,
                 title: 'Nothing matches all your filters',
@@ -346,7 +351,13 @@ class _SearchPageState extends PageState<SearchPage> {
         ]),
       );
 
-  List<Widget> _start() => [
+  List<Widget> _start() {
+    // Only what finds something.
+    final ideas = [
+      for (final w in const ['Sneakers', 'Earbuds', 'Backpack', 'Hoodie', 'Juice', 'Phone case'])
+        if (search(w).items.isNotEmpty) w,
+    ];
+    return [
         if (widget.scope.isEmpty && store.recent.isNotEmpty) ...[
           _label('Recent searches', top: 8, right: Lk('Clear', onTap: () {
             store.recent = [];
@@ -371,17 +382,19 @@ class _SearchPageState extends PageState<SearchPage> {
               ),
             ]),
         ],
-        _label('Popular searches'),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
-          child: Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final w in const ['Sneakers', 'Earbuds', 'Backpack', 'Hoodie', 'Juice', 'Phone case'])
-              Pill(w, toggles: false, onTap: () => _search(w)),
-          ]),
-        ),
+        if (ideas.isNotEmpty) ...[
+          _label('Popular searches'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final w in ideas) Pill(w, toggles: false, onTap: () => _search(w)),
+            ]),
+          ),
+        ],
         _label('Browse a category', top: 24),
         const CategoryRow(pad: EdgeInsets.fromLTRB(20, 12, 20, 24)),
       ];
+  }
 
   Widget _row({String? icon, Widget? lead, required Widget text, String? sub, Widget? trail, required VoidCallback onTap}) =>
       Tap(
@@ -448,11 +461,11 @@ class _SearchPageState extends PageState<SearchPage> {
       for (final p in s.items)
         _row(
           lead: Tile(
-            photo: p.photos().first,
+            photo: p.photos.first,
             width: 54,
             height: 54,
             r: 15,
-            child: Pic(p.photos().first, maxW: 44, maxH: 42),
+            child: Pic(p.photos.first, maxW: 44, maxH: 42),
           ),
           text: tx(p.name, 16.5),
           sub: shops[p.shop]!.name,
@@ -585,7 +598,6 @@ class _ProductPageState extends PageState<ProductPage> {
   }
 
   void _add() {
-    if (!nav.canBuy(p)) return;
     if (store.addPicked(p.id) == AddResult.added) {
       setState(() => _missing = false);
       nav.sheet((_) => AddedSheet(p.id));
@@ -603,12 +615,12 @@ class _ProductPageState extends PageState<ProductPage> {
   @override
   Widget build(BuildContext context) {
     final s = shops[p.shop]!, k = store.pick(p.id), saved = store.saved.contains(p.id);
-    final photos = p.photos(k.colour);
+    final photos = p.photos;
     final similar = store.pickItems((x) => x.cat == p.cat && x.id != p.id, _draw).take(4).toList();
     if (_photo >= photos.length) _photo = 0;
     return Pg(
       body: _floating(saved, Scroll([
-        _gallery(photos),
+        Spot('photos', child: _gallery(photos)),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -629,9 +641,7 @@ class _ProductPageState extends PageState<ProductPage> {
               ],
             ),
             if (p.sold) tx('Sold out for now', 16, 600),
-            if (p.sample)
-              tx('A sample of what shops sell here', 16, 600)
-            else if (p.condition != 'New')
+            if (p.condition != 'New')
               tx(p.condition, 16, 600),
             Choices(
               p.id,
@@ -652,7 +662,6 @@ class _ProductPageState extends PageState<ProductPage> {
             ('truck', 'Delivery in Malete for ${naira(store.deliveryFee)}', '${naira(p.price + store.deliveryFee)} in total'),
             if (s.pickup) ('bag', 'Free pickup', s.area),
           ],
-          ('shield', 'Your money is safe', 'If something is wrong, you get it back'),
         ]),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
@@ -671,8 +680,6 @@ class _ProductPageState extends PageState<ProductPage> {
             ['Condition', p.condition],
             if (p.sized)
               ['Sizes', p.sizes.length > 1 ? '${p.sizes.first} to ${p.sizes.last}' : p.sizes.first],
-            if (p.colours.isNotEmpty)
-              [p.colours.length > 1 ? 'Colours' : 'Colour', p.colours.join(', ')],
           ]),
         ),
         ReviewsFor(
@@ -694,19 +701,23 @@ class _ProductPageState extends PageState<ProductPage> {
       ])),
       bottom: Foot([
         Expanded(
-          child: Btn(
-            'Chat with seller',
-            icon: 'msg',
-            style: BtnStyle.line,
-            size: 16,
-            pad: 8,
-            onTap: () => nav.talkToShop(p.shop, item: p.id),
+          child: Spot(
+            'chat',
+            child: Btn(
+              'Chat with seller',
+              icon: 'msg',
+              style: BtnStyle.line,
+              size: 16,
+              pad: 8,
+              tight: true,
+              onTap: () => nav.talkToShop(p.shop, item: p.id),
+            ),
           ),
         ),
         Expanded(
           child: p.sold
               ? const Btn('Sold out', onTap: null)
-              : Btn('Add to cart', onTap: _add),
+              : Spot('add', child: Btn('Add to cart', onTap: _add)),
         ),
       ]),
     );
@@ -722,14 +733,17 @@ class _ProductPageState extends PageState<ProductPage> {
           child: Row(spacing: 9, children: [
               const BackBtn(over: true),
               const Spacer(),
-              Ib(
-                'heart',
-                'Save',
-                over: true,
-                fill: saved,
-                color: saved ? C.heart : null,
-                selected: saved,
-                onTap: () => nav.toggleSaved(p.id),
+              Spot(
+                'save',
+                child: Ib(
+                  'heart',
+                  'Save',
+                  over: true,
+                  fill: saved,
+                  color: saved ? C.heart : null,
+                  selected: saved,
+                  onTap: () => nav.toggleSaved(p.id),
+                ),
               ),
               const CartBtn(over: true),
             ]),
@@ -756,24 +770,7 @@ class _ProductPageState extends PageState<ProductPage> {
                   label: 'View larger photo',
                   onTap: () => showPhotos(nav, photos, _photo),
                   child: SizedBox.expand(
-                    child: p.full
-                        ? Cover(n, label: '${p.name}, photo ${i + 1}')
-                        : LayoutBuilder(
-                            builder: (_, b) => Padding(
-                              // Clear of the buttons at the top.
-                              padding: const EdgeInsets.only(top: 44),
-                              child: Center(
-                                child: Pic(
-                                  n,
-                                  maxW: b.maxWidth * (p.width > 60 ? .84 : .56),
-                                  maxH: _tall - 92,
-                                  shadow: .2,
-                                  drop: 18,
-                                  label: '${p.name}, photo ${i + 1}',
-                                ),
-                              ),
-                            ),
-                          ),
+                    child: Cover(n, label: '${p.name}, photo ${i + 1}'),
                   ),
                 ),
             ],
@@ -979,7 +976,7 @@ class _ShopPageState extends PageState<ShopPage> {
                 ]),
                 const SizedBox(height: 16),
                 Two([
-                  Btn('Chat with seller', icon: 'msg', height: 50, size: 16, pad: 8, onTap: () => nav.talkToShop(id)),
+                  Btn('Chat with seller', icon: 'msg', height: 50, size: 16, pad: 8, tight: true, onTap: () => nav.talkToShop(id)),
                   Btn(
                     following ? 'Following' : 'Follow',
                     height: 50,
@@ -1054,7 +1051,7 @@ class _ShopPageState extends PageState<ShopPage> {
           child: Align(
             alignment: Alignment.centerLeft,
             child: Lk('Report this shop',
-                color: C.red, onTap: () => nav.writeToUs('Report a shop: ${s.name}')),
+                color: C.red, onTap: () => nav.askUs('Report a shop: ${s.name}')),
           ),
         ),
       ];
@@ -1076,9 +1073,7 @@ class _ShopsPageState extends PageState<ShopsPage> {
     'All': (_) => true,
     'Open now': (s) => s.open,
     'Verified': (s) => s.verified,
-    'Shoes': (s) => s.kind.contains('hoes'),
-    'Clothes': (s) => s.kind.contains('lothes'),
-    'Gadgets': (s) => s.kind.contains('Phones'),
+    for (final k in const ['Shoes', 'Clothes', 'Bags', 'Gadgets']) k: (s) => s.kind.contains(k),
   };
 
   @override
@@ -1098,6 +1093,12 @@ class _ShopsPageState extends PageState<ShopsPage> {
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
           sliver: SliverList.list(children: [
+            if (list.isEmpty)
+              switch (_show) {
+                'All' => const Empty(title: 'No shops yet'),
+                'Open now' => const Empty(title: 'Every shop is closed now'),
+                _ => Empty(title: 'No ${_show == 'Verified' ? 'verified' : uncap(_show)} shops yet'),
+              },
             for (final s in list)
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
@@ -1109,55 +1110,4 @@ class _ShopsPageState extends PageState<ShopsPage> {
       ]),
     );
   }
-}
-
-/// Grey shapes that shimmer. For when lists come from a server.
-class LoadingPage extends StatelessWidget {
-  const LoadingPage(this.name, {super.key});
-  final String name;
-
-  @override
-  Widget build(BuildContext context) => Pg(
-        top: Bar(name),
-        body: Semantics(
-          label: 'Loading',
-          child: Loop(
-            ms: 1400,
-            still: .1,
-            builder: (_, t) {
-              Widget bone(double? w, double h, [double r = 13]) => Container(
-                    width: w,
-                    height: h,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(r),
-                      gradient: LinearGradient(
-                        begin: Alignment(-3 + 4 * t, -.2),
-                        end: Alignment(-1 + 4 * t, .2),
-                        colors: const [C.panel, C.line, C.panel],
-                      ),
-                    ),
-                  );
-              return Scroll([
-                HRow(gap: 8, pad: const EdgeInsets.fromLTRB(20, 12, 20, 0), [
-                  for (final w in const [58.0, 96.0, 104.0, 92.0]) bone(w, 44, 22),
-                ]),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
-                  child: Row(spacing: 8, children: [bone(100, 44, 22), bone(150, 44, 22)]),
-                ),
-                Grid2([
-                  for (var i = 0; i < 6; i++)
-                    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      bone(null, 178, 20),
-                      const SizedBox(height: 12),
-                      bone(72, 18, 9),
-                      const SizedBox(height: 9),
-                      bone(130, 14, 7),
-                    ]),
-                ]),
-              ]);
-            },
-          ),
-        ),
-      );
 }

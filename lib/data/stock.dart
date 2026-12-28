@@ -9,20 +9,13 @@ import 'catalog.dart';
 import 'menu.dart';
 import 'models.dart';
 
-/// Nothing real is on sale on this side yet.
-bool get samplesInShop => products.values.every((p) => p.sample);
-bool get samplesInFood => dishes.values.every((d) => d.sample);
-
-void useSamples() {
-  _fill(shops, sampleShops);
-  _fill(products, sampleProducts);
-  _fill(kitchens, sampleKitchens);
-  _fill(dishes, sampleDishes);
+/// Nothing on sale, until the server says what is.
+void clearShelves() {
+  shops.clear();
+  products.clear();
+  kitchens.clear();
+  dishes.clear();
 }
-
-void _fill<T>(Map<String, T> to, Map<String, T> from) => to
-  ..clear()
-  ..addAll(from);
 
 String _since(J s) {
   final t = s.t('since');
@@ -44,11 +37,7 @@ void stockShops(J front) {
     for (final i in front.l('items'))
       if (open.containsKey(i.s('shop')) && i.words('photos').isNotEmpty) i,
   ];
-  if (items.isEmpty) {
-    _fill(shops, sampleShops);
-    return _fill(products, sampleProducts);
-  }
-  _fill(shops, {
+  shops.fill({
     for (final MapEntry(key: id, value: s) in open.entries)
       id: Shop(
         id: id,
@@ -68,7 +57,7 @@ void stockShops(J front) {
         photo: s.s('photo').isEmpty ? null : s.s('photo'),
       ),
   });
-  _fill(products, {
+  products.fill({
     for (final (n, i) in items.indexed) i.s('id'): _product(i, n),
   });
 }
@@ -87,11 +76,9 @@ Product _product(J i, int rank) {
     was: i.n('was'),
     shop: i.s('shop'),
     cat: i.s('kind'),
-    images: i.words('photos'),
-    width: 100,
+    photos: i.words('photos'),
     rating: i.d('rating'),
     count: i.n('count'),
-    colours: const [],
     keywords: i.s('about').toLowerCase(),
     rank: rank,
     sizes: labels,
@@ -100,7 +87,6 @@ Product _product(J i, int rank) {
     left: c.left,
     sold: c.left == 0,
     condition: i.b('used') ? 'Fairly used' : 'New',
-    full: true,
     large: i.b('large'),
     boost: i.n('boost'),
     about: i.s('about').isEmpty ? null : i.s('about'),
@@ -121,16 +107,12 @@ void stockKitchens(J front) {
     for (final i in front.l('items'))
       if (open.containsKey(i.s('shop'))) i,
   ];
-  if (items.isEmpty) {
-    _fill(kitchens, sampleKitchens);
-    return _fill(dishes, sampleDishes);
-  }
   final cooks = {for (final i in items) i.s('shop')};
   // The one most people rated, or the newest. One with a photo goes before one without.
   int rank(J i) => (_photo(i) == null ? 0 : 1000000) + i.n('count');
   String best(String shop) =>
       items.where((i) => i.s('shop') == shop).reduce((a, b) => rank(b) > rank(a) ? b : a).s('id');
-  _fill(kitchens, {
+  kitchens.fill({
     for (final MapEntry(key: id, value: s) in open.entries)
       if (cooks.contains(id))
         id: Kitchen(
@@ -153,7 +135,7 @@ void stockKitchens(J front) {
           about: s.s('about'),
         ),
   });
-  _fill(dishes, {for (final i in items) i.s('id'): _dish(i)});
+  dishes.fill({for (final i in items) i.s('id'): _dish(i)});
 }
 
 /// The kitchen's own photo of a dish. The server sends our drawing when there's none.

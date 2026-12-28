@@ -57,6 +57,25 @@ class Server extends Api {
   /// What the next question gets instead of an answer.
   Problem? broken;
   bool mail = true, bank = true;
+
+  /// Nobody answers any more, until this is off again.
+  bool dead = false;
+
+  /// What happens to the next answer after the work is done: it's lost on the way.
+  bool lose = false;
+
+  /// What the server says about a newer app.
+  Map<String, Object?>? app;
+
+  /// What they saved, and what they wrote to us.
+  Map<String, Object?> kept = {'items': <String>[], 'shops': <String>[], 'places': <Object>[]};
+  final help = <Map<String, Object?>>[];
+
+  /// What stands in the way of deleting the account, and what they're owed.
+  List<String> unfinished = const [];
+  int owed = 0;
+  bool shopBank = true, asksPassword = true, news = true;
+  int closing = 0;
   String? google;
   int waitFor = 0;
 
@@ -174,6 +193,7 @@ class Server extends Api {
         'delivery': 1200,
         'transfer': bank,
         'google': google,
+        'app': app,
       };
 
   // ---- points ----
@@ -243,7 +263,28 @@ class Server extends Api {
         'area': 'Malete', 'face': null, 'bank': {'bank': 'GTBank', 'number': '0123456789', 'name': 'AISHA BELLO'},
       };
 
-  Map<String, Object?> get _who => {'user': user, 'shop': shop != null, 'driver': biker?['status']};
+  int get _unread => help.where((m) => m['me'] != true && m['seen'] != true).length;
+  Map<String, Object?> get _who => {
+        'user': user, 'shop': shop != null, 'driver': biker?['status'], //
+        'news': news, 'password': asksPassword, 'closing': closing, 'help': _unread,
+      };
+
+  Map<String, Object?> _leaving() => {
+        'unfinished': unfinished, 'wallet': wallet, 'owed': owed, 'bank': shopBank, 'password': asksPassword, //
+        'closing': closing, 'shop': shop?['name'] ?? '', 'biker': biker != null,
+      };
+  Map<String, Object?> _delete(J b) {
+    if (unfinished.isNotEmpty) fail(unfinished.first, status: 409);
+    if (wallet > 0 && !b.b('leave')) fail('There’s still money in your wallet. Send it to your bank first.', status: 409);
+    if (asksPassword) check({'pw': b.s('password') == accounts[user['email']] ? null : 'That’s not your password'});
+    if (owed > 0) {
+      closing = now;
+      return {'gone': false, 'who': _who, ..._leaving()};
+    }
+    accounts.remove(user['email']);
+    pass = null;
+    return {'gone': true, 'who': null};
+  }
 
   int get wallet => moves.fold(0, (n, m) => n + (m['sum']! as int));
   void give(int sum, String why) => moves.insert(0, {'id': moves.length + 1, 'sum': sum, 'why': why, 'at': now});
@@ -377,6 +418,7 @@ class Server extends Api {
           'chats': [for (final c in chats) if (c['theirs'] != true) c],
           'bells': bells,
           'reminds': reminds,
+          'kept': kept,
         },
       };
 
@@ -395,7 +437,7 @@ class Server extends Api {
         'items': [for (final i in items) if (!empty && i['shop'] == own['id']) {...i, 'status': 'live', 'boost': boosted(i['id']! as int)}],
         'chats': [for (final c in chats) if (c['theirs'] == true) c], 'days': sold, 'most': 7, 'bells': bells,
         'bank': {'bank': 'GTBank', 'number': '0123456789', 'name': 'AISHA BELLO'},
-        'points': _points(),
+        'points': _points(), 'help': _unread,
       },
     };
   }
@@ -405,7 +447,7 @@ class Server extends Api {
     bool open(Sale o) => o.way == 'delivery' && o.cancelled == '' && o.paid;
     return {
       'state': {
-        'user': user, 'driver': d, 'pay': 700, 'bells': bells, //
+        'user': user, 'driver': d, 'pay': 700, 'bells': bells, 'help': _unread, //
         'free': [if (free) for (final o in orders) if (open(o) && o.stage == 1 && !o.biker) _toBiker(o, mine: false)],
         'mine': [
           for (final o in orders)
@@ -432,6 +474,10 @@ class Server extends Api {
 
   Future<J> _answer(String at, Map<String, Object?> Function() job) async {
     asked.add(at);
+    if (dead) {
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      throw const Problem('We can’t reach Malete. Check your connection and try again.');
+    }
     final b = broken;
     if (b != null) {
       broken = null;
@@ -440,6 +486,10 @@ class Server extends Api {
     // The answer is how things are now, even if it takes a while to arrive.
     final r = J(Map<String, dynamic>.from(job()));
     if (waitFor > 0) await Future<void>.delayed(Duration(milliseconds: waitFor));
+    if (lose) {
+      lose = false;
+      throw const Problem('We can’t reach Malete. Check your connection and try again.');
+    }
     return r;
   }
 
@@ -465,6 +515,8 @@ class Server extends Api {
           'buyer/state' => _mine(),
           'seller/state' => _shopState(),
           'driver/state' => _bikerState(),
+          'me/delete' => _leaving(),
+          'help' => {'help': help},
           _ => fail('Nothing at $at', status: 404),
         };
       });
@@ -521,10 +573,27 @@ class Server extends Api {
           ..['phone'] = b.s('phone');
         return {'who': _who};
       case 'me/delete':
-        if (wallet > 0) fail('There’s still money in your wallet. Send it to your bank first.');
-        return const {};
+        return _delete(b);
+      case 'me/keep':
+        closing = 0;
+        return {'who': _who};
+      case 'me/news':
+        news = b.b('on');
+        return {'who': _who};
+      case 'me/saved':
+        kept = {'items': b.words('items'), 'shops': b.words('shops'), 'places': [for (final p in b.l('places')) p.map]};
+        return {'kept': kept};
+      case 'help/send':
+        check({'text': b.s('text').isEmpty ? 'Write something first' : null});
+        help.add({'me': true, 'about': b.s('about'), 'text': b.s('text'), 'at': now});
+        return {'help': help};
+      case 'help/read':
+        for (final m in help) {
+          m['seen'] = true;
+        }
+        return {'who': _who};
       case 'password':
-        if (b.has('old') && b.s('old') != accounts[user['email']]) {
+        if (b.has('old') && asksPassword && b.s('old') != accounts[user['email']]) {
           fail('', status: 422, fields: {'old': 'That’s not your password.'});
         }
         accounts['${user['email']}'] = b.s('password');
@@ -762,5 +831,12 @@ class Server extends Api {
 
   /// The pictures are the app's own.
   @override
-  Future<Uint8List> file(String url) => SynchronousFuture(File('assets/img/${url.split('/').last}').readAsBytesSync());
+  Future<Uint8List> file(String url) {
+    if (noPhotos) return Future.error(const Problem('No connection'));
+    final name = url.split('/').last, mine = File('test/img/$name');
+    return SynchronousFuture((mine.existsSync() ? mine : File('assets/img/$name')).readAsBytesSync());
+  }
+
+  /// Photos don't arrive.
+  bool noPhotos = false;
 }

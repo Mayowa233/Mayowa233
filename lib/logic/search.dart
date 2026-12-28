@@ -6,7 +6,6 @@ import 'dart:math' as math;
 import '../data/catalog.dart';
 import '../data/help.dart';
 import '../data/models.dart';
-import '../data/stock.dart';
 
 const priceBands = [
   ('Under ₦5,000', 0, 4999),
@@ -25,7 +24,7 @@ const _commonWords = [
 /// Words worth suggesting: common ones, and what the shops sell.
 List<String> get searchWords => [
   ..._commonWords,
-  if (!samplesInShop) ...{for (final p in products.values) p.name.toLowerCase()},
+  ...{for (final p in products.values) p.name.toLowerCase()},
 ];
 
 /// What came in last.
@@ -36,24 +35,21 @@ class Filters {
   Filters({
     Set<int>? prices,
     Set<String>? sizes,
-    Set<String>? colours,
     Set<String>? conditions,
     Set<String>? shops,
     this.rating = 0,
   }) : prices = prices ?? {},
        sizes = sizes ?? {},
-       colours = colours ?? {},
        conditions = conditions ?? {},
        shops = shops ?? {};
 
   final Set<int> prices;
-  final Set<String> sizes, colours, conditions, shops;
+  final Set<String> sizes, conditions, shops;
   double rating;
 
   Filters copy() => Filters(
     prices: {...prices},
     sizes: {...sizes},
-    colours: {...colours},
     conditions: {...conditions},
     shops: {...shops},
     rating: rating,
@@ -62,13 +58,12 @@ class Filters {
   int get count =>
       prices.length +
       sizes.length +
-      colours.length +
       conditions.length +
       shops.length +
       (rating > 0 ? 1 : 0);
 
   void clear() {
-    for (final s in [prices, sizes, colours, conditions, shops]) {
+    for (final s in [prices, sizes, conditions, shops]) {
       s.clear();
     }
     rating = 0;
@@ -78,7 +73,6 @@ class Filters {
       (prices.isEmpty ||
           prices.any((i) => p.price >= priceBands[i].$2 && p.price <= priceBands[i].$3)) &&
       (sizes.isEmpty || sizes.any((z) => p.sizes.contains(z) && !p.out.contains(z))) &&
-      (colours.isEmpty || colours.any(p.colours.contains)) &&
       (conditions.isEmpty || conditions.contains(p.condition)) &&
       (shops.isEmpty || shops.contains(p.shop)) &&
       p.rating >= rating;
@@ -212,7 +206,7 @@ List<Product> itemsIn(String name) => products.values
           ? p.cat == name
           : name == 'Under ₦5,000'
           ? p.price < 5000
-          : p.rank <= (p.sample ? 5 : 40),
+          : p.rank <= 40,
     )
     .toList();
 

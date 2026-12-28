@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' show Random;
 
-import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,6 +9,7 @@ import '../data/catalog.dart';
 import '../data/menu.dart';
 import '../data/models.dart';
 import '../data/stock.dart';
+import '../data/times.dart';
 import 'api.dart';
 import 'text.dart';
 
@@ -58,9 +58,8 @@ class CheckoutForm {
       ready = j['r'];
 }
 
-/// The colour and size picked on a product page.
+/// The size picked on a product page.
 class Pick {
-  int colour = 0;
   String? size;
 }
 
@@ -76,7 +75,8 @@ class Mine {
       bank = json.maybe('bank') == null ? null : Bank.of(json.j('bank')),
       chats = [for (final c in json.l('chats')) Chat.of(c)],
       bells = [for (final b in json.l('bells')) Bell.of(b)],
-      reminds = {...json.words('reminds')};
+      reminds = {...json.words('reminds')},
+      kept = json.maybe('kept');
   final J json;
   final Who who;
   final int wallet;
@@ -92,6 +92,9 @@ class Mine {
 
   /// Closed shops they'll hear from us about.
   final Set<String> reminds;
+
+  /// What they saved, on this phone or another. See kept.dart.
+  final J? kept;
 }
 
 /// What a seller has: their shop, its orders and its chats.
@@ -154,12 +157,14 @@ class Store extends ChangeNotifier {
   Store({this.prefs, required this.api}) {
     api.pass = prefs?.getString(passKey);
     api.onPass = (v) => v == null ? prefs?.remove(passKey) : prefs?.setString(passKey, v);
+    api.unheard = prefs?.getString(_unheardKey);
+    api.onUnheard = (v) => prefs?.setString(_unheardKey, v);
     _load();
   }
 
   final SharedPreferences? prefs;
   final Api api;
-  DateTime now() => clock.now();
+  DateTime now() => rightNow();
 
   /// Someone has been past the welcome page on this phone before.
   bool welcomed = false;
@@ -211,6 +216,9 @@ class Store extends ChangeNotifier {
 
   /// The shops have arrived at least once, now or on another day.
   bool stocked = false;
+
+  /// The last time we asked for the shops, nobody answered.
+  bool lost = false;
   int deliveryFee = 1200;
 
   /// Transfers can be paid into an account.
@@ -220,6 +228,20 @@ class Store extends ChangeNotifier {
   String? google;
 
   List<Address> addresses = [];
+
+  /// Whose saved things these are, and how they were when the server last had them. See kept.dart.
+  String? keptFor, keptAs;
+  bool keptSoon = false, keeping = false;
+
+  /// The build of this app, and the newest one there is. See version.dart.
+  int build = 0;
+  J? newest;
+
+  /// Someone chose "Later" for this newer build.
+  int later = 0;
+
+  /// How far they are in each tour: the step they're at, or -1 once they've seen it or skipped it.
+  final tours = <String, int>{};
 
   /// Typed on one log in page and needed on the next.
   final auth = <String, String>{};
@@ -236,6 +258,7 @@ class Store extends ChangeNotifier {
   set offline(bool v) {
     if (v == _offline) return;
     _offline = v;
+    api.connected = !v;
     backOnline = !v;
     if (!v) {
       onBack?.call();
@@ -283,7 +306,11 @@ class Store extends ChangeNotifier {
     if (_disposed) return;
     notifyListeners();
     keep();
+    onChange?.call();
   }
+
+  /// Sends what they saved to the server. See kept.dart.
+  VoidCallback? onChange;
 
   /// Saves without redrawing. Several calls in a row save once.
   void keep() {
@@ -305,7 +332,7 @@ class Store extends ChangeNotifier {
   }
 
   /// MainActivity and the alerts read [passKey] too.
-  static const _key = 'malete.v2', _frontKey = 'malete.front', passKey = 'malete.pass';
+  static const _key = 'malete.v2', _frontKey = 'malete.front', _tagKey = 'malete.tag', _unheardKey = 'malete.unheard', passKey = 'malete.pass';
 
   Map<String, dynamic> _toJson() => {
     'welcomed': welcomed,
@@ -328,15 +355,23 @@ class Store extends ChangeNotifier {
     'foodNotes': foodNotes,
     'foodRecent': foodRecent,
     'unrated': unrated,
+    'keptFor': keptFor,
+    'keptAs': keptAs,
+    'later': later,
+    'tours': tours,
   };
 
   void _load() {
-    useSamples();
+    clearShelves();
     // Saved before there was a server.
     prefs?.remove('malete.v1');
     try {
       final front = prefs?.getString(_frontKey);
-      if (front != null) _stock(J.of(jsonDecode(front)));
+      if (front != null) {
+        final j = J.of(jsonDecode(front)), tag = prefs?.getString(_tagKey);
+        if (tag != null) api.remember(tag, j);
+        _stock(j);
+      }
       final text = prefs?.getString(_key);
       if (text != null) _fromJson(J.of(jsonDecode(text)));
     } catch (e, s) {
@@ -344,7 +379,8 @@ class Store extends ChangeNotifier {
       debugPrint('Could not read what was saved: $e\n$s');
       prefs!
         ..remove(_key)
-        ..remove(_frontKey);
+        ..remove(_frontKey)
+        ..remove(_tagKey);
     }
   }
 
@@ -381,12 +417,20 @@ class Store extends ChangeNotifier {
     foodNotes = {for (final k in j.j('foodNotes').map.keys) k: j.j('foodNotes').s(k)};
     foodRecent = j.words('foodRecent');
     unrated = j.words('unrated');
+    keptFor = j.has('keptFor') ? j.s('keptFor') : null;
+    keptAs = j.has('keptAs') ? j.s('keptAs') : null;
+    later = j.n('later');
+    tours.addAll({for (final k in j.j('tours').map.keys) k: j.j('tours').n(k)});
     tidy();
   }
 
   /// The shops and what they sell, fresh from the server.
   void stock(J front) {
-    if (_stock(front)) prefs?.setString(_frontKey, jsonEncode(front));
+    if (_stock(front)) {
+      final tag = api.tag;
+      prefs?.setString(_frontKey, jsonEncode(front));
+      tag == null ? prefs?.remove(_tagKey) : prefs?.setString(_tagKey, tag);
+    }
     tidy();
     changed();
   }
@@ -399,6 +443,7 @@ class Store extends ChangeNotifier {
     deliveryFee = j.n('delivery') == 0 ? 1200 : j.n('delivery');
     canPay = j.b('transfer');
     google = j.has('google') ? j.s('google') : null;
+    newest = j.maybe('app');
     stockShops(j);
     stockKitchens(j);
     return true;
@@ -406,16 +451,23 @@ class Store extends ChangeNotifier {
 
   /// Lets go of things that aren't sold any more.
   void tidy() {
-    cart.removeWhere((i) => !products.containsKey(i.id) || products[i.id]!.sample);
+    // Nothing is on the shelves before the shops have arrived.
+    if (!stocked) return;
+    cart.removeWhere((i) => !products.containsKey(i.id));
     for (final i in cart) {
       final p = products[i.id]!;
       i.gone = p.sold || i.size != null && (p.out.contains(i.size) || !p.sizes.contains(i.size));
       if (!i.gone && i.quantity > p.maxOf(i.size)) i.quantity = p.maxOf(i.size);
     }
-    saved.removeWhere((i) => !products.containsKey(i));
-    following.removeWhere((i) => !shops.containsKey(i));
-    food.removeWhere((l) => !dishes.containsKey(l.dish) || dishes[l.dish]!.sample);
+    food.removeWhere((l) => !dishes.containsKey(l.dish));
   }
+
+  /// They're logged in, and what they ordered hasn't arrived yet.
+  bool get unheard => who != null && mine == null;
+
+  /// What they saved that's still sold, newest first. Things a shop took off for a while come back with it.
+  List<String> get savedItems => [for (final i in saved.toList().reversed) if (products.containsKey(i)) i];
+  List<String> get followed => [for (final i in following) if (shops.containsKey(i)) i];
 
   // ---- days and times, as the buyer reads them ----
 

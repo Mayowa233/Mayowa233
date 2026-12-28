@@ -69,15 +69,10 @@ extension CartLogic on Store {
   int get total => subtotal + fee;
   bool inCart(String id) => live.any((i) => i.id == id);
 
-  String photoOf(CartItem i) => products[i.id]!.photos(i.colour).first;
+  String photoOf(CartItem i) => products[i.id]!.photos.first;
 
-  /// Yellow, size 41
-  String choiceText(CartItem i) {
-    final p = products[i.id]!;
-    return cap(
-      [if (p.choosesColour) p.colours[i.colour], if (i.size != null) p.sizeText(i.size!)].join(', '),
-    );
-  }
+  /// Size 41
+  String choiceText(CartItem i) => i.size == null ? '' : cap(products[i.id]!.sizeText(i.size!));
 
   /// Adds what is picked for this product.
   AddResult addPicked(String id) {
@@ -85,7 +80,7 @@ extension CartLogic on Store {
     if (p.sizes.length == 1) k.size = p.sizes.first;
     if (p.sizes.isNotEmpty && k.size == null) return AddResult.chooseSize;
     cart.removeWhere((i) => i.gone && i.id == id);
-    addItem(CartItem(id: id, colour: k.colour, size: k.size));
+    addItem(CartItem(id: id, size: k.size));
     changed();
     return AddResult.added;
   }
@@ -93,7 +88,7 @@ extension CartLogic on Store {
   /// False if that size is sold out.
   bool addItem(CartItem i) {
     final p = products[i.id]!;
-    if (p.sample || p.sold || i.size != null && p.out.contains(i.size)) return false;
+    if (p.sold || i.size != null && p.out.contains(i.size)) return false;
     final same = live.where((c) => c.sameAs(i)).firstOrNull;
     if (same == null) {
       cart.add(i.copy());

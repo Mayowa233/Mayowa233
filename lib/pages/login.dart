@@ -200,9 +200,9 @@ class _LogInPageState extends PageState<LogInPage> with Fields, _GettingIn {
   @override
   Widget build(BuildContext context) => DoorPage(
         street: switch (role) {
-          'shop' => const Street(items: ['mug', 'slip'], side: ['sun', 'hat']),
-          'ride' => const Street(items: ['mini', 'greens'], side: ['pack', 'orange']),
-          _ => const Street(items: ['pack', 'slip'], side: ['sun', 'orange']),
+          'shop' => const Street(items: ['mug', 'slip-y3'], side: ['sunglasses', 'hat']),
+          'ride' => const Street(items: ['mini-speakers', 'greens'], side: ['backpack', 'orange']),
+          _ => const Street(items: ['backpack', 'slip-y3'], side: ['sunglasses', 'orange']),
         },
         children: [
           Intro(switch (role) {
@@ -321,7 +321,7 @@ class _ForgotPageState extends PageState<ForgotPage> with Fields {
 
   @override
   Widget build(BuildContext context) => DoorPage(
-        street: const Street(items: ['pack', 'mini'], side: ['head', 'mug']),
+        street: const Street(items: ['backpack', 'mini-speakers'], side: ['headphones', 'mug']),
         children: [
           Intro('Forgot your password?', text: rich(['We’ll email you a code to get in.'])),
           Padding(
@@ -365,7 +365,7 @@ class _NewPasswordPageState extends PageState<NewPasswordPage> with Fields, _Get
   @override
   Widget build(BuildContext context) => DoorPage(
         back: false,
-        street: const Street(items: ['pack', 'runner'], side: ['sun', 'greens']),
+        street: const Street(items: ['backpack', 'runner'], side: ['sunglasses', 'greens']),
         children: [
           const Intro('Choose a new password'),
           Padding(
@@ -392,7 +392,7 @@ class ApplyPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final nav = context.nav, shop = role == 'shop', who = context.store.who;
     return DoorPage(
-      street: Street(plate: plateName(who?.name), items: const ['mug', 'slip']),
+      street: Street(plate: plateName(who?.name), items: const ['mug', 'slip-y3']),
       children: [
         Intro(
           shop ? 'Open your shop' : 'Start delivering',

@@ -18,10 +18,9 @@ class Shop {
     required this.id,
     required this.name,
     required this.kind,
-    required this._rating,
-    required this._count,
+    required this.rating,
+    required this.count,
     required this.area,
-    this._hours,
     required this.open,
     this.opensAt,
     this.closesAt,
@@ -41,22 +40,13 @@ class Shop {
   /// Set while it's closed, unless the seller hasn't said when it opens.
   final DateTime? opensAt;
   final DateTime? closesAt;
-  final String? _hours;
-
   /// Closes at 6 pm, or Opens tomorrow at 9 am.
-  String get hours => _hours ?? (open ? (closesAt == null ? '' : 'Closes at ${clock12(closesAt!)}') : opensText(opensAt));
-  final double _rating;
-  final int _count;
-
-  /// Nobody has bought from a sample, so it has no reviews.
-  double get rating => sample ? 0 : _rating;
-  int get count => sample ? 0 : _count;
+  String get hours => open ? (closesAt == null ? '' : 'Closes at ${clock12(closesAt!)}') : opensText(opensAt);
+  final double rating;
+  final int count;
 
   /// Buyers can collect things from [pickup] shops themselves.
   final bool open, verified, pickup;
-
-  /// One of ours, to show what it will look like.
-  bool get sample => int.tryParse(id) == null;
 
   /// The shop's own picture. Without one, it gets a drawing of a shop with its name on it.
   final String? photo;
@@ -69,22 +59,16 @@ class Product {
     required this.price,
     required this.shop,
     required this.cat,
-    required this.images,
-    required this.width,
-    required this._rating,
-    required this._count,
-    required this.colours,
+    required this.photos,
+    required this.rating,
+    required this.count,
     required this.keywords,
     required this.rank,
     this.sizes = const [],
     this.out = const [],
     this.condition = 'New',
-    this.codes = const [],
-    this.variants = const [],
     this.left,
     this.sold = false,
-    this.mixed = false,
-    this.full = false,
     this.large = false,
     this.about,
     this.was = 0,
@@ -95,49 +79,31 @@ class Product {
   final String id, name, shop, cat, keywords, condition;
 
   /// [was] is the price before it came down, or 0.
-  final int price, width, was, _count;
+  final int price, was, count;
 
   /// How many there are of each size.
   final Map<String, int> stock;
 
   /// Lower is newer.
   final int rank;
-  final List<String> images, colours, sizes, out, codes, variants;
-  final double _rating;
+  final List<String> photos, sizes, out;
+  final double rating;
   final int? left;
 
-  double get rating => sample ? 0 : _rating;
-  int get count => sample ? 0 : _count;
-
-  /// [mixed] items come in several colours that cannot be chosen.
-  /// [full] photos fill their tile edge to edge.
   /// [large] items are too big for a bike.
-  final bool sold, mixed, full, large;
+  final bool sold, large;
 
   /// The points a day its seller puts into having it seen more.
   final int boost;
   final String? about;
 
-  /// One of ours, to show what it will look like.
-  bool get sample => int.tryParse(id) == null;
-
   /// Its choices are sizes, like 41 or XL, and not kinds, like Red.
   bool get sized => sizes.isNotEmpty && sizes.every(RegExp(r'^(UK |EU )?(\d{1,3}(\.5)?|[2-5]?X{0,3}[SL]|M)$', caseSensitive: false).hasMatch);
   String sizeText(String z) => sized ? 'size $z' : z;
 
-  bool get choosesColour => colours.length > 1 && !mixed;
-  bool get needsChoice => sizes.length > 1 || choosesColour;
+  bool get needsChoice => sizes.length > 1;
   int maxOf(String? size) => (size == null ? null : stock[size]) ?? left ?? 5;
   String get searchText => '$keywords ${name.toLowerCase()}';
-
-  /// Photos for the colour at [c].
-  List<String> photos([int c = 0]) => codes.isNotEmpty
-      ? [
-          for (final i in const [3, 1, 2, 4]) 'slip-${codes[c]}$i',
-        ]
-      : variants.isNotEmpty
-      ? [variants[c]]
-      : images;
 }
 
 class Category {
@@ -175,10 +141,9 @@ class HelpItem {
 
 /// One line in the cart, or one item in an order.
 class CartItem {
-  CartItem({required this.id, this.colour = 0, this.size, this.quantity = 1, this.gone = false});
+  CartItem({required this.id, this.size, this.quantity = 1, this.gone = false});
 
   final String id;
-  final int colour;
   final String? size;
   int quantity;
 
@@ -188,19 +153,17 @@ class CartItem {
   /// 'removed' or 'saved' while Undo is still offered.
   String? undo;
 
-  bool sameAs(CartItem o) => id == o.id && colour == o.colour && size == o.size;
-  CartItem copy() => CartItem(id: id, colour: colour, size: size, quantity: quantity);
+  bool sameAs(CartItem o) => id == o.id && size == o.size;
+  CartItem copy() => CartItem(id: id, size: size, quantity: quantity);
 
   Map<String, dynamic> toJson() => {
     'id': id,
-    'c': colour,
     'z': size,
     'q': quantity,
     if (gone) 'gone': true,
   };
   static CartItem fromJson(Map<String, dynamic> j) => CartItem(
     id: j['id'],
-    colour: j['c'],
     size: j['z'],
     quantity: j['q'],
     gone: j['gone'] ?? false,
@@ -257,6 +220,15 @@ class Who {
   String get email => _u.s('email');
   String get phone => _u.s('phone');
   bool get shop => json.b('shop');
+
+  /// They get news from us by email.
+  bool get news => json.b('news');
+
+  /// Someone who joined with Google has no password until they choose one.
+  bool get password => json.map['password'] != false;
+
+  /// They've asked us to delete the account, and we're still sending their money.
+  bool get closing => json.n('closing') > 0;
 
   /// Null for someone who never asked to deliver. Otherwise waiting, fix, approved or refused.
   String? get biker => json.has('driver') ? json.s('driver') : null;
@@ -386,7 +358,7 @@ class Order {
 
   bool get delivery => way == Way.delivery;
   bool get large => way == Way.seller;
-  bool get canReport => done && report.isEmpty && dueAt != null && dueAt!.isAfter(DateTime.now());
+  bool get canReport => done && report.isEmpty && dueAt != null && dueAt!.isAfter(rightNow());
 }
 
 /// A transfer that hasn't been confirmed yet.

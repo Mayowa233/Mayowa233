@@ -6,6 +6,7 @@ import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/fetching.dart';
 import '../widgets/fields.dart';
 import '../widgets/icons.dart';
 
@@ -17,9 +18,10 @@ class WalletPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = context.store, nav = context.nav, m = store.mine, has = m?.wallet ?? 0;
     final going = m?.cashouts.where((c) => c.status != 'sent').toList() ?? const [];
+    if (store.unheard) return const Fetching('Wallet', mine: true);
     return Pg(
       top: const Bar('Wallet'),
-      body: Scroll([
+      body: Scroll(fresh: true, [
         Container(
           margin: const EdgeInsets.fromLTRB(20, 6, 20, 0),
           padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
@@ -114,7 +116,7 @@ class _CashOutPageState extends PageState<CashOutPage> with Fields {
   }
 
   @override
-  Widget build(BuildContext context) => Pg(
+  Widget build(BuildContext context) => store.unheard ? const Fetching('Send to my bank', mine: true) : Pg(
         top: const Bar('Send to my bank'),
         body: Scroll([
           Padding(

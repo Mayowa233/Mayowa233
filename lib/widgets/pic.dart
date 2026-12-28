@@ -38,32 +38,66 @@ class NetPhoto extends ImageProvider<NetPhoto> {
       OneFrameImageStreamCompleter(_load(decode));
 
   Future<ImageInfo> _load(ImageDecoderCallback decode) async {
+    File? file;
     try {
-      final buffer = await ui.ImmutableBuffer.fromUint8List(await _bytes());
+      file = _file;
+      final buffer = await ui.ImmutableBuffer.fromUint8List(await _bytes(file));
       final codec = await decode(
         buffer,
         getTargetSize: (w, _) => ui.TargetImageSize(width: width == null ? w : math.min(w, width!)),
       );
       return ImageInfo(image: (await codec.getNextFrame()).image, scale: 1);
     } catch (_) {
-      // So it's tried again next time it's on screen.
+      // So it's tried again next time it's on screen, and a copy that can't be read isn't kept.
       PaintingBinding.instance.imageCache.evict(this);
+      try {
+        if (file?.existsSync() ?? false) file!.deleteSync();
+      } on FileSystemException {
+        // It goes when the phone clears up.
+      }
       rethrow;
     }
   }
 
-  Future<Uint8List> _bytes() async {
-    if (!keep) return loadPhoto(url);
-    final file = File('${Directory.systemTemp.path}/photos/${url.split('/').last}');
+  static Directory get _folder => Directory('${Directory.systemTemp.path}/photos');
+  File? get _file => keep ? File('${_folder.path}/${url.split('/').last}') : null;
+
+  Future<Uint8List> _bytes(File? file) async {
+    if (file == null) return loadPhoto(url);
     if (file.existsSync() && file.lengthSync() > 0) return file.readAsBytes();
     final bytes = await loadPhoto(url);
+    // Under another name until all of it is there. The app may be closed half way, or the phone may be full.
+    final part = File('${file.path}.part${_count++}');
     try {
-      await file.create(recursive: true);
-      await file.writeAsBytes(bytes, flush: true);
+      await part.create(recursive: true);
+      await part.writeAsBytes(bytes, flush: true);
+      await part.rename(file.path);
     } on FileSystemException {
-      // No room for it. It's fetched again next time.
+      // It's fetched again next time.
+      part.delete().ignore();
     }
     return bytes;
+  }
+
+  static int _count = 0;
+
+  /// Lets the oldest photos go when they take up more than [most] bytes.
+  static Future<void> tidy([int most = 80 << 20]) async {
+    try {
+      if (!await _folder.exists()) return;
+      final all = <(File, FileStat)>[];
+      await for (final f in _folder.list()) {
+        if (f is File) all.add((f, await f.stat()));
+      }
+      all.sort((a, b) => b.$2.modified.compareTo(a.$2.modified));
+      var sum = 0;
+      for (final (f, s) in all) {
+        sum += s.size;
+        if (sum > most || f.path.contains('.part')) await f.delete();
+      }
+    } on FileSystemException {
+      // Another time.
+    }
   }
 
   @override
@@ -111,22 +145,7 @@ class Cover extends StatelessWidget {
         return SizedBox.expand(
           child: ColoredBox(
             color: whole ? const Color(0x00000000) : C.tile,
-            child: Image(
-              image: NetPhoto(url, width: dots.isFinite ? math.max(dots.ceil(), 48) : null),
-              fit: fit,
-              gaplessPlayback: true,
-              filterQuality: FilterQuality.medium,
-              semanticLabel: label,
-              excludeFromSemantics: label == null,
-              frameBuilder: (_, child, frame, now) => now || calm(context)
-                  ? child
-                  : AnimatedOpacity(
-                      opacity: frame == null ? 0 : 1,
-                      duration: const Duration(milliseconds: 220),
-                      child: child,
-                    ),
-              errorBuilder: (_, _, _) => const Center(child: Ic('cam', color: C.mute)),
-            ),
+            child: _Fetched(NetPhoto(url, width: dots.isFinite ? math.max(dots.ceil(), 48) : null), fit: fit, label: label),
           ),
         );
       }),
@@ -134,70 +153,85 @@ class Cover extends StatelessWidget {
   );
 }
 
+/// Goes up when photos that didn't load should be tried again, such as when the connection is back.
+final photosAgain = ValueNotifier(0);
+
+/// A photo from the server that fades in. If it doesn't load, it's tried again later.
+class _Fetched extends StatefulWidget {
+  const _Fetched(this.photo, {required this.fit, this.label});
+  final NetPhoto photo;
+  final BoxFit fit;
+  final String? label;
+  @override
+  State<_Fetched> createState() => _FetchedState();
+}
+
+class _FetchedState extends State<_Fetched> {
+  bool _failed = false;
+  int _at = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    photosAgain.addListener(_again);
+  }
+
+  @override
+  void dispose() {
+    photosAgain.removeListener(_again);
+    super.dispose();
+  }
+
+  void _again() {
+    if (_failed && mounted) {
+      setState(() {
+        _failed = false;
+        _at++;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Image(
+    key: ValueKey(_at),
+    image: widget.photo,
+    fit: widget.fit,
+    gaplessPlayback: true,
+    filterQuality: FilterQuality.medium,
+    semanticLabel: widget.label,
+    excludeFromSemantics: widget.label == null,
+    frameBuilder: (_, child, frame, now) => now || calm(context)
+        ? child
+        : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: const Duration(milliseconds: 220), child: child),
+    errorBuilder: (_, _, _) {
+      _failed = true;
+      return const Center(child: Ic('cam', color: C.mute));
+    },
+  );
+}
+
 /// Pixel size of every photo, so a photo has its shape before it has loaded.
 const imgSizes = <String, Size>{
-  // The kitchens' own photos start with c. The last is the drawing for one that hasn't added a photo.
-  'c-akara': Size(960, 640),
-  'c-crunch': Size(960, 640),
-  'c-iya': Size(960, 640),
   'c-kitchen': Size(960, 600),
-  'c-oven': Size(960, 640),
-  'c-sip': Size(960, 640),
-  'c-suya': Size(960, 640),
   // Shops start with s. The last is the drawing for a shop that hasn't added a photo.
-  's-campus': Size(960, 600),
-  's-fola': Size(960, 600),
-  's-home': Size(960, 600),
-  's-step': Size(960, 600),
-  's-tobi': Size(960, 600),
   's-shop': Size(960, 600),
-  'armchair': Size(584, 640),
   'backpack': Size(487, 640),
-  'banana': Size(224, 640),
-  'blush': Size(760, 456),
-  'brown-purse': Size(640, 432),
   'carrot': Size(224, 640),
-  'case': Size(322, 645),
-  'cushion-w': Size(760, 717),
   'cushion': Size(640, 603),
-  'game-controller': Size(420, 275),
   'green-earbuds': Size(501, 415),
   'greens': Size(224, 640),
   'hat': Size(640, 298),
   'headphones': Size(472, 443),
-  'hood-k': Size(630, 760),
-  'hood-o': Size(632, 760),
-  'hood-w': Size(631, 760),
-  'mat': Size(405, 501),
   'mini-speakers': Size(398, 290),
   'mug': Size(428, 344),
-  'navy': Size(678, 292),
-  'olive': Size(760, 456),
   'orange': Size(224, 640),
   'pink-purse': Size(591, 526),
-  'polo-k': Size(760, 734),
-  'polo-w': Size(760, 735),
-  'purple-band': Size(211, 362),
   'redtee': Size(640, 580),
   'runner': Size(678, 331),
   'shoulderbag': Size(514, 637),
-  'slip-b1': Size(760, 254),
-  'slip-b2': Size(570, 760),
-  'slip-b3': Size(760, 453),
-  'slip-b4': Size(721, 397),
-  'slip-g1': Size(760, 254),
-  'slip-g2': Size(570, 760),
-  'slip-g3': Size(760, 453),
-  'slip-g4': Size(721, 397),
-  'slip-y1': Size(760, 254),
-  'slip-y2': Size(570, 760),
   'slip-y3': Size(760, 453),
-  'slip-y4': Size(721, 397),
   'sunglasses': Size(465, 302),
-  'tealtee': Size(640, 577),
-  'watch': Size(600, 600),
   'white': Size(760, 456),
-  'wine': Size(678, 292),
   'yellow-earbuds': Size(472, 407),
 };
 
@@ -212,56 +246,25 @@ class LiteMode extends InheritedWidget {
 }
 
 /// A pale shade of what's in each photo, for the tile behind it. They all have the
-/// photo's hue and are about equally light, so white things and black things both stand out. Every
-/// photo of the same pair of shoes has the same one.
+/// photo's hue and are about equally light, so white things and black things both stand out.
 const _tints = <String, int>{
-  'armchair': 0xFFF7E3DC,
   'backpack': 0xFFEDE6E0,
-  'banana': 0xFFF7F1DC,
-  'blush': 0xFFF7DCE0,
-  'brown-purse': 0xFFF7E4DC,
   'carrot': 0xFFF7E6DC,
-  'case': 0xFFDCF4F7,
   'cushion': 0xFFE6DDF5,
-  'cushion-w': 0xFFEDE9E5,
-  'game-controller': 0xFFEDE6E0,
   'green-earbuds': 0xFFDCF7F5,
   'greens': 0xFFDCF7DC,
   'hat': 0xFFF3EBE0,
   'headphones': 0xFFEDE6E0,
-  'hood-k': 0xFFEDE6EA,
-  'hood-o': 0xFFF7E9DC,
-  'hood-w': 0xFFF0E8E3,
-  'mat': 0xFFDCF5F7,
   'mini-speakers': 0xFFEDF2D7,
   'mug': 0xFFEDE6E0,
-  'navy': 0xFFDCE7F7,
-  'olive': 0xFFEEF5DA,
   'orange': 0xFFF7EDDC,
   'pink-purse': 0xFFF7DFDC,
-  'polo-k': 0xFFEDE6E0,
-  'polo-w': 0xFFEDE6E9,
-  'purple-band': 0xFFF1DCF7,
   'redtee': 0xFFF7DEDC,
   'runner': 0xFFEDE6E0,
   'shoulderbag': 0xFFDFE5F4,
-  'slip-b1': 0xFFDCE7F7,
-  'slip-b2': 0xFFDCE7F7,
-  'slip-b3': 0xFFDCE7F7,
-  'slip-b4': 0xFFDCE7F7,
-  'slip-g1': 0xFFE0F3E7,
-  'slip-g2': 0xFFE0F3E7,
-  'slip-g3': 0xFFE0F3E7,
-  'slip-g4': 0xFFE0F3E7,
-  'slip-y1': 0xFFF7EFDC,
-  'slip-y2': 0xFFF7EFDC,
   'slip-y3': 0xFFF7EFDC,
-  'slip-y4': 0xFFF7EFDC,
   'sunglasses': 0xFFF7E8DC,
-  'tealtee': 0xFFDCF7F5,
-  'watch': 0xFFF3E9E0,
   'white': 0xFFEDE6E0,
-  'wine': 0xFFF7DDDC,
   'yellow-earbuds': 0xFFF6F2DB,
 };
 
@@ -377,7 +380,7 @@ class Pic extends StatelessWidget {
       semanticLabel: label,
       excludeFromSemantics: label == null,
       // The shadow waits for the photo, so there's never a shadow of nothing.
-      frameBuilder: shadow == 0 || name == 'watch'
+      frameBuilder: shadow == 0
           ? null
           : (_, child, frame, now) => _shade(s, frame != null || now, child),
     );

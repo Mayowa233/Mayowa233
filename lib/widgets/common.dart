@@ -231,10 +231,14 @@ class Btn extends StatelessWidget {
     this.size = 17,
     this.pad = 14,
     this.label,
+    this.tight = false,
   });
   final String text;
   final VoidCallback? onTap;
   final BtnStyle style;
+
+  /// The words need all the room on a narrow phone, so the icon goes there.
+  final bool tight;
   final String? icon, label;
 
   /// Shows a spinner and cannot be tapped.
@@ -266,23 +270,27 @@ class Btn extends StatelessWidget {
           borderRadius: rounded(math.min(16, height * .3)),
           border: style == BtnStyle.line ? Border.all(color: skin.link, width: 1.6) : null,
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (busy)
-              const Padding(padding: EdgeInsets.only(right: 10), child: Spinner(light: true)),
-            if (icon != null && !busy)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Ic(
-                  icon!,
-                  size: icon == 'chk' ? 18 : 21,
-                  color: fg,
-                  width: 2.8,
+        // One line, however big the letters are.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (busy)
+                const Padding(padding: EdgeInsets.only(right: 10), child: Spinner(light: true)),
+              if (icon != null && !busy && !(tight && MediaQuery.textScalerOf(context).scale(10) * 36 > MediaQuery.sizeOf(context).width))
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Ic(
+                    icon!,
+                    size: icon == 'chk' ? 18 : 21,
+                    color: fg,
+                    width: 2.8,
+                  ),
                 ),
-              ),
-            Flexible(child: tx(text, size, 650, fg, 0, 1.15, TextAlign.center)),
-          ],
+              tx(text, size, 650, fg, 0, 1.15, TextAlign.center, 1),
+            ],
+          ),
         ),
       ),
     );
@@ -777,19 +785,39 @@ class Grid2 extends StatelessWidget {
 
 /// The scrolling part of a page.
 class Scroll extends StatelessWidget {
-  const Scroll(this.children, {super.key, this.controller, this.pad = EdgeInsets.zero});
+  const Scroll(this.children, {super.key, this.controller, this.pad = EdgeInsets.zero, this.fresh = false});
   final List<Widget> children;
   final ScrollController? controller;
   final EdgeInsets pad;
 
+  /// Can be pulled down to ask for the newest.
+  final bool fresh;
+
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
+  Widget build(BuildContext context) => fresh ? Pull(_list(context)) : _list(context);
+
+  Widget _list(BuildContext context) => SingleChildScrollView(
     controller: controller,
     primary: false,
+    physics: fresh ? const AlwaysScrollableScrollPhysics() : null,
     // The last things can be scrolled clear of the board at the bottom.
     padding: pad + EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+  );
+}
+
+/// Asks the server again when it's pulled down.
+class Pull extends StatelessWidget {
+  const Pull(this.child, {super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => RefreshIndicator(
+    color: context.skin.on,
+    backgroundColor: context.skin.main,
+    onRefresh: context.nav.again,
+    child: child,
   );
 }
 
@@ -1584,17 +1612,5 @@ class AskRow extends StatelessWidget {
           const SizedBox(width: 14),
           Lk(link, onTap: onTap),
         ]),
-      );
-}
-
-/// On things that aren't really for sale.
-class SampleTag extends StatelessWidget {
-  const SampleTag({super.key});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-        decoration: BoxDecoration(color: const Color(0xE6FFFEFC), borderRadius: rounded(9)),
-        child: tx('Sample', 12.5, 650, C.plateInk, 0, 1.3),
       );
 }

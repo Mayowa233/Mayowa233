@@ -5,6 +5,7 @@ import '../logic/desk.dart';
 import '../nav.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/fetching.dart';
 
 const _times = [
   '12 am', '1 am', '2 am', '3 am', '4 am', '5 am', '6 am', '7 am', '8 am', '9 am', '10 am', '11 am', //
@@ -74,7 +75,7 @@ class _HoursPageState extends PageState<HoursPage> {
   @override
   Widget build(BuildContext context) {
     final on = _on;
-    if (on == null) return const Pg(top: Bar('Working days and hours'), body: Center(child: Spinner()));
+    if (on == null) return const Fetching('Working days and hours');
     final edge = MediaQuery.sizeOf(context).width <= 350 ? 6.0 : 17.0;
     return Pg(
       top: const Bar('Working days and hours'),

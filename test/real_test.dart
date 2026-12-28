@@ -60,7 +60,6 @@ void main() {
 
   test('everyone gets in', () async {
     await zee.refresh();
-    expect(products.values.any((p) => p.sample), isFalse);
     expect(products.values.map((p) => p.name), containsAll(['Running shoes', 'Armchair']));
     expect(dishes.values.single.name, 'Smoky jollof rice');
     expect(await zee.signUp('Zainab Musa', 'zee@example.com', pw), isFalse);

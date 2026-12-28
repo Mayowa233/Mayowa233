@@ -115,8 +115,8 @@ void main() {
       r.has(['Cold zobo', '₦600']);
     });
 
-    test('every drawing and every sample has its file', () {
-      for (final name in [...dishDrawings.values, for (final d in sampleDishes.values) d.picture, 'c-kitchen']) {
+    test('every drawing has its file', () {
+      for (final name in [...dishDrawings.values, 'c-kitchen']) {
         expect(File('assets/img/$name.webp').existsSync(), isTrue, reason: name);
       }
     });

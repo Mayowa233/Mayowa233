@@ -73,7 +73,17 @@ abstract final class Phone {
   static Future<void> openSettings() => _ask('settings');
 
   static Future<void> call(String number) => _ask('call', number);
-  static Future<void> mail(String address, String subject) => _ask('mail', {'to': address, 'subject': subject});
+  /// False if there's no app for writing emails.
+  static Future<bool> mail(String address, String subject) async => await _ask<bool>('mail', {'to': address, 'subject': subject}) ?? true;
+
+  /// Opens a page in the browser.
+  static Future<bool> web(String url) async => await _ask<bool>('web', url) ?? false;
+
+  /// Which build of the app this is, and on what phone.
+  static Future<({int build, String version, String phone})> about() async {
+    final m = await _ask<Map<Object?, Object?>>('about');
+    return (build: m?['build'] as int? ?? 0, version: '${m?['version'] ?? '1.0'}', phone: '${m?['phone'] ?? ''}');
+  }
   static Future<void> map(String place) => _ask('map', place);
 
   /// Opens a page of our website, already logged in. Gives back who is logged in when it closes.

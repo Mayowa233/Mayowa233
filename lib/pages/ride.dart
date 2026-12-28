@@ -11,8 +11,10 @@ import '../logic/store.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
+import '../tour.dart' show Spot;
 import '../widgets/cards.dart';
 import '../widgets/common.dart';
+import '../widgets/fetching.dart';
 import '../widgets/doors.dart';
 import '../widgets/fields.dart';
 import '../widgets/icons.dart';
@@ -29,7 +31,7 @@ class RidesPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = context.store, nav = context.nav, r = store.ride;
-    if (r == null) return const Pg(top: TabBarTitle('Deliveries'), body: Center(child: Spinner()));
+    if (r == null) return const Fetching('Deliveries', tab: true);
     if (r.status != 'approved') return _Hold(r);
     final done = store.doneToday.length;
     return Pg(
@@ -37,8 +39,8 @@ class RidesPage extends StatelessWidget {
         'Deliveries',
         right: Ib('bell', 'Notifications', badge: store.unreadBells, onTap: () => nav.go('notes')),
       ),
-      body: Scroll([
-        _OnDuty(r),
+      body: Scroll(fresh: true, [
+        Spot('duty', child: _OnDuty(r)),
         if (r.mine.isNotEmpty) Hd(r.mine.length == 1 ? 'You have this one' : 'You have these', top: 24),
         for (final j in r.mine) _Mine(j, key: ValueKey(j.id)),
         if (r.duty) ...[
@@ -307,7 +309,7 @@ class _Hold extends StatelessWidget {
     };
     return Pg(
       top: const TabBarTitle('Deliveries'),
-      body: Scroll([
+      body: Scroll(fresh: true, [
         const SizedBox(height: 20),
         Container(
           margin: const EdgeInsets.symmetric(horizontal: 20),
@@ -324,7 +326,7 @@ class _Hold extends StatelessWidget {
             if (r.status == 'fix' || r.status.isEmpty)
               Btn(r.status == 'fix' ? 'Fix it' : 'Apply', onTap: () => nav.openSite('/drive/apply', title: 'Apply to deliver')),
             if (r.status != 'waiting')
-              Btn('Email us', style: BtnStyle.soft, onTap: () => nav.writeToUs('Biker account')),
+              Btn('Get help', style: BtnStyle.soft, onTap: () => nav.askUs('Biker account')),
           ]),
         ),
       ]),
@@ -606,7 +608,7 @@ class EarnedPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = context.store, r = store.ride;
-    if (r == null) return const Pg(top: TabBarTitle('Earnings'), body: Center(child: Spinner()));
+    if (r == null) return const Fetching('Earnings', tab: true);
     final real = r.past.where((p) => !p.test), week = store.now().subtract(const Duration(days: 7));
     final last = real.where((p) => p.at.isAfter(week));
     int sum(Iterable<PastJob> l) => l.fold(0, (n, p) => n + p.pay);
@@ -618,8 +620,8 @@ class EarnedPage extends StatelessWidget {
         );
     return Pg(
       top: const TabBarTitle('Earnings'),
-      body: Scroll([
-        Container(
+      body: Scroll(fresh: true, [
+        Spot('earned', child: Container(
           margin: const EdgeInsets.fromLTRB(20, 6, 20, 0),
           padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
           decoration: BoxDecoration(color: C.door, borderRadius: rounded(24)),
@@ -633,7 +635,7 @@ class EarnedPage extends StatelessWidget {
             const SizedBox(height: 14),
             Row(spacing: 12, children: [part('Last 7 days', sum(last)), part('Coming to you', store.owedToBiker)]),
           ]),
-        ),
+        )),
         const Hd('Your deliveries', top: 26),
         if (r.past.isEmpty)
           Padding(
@@ -671,7 +673,7 @@ class RiderPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = context.store, nav = context.nav, r = store.ride;
-    if (r == null) return const Pg(top: TabBarTitle('Account'), body: Center(child: Spinner()));
+    if (r == null) return const Fetching('Account', tab: true);
     final b = r.biker, bank = b.maybe('bank'), name = store.who?.name ?? '';
     void details() => nav.openSite('/drive/me', title: 'My details');
     return Pg(
@@ -691,17 +693,18 @@ class RiderPage extends StatelessWidget {
         ),
         Group([
           RowLink('My details', icon: 'me', onTap: details),
-          RowLink(
+          Spot('bank', child: RowLink(
             'Bank account',
             icon: 'bank',
             sub: bank == null ? 'Add it so we can pay you' : '${bank.s('bank')}, ${bank.s('number')}',
             onTap: details,
-          ),
-          RowLink('Notifications', icon: 'bell', onTap: () => nav.go('alerts')),
+          )),
+          Spot('alerts', child: RowLink('Notifications', icon: 'bell', onTap: () => nav.go('alerts'))),
         ]),
         Group([
           RowLink('Go shopping', icon: 'bag', onTap: () => nav.cross(Side.market)),
-          RowLink('Get help', icon: 'ask', onTap: () => nav.writeToUs('Biker help')),
+          RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
+          Spot('help', child: RowLink('Get help', icon: 'ask', count: store.unreadHelp, onTap: nav.askUs)),
           RowLink('Log out', icon: 'out', arrow: false, onTap: nav.logOut),
         ]),
         const SizedBox(height: 10),

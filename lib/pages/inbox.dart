@@ -37,8 +37,8 @@ class _SavedPageState extends PageState<SavedPage> {
 
   @override
   Widget build(BuildContext context) {
-    final items = [for (final id in store.saved.toList().reversed) products[id]!];
-    final following = [...store.following];
+    final items = [for (final id in store.savedItems) products[id]!];
+    final following = store.followed;
     String count(String name, int n) => n > 0 ? '$name ($n)' : name;
     return Pg(
       top: const TabBarTitle('Saved'),
@@ -165,9 +165,10 @@ class MessagesPage extends StatelessWidget {
     final store = context.store, nav = context.nav, selling = store.side == Side.shop;
     final chats = store.chats.where((c) => store.wordsIn(c).isNotEmpty).toList();
     final inside = store.who != null;
+    if (selling ? store.desk == null : store.unheard) return Fetching('Messages', tab: selling);
     return Pg(
       top: selling ? const TabBarTitle('Messages') : const Bar('Messages'),
-      body: Scroll([
+      body: Scroll(fresh: true, [
         if (chats.isEmpty)
           Empty(
             title: inside ? 'No messages yet' : 'Log in to see your messages',
@@ -202,7 +203,7 @@ String? _photoOf(Store store, Chat c) {
   final sold = store.desk?.items.where((i) => i.s('id') == c.item).firstOrNull;
   return store.side == Side.shop
       ? sold?.words('photos').firstOrNull
-      : products[c.item]?.images.first ?? dishes[c.item]?.picture;
+      : products[c.item]?.photos.first ?? dishes[c.item]?.picture;
 }
 
 /// A shop's own picture, or the first letter of the name.
@@ -375,7 +376,7 @@ class _ChatPageState extends PageState<ChatPage> {
               HRow(gap: 8, pad: const EdgeInsets.fromLTRB(16, 10, 16, 0), [
                 for (final q in quick) Pill(q, toggles: false, onTap: () => _say(c, q)),
               ]),
-            _composer(c),
+            Composer(to: c.name, text: _text, focus: _focus, onSend: () => _send(c)),
           ],
         ),
       ),
@@ -528,7 +529,7 @@ class _ChatPageState extends PageState<ChatPage> {
       key: ObjectKey(m),
       crossAxisAlignment: m.mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
       children: [
-        _Bubble(m, end: end),
+        Bubble(m, end: end),
         if (m.failed)
           Row(mainAxisSize: MainAxisSize.min, children: [
             tx('Not sent.', 13, 550, C.red),
@@ -567,9 +568,20 @@ class _ChatPageState extends PageState<ChatPage> {
           ),
         ]),
       );
+}
 
-  Widget _composer(Chat c) {
-    final can = _text.text.trim().isNotEmpty;
+/// The box for writing a message, with its send button.
+class Composer extends StatelessWidget {
+  const Composer({super.key, required this.to, required this.text, required this.focus, required this.onSend, this.busy = false});
+  final String to;
+  final TextEditingController text;
+  final FocusNode focus;
+  final VoidCallback onSend;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final can = text.text.trim().isNotEmpty && !busy;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       child: Board(
@@ -581,19 +593,21 @@ class _ChatPageState extends PageState<ChatPage> {
             const SizedBox(width: 8),
             Expanded(
               child: Semantics(
-                label: 'Message ${c.name}',
+                label: 'Message $to',
                 child: TextField(
                   key: const ValueKey('field-message'),
-                  controller: _text,
-                  focusNode: _focus,
+                  controller: text,
+                  focusNode: focus,
                   minLines: 1,
                   maxLines: 4,
+                  maxLength: 1000,
+                  buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
                   keyboardType: TextInputType.text,
                   textInputAction: TextInputAction.send,
                   textCapitalization: TextCapitalization.sentences,
                   // Keeps the keyboard open after sending.
                   onEditingComplete: () {},
-                  onSubmitted: (_) => _send(c),
+                  onSubmitted: (_) => can ? onSend() : null,
                   style: ts(17, c: context.skin.tint(C.ink), lh: 1.35),
                   cursorColor: context.skin.link,
                   decoration: InputDecoration(
@@ -608,7 +622,7 @@ class _ChatPageState extends PageState<ChatPage> {
             ),
             Tap(
               label: 'Send',
-              onTap: can ? () => _send(c) : null,
+              onTap: can ? onSend : null,
               child: Container(
                 width: 48,
                 height: 48,
@@ -617,7 +631,7 @@ class _ChatPageState extends PageState<ChatPage> {
                   color: can ? context.skin.main : context.skin.wash,
                   borderRadius: rounded(14),
                 ),
-                child: Ic('send', size: 24, color: can ? context.skin.on : C.soft),
+                child: busy ? const Spinner() : Ic('send', size: 24, color: can ? context.skin.on : C.soft),
               ),
             ),
           ]),
@@ -628,15 +642,15 @@ class _ChatPageState extends PageState<ChatPage> {
 }
 
 /// One message. One that was just sent springs up from its corner.
-class _Bubble extends StatefulWidget {
-  const _Bubble(this.message, {required this.end});
+class Bubble extends StatefulWidget {
+  const Bubble(this.message, {super.key, required this.end});
   final Message message;
   final bool end;
   @override
-  State<_Bubble> createState() => _BubbleState();
+  State<Bubble> createState() => _BubbleState();
 }
 
-class _BubbleState extends State<_Bubble> {
+class _BubbleState extends State<Bubble> {
   late final bool _springs = widget.message.sending;
 
   @override
@@ -705,7 +719,7 @@ class _NotesPageState extends PageState<NotesPage> {
     if (_fresh != null) return;
     _fresh = {for (final b in store.bells) if (!b.seen) b.id};
     Phone.alerts().then((a) => mounted ? setState(() => _allowed = a.allowed) : null);
-    if (_fresh!.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => nav.attempt(store.readBells));
+    if (_fresh!.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => store.readBells().ignore());
   }
 
   Future<void> _allow() async {
@@ -722,7 +736,7 @@ class _NotesPageState extends PageState<NotesPage> {
       top: Bar('Notifications', right: [
         Ib('gear', 'Settings for notifications', size: 24, onTap: () => nav.go('alerts')),
       ]),
-      body: Scroll([
+      body: Scroll(fresh: true, [
         if (!_allowed)
           AskRow('Notifications are off', 'Turn them on to hear about your orders.', 'Turn on', top: 8, onTap: _allow),
         if (all.isEmpty)

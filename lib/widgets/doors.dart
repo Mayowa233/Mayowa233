@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-import '../data/catalog.dart';
 import '../data/models.dart';
 import '../logic/text.dart';
 import '../nav.dart';
@@ -262,7 +261,7 @@ class Street extends StatelessWidget {
     this.plate,
     this.k = .84,
     this.color,
-    this.items = const ['pack', 'buds'],
+    this.items = const ['backpack', 'yellow-earbuds'],
     this.side = const ['hat', 'mug'],
     this.open = false,
   });
@@ -283,7 +282,7 @@ class Street extends StatelessWidget {
     // With the keyboard up on a short phone, the doors make room for the form.
     final tight = mq.size.height - mq.viewInsets.bottom < 480;
     Widget item(String id, double w, double h) => Pic(
-          sampleProducts[id]!.photos().first,
+          id,
           maxW: w * z,
           maxH: h * z,
           shadow: .18,

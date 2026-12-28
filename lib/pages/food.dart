@@ -3,25 +3,30 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../actions.dart';
-import '../data/models.dart' show Order;
+import '../data/catalog.dart' show products;
+import '../data/models.dart' show Order, Side;
 import '../logic/account.dart';
 import '../logic/chats.dart';
 import '../logic/food.dart';
 import '../logic/orders.dart';
 import '../logic/picks.dart';
+import '../logic/server.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../sheets.dart';
 import '../theme.dart';
+import '../tour.dart' show Spot;
 import '../widgets/cards.dart' show Signed;
 import '../widgets/common.dart';
 import '../widgets/icons.dart';
 import '../widgets/pic.dart' hide Cover;
 import '../widgets/dishes.dart';
+import '../widgets/fetching.dart';
 import '../widgets/reviews.dart';
 import '../widgets/roller.dart';
 import 'account.dart' show Working;
 import 'shopping.dart' show SearchBox;
+import 'version.dart';
 
 /// Chooses where food is brought: from the saved addresses, or by typing one.
 void pickWhere(BuildContext context) {
@@ -58,7 +63,8 @@ class _FoodHomePageState extends PageState<FoodHomePage> {
     final rate = coming == null ? store.toRate(food: true) : null;
     return Pg(
       top: const _Where(),
-      body: Scroll([
+      body: Scroll(fresh: true, [
+        const NewVersion(),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 15),
           child: Align(
@@ -66,27 +72,59 @@ class _FoodHomePageState extends PageState<FoodHomePage> {
             child: FittedBox(fit: BoxFit.scaleDown, child: foodHead('What are you eating?', 38)),
           ),
         ),
+        if (coming != null) _Coming(coming),
+        if (!store.stocked) store.lost ? Unreachable(onTry: store.refresh) : const Bones()
+        else if (dishes.isEmpty) const _NoKitchens()
+        else ...[
+        if (coming != null) const SizedBox(height: 16),
         SearchLink('Search food or a kitchen', onTap: () {
           nav.typing = true;
           nav.tab('fsearch');
         }),
-        if (coming != null) _Coming(coming),
         if (rate != null) RateCard(rate, key: ValueKey(rate.id)),
         const SizedBox(height: 18),
-        _Kinds(_kind, onPick: (k) => setState(() => _kind = k)),
+        Spot('kinds', child: _Kinds(_kind, onPick: (k) => setState(() => _kind = k))),
         const SizedBox(height: 20),
-        DishWheel(
+        Spot('wheel', child: DishWheel(
           (all ? store.pickDishes() : store.dishesInOrder(dishes.values.where((d) => d.kinds.contains(_kind)))).take(12).toList(),
           key: ValueKey(_kind),
-        ),
+        )),
         if (all && coming == null && rate == null && eaten != null) _Again(eaten),
         FoodHd(all ? 'Kitchens near you' : 'Who makes it'),
-        for (final k in store.pickKitchens(_kind)) KitchenCard(k),
+        for (final (i, k) in store.pickKitchens(_kind).indexed) i == 0 ? Spot('kitchens', child: KitchenCard(k)) : KitchenCard(k),
         if (all && cheap.isNotEmpty) ...[
           const FoodHd('Small and cheap', top: 14),
           HRow(gap: 16, [for (final d in cheap) DishBit(d)]),
         ],
+        ],
         const SizedBox(height: 26),
+      ]),
+    );
+  }
+}
+
+/// Before the first kitchen has something to eat.
+class _NoKitchens extends StatelessWidget {
+  const _NoKitchens();
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = context.nav, mine = context.store.who?.shop ?? false;
+    final size = math.min(MediaQuery.sizeOf(context).width * .52, 230.0);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 14, 28, 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Center(child: RoundPic('f-jollof', size: size)),
+        const SizedBox(height: 22),
+        foodHead('Kitchens open soon', 28, align: TextAlign.center),
+        const SizedBox(height: 6),
+        ft('Rice, swallow, grills and cold drinks from around Malete.', 16, 400, F.mute, 1.4, TextAlign.center),
+        const SizedBox(height: 20),
+        Btn(mine ? 'Go to my shop' : 'Open a kitchen', onTap: () => nav.work(Side.shop)),
+        if (products.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Btn('See the Marketplace', style: BtnStyle.soft, onTap: () => nav.cross(Side.market)),
+        ],
       ]),
     );
   }
@@ -105,7 +143,7 @@ class _Where extends StatelessWidget {
         const BackBtn(),
         const SizedBox(width: 12),
         Expanded(
-          child: Tap(
+          child: Spot('where', child: Tap(
             onTap: () => pickWhere(context),
             label: to.isEmpty ? 'Add your address' : 'Bring it to $to. Change',
             child: ConstrainedBox(
@@ -126,10 +164,10 @@ class _Where extends StatelessWidget {
                 ],
               ),
             ),
-          ),
+          )),
         ),
         const SizedBox(width: 14),
-        const SwitchBtn(),
+        const Spot('switch', child: SwitchBtn()),
       ]),
     );
   }
@@ -146,7 +184,7 @@ class _Kinds extends StatelessWidget {
     gap: 10,
     pad: const EdgeInsets.symmetric(horizontal: 14),
     [
-      for (final (name, dish) in foodKinds)
+      for (final (name, picture) in foodKinds)
         if (dishes.values.any((d) => d.kinds.contains(name)))
         Tap(
           onTap: () => onPick(name),
@@ -165,7 +203,7 @@ class _Kinds extends StatelessWidget {
                     width: 3,
                   ),
                 ),
-                child: RoundPic(sampleDishes[dish]!.picture, size: 62),
+                child: RoundPic(picture, size: 62),
               ),
               const SizedBox(height: 6),
               FittedBox(
@@ -249,7 +287,7 @@ class _DishWheelState extends State<DishWheel> with Rolling<DishWheel, Dish> {
             const SizedBox(height: 7),
             Rated(d.rating, d.count, size: 18.5),
             const SizedBox(height: 5),
-            ft(k.sample ? 'Sample' : '${k.name}, ${uncap(k.time)}', 16, k.open ? 400 : 600, k.open ? F.mute : C.amber, 1.35, TextAlign.center),
+            ft('${k.name}, ${uncap(k.time)}', 16, k.open ? 400 : 600, k.open ? F.mute : C.amber, 1.35, TextAlign.center),
             const SizedBox(height: 14),
             Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 16, children: [
               Text(naira(d.price), style: fs(27, w: 700, ls: -.2)),
@@ -354,7 +392,7 @@ class KitchenCard extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
     final w = box.maxWidth - 40, h = w * .52, known = dishes[kitchen.known]!;
     // One photo isn't shown twice.
-    final round = kitchen.cover == null ? 0.0 : math.min(w * .28, 116.0);
+    final round = kitchen.photo == null ? 0.0 : math.min(w * .28, 116.0);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
       child: Tap(
@@ -363,7 +401,6 @@ class KitchenCard extends StatelessWidget {
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Stack(children: [
               Cover(kitchen, width: w, height: h),
-              if (kitchen.sample) const Positioned(left: 12, top: 12, child: SampleTag()),
             ]),
             Padding(
               padding: EdgeInsets.only(top: 13, left: 2, right: round == 0 ? 0 : round + 4),
@@ -394,7 +431,7 @@ class Cover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final known = dishes[kitchen.known]!, photo = kitchen.cover ?? (known.hasPhoto ? known.picture : null);
+    final known = dishes[kitchen.known]!, photo = kitchen.photo ?? (known.hasPhoto ? known.picture : null);
     return ClipRRect(
       borderRadius: rounded(radius),
       child: ColorFiltered(
@@ -449,6 +486,9 @@ class _FoodSearchPageState extends PageState<FoodSearchPage> {
   @override
   Widget build(BuildContext context) {
     final typed = _text.text.trim(), found = store.findFood(typed);
+    // Only words that find something.
+    final ideas = [for (final w in _ideas) if (store.findFood(w).dishes.isNotEmpty) w];
+    final all = store.pickKitchens(foodKinds.first.$1, _draw);
     final nothing = found.dishes.isEmpty && found.kitchens.isEmpty;
     return Pg(
       top: Column(children: [
@@ -484,10 +524,17 @@ class _FoodSearchPageState extends PageState<FoodSearchPage> {
             const FoodHd('You looked for', top: 16),
             _chips(store.foodRecent),
           ],
-          FoodHd('People order', top: store.foodRecent.isEmpty ? 16 : 30),
-          _chips(_ideas),
-          const FoodHd('All kitchens'),
-          for (final k in store.pickKitchens(foodKinds.first.$1, _draw)) KitchenCard(k),
+          if (ideas.isNotEmpty) ...[
+            FoodHd('People order', top: store.foodRecent.isEmpty ? 16 : 30),
+            _chips(ideas),
+          ],
+          if (all.isNotEmpty) ...[
+            const FoodHd('All kitchens'),
+            for (final k in all) KitchenCard(k),
+          ] else if (store.stocked)
+            const _NoKitchens()
+          else
+            store.lost ? Unreachable(onTry: store.refresh) : const Bones(),
         ] else if (nothing)
           Padding(
             padding: const EdgeInsets.fromLTRB(32, 40, 32, 0),
@@ -498,7 +545,7 @@ class _FoodSearchPageState extends PageState<FoodSearchPage> {
               const SizedBox(height: 8),
               ft('Check the spelling, or try a shorter word.', 16, 400, F.mute, 1.4, TextAlign.center),
               const SizedBox(height: 22),
-              _chips(_ideas, middle: true),
+              _chips(ideas, middle: true),
             ]),
           )
         else ...[

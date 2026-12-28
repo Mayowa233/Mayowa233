@@ -1,5 +1,6 @@
 import '../data/models.dart';
 import 'api.dart';
+import 'kept.dart';
 import 'store.dart';
 import 'text.dart';
 
@@ -32,6 +33,7 @@ extension ServerLogic on Store {
     if (r.maybe('mine') != null) {
       mine = Mine.of(r.j('mine'));
       who = mine!.who;
+      if (mine!.kept case final k?) hearKept(k);
       news = true;
     }
     if (r.maybe('state') != null) {
@@ -42,15 +44,24 @@ extension ServerLogic on Store {
     if (news) changed();
   }
 
-  /// Asks again for everything this person can see. What can't be reached stays as it was.
-  Future<void> refresh() async {
-    await Future.wait([pullFront(), pullMe()]);
+  /// Asks again for everything this person can see. What can't be reached stays as it was. False if nobody answered.
+  Future<bool> refresh() async {
+    final got = await Future.wait([pullFront(), pullMe()]);
+    return got.every((x) => x);
   }
 
-  Future<void> pullFront() => _quietly(() async => stock(await api.get('front')));
+  Future<bool> pullFront() async {
+    final got = await _quietly(() async => stock(await api.get('front')));
+    if (closed) return got;
+    if (lost == got) {
+      lost = !got;
+      changed();
+    }
+    return got;
+  }
 
   /// Who is logged in, and what's waiting for them.
-  Future<void> pullMe() => _quietly(() async {
+  Future<bool> pullMe() => _quietly(() async {
     final pass = api.pass, me = await api.get('me');
     // Someone logged in or out while we waited, so this is about somebody else.
     if (api.pass != pass) return;
@@ -60,11 +71,16 @@ extension ServerLogic on Store {
       return;
     }
     who = Who.of(me.j('who'));
-    await pull();
+    await _pull();
   });
 
+  /// What they have as a buyer, such as their wallet, while they're at work.
+  Future<bool> pullMine() => _quietly(() async => _hear('buyer', await api.get('buyer/state')));
+
   /// The part of it that's on screen.
-  Future<void> pull() => _quietly(() async {
+  Future<bool> pull() => _quietly(_pull);
+
+  Future<void> _pull() async {
     if (who == null) return;
     final at = switch (side) {
       Side.shop when who!.shop => 'seller/state',
@@ -73,14 +89,16 @@ extension ServerLogic on Store {
     };
     final pass = api.pass, r = await api.get(at);
     if (api.pass == pass) _hear(at, r);
-  });
+  }
 
-  Future<void> _quietly(Future<void> Function() job) async {
+  Future<bool> _quietly(Future<void> Function() job) async {
     final pass = api.pass;
     try {
       await job();
+      return true;
     } on Problem catch (p) {
       _gone(p, pass);
+      return !p.unsure;
     }
   }
 
@@ -190,18 +208,51 @@ extension ServerLogic on Store {
       // The phone forgets either way.
     }
     forget();
-    form = CheckoutForm();
-    addresses = [];
-    changed();
+    _clear();
   }
 
-  Future<void> deleteAccount() async {
-    await send('me/delete');
-    forget();
+  /// Nothing of theirs stays behind for whoever uses the phone next. It comes back when they log in.
+  void _clear() {
     form = CheckoutForm();
     addresses = [];
     saved = {};
     following = {};
+    keptFor = keptAs = null;
     changed();
   }
+
+  // ---- leaving ----
+
+  /// What stands in the way of deleting the account, and what we still owe them.
+  Future<J> askToLeave() => api.get('me/delete');
+
+  /// True once it's gone. False if it goes later, when they've been sent their money. [leave] gives up what's in the wallet.
+  Future<J> deleteAccount(String password, {bool leave = false}) async {
+    final r = await send('me/delete', {'password': password, if (leave) 'leave': true});
+    if (r.b('gone')) {
+      forget();
+      _clear();
+    }
+    return r;
+  }
+
+  Future<void> keepAccount() => send('me/keep');
+
+  // ---- asking us ----
+
+  /// Answers from the Malete team that they haven't read.
+  int get unreadHelp => switch (side) {
+    Side.shop => desk?.json.n('help') ?? 0,
+    Side.ride => ride?.json.n('help') ?? 0,
+    _ => who?.json.n('help') ?? 0,
+  };
+  Future<J> helpSaid() => api.get('help');
+  Future<J> askHelp(String text, String about) => send('help/send', {'text': text, 'about': about});
+  Future<void> readHelp() async {
+    if (unreadHelp == 0) return;
+    await send('help/read');
+    await pull();
+  }
+
+  Future<void> setNews(bool on) => send('me/news', {'on': on});
 }

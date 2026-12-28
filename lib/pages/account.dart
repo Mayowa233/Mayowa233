@@ -5,6 +5,7 @@ import '../data/help.dart';
 import '../data/models.dart';
 import '../data/terms.dart' show Section;
 import '../logic/account.dart';
+import '../logic/api.dart';
 import '../logic/chats.dart';
 import '../logic/orders.dart';
 import '../logic/search.dart';
@@ -12,9 +13,11 @@ import '../logic/server.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
+import '../tour.dart';
 import '../widgets/cards.dart';
 import '../widgets/common.dart';
 import '../widgets/doors.dart';
+import '../widgets/fetching.dart';
 import '../widgets/fields.dart';
 import '../widgets/board.dart';
 import '../widgets/icons.dart';
@@ -79,7 +82,7 @@ class _Guest extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 2, 20, 20),
           child: ClipRRect(
             borderRadius: rounded(24),
-            child: const Street(plate: 'You', items: ['pack', 'head']),
+            child: const Street(plate: 'You', items: ['backpack', 'headphones']),
           ),
         ),
         const _Why([
@@ -89,10 +92,13 @@ class _Guest extends StatelessWidget {
         ]),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-          child: Two([
-            Btn('Create account', onTap: () => nav.go('signup')),
-            Btn('Log in', style: BtnStyle.soft, onTap: () => nav.go('login')),
-          ]),
+          child: Spot(
+            'join',
+            child: Two([
+              Btn('Create account', onTap: () => nav.go('signup')),
+              Btn('Log in', style: BtnStyle.soft, onTap: () => nav.go('login')),
+            ]),
+          ),
         ),
         Group([
           RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
@@ -111,7 +117,7 @@ class _Member extends StatelessWidget {
   Widget build(BuildContext context) {
     final nav = context.nav, store = context.store, u = store.who!;
     final open = store.ordersOf(food: false).where((o) => o.open).toList(), o = _nearest(open);
-    final saved = store.saved.length;
+    final saved = store.savedItems.length;
     return Pg(
       top: const TabBarTitle('Account'),
       body: Scroll([
@@ -182,13 +188,19 @@ class _Member extends StatelessWidget {
         else
           const SizedBox(height: 18),
         Group([
-          RowLink(
-            'My orders',
-            icon: 'bag',
-            sub: open.isEmpty ? null : '${open.length} still to come',
-            onTap: () => nav.go('orders'),
+          Spot(
+            'orders',
+            child: RowLink(
+              'My orders',
+              icon: 'bag',
+              sub: open.isEmpty ? null : '${open.length} still to come',
+              onTap: () => nav.go('orders'),
+            ),
           ),
-          RowLink('Wallet', icon: 'cash', sub: naira(store.mine?.wallet ?? 0), onTap: () => nav.go('wallet')),
+          Spot(
+            'wallet',
+            child: RowLink('Wallet', icon: 'cash', sub: naira(store.mine?.wallet ?? 0), onTap: () => nav.go('wallet')),
+          ),
           RowLink(
             'Messages',
             icon: 'msg',
@@ -210,7 +222,7 @@ class _Member extends StatelessWidget {
         ]),
         Group([
           RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
-          RowLink('Help', icon: 'ask', onTap: () => nav.go('help')),
+          RowLink('Help', icon: 'ask', count: store.unreadHelp, onTap: () => nav.go('help')),
           RowLink('Log out', icon: 'out', arrow: false, onTap: nav.logOut),
         ]),
         const Working(),
@@ -604,16 +616,28 @@ class SettingsPage extends StatelessWidget {
             store.lite = !store.lite;
             store.changed();
           }),
-          if (member) RowLink('Change password', icon: 'lock', onTap: () => nav.go('password')),
+          if (member)
+            Toggle(
+              'News by email',
+              'New shops and offers',
+              icon: 'send',
+              on: store.who!.news,
+              onTap: () => nav.attempt(() => store.setNews(!store.who!.news)),
+            ),
+          if (member)
+            store.who!.password
+                ? RowLink('Change password', icon: 'lock', onTap: () => nav.go('password'))
+                : RowLink('Add a password', icon: 'lock', onTap: () => nav.go('password')),
         ]),
         Group([
+          RowLink('Take the tour', icon: 'pin', sub: 'See where everything is', onTap: nav.takeTour),
           RowLink('Terms', icon: 'doc', onTap: () => nav.go('terms')),
           RowLink('Privacy policy', icon: 'shield', onTap: () => nav.go('privacy')),
         ]),
         if (member)
           Group([RowLink('Delete account', icon: 'bin', color: C.red, onTap: () => nav.go('delacc'))]),
         const SizedBox(height: 6),
-        small('Malete Marketplace, version 1.0', size: 13.5, align: TextAlign.center),
+        small('Malete Marketplace, version ${store.build == 0 ? '1.0' : '1.${store.build}'}', size: 13.5, align: TextAlign.center),
         Center(
           child: Lk(
             'Photo, font and software licences',
@@ -621,7 +645,7 @@ class SettingsPage extends StatelessWidget {
             onTap: () => showLicensePage(
               context: nav.root.currentContext!,
               applicationName: 'Malete Marketplace',
-              applicationVersion: '1.0',
+              applicationVersion: store.build == 0 ? '1.0' : '1.${store.build}',
             ),
           ),
         ),
@@ -638,8 +662,11 @@ class PasswordPage extends StatefulWidget {
 }
 
 class _PasswordPageState extends PageState<PasswordPage> with Fields {
+  /// Someone who joined with Google hasn't got one yet.
+  late final bool _had = store.who?.password ?? true;
+
   @override
-  List<String> get fieldOrder => const ['old', 'pw'];
+  List<String> get fieldOrder => [if (_had) 'old', 'pw'];
   @override
   String? get passwordPhone => store.who?.phone;
   @override
@@ -649,27 +676,29 @@ class _PasswordPageState extends PageState<PasswordPage> with Fields {
   Future<void> submit() async {
     final old = text('old').text, pw = text('pw').text;
     if (!check({
-      'old': old.isEmpty ? 'Enter the password you use now' : null,
+      'old': _had && old.isEmpty ? 'Enter the password you use now' : null,
       'pw': newPasswordError(pw, phone: passwordPhone, name: passwordName) ??
-          (pw == old ? 'Choose one that’s different from the old one' : null),
+          (_had && pw == old ? 'Choose one that’s different from the old one' : null),
     })) {
       return;
     }
     if (!await attempt(() => store.send('password', {'old': old, 'password': pw}))) return;
+    await store.pullMe();
+    if (!mounted) return;
     nav.back(drop: true);
-    nav.toast('Password changed');
+    nav.toast(_had ? 'Password changed' : 'Password added');
   }
 
   @override
   Widget build(BuildContext context) => Pg(
-        top: const Bar('Change password'),
+        top: Bar(_had ? 'Change password' : 'Add a password'),
         body: Scroll([
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              field('old', 'Password you use now', kind: FieldKind.password),
+              if (_had) field('old', 'Password you use now', kind: FieldKind.password),
               field('pw', 'New password', kind: FieldKind.newPassword, hint: passwordHint, strength: true),
-              Align(
+              if (_had) Align(
                 alignment: Alignment.centerLeft,
                 child: Transform.translate(
                   offset: const Offset(0, -8),
@@ -692,40 +721,153 @@ class DeleteAccountPage extends StatefulWidget {
 }
 
 class _DeleteAccountPageState extends PageState<DeleteAccountPage> with Fields {
+  J? _how;
+  bool _lost = false, _leave = false, _noTick = false;
+
   @override
-  List<String> get fieldOrder => const [];
+  List<String> get fieldOrder => const ['pw'];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<bool> _load() async {
+    try {
+      final how = await store.askToLeave();
+      if (mounted) {
+        setState(() {
+          _how = how;
+          _lost = false;
+        });
+      }
+      return true;
+    } on Problem {
+      if (mounted) setState(() => _lost = _how == null);
+      return false;
+    }
+  }
 
   @override
   Future<void> submit() async {
-    if (!await attempt(store.deleteAccount)) return;
-    nav
-      ..fresh()
-      ..tab('account');
+    final how = _how!, pw = text('pw').text;
+    setState(() => _noTick = how.n('wallet') > 0 && !_leave);
+    if (!check({'pw': how.b('password') && pw.isEmpty ? 'Enter your password' : null}) || _noTick) return;
+    J? r;
+    final sent = await attempt(() async => r = await store.deleteAccount(pw, leave: _leave));
+    if (!mounted) return;
+    // Something came in while the page was open, such as an order.
+    if (!sent) return _load().ignore();
+    if (!r!.b('gone')) return setState(() => _how = r);
+    nav.fresh();
+    // Work ended with the account, so the app is back at its first page.
+    if (store.started) nav.tab('account');
     nav.toast('Your account is deleted');
+  }
+
+  Future<void> _keep() async {
+    if (await attempt(store.keepAccount) && mounted) {
+      nav.back(drop: true);
+      nav.toast('Your account stays open');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (store.who == null) return const SizedBox();
+    final how = _how, u = store.who;
+    if (u == null) return const SizedBox();
     return Pg(
       top: const Bar('Delete account'),
-      body: Scroll([
-        const Intro('What will happen', top: 12),
-        const _Why(gap: 18, [
-          ('bin', 'Gone for good', 'Your profile, addresses, saved items and messages'),
-          ('doc', 'Kept for our records', 'Your past orders and payments'),
-          ('ret', 'You can’t undo this', 'You can make a new account with the same email'),
-        ]),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 26, 20, 20),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Btn('Delete my account', busy: busy, style: BtnStyle.danger, onTap: submit),
-            const SizedBox(height: 10),
-            Btn('Keep my account', style: BtnStyle.soft, onTap: nav.back),
+      body: how == null
+          ? _lost
+              ? Scroll([Unreachable(onTry: _load)])
+              : const Center(child: Spinner())
+          : Scroll(how.n('closing') > 0 ? _closing(how, u.email) : _ask(how, u.email)),
+    );
+  }
+
+  Widget _foot(List<Widget> buttons) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: buttons),
+      );
+
+  List<Widget> _closing(J how, String email) => [
+        Intro(
+          'We’re closing your account',
+          top: 12,
+          text: rich([
+            how.n('owed') > 0
+                ? 'We’ll send you ${naira(how.n('owed'))} first. Then $email is deleted.'
+                : '$email will be deleted in a few minutes.',
           ]),
         ),
+        _foot([Btn('Keep my account', busy: busy, onTap: _keep)]),
+      ];
+
+  List<Widget> _ask(J how, String email) {
+    final wallet = how.n('wallet'), owed = how.n('owed'), left = how.words('unfinished'), shop = how.s('shop');
+    if (left.isNotEmpty || !how.b('bank')) {
+      return [
+        const Intro('Not yet', top: 12),
+        for (final t in left)
+          Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 10), child: tx(t, 17, 400, C.soft, 0, 1.45)),
+        if (!how.b('bank'))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+            child: tx('We owe you ${naira(owed)}. Add your bank account so we can send it.', 17, 400, C.soft, 0, 1.45),
+          ),
+        _foot([
+          if (!how.b('bank'))
+            Btn('Add bank account', onTap: () async {
+              await nav.openSite(how.b('biker') && shop.isEmpty ? '/drive/me' : '/settings', title: 'Bank account');
+              if (mounted) await _load();
+            }),
+          Btn('Go back', style: BtnStyle.soft, onTap: nav.back),
+        ]),
+      ];
+    }
+    return [
+      Intro('Delete your account?', top: 12, text: tx(email, 16, 500, C.mute, 0, 1.35, null, 1)),
+      _Why(gap: 18, [
+        ('bin', 'Gone for good', shop.isEmpty ? 'Your profile, addresses, saved items and messages' : '$shop, your items, photos and messages'),
+        const ('doc', 'What stays', 'Records of finished orders and payments, without your name'),
+        if (owed > 0) ('cash', 'We send you ${naira(owed)} first', 'Your account closes once it’s in your bank'),
       ]),
-    );
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (wallet > 0)
+            Container(
+              margin: const EdgeInsets.only(bottom: 18),
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+              decoration: BoxDecoration(color: context.skin.panel, borderRadius: rounded(20)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                heading('${naira(wallet)} in your wallet', 18, ls: -.3),
+                const SizedBox(height: 12),
+                Btn('Send it to my bank', height: 50, size: 16, onTap: () => nav.go('cashout')),
+                CheckRow('I don’t want this money', on: _leave, onTap: () => setState(() {
+                  _leave = !_leave;
+                  _noTick = false;
+                })),
+                if (_noTick)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Semantics(liveRegion: true, child: tx('Send it to your bank, or tick the box', 14.5, 550, C.red)),
+                  ),
+              ]),
+            ),
+          if (how.b('password')) field('pw', 'Your password', kind: FieldKind.password),
+        ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
+          Btn('Delete my account', busy: busy, style: BtnStyle.danger, onTap: submit),
+          Btn('Keep my account', style: BtnStyle.soft, onTap: nav.back),
+        ]),
+      ),
+    ];
   }
 }
 
@@ -759,7 +901,7 @@ class _TalkToUs extends StatelessWidget {
           const SizedBox(height: 3),
           tx('Someone on our team answers every day.', 15.5, 400, C.soft),
           const SizedBox(height: 14),
-          Btn('Email us', icon: 'send', onTap: context.nav.writeToUs),
+          Btn(context.store.who == null ? 'Email us' : 'Message us', icon: 'msg', onTap: context.nav.askUs),
         ]),
       );
 }
@@ -862,7 +1004,7 @@ class _HelpPageState extends PageState<HelpPage> {
               pill('Cancel it', open)
             else if (biker != null)
               pill('Call ${biker.first}', () => nav.call(biker.phone)),
-            pill('Ask us', () => nav.writeToUs('Order ${o.id}')),
+            pill('Ask us', () => nav.askUs('Order ${o.id}')),
           ]),
         ),
       ]),
@@ -901,7 +1043,10 @@ class _AnswerPageState extends PageState<AnswerPage> {
 
   void _open(String target) {
     final [kind, name] = target.split(':');
-    if (kind == 'talk') return nav.writeToUs();
+    if (kind == 'talk') {
+      nav.askUs();
+      return;
+    }
     // Only for people with an account.
     nav.go(name == 'edit' && store.who == null ? 'login' : name);
   }

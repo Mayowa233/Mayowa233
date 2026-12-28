@@ -63,10 +63,11 @@ class OrdersPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = context.store, nav = context.nav, all = store.ordersOf(food: false);
     final open = all.where((o) => o.open).toList(), past = all.where((o) => !o.open).toList();
+    if (store.unheard) return const Fetching('My orders');
     if (all.isEmpty) {
       return Pg(
         top: const Bar('My orders'),
-        body: Scroll([
+        body: Scroll(fresh: true, [
           Empty(
             title: 'No orders yet',
             text: store.who != null ? 'What you order shows here.' : 'Log in to see your orders.',
@@ -82,7 +83,7 @@ class OrdersPage extends StatelessWidget {
     }
     return Pg(
       top: const Bar('My orders'),
-      body: Scroll([
+      body: Scroll(fresh: true, [
         if (open.isNotEmpty) const Hd('Still to come', top: 10),
         for (final o in open)
           Padding(
@@ -231,7 +232,7 @@ class _OrderPageState extends PageState<OrderPage> {
     final foot = _buttons(o, asks), b = o.biker, updates = store.updatesFor(o);
     return Pg(
       topColor: tripColor(o, context.skin),
-      body: Scroll(controller: _scroll, [
+      body: Scroll(fresh: true, controller: _scroll, [
         Stack(children: [
           Trip(o, key: ValueKey('${o.stage}${o.cancelled}${b == null}'), justArrived: _justArrived),
           const Positioned(left: 14, top: 8, child: BackBtn(over: true)),

@@ -25,7 +25,11 @@ abstract final class Net {
     store.offline = !await connected();
     if (!_answers) return;
     _news.receiveBroadcastStream().listen(
-      (on) => store.offline = on != true,
+      (on) {
+        // It may be another network now, and what was open on the old one is dead.
+        store.api.renew();
+        store.offline = on != true;
+      },
       onError: (_) {},
     );
   }

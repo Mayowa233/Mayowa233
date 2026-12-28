@@ -110,7 +110,7 @@ void main() {
         ..started = true
         ..side = Side.market
         ..changed();
-      await r.go('product', ['mug']);
+      await r.go('product', ['14']);
       expect(t.takeException(), isNull);
       expect(find.byType(OfflinePage), findsOneWidget);
     });

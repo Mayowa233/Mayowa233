@@ -10,6 +10,7 @@ import 'data/terms.dart';
 import 'logic/cart.dart';
 import 'logic/chats.dart';
 import 'logic/desk.dart';
+import 'logic/version.dart';
 import 'nav.dart';
 import 'pages/account.dart';
 import 'pages/alerts.dart';
@@ -30,17 +31,30 @@ import 'pages/record.dart';
 import 'pages/points.dart';
 import 'pages/ride.dart';
 import 'pages/shopping.dart';
+import 'pages/support.dart';
+import 'pages/version.dart';
 import 'pages/wallet.dart';
 import 'pages/welcome.dart';
 import 'theme.dart';
+import 'tour.dart';
 import 'widgets/common.dart';
 import 'widgets/icons.dart';
 import 'widgets/motion.dart';
 import 'widgets/dishes.dart';
+import 'widgets/fetching.dart';
 
 /// Every page in the app, by name.
 Widget pageFor(Entry e, {required bool isTab}) {
   final a = e.arg(0) ?? '', b = e.arg(1) ?? '', c = e.arg(2) ?? '';
+  final what = switch (e.name) {
+    'product' => products,
+    'shop' => shops,
+    'kitchen' => kitchens,
+    'dish' => dishes,
+    _ => null,
+  };
+  // Opened from an alert before the shops have arrived, or it's not sold any more.
+  if (what != null && what[a] == null) return Fetching(_nameOf(e), then: () => what[a] == null ? null : pageFor(e, isTab: isTab));
   return switch (e.name) {
     'home' => const HomePage(),
     'categories' => const CategoriesPage(),
@@ -49,7 +63,6 @@ Widget pageFor(Entry e, {required bool isTab}) {
     'none' => NoResultsPage(a, scope: b),
     'product' => ProductPage(a),
     'reviews' => ReviewsPage(a, stars: int.tryParse(b) ?? 0, kitchen: c == 'kitchen'),
-    'loading' => LoadingPage(a),
     'offline' => OfflinePage(a),
     'shop' => ShopPage(a),
     'shops' => const ShopsPage(),
@@ -79,6 +92,7 @@ Widget pageFor(Entry e, {required bool isTab}) {
     'terms' => const WordsPage('What we all agree to', terms, 'terms'),
     'privacy' => const WordsPage('What we keep about you', privacy, 'privacy'),
     'help' => const HelpPage(),
+    'support' => SupportPage(a),
     'fhome' => const FoodHomePage(),
     'fsearch' => const FoodSearchPage(),
     'forders' => const FoodOrdersPage(),
@@ -141,6 +155,7 @@ class Shell extends StatelessWidget {
         child: WelcomePage(onStart: nav.begin, onWork: nav.begin, back: store.welcomed, who: store.who),
       );
     }
+    if (store.tooOld) return const _Frame(child: TooOldPage());
     // For what hangs over the pages. The pages themselves get their own.
     final skin = nav.side == Side.food ? Skin.food : Skin.market;
     final now = nav.side, choosing = nav.choosing, crossing = nav.crossing;
@@ -184,6 +199,7 @@ class Shell extends StatelessWidget {
             ),
             child: SkinScope(skin: skin, child: const _Toast()),
           ),
+          const TourHost(),
         ]);
         })),
       ),
@@ -619,8 +635,10 @@ class _Tabs extends StatelessWidget {
               Row(children: [
                 for (final (i, (name, label, icon)) in tabs.indexed)
                   Expanded(
-                    child: _tab(
-                      nav, name, label, icon, i == at, count(name), quick, skin),
+                    child: Spot(
+                      'tab $name',
+                      child: _tab(nav, name, label, icon, i == at, count(name), quick, skin),
+                    ),
                   ),
               ]),
             ]);

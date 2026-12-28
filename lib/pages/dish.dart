@@ -9,6 +9,7 @@ import '../logic/text.dart';
 import '../data/models.dart';
 import '../nav.dart';
 import '../theme.dart';
+import '../tour.dart' show Spot;
 import '../widgets/common.dart';
 import '../widgets/icons.dart';
 import '../widgets/motion.dart';
@@ -104,7 +105,6 @@ class _KitchenPageState extends PageState<KitchenPage> {
                 FoodFacts(kitchen, size: 16.5, onStars: () => nav.go('reviews', [kitchen.id, '', 'kitchen'])),
                 const SizedBox(height: 5),
                 ft('${kitchen.kind}. ${kitchen.area}.', 16, 400, F.mute, 1.45),
-                if (kitchen.sample) const Padding(padding: EdgeInsets.only(top: 9), child: SampleTag()),
                 const SizedBox(height: 22),
                 foodHead('Menu', 28),
               ]),
@@ -313,7 +313,6 @@ class _DishPageState extends PageState<DishPage> {
                   ),
                 ),
               if (dish.about.isNotEmpty) ft(dish.about, 17, 400, F.soft, 1.45),
-              if (dish.sample) const Padding(padding: EdgeInsets.only(top: 12), child: SampleTag()),
               Tap(
                 onTap: () => nav.go('kitchen', [k.id]),
                 child: ConstrainedBox(
@@ -373,7 +372,7 @@ class _DishPageState extends PageState<DishPage> {
         if (can) ...[
           HowMany(_n, onStep: (by) => setState(() => _n += by)),
           Expanded(
-            child: Btn(_old != null ? 'Save, $sum' : 'Add, $sum', onTap: _save),
+            child: Spot('add', child: Btn(_old != null ? 'Save, $sum' : 'Add, $sum', onTap: _save)),
           ),
         ] else
           const Expanded(child: Btn('Finished for today', onTap: null)),

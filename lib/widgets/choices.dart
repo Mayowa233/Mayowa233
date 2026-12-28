@@ -51,39 +51,6 @@ class Choices extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = products[id]!, store = context.store, k = store.pick(id);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (p.choosesColour) ...[
-        const SizedBox(height: 14),
-        rich(['Colour: ', B(p.colours[k.colour])], style: ts(16)),
-        const SizedBox(height: 6),
-        Wrap(spacing: 10, runSpacing: 10, children: [
-          for (final (i, c) in p.colours.indexed)
-            Tap(
-              onTap: () {
-                k.colour = i;
-                store.changed();
-              },
-              label: c,
-              selected: i == k.colour,
-              child: Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  borderRadius: rounded(19),
-                  border: Border.all(
-                    color: i == k.colour ? C.link : const Color(0x00000000),
-                    width: 2,
-                  ),
-                ),
-                child: Tile(
-                  photo: p.photos(i).first,
-                  width: 74,
-                  height: 58,
-                  r: 14,
-                  child: Pic(p.photos(i).first, maxW: 60, maxH: 44),
-                ),
-              ),
-            ),
-        ]),
-      ],
       if (p.sizes.isNotEmpty) ...[
         ConstrainedBox(
           key: sizeKey,
@@ -168,11 +135,11 @@ class ItemSummary extends StatelessWidget {
     final p = products[item.id]!;
     return Row(children: [
       Tile(
-        photo: p.photos(item.colour).first,
+        photo: p.photos.first,
         width: 84,
         height: 84,
         r: 18,
-        child: Pic(p.photos(item.colour).first, maxW: 72, maxH: 66),
+        child: Pic(p.photos.first, maxW: 72, maxH: 66),
       ),
       const SizedBox(width: 14),
       Expanded(

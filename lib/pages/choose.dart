@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/models.dart' show Side;
 import '../nav.dart';
 import '../theme.dart';
+import '../tour.dart' show Spot;
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
 import '../widgets/pic.dart';
@@ -45,25 +46,33 @@ class ChoosePage extends StatelessWidget {
               Positioned(
                 left: -off,
                 top: top,
-                child: _Circle(
-                  size: d,
-                  side: Side.market,
-                  title: 'Marketplace',
-                  text: 'Shoes, gadgets, bags',
-                  delay: 120,
-                  picture: _Doorway(d),
+                child: Spot(
+                  'to market',
+                  round: true,
+                  child: _Circle(
+                    size: d,
+                    side: Side.market,
+                    title: 'Marketplace',
+                    text: 'Shoes, gadgets, bags',
+                    delay: 120,
+                    picture: _Doorway(d),
+                  ),
                 ),
               ),
               Positioned(
                 right: -off,
                 top: top + down,
-                child: _Circle(
-                  size: d,
-                  side: Side.food,
-                  title: 'Food',
-                  text: 'Rice, suya, cold drinks',
-                  delay: 260,
-                  picture: _Table(d),
+                child: Spot(
+                  'to food',
+                  round: true,
+                  child: _Circle(
+                    size: d,
+                    side: Side.food,
+                    title: 'Food',
+                    text: 'Rice, suya, cold drinks',
+                    delay: 260,
+                    picture: _Table(d),
+                  ),
                 ),
               ),
             ]);

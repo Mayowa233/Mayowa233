@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'data/menu.dart';
 import 'data/models.dart';
 import 'logic/cart.dart';
 import 'logic/orders.dart';
@@ -9,6 +10,7 @@ import 'logic/phone.dart';
 import 'logic/server.dart';
 import 'logic/store.dart';
 import 'theme.dart';
+import 'widgets/pic.dart' show photosAgain;
 
 /// The tabs of each side: page name, label, icon.
 const tabs = [
@@ -51,7 +53,7 @@ const _only = {
 
 /// Pages that open wherever you are, in its colours.
 const _sharedPages = {
-  'edit', 'addresses', 'addr', 'settings', 'password', 'delacc', 'help', 'topic', 'answer', //
+  'edit', 'addresses', 'addr', 'settings', 'password', 'delacc', 'help', 'topic', 'answer', 'support', //
   'chat', 'messages', 'notes', 'wallet', 'cashout', 'order', 'transfer', 'alerts', 'reviews', //
   ...wordPages, ...authPages,
 };
@@ -71,7 +73,7 @@ const authPages = {'signup', 'login', 'code', 'forgot', 'newpass', 'apply'};
 const _withoutTabs = {
   'search', 'product', 'reviews', 'details', 'payment', 'transfer', 'order', 'chat', //
   'edit', 'addr', 'password', 'delacc', 'wallet', 'cashout', 'alerts', ...wordPages, ...authPages, //
-  'kitchen', 'dish', 'basket', 'fwhere', 'sale', 'record', 'hours', 'points', 'job',
+  'kitchen', 'dish', 'basket', 'fwhere', 'sale', 'record', 'hours', 'points', 'job', 'support',
 };
 
 /// Pages for doing one thing. Once it's done, Back doesn't return to them.
@@ -315,6 +317,37 @@ class Nav extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// While a tour is on: what Back does, and the pages that were open before it.
+  bool Function()? guide;
+  ({Side side, List<Entry> stack, List<_Place> past})? _before;
+
+  /// Opens a page for a tour. Back never returns to it.
+  void visit(String name, List<String> args) {
+    final before = _before ??= (side: side, stack: [...stack], past: [..._past]);
+    if (top.name == name && top.args.join(' ') == args.join(' ')) return;
+    final home = before.stack.first;
+    _stacks[side] = name == home.name
+        ? [home]
+        : tabsOf(side).any((t) => t.$1 == name)
+        ? [Entry(name, const [])]
+        : [home, Entry(name, args)];
+    notifyListeners();
+  }
+
+  /// The tour is over. With [back] everything is how it was before.
+  void endVisits({required bool back}) {
+    final before = _before;
+    _before = null;
+    if (!back || before == null || before.side != side) return;
+    _stacks[side] = before.stack;
+    _past
+      ..clear()
+      ..addAll(before.past);
+    notifyListeners();
+  }
+
+  bool get sheetUp => root.currentState?.canPop() ?? false;
+
   /// Opens a page in place of this one.
   void swap(String name, [List<String> args = const []]) {
     final old = top;
@@ -324,6 +357,7 @@ class Nav extends ChangeNotifier {
   }
 
   void back({bool drop = false}) {
+    if (!drop && !sheetUp && (guide?.call() ?? false)) return;
     if (!drop && (top.dirty?.call() ?? false)) {
       askToSave?.call();
       return;
@@ -389,6 +423,12 @@ class Nav extends ChangeNotifier {
     go?.call();
   }
 
+  /// Someone pulled the page down. Without a connection there's a line at the top that says so already.
+  Future<void> again() async {
+    photosAgain.value++;
+    if (!await store.refresh() && !store.offline) toast('That didn’t load. Your network may be weak.');
+  }
+
   /// Opens someone's shop or their deliveries, or the page that gets them there.
   void work(Side s) {
     final w = store.who, page = w == null ? 'login' : (s == Side.shop ? !w.shop : w.biker == null) ? 'apply' : null;
@@ -418,6 +458,14 @@ class Nav extends ChangeNotifier {
       ..removeWhere((p) => p.isEmpty);
     final what = parts.firstOrNull ?? '', id = parts.length > 1 ? parts[1] : null;
     final w = store.who;
+    // What a shop has, for anyone.
+    if (id != null && (what == 'item' || what == 'shops')) {
+      return _begin(() {
+        final food = what == 'item' ? dishes[id] != null : kitchens[id] != null, was = store.side;
+        if (was != (food ? Side.food : Side.market)) _settle(food ? Side.food : Side.market);
+        _go(what == 'item' ? (food ? 'dish' : 'product') : (food ? 'kitchen' : 'shop'), [id], was);
+      });
+    }
     if (w == null) {
       if (const {'orders', 'chats', 'sales', 'today', 'items', 'verify', 'points'}.contains(what)) return _begin(() => work(Side.shop));
       if (what == 'drive') return _begin(() => work(Side.ride));
@@ -435,6 +483,11 @@ class Nav extends ChangeNotifier {
         _begin(() {
           if (side != Side.ride) work(Side.ride);
           tab(id == 'done' ? 'earned' : 'rides');
+        });
+      case 'help':
+        _begin(() {
+          if (store.side == null) _settle(Side.market);
+          if (top.name != 'support') go('support');
         });
       case 'cart' || 'basket':
         _begin(() {

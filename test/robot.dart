@@ -7,6 +7,7 @@ import 'package:malete_marketplace/logic/store.dart';
 import 'package:malete_marketplace/logic/text.dart';
 import 'package:malete_marketplace/main.dart';
 import 'package:malete_marketplace/nav.dart';
+import 'package:malete_marketplace/tour.dart';
 import 'package:malete_marketplace/widgets/common.dart';
 import 'package:malete_marketplace/widgets/pic.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,6 +24,7 @@ export 'package:malete_marketplace/logic/desk.dart';
 export 'package:malete_marketplace/logic/food.dart';
 export 'package:malete_marketplace/logic/orders.dart';
 export 'package:malete_marketplace/logic/server.dart';
+export 'package:malete_marketplace/tour.dart' show Spot, tourNames, stopsOf;
 
 export 'server.dart';
 
@@ -62,6 +64,7 @@ class Robot {
     bool member = false,
     bool offline = false,
     bool live = false,
+    bool tour = false,
     SharedPreferences? prefs,
   }) async {
     t.view
@@ -85,6 +88,7 @@ class Robot {
     if (member || side != null && !side.buying) server.enter();
     if (welcomed) store.started = store.welcomed = true;
     store.side ??= side;
+    if (!tour) store.tours.addAll({for (final n in tourNames) n: -1});
     store.offline = offline;
     final r = Robot._(t, store, server);
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(Phone.channel, (c) async {

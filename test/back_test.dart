@@ -177,7 +177,8 @@ void main() {
   });
 
   // From every page there is, however it was reached.
-  for (final s in scenes) {
+  // An app that's too old has no pages, and Back leaves it.
+  for (final s in scenes.where((s) => s.name != 'too old')) {
     testWidgets('Back from ${s.name} leads to the welcome', (t) async {
       final out = leaving(t);
       final r = await s.show(t);

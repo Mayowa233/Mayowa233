@@ -86,6 +86,18 @@ class PhoneCalls(private val on: Activity, messenger: BinaryMessenger) : MethodC
                     Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${call.argument<String>("to")}?subject=${Uri.encode(call.argument("subject"))}")),
                 ),
             )
+            "web" -> result.success(start(Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String))))
+            "about" -> {
+                val me = on.packageManager.getPackageInfo(on.packageName, 0)
+                @Suppress("DEPRECATION")
+                result.success(
+                    mapOf(
+                        "build" to if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) me.longVersionCode.toInt() else me.versionCode,
+                        "version" to (me.versionName ?? ""),
+                        "phone" to "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
+                    ),
+                )
+            }
             "map" -> {
                 val place = Uri.encode(call.arguments as String)
                 result.success(

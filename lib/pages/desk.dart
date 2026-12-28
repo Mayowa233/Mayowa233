@@ -8,9 +8,11 @@ import '../logic/chats.dart';
 import '../logic/desk.dart';
 import '../logic/phone.dart';
 import '../logic/store.dart';
+import '../logic/server.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
+import '../tour.dart' show Spot;
 import '../widgets/cards.dart';
 import '../widgets/common.dart';
 import '../widgets/fetching.dart';
@@ -56,14 +58,14 @@ class _TodayPageState extends PageState<TodayPage> {
   @override
   Widget build(BuildContext context) {
     final d = store.desk;
-    if (d == null) return const Pg(top: TabBarTitle('Today'), body: Center(child: Spinner()));
+    if (d == null) return const Fetching('Today', tab: true);
     final fresh = store.newSales, pack = store.toPack, waiting = store.waitingSales, leaving = store.leavingSales;
     final done = store.endedSales.where((o) => o.done).take(3).toList();
     final gone = d.items.where((i) => i.s('status') == 'live' && _left(i) == 0).toList();
     final fix = d.items.where((i) => i.s('status') == 'fix').toList();
     return Pg(
-      top: _Top(d),
-      body: Scroll([
+      top: Spot('sign', child: _Top(d)),
+      body: Scroll(fresh: true, [
         const SizedBox(height: 4),
         if (!d.hours.b('set') || d.taking && !d.open)
           Padding(
@@ -102,11 +104,11 @@ class _TodayPageState extends PageState<TodayPage> {
           ),
           const SizedBox(height: 14),
         ],
-        _Sold(d),
+        Spot('sold', child: _Sold(d)),
         const SizedBox(height: 14),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Column(spacing: 10, children: [
+          child: Spot('tiles', child: Column(spacing: 10, children: [
             Two([
               _Tile('bell', fresh.length, 'New', hot: fresh.isNotEmpty, onTap: () => _see('New')),
               _Tile(d.food ? 'pot' : 'cam', pack.length, d.food ? 'To cook' : 'To record', onTap: () => _see('To do')),
@@ -116,18 +118,18 @@ class _TodayPageState extends PageState<TodayPage> {
               _Tile('truck', leaving.length, 'On the way', onTap: () => _see('On the way')),
               if (d.food) _Tile('chk', store.salesToday, 'Done today', onTap: () => _see('Done')),
             ]),
-          ]),
+          ])),
         ),
         if (d.json.has('points')) ...[
           const SizedBox(height: 14),
-          Group([PointsRow(d)], margin: const EdgeInsets.symmetric(horizontal: 20)),
+          Spot('points', child: Group([PointsRow(d)], margin: const EdgeInsets.symmetric(horizontal: 20))),
         ],
         if (pack.isNotEmpty) ...[
           Hd(d.food ? 'Cook these' : 'Record these', link: pack.length > 3 ? 'See all' : null, onTap: () => _see('To do')),
           for (final o in pack.take(3)) SaleRow(o),
         ],
         const Hd('Your money'),
-        _MoneyBox(d),
+        Spot('money', child: _MoneyBox(d)),
         if (fix.isNotEmpty || gone.isNotEmpty) ...[
           Hd(d.food ? 'Your dishes' : 'Your items'),
           Group([
@@ -482,7 +484,7 @@ class _SalesPageState extends PageState<SalesPage> {
   @override
   Widget build(BuildContext context) {
     final d = store.desk;
-    if (d == null) return const Pg(top: TabBarTitle('Orders'), body: Center(child: Spinner()));
+    if (d == null) return const Fetching('Orders', tab: true);
     final all = <String, List<Order>>{
       'New': store.newSales,
       'To do': store.toPack,
@@ -498,16 +500,16 @@ class _SalesPageState extends PageState<SalesPage> {
     return Pg(
       top: Column(children: [
         const TabBarTitle('Orders'),
-        HRow(gap: 8, pad: const EdgeInsets.fromLTRB(20, 2, 20, 10), [
+        Spot('stages', child: HRow(gap: 8, pad: const EdgeInsets.fromLTRB(20, 2, 20, 10), [
           for (final MapEntry(key: name, value: l) in all.entries)
             Pill(
               name == 'Done' || l.isEmpty ? name : '$name (${l.length})',
               on: name == at,
               onTap: () => setState(() => store.salesTab = name),
             ),
-        ]),
+        ])),
       ]),
-      body: Scroll([
+      body: Scroll(fresh: true, [
         if (list.isEmpty)
           Empty(
             title: switch (at) {
@@ -619,7 +621,7 @@ class _SalePageState extends PageState<SalePage> with Fields {
     final (names, at) = store.saleSteps(o);
     return Pg(
       top: Bar(o.id, right: [Ib('msg', 'Message ${o.name}', onTap: () => _message(o))]),
-      body: Scroll([
+      body: Scroll(fresh: true, [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
           child: heading(_title(o), 29, ls: -.9, lh: 1.15),
@@ -903,7 +905,7 @@ class DeskPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = context.store, nav = context.nav, d = store.desk;
-    if (d == null) return const Pg(top: TabBarTitle('My shop'), body: Center(child: Spinner()));
+    if (d == null) return const Fetching('My shop', tab: true);
     final live = d.items.where((i) => i.s('status') == 'live').length;
     return Pg(
       top: TabBarTitle(d.food ? 'My kitchen' : 'My shop'),
@@ -920,7 +922,7 @@ class DeskPage extends StatelessWidget {
             ),
           ]),
         ),
-        const ManageBusiness(),
+        const Spot('manage', child: ManageBusiness()),
         const SizedBox(height: 14),
         Group([
           Toggle(
@@ -930,14 +932,15 @@ class DeskPage extends StatelessWidget {
             on: d.taking,
             onTap: () => _setOpen(nav, !d.taking),
           ),
-          RowLink('Working days and hours', icon: 'clock', sub: _hours(d), onTap: () => nav.go('hours')),
+          Spot('hours', child: RowLink('Working days and hours', icon: 'clock', sub: _hours(d), onTap: () => nav.go('hours'))),
           if (d.json.has('points'))
             RowLink('Points', icon: 'star', sub: plural(d.points, 'point'), onTap: () => nav.go('points')),
-          RowLink('Notifications', icon: 'bell', onTap: () => nav.go('alerts')),
+          Spot('alerts', child: RowLink('Notifications', icon: 'bell', onTap: () => nav.go('alerts'))),
         ]),
         Group([
-          RowLink('Go shopping', icon: 'bag', onTap: () => nav.cross(Side.market)),
-          RowLink('Get help', icon: 'ask', onTap: () => nav.writeToUs('Help for ${d.name}')),
+          Spot('shopping', child: RowLink('Go shopping', icon: 'bag', onTap: () => nav.cross(Side.market))),
+          RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
+          Spot('help', child: RowLink('Get help', icon: 'ask', count: store.unreadHelp, onTap: nav.askUs)),
           RowLink('Log out', icon: 'out', arrow: false, onTap: nav.logOut),
         ]),
         const SizedBox(height: 10),

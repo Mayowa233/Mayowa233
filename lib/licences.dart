@@ -19,27 +19,23 @@ Redistribution and use in source and binary forms, with or without modification,
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.''';
 
-/// Adds the sample photos and the fonts to the licences page in Settings.
+/// Adds the photos and the fonts to the licences page in Settings.
 void addLicences() {
   LicenseRegistry.addLicense(() async* {
     yield const LicenseEntryWithLineBreaks(
-      ['Sample photos: Material Components web codelabs'],
+      ['Photos: Material Components web codelabs'],
       'Copyright (c) Google Inc.\n$_mit',
     );
     yield const LicenseEntryWithLineBreaks(
-      ['Sample photos: Saleor 2.11'],
+      ['Photos: Saleor 2.11'],
       'Copyright (c) Mirumee Software. All rights reserved.\n$_bsd',
     );
     yield const LicenseEntryWithLineBreaks(
-      ['Sample photos: PrimeReact'],
+      ['Photos: PrimeReact'],
       'Copyright (c) PrimeTek\n$_mit',
     );
     yield const LicenseEntryWithLineBreaks(
-      ['Sample photo of the armchair: Ksenia Chernaya, on Pexels'],
-      'Free to use under the Pexels licence: https://www.pexels.com/license/',
-    );
-    yield const LicenseEntryWithLineBreaks(
-      ['Sample photos of food and shops: photographers on Pexels'],
+      ['Photos of food: photographers on Pexels'],
       'Free to use under the Pexels licence: https://www.pexels.com/license/',
     );
     yield LicenseEntryWithLineBreaks(

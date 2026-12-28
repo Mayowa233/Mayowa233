@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:malete_marketplace/data/models.dart';
+import 'package:malete_marketplace/data/stock.dart';
 import 'package:malete_marketplace/logic/camera.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
@@ -265,10 +266,43 @@ final scenes = <Scene>[
   Scene('with Google, login', (r) => r.go('login'), before: (s) => s.google = 'x.apps.googleusercontent.com'),
   Scene('with Google, login shop', (r) => r.go('login', ['shop']), before: (s) => s.google = 'x.apps.googleusercontent.com'),
   Scene('with Google, login ride', (r) => r.go('login', ['ride']), before: (s) => s.google = 'x.apps.googleusercontent.com'),
-  Scene('only samples, home', (r) => r.open('home'), before: _empty),
-  Scene('only samples, product', (r) => r.go('product', ['slip']), before: _empty),
-  Scene('only samples, fhome', (r) => r.open('fhome'), side: Side.food, before: _empty),
-  Scene('only samples, dish', (r) => r.go('dish', ['egusi']), side: Side.food, before: _empty),
+  for (final (name, args) in const <(String, List<String>)>[
+    ('home', []), ('categories', []), ('shops', []), ('list', ['Shoes']), ('saved', []), ('search', []), //
+  ])
+    Scene('nothing on sale, $name', (r) => name == 'home' || name == 'categories' || name == 'saved' ? r.open(name) : r.go(name, args), before: _empty),
+  for (final name in const ['fhome', 'fsearch', 'forders'])
+    Scene('nothing on sale, $name', (r) => r.open(name), side: Side.food, before: _empty),
+  for (final side in const [Side.market, Side.food]) ...[
+    Scene('loading, ${side.name}', (r) => _unstocked(r, side), side: side),
+    Scene('didn’t load, ${side.name}', (r) async {
+      r.server.dead = true;
+      await _unstocked(r, side);
+      r.store.refresh().ignore();
+      await r.settle(200);
+    }, side: side),
+  ],
+  Scene('a newer app', (r) async {
+    r.store.build = 20;
+    await r.open('home');
+  }, before: (s) => s.app = {'build': 25, 'least': 10, 'url': 'https://example.com/app.apk'}),
+  Scene('too old', (r) async => r.store
+    ..build = 5
+    ..changed(), before: (s) => s.app = {'build': 25, 'least': 10, 'url': 'https://example.com/app.apk'}),
+
+  // Asking us, and leaving
+  Scene('support, nothing yet', (r) => r.go('support', ['Order MM-20418']), member: true),
+  for (final side in const [Side.market, Side.food, Side.shop, Side.ride])
+    Scene('support, ${side.name}', (r) => r.go('support'), side: side, member: true, before: _asked),
+  Scene('delete, buyer', (r) => r.go('delacc'), member: true),
+  Scene('delete, with money', (r) => r.go('delacc'), member: true, before: (s) => s.give(2500, 'Money back for MM-1')),
+  Scene('delete, not yet', (r) => r.go('delacc'), member: true, before: (s) => s.unfinished = const ['MM-20418 is still on its way to you.', 'We’re still checking a transfer you sent.']),
+  Scene('delete, seller', (r) => r.go('delacc'), side: Side.shop, before: (s) => s.owed = 14000),
+  Scene('delete, seller without a bank', (r) => r.go('delacc'), side: Side.shop, before: (s) => s..owed = 14000..shopBank = false),
+  Scene('delete, closing', (r) => r.go('delacc'), side: Side.shop, before: (s) {
+    s.owed = 14000;
+    s.closing = now;
+  }),
+  Scene('delete, biker', (r) => r.go('delacc'), side: Side.ride),
 
   // Buying
   for (final p in const ['cart', 'details', 'payment'])
@@ -606,7 +640,25 @@ Future<void> _outside(Robot r) async {
   await r.settle(2500);
 }
 
-/// Nothing real is on sale yet.
+/// The shops haven't arrived yet.
+Future<void> _unstocked(Robot r, Side side) async {
+  clearShelves();
+  r.store
+    ..stocked = false
+    ..lost = false
+    ..changed();
+  await r.open(side == Side.food ? 'fhome' : 'home');
+}
+
+/// They wrote to us, and we answered.
+void _asked(Server s) => s.help.addAll([
+      {'me': true, 'about': '', 'text': 'Good morning. I sent the money but it still says waiting.', 'at': now - 40 * 60000},
+      {'me': false, 'about': '', 'text': 'Good morning. Which name is on the account you sent it from?', 'at': now - 30 * 60000},
+      {'me': true, 'about': '', 'text': 'Aisha Bello, GTBank', 'at': now - 28 * 60000},
+      {'me': false, 'about': '', 'text': 'We’ve found it. Your order is with the shop now.', 'at': now - 5 * 60000},
+    ]);
+
+/// Nothing is on sale yet.
 void _empty(Server s) {
   s.shops.clear();
   s.items.clear();

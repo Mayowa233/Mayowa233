@@ -110,30 +110,10 @@ class ProductCard extends StatefulWidget {
 class _ProductCardState extends State<ProductCard> {
   int _at = 0;
 
-  /// How wide a photo is, as a share of its tile. Seen from below, shoes are narrower.
-  double _share(Product p, String photo) => p.codes.isNotEmpty && photo.endsWith('2')
-      ? .44
-      : p.codes.isNotEmpty && photo.endsWith('4')
-          ? .66
-          : p.width / 100;
-
   @override
   Widget build(BuildContext context) {
     final p = products[widget.id]!, nav = context.nav;
-    final photos = p.variants.isNotEmpty && !p.mixed ? p.variants : p.photos();
-    Widget photo(String n) => p.full
-        ? Cover(n)
-        : LayoutBuilder(
-            builder: (_, b) => Center(
-              child: Pic(
-                n,
-                maxW: b.maxWidth * math.min(_share(p, n), .84),
-                maxH: widget.height * .76,
-                shadow: .17,
-                drop: 6,
-              ),
-            ),
-          );
+    final photos = p.photos;
     return Stack(children: [
       Tap(
         onTap: () => nav.go('product', [p.id]),
@@ -145,11 +125,11 @@ class _ProductCardState extends State<ProductCard> {
             r: 20,
             child: Stack(fit: StackFit.expand, children: [
               if (photos.length == 1)
-                photo(photos.first)
+                Cover(photos.first)
               else
                 PageView(
                   onPageChanged: (i) => setState(() => _at = i),
-                  children: [for (final n in photos) photo(n)],
+                  children: [for (final n in photos) Cover(n)],
                 ),
               // Only for someone who has started to swipe.
               if (_at > 0)
@@ -192,8 +172,6 @@ class _ProductCardState extends State<ProductCard> {
         ]),
       ),
       Positioned(right: 3, top: 3, child: SaveBtn(p.id)),
-      if (p.sample)
-        const Positioned(left: 10, top: 10, child: SampleTag()),
     ]);
   }
 }
@@ -230,9 +208,7 @@ class ShopPhoto extends StatelessWidget {
     return ExcludeSemantics(
       child: photo == null
           ? ClipRRect(borderRadius: rounded(r), child: Signed('s-shop', s.name, width: width, height: height))
-          : fromServer(photo)
-          ? Cover(photo, width: width, height: height, r: r)
-          : ClipRRect(borderRadius: rounded(r), child: FillPic(photo, width: width, height: height)),
+          : Cover(photo, width: width, height: height, r: r),
     );
   }
 }
@@ -292,7 +268,7 @@ class ShopCard extends StatelessWidget {
         LayoutBuilder(builder: (_, b) {
           final photo = ShopPhoto(id, width: b.maxWidth, height: height);
           return ExcludeSemantics(
-            child: part(s.sample ? Stack(children: [photo, const Positioned(left: 12, top: 12, child: SampleTag())]) : photo),
+            child: part(photo),
           );
         }),
         Padding(
@@ -345,12 +321,12 @@ class OpenText extends StatelessWidget {
   Widget build(BuildContext context) => Says(
         TextSpan(children: [
           TextSpan(
-            text: shop.open ? 'Open now' : shop.opensAt == null && !shop.sample && hours ? 'Closed for now' : 'Closed',
+            text: shop.open ? 'Open now' : shop.opensAt == null && hours ? 'Closed for now' : 'Closed',
             style: shop.open
                 ? const TextStyle(color: C.green, fontWeight: FontWeight(650))
                 : const TextStyle(color: C.mute),
           ),
-          if (hours && (shop.open || shop.sample || shop.opensAt != null))
+          if (hours && (shop.open || shop.opensAt != null))
             TextSpan(text: ', ${shop.hours.toLowerCase()}', style: const TextStyle(color: C.mute)),
         ]),
         style: ts(hours ? 15.5 : 14.5, lh: 1.35),
@@ -490,20 +466,9 @@ class SavedCard extends StatelessWidget {
               Opacity(
                 opacity: p.sold ? .5 : 1,
                 child: Tile(
-                  photo: p.photos().first,
                   height: tall,
                   r: 20,
-                  child: p.full ? Cover(p.images.first) : LayoutBuilder(
-                    builder: (_, b) => Center(
-                      child: Pic(
-                        p.photos().first,
-                        maxW: b.maxWidth * math.min(p.width, 84) / 100,
-                        maxH: tall * .76,
-                        shadow: .17,
-                        drop: 6,
-                      ),
-                    ),
-                  ),
+                  child: Cover(p.photos.first),
                 ),
               ),
               const SizedBox(height: 10),
