@@ -54,6 +54,8 @@ sellers and bikers on the website. It has 2 to 4 steps, can be skipped, and seen
 **Networks that can't always reach us.** When our address doesn't answer, the app tries our other ones, with the same check of
 who it's talking to (`lib/logic/roads.dart`, `Roads.kt`). The server says which addresses work. Nothing loads for longer than
 25 seconds, and pulling a page down stops after 12. `lib/logic/net.dart` decides when to say there's no connection.
+When none of them answer, the app says that it's the network provider and suggests another network or a VPN. If the phone finds
+that the network has no internet at all, it says to check the data balance instead (`Api.why`). Changing networks tries again by itself.
 
 **Deleting an account** is in Settings, in the app and on the website, and at `/delete-account` for anyone. Money we still owe is
 sent first. The rules are in `website/public/api/close.php`.

@@ -10,9 +10,8 @@ import 'motion.dart';
 
 /// Nobody answered. [onTry] asks again, and is false if there's still nobody.
 class Unreachable extends StatefulWidget {
-  const Unreachable({super.key, required this.onTry, this.title = 'This didn’t load'});
+  const Unreachable({super.key, required this.onTry});
   final Future<bool> Function() onTry;
-  final String title;
   @override
   State<Unreachable> createState() => _UnreachableState();
 }
@@ -27,12 +26,15 @@ class _UnreachableState extends State<Unreachable> {
   }
 
   @override
-  Widget build(BuildContext context) => Empty(
-        art: const EmptyDoors(crossed: true),
-        title: widget.title,
-        text: 'Your network may be weak.',
-        buttons: [Btn('Try again', busy: _busy, onTap: _try)],
-      );
+  Widget build(BuildContext context) {
+    final (title, text) = context.store.api.why ?? ('This didn’t load', 'Check your internet, then try again.');
+    return Empty(
+      art: const EmptyDoors(crossed: true),
+      title: title,
+      text: text,
+      buttons: [Btn('Try again', busy: _busy, onTap: _try)],
+    );
+  }
 }
 
 /// Stands in for a page whose things haven't arrived yet, and for one this phone hasn't heard of, such as an order

@@ -274,6 +274,15 @@ final scenes = <Scene>[
     Scene('nothing on sale, $name', (r) => r.open(name), side: Side.food, before: _empty),
   for (final side in const [Side.market, Side.food]) ...[
     Scene('loading, ${side.name}', (r) => _unstocked(r, side), side: side),
+    for (final (what, works) in [('provider', true), ('no data left', false)])
+      Scene('$what, ${side.name}', (r) async {
+        r.server
+          ..dead = r.server.blocked = true
+          ..works = works;
+        await _unstocked(r, side);
+        r.store.refresh().ignore();
+        await r.settle(200);
+      }, side: side),
     Scene('didn’t load, ${side.name}', (r) async {
       r.server.dead = true;
       await _unstocked(r, side);

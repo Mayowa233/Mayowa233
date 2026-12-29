@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
+import 'server.dart';
 import 'store.dart';
 
 /// Whether the phone is connected to anything. MainActivity watches for us.
@@ -9,6 +12,7 @@ abstract final class Net {
   static const _news = EventChannel('malete/net/news');
 
   static bool _answers = false;
+  static DateTime? _doubted;
 
   static Future<bool> connected() async {
     try {
@@ -22,21 +26,43 @@ abstract final class Net {
 
   /// Tells [store] now, and each time the connection comes or goes.
   static Future<void> watch(Store store) async {
-    store.api.onReached = () => store.offline = false;
+    store.api
+      ..onReached = (() => store.offline = false)
+      ..onFar = (() => unawaited(_doubt()));
     store.offline = !await connected();
     if (!_answers) return;
     Object? now;
     _news.receiveBroadcastStream().listen(
       (e) {
-        if (e case [final bool on, final Object at]) {
+        if (e case [final bool on, final Object at, ...final more]) {
+          final other = now != null && now != at, works = more.firstOrNull != false;
           // What was open on the old network is dead.
-          if (now != null && now != at) store.api.renew();
+          if (other) store.api.renew();
           now = at;
           store.offline = !on;
+          if (store.closed) return;
+          if (works != store.api.works) {
+            store.api.works = works;
+            store.changed();
+          }
+          // They did what we said and changed networks, so what didn't load gets another chance by itself.
+          if (other && on && (store.lost || store.api.trouble != null)) unawaited(store.refresh());
         }
       },
       onError: (_) {},
     );
+  }
+
+  /// Nothing gets to us, so the phone looks at its network again. If the data is finished, it will say so.
+  static Future<void> _doubt() async {
+    final at = DateTime.now();
+    if (_doubted != null && at.difference(_doubted!) < const Duration(minutes: 1)) return;
+    _doubted = at;
+    try {
+      await _ask.invokeMethod<void>('doubt');
+    } on Exception {
+      // It can't here.
+    }
   }
 
   /// Asks again while we think there's no connection. A phone that saves its battery hides the network from an app

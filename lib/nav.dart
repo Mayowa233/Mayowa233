@@ -452,7 +452,7 @@ class Nav extends ChangeNotifier {
     photosAgain.value++;
     // What comes later than this is still shown when it comes.
     final ok = await store.refresh().timeout(const Duration(seconds: 12), onTimeout: () => false);
-    if (!ok && !store.offline) toast('That didn’t load. Your network may be weak.');
+    if (!ok && !store.offline) toast(store.api.why?.$2 ?? 'That didn’t load. Check your internet, then try again.');
   }
 
   /// Opens someone's shop or their deliveries, or the page that gets them there.
@@ -596,7 +596,7 @@ class Nav extends ChangeNotifier {
     if (_closed) return;
     _toastTimer?.cancel();
     toastNow.value = ToastMessage(text, action: action, onAction: onAction);
-    _toastTimer = Timer(Duration(milliseconds: action == null ? 2400 : 5000), hideToast);
+    _toastTimer = Timer(Duration(milliseconds: action != null || text.length > 60 ? 5000 : 2400), hideToast);
   }
 
   void hideToast() {

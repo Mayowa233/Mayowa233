@@ -2,7 +2,7 @@ import type { ComponentChildren, TargetedEvent } from 'preact';
 import { useLayoutEffect, useId, useRef, useState } from 'preact/hooks';
 import { drawing, packedBag, rider, type Side } from './art';
 import { fitSign } from './sign';
-import { sendPhoto, useBusy } from './api';
+import { FAR, sendPhoto, useBusy } from './api';
 import { badgePath, icons, type IconName } from './icons';
 import { useStep } from './router';
 import { hideToast, small, toast, toastNow } from './words';
@@ -142,5 +142,5 @@ export const Toasts = () => (toastNow ? <div class="toast" role="status"><span>{
 /** What shows before the first answer from the server, or when there isn't one. */
 export function Waiting({ phase, why, retry }: { phase: string; why: string; retry: () => void }) {
   if (phase === 'starting') return <div class="wait" role="status"><img src="/mark.svg?2" alt="" width="64" height="64" /><span class="sr">Opening</span></div>;
-  return <main class="wait">{phase === 'stopped' ? <Empty title="This page is closed for now">{why}</Empty> : <Empty title="We can’t reach Malete Marketplace" action={<button class="btn" onClick={retry}>Try again</button>}>Check your connection. Nothing you’ve saved is lost.</Empty>}</main>;
+  return <main class="wait">{phase === 'stopped' ? <Empty title="This page is closed for now">{why}</Empty> : <Empty title="We can’t reach Malete Marketplace" action={<button class="btn" onClick={retry}>Try again</button>}>{navigator.onLine ? why || FAR : 'Check your connection. Nothing you’ve saved is lost.'}</Empty>}</main>;
 }

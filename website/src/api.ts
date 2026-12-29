@@ -10,7 +10,9 @@ export type Bad = Record<string, string>;
 export class Problem extends Error {
   constructor(message: string, public status: number, public fields: Bad = {}, public data: any = {}) { super(message); }
 }
-const OFF = 'We can’t reach the internet. Check your connection and try again.';
+const OFF = 'We can’t reach the internet. Check your connection and try again.', OURS = 'Something went wrong on our side. Please try again in a minute.';
+/** They're connected, and still nothing gets to us. */
+export const FAR = 'Your network provider isn’t connecting to Malete. Switch to another network or turn on a VPN, then try again.';
 const ours = { 'X-Malete': '1' };
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -22,7 +24,7 @@ async function reach(method: string, at: string, body: BodyInit | undefined, hea
     const r = await fetch(`/api/${at}`, { method, body, headers: method === 'POST' ? { ...ours, ...headers } : headers, signal: stop.signal }), text = await r.text();
     let data: any = null;
     try { data = JSON.parse(text); } catch { /* Our program always answers in JSON, so this came from something in between. */ }
-    if (!data && r.status !== 413) throw new Error('No answer');
+    if (!data && r.status !== 413) throw new Error(r.status >= 500 ? OURS : FAR);
     return [r, data ?? { error: 'That file is too big to send.' }];
   } finally { clearTimeout(timer); }
 }
@@ -30,7 +32,7 @@ async function reach(method: string, at: string, body: BodyInit | undefined, hea
 async function ask(method: string, at: string, body?: BodyInit, headers: Record<string, string> = {}, tries = 3, wait = 30000): Promise<any> {
   let got: [Response, any] | null = null;
   for (let n = 1; !got; n += 1) {
-    try { got = await reach(method, at, body, headers, wait); } catch { if (n >= tries || !navigator.onLine) throw new Problem(OFF, 0); await pause(n * 900); }
+    try { got = await reach(method, at, body, headers, wait); } catch (e) { if (n >= tries || !navigator.onLine) throw new Problem(!navigator.onLine ? OFF : (e as Error).message === OURS ? OURS : FAR, 0); await pause(n * 900); }
   }
   const [r, data] = got;
   if (!r.ok || data.error) throw new Problem(data.error, r.ok ? 500 : r.status, data.fields ?? {}, data);
@@ -91,7 +93,7 @@ export class Live<S> {
   }
   private stop(e: unknown) {
     const p = e as Problem;
-    if (p.status === 403) { this.phase = 'stopped'; this.why = p.message; } else if (p.status === 401) { this.out(); this.phase = 'ready'; } else this.phase = 'lost';
+    if (p.status === 403) { this.phase = 'stopped'; this.why = p.message; } else if (p.status === 401) { this.out(); this.phase = 'ready'; } else { this.phase = 'lost'; this.why = p.message; }
   }
   async pull() {
     const turn = ++this.turn;

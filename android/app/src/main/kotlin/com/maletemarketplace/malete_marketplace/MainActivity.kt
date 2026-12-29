@@ -34,6 +34,7 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "connected" -> result.success(connected())
                 "switches" -> result.success(openSwitches())
+                "doubt" -> result.success(doubt())
                 else -> result.notImplemented()
             }
         }
@@ -84,12 +85,17 @@ class MainActivity : FlutterActivity() {
         return networks.getNetworkCapabilities(now)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
     }
 
+    /** Nothing gets to our server, so the phone checks its network again, and tells [watch] when that changed something. */
+    private fun doubt() {
+        networks.activeNetwork?.let { networks.reportNetworkConnectivity(it, false) }
+    }
+
     private fun watch(events: EventChannel.EventSink) {
         stopWatching()
         var said: List<Any>? = null
         val tell = Runnable {
-            // Each time it's something else: whether there's a connection, and which one.
-            val now = listOf(connected(), networks.activeNetwork?.toString() ?: "")
+            // Each time it's something else: whether there's a connection, which one, and if it gets to the internet.
+            val now = listOf(connected(), networks.activeNetwork?.toString() ?: "", networks.works())
             if (watching != null && now != said) {
                 said = now
                 events.success(now)

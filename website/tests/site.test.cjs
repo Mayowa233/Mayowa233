@@ -213,5 +213,14 @@ test('losing the connection says so, and nothing broke on the way', async () => 
   await seller.getByRole('switch').click();
   await seller.locator('.toast', { hasText: 'can’t reach the internet' }).waitFor();
   await seller.context().setOffline(false);
-  assert.deepEqual(errors.filter((e) => !/ERR_INTERNET_DISCONNECTED/.test(e)), []);
+  // Connected, but the network doesn't get to us.
+  await seller.route('**/api/**', (r) => r.abort());
+  await seller.getByRole('switch').click();
+  await seller.locator('.toast', { hasText: 'turn on a VPN' }).waitFor({ timeout: 9000 });
+  await seller.reload();
+  await seller.locator('.wait', { hasText: 'Your network provider isn’t connecting to Malete' }).waitFor({ timeout: 9000 });
+  await seller.unroute('**/api/**');
+  await button(seller, 'Try again').click();
+  await seller.getByRole('switch').waitFor();
+  assert.deepEqual(errors.filter((e) => !/ERR_INTERNET_DISCONNECTED|ERR_FAILED/.test(e)), []);
 });

@@ -106,9 +106,31 @@ void main() {
     for (final a in ['127.0.0.1', '127.0.0.2', '127.0.0.8', '127.0.0.9']) {
       fate[a] = 'silent';
     }
-    final since = Stopwatch()..start();
-    await expectLater(phone(roads(limit: 600)).post('login', {'login': 'a'}), throwsA(isA<Problem>().having((p) => p.message, 'message', contains('another network'))));
-    expect(since.elapsedMilliseconds, lessThan(2200));
+    var doubts = 0;
+    final since = Stopwatch()..start(), api = phone(roads(limit: 600))..onFar = () => doubts++;
+    Matcher says(String s) => throwsA(isA<Problem>().having((p) => p.message, 'message', contains(s)));
+    await expectLater(api.post('login', {'login': 'a'}), says('turn on a VPN'));
+    // Every way was tried once, so nobody waits for it all again.
+    expect(since.elapsedMilliseconds, lessThan(1000));
+    expect((doubts, api.trouble, api.why?.$1), (1, Trouble.far, Api.farTitle));
+
+    // The data is finished: a VPN won't help.
+    api.works = false;
+    await expectLater(api.post('login', {'login': 'a'}), says('Check your data balance'));
+    expect(api.why?.$1, Api.emptyTitle);
+
+    // Another network: it works, and there's nothing to say.
+    fate.clear();
+    expect((await api.post('login', {'login': 'a'})).b('ok'), isTrue);
+    expect(api.why, isNull);
+  });
+
+  test('the network cuts every line before we can prove it’s us', () async {
+    final cut = await ServerSocket.bind(InternetAddress.anyIPv4, 0);
+    cut.listen((l) => l.destroy());
+    addTearDown(cut.close);
+    final api = HttpApi(at: 'https://malete.test:${cut.port}', patience: const Duration(milliseconds: 900), rest: const Duration(milliseconds: 8), ways: roads());
+    await expectLater(api.post('login', {'login': 'a'}), throwsA(isA<Problem>().having((p) => p.message, 'message', Api.far)));
   });
 
   test('a line that opens and then says nothing: the next try goes another way', () async {

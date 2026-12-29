@@ -1,5 +1,7 @@
 package com.maletemarketplace.malete_marketplace
 
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import java.io.IOException
 import java.io.InputStream
 import java.net.InetAddress
@@ -9,6 +11,9 @@ import java.net.Socket
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 import kotlin.concurrent.thread
+
+/** The phone has seen for itself that this network gets to the internet. It doesn't once the data is finished. */
+fun ConnectivityManager.works() = getNetworkCapabilities(activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) != false
 
 /**
  * Other ways to our server, for a network that can't find it or can't get to its usual address.

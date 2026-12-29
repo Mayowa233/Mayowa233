@@ -64,6 +64,9 @@ class Server extends Api {
   /// Nobody answers any more, until this is off again.
   bool dead = false;
 
+  /// And that's because of their network, though the phone is connected.
+  bool blocked = false;
+
   /// What happens to the next answer after the work is done: it's lost on the way.
   bool lose = false;
 
@@ -483,6 +486,10 @@ class Server extends Api {
     asked.add(at);
     if (dead) {
       await Future<void>.delayed(const Duration(milliseconds: 40));
+      if (blocked) {
+        trouble = Trouble.far;
+        throw Problem(why?.$2 ?? 'We can’t reach Malete right now. Check your internet and try again.');
+      }
       throw const Problem('We can’t reach Malete. Check your connection and try again.');
     }
     final b = broken;
@@ -490,6 +497,7 @@ class Server extends Api {
       broken = null;
       throw b;
     }
+    trouble = null;
     // The answer is how things are now, even if it takes a while to arrive.
     final r = J(Map<String, dynamic>.from(job()));
     if (waitFor > 0) await Future<void>.delayed(Duration(milliseconds: waitFor));

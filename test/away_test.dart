@@ -1,6 +1,8 @@
 // What people do with their phone while the app is away, and what they find when they come back.
 import 'package:flutter/services.dart';
 import 'package:malete_marketplace/data/models.dart';
+import 'package:malete_marketplace/data/stock.dart';
+import 'package:malete_marketplace/logic/api.dart';
 import 'package:malete_marketplace/logic/net.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -33,7 +35,17 @@ class Handset {
   bool late = false;
   int net = 101;
   bool get sees => data && !(saver && (!shown || late));
-  void _tell() => _out?.success([sees, sees ? '$net' : '']);
+  bool works = true;
+  void _tell() => _out?.success([sees, sees ? '$net' : '', works]);
+
+  /// They go over to another network, or turn a VPN on. The old one can't get to us, or its data is finished.
+  Future<void> change({required bool blocked, bool works = true}) async {
+    net++;
+    this.works = works;
+    r.server.dead = r.server.blocked = blocked;
+    _tell();
+    await t.pump(const Duration(milliseconds: 200));
+  }
 
   Future<void> minimise() async {
     for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
@@ -305,5 +317,59 @@ void main() {
     await r.settle(400);
     expect(o.stage, 2);
     await r.settle(4000);
+  });
+
+  testWidgets('their network can’t get to us: signing in says so, and works on another network', (t) async {
+    final (r, h) = await start(t);
+    await r.go('login');
+    await r.fill('email', Server.email);
+    await r.fill('pw', Server.secret);
+    await h.change(blocked: true);
+    await r.tap('Log in', last: true);
+    await r.settle(500);
+    expect(r.page, 'login');
+    expect(r.shows(Api.far) || r.toast == Api.far, isTrue, reason: 'it says why');
+    await h.change(blocked: false);
+    await r.tap('Log in', last: true);
+    await r.settle(500);
+    expect(r.store.who, isNotNull);
+    await r.settle(6000);
+  });
+
+  testWidgets('opened on a network that can’t get to us: it says so, and the shops come by themselves on another one', (t) async {
+    final (r, h) = await start(t);
+    clearShelves();
+    r.store
+      ..stocked = false
+      ..changed();
+    await h.change(blocked: true);
+    r.store.refresh().ignore();
+    await r.open('home');
+    await r.settle(300);
+    r.has([Api.farTitle, Api.far]);
+    // Then the phone finds that nothing else opens either.
+    h.works = false;
+    h._tell();
+    await r.settle(300);
+    r.has([Api.emptyTitle, Api.empty]);
+    r.hasNot(['VPN']);
+    await h.change(blocked: false);
+    await r.settle(1200);
+    r.hasNot([Api.farTitle, Api.emptyTitle]);
+    expect(r.store.stocked, isTrue);
+    await r.settle(6000);
+  });
+
+  testWidgets('pulling the page down on a network that can’t get to us', (t) async {
+    final (r, h) = await start(t);
+    await h.change(blocked: true);
+    r.nav.again().ignore();
+    await r.settle(600);
+    expect(r.toast, Api.far);
+    // Long enough to read.
+    await r.settle(3500);
+    expect(r.toast, Api.far);
+    await r.settle(4000);
+    expect(r.toast, isNull);
   });
 }

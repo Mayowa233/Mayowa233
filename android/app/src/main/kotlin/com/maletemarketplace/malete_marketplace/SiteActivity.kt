@@ -191,7 +191,7 @@ class SiteActivity : Activity() {
             val w = web ?: return@postDelayed
             if (detour == null && around { w.loadUrl(at) }) return@postDelayed hurry(at)
             w.stopLoading()
-            stop(FAR)
+            stop(far())
         }, if (detour == null) 9_000 else 20_000)
     }
 
@@ -211,6 +211,8 @@ class SiteActivity : Activity() {
         return true
     }
 
+    private fun far() = if (getSystemService(ConnectivityManager::class.java).works()) FAR else EMPTY
+
     private fun stop(text: String) {
         clock.removeCallbacksAndMessages(null)
         why.text = text
@@ -223,7 +225,7 @@ class SiteActivity : Activity() {
         setBackgroundColor(page)
         visibility = View.GONE
         why = TextView(context).apply {
-            textSize = 22f
+            textSize = 19f
             setTextColor(ink)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             gravity = Gravity.CENTER
@@ -400,7 +402,7 @@ class SiteActivity : Activity() {
             if (!r.isForMainFrame) return
             val on = getSystemService(ConnectivityManager::class.java).activeNetwork != null
             val at = r.url.toString()
-            if (on && around { v.loadUrl(at) }) hurry(at) else stop(if (on) FAR else "You’re not connected")
+            if (on && around { v.loadUrl(at) }) hurry(at) else stop(if (on) far() else "You’re not connected")
         }
 
         /** Mostly a phone with the wrong date, or a Wi-Fi that wants a log in first. */
@@ -493,7 +495,8 @@ class SiteActivity : Activity() {
         private const val CAMERA = 2
         private const val NO_GOOGLE = "Google couldn’t sign you in. Use your email."
 
-        private const val FAR = "Your network can’t reach Malete right now. Try again, or use another network."
+        private const val FAR = "Your network provider isn’t connecting to Malete. Switch to another network or turn on a VPN, then try again."
+        private const val EMPTY = "You’re connected, but there’s no internet. Check your data balance or use another network."
 
         /** Nobody goes back to these once they're in. */
         private val GETTING_IN = Regex("/(signup|login|drive/join|drive/login)/?")

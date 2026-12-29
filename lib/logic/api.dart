@@ -54,6 +54,10 @@ class Problem implements Exception {
   String toString() => message;
 }
 
+/// Why nobody answered. [far]: the phone is connected, and still nothing gets to us. [slow]: we were reached, and then
+/// it took too long.
+enum Trouble { far, slow }
+
 /// How the app talks to the server. Tests use one that answers from memory.
 abstract class Api {
   /// Proves who is logged in. Kept on the phone, and shared with the pages for opening a shop.
@@ -67,6 +71,26 @@ abstract class Api {
 
   /// The phone has a connection of some kind.
   bool connected = true;
+
+  /// The phone has seen for itself that this network gets to the internet. It doesn't once the data is finished.
+  bool works = true;
+
+  /// What went wrong the last time, until somebody answers.
+  Trouble? trouble;
+
+  /// Nothing gets to us, so the phone had better look at its network again.
+  void Function()? onFar;
+
+  /// What to tell them about [trouble]: a few words, and what they can do.
+  static const farTitle = 'Network provider problem', emptyTitle = 'No internet on this network', slowTitle = 'This didn’t load';
+  static const far = 'Your network provider isn’t connecting to Malete. Switch to another network or turn on a VPN, then try again.';
+  static const empty = 'You’re connected, but there’s no internet. Check your data balance or use another network.';
+  static const slow = 'Your network is very slow right now. Move somewhere with better signal, then try again.';
+  (String title, String text)? get why => switch (connected ? trouble : null) {
+        null => null,
+        Trouble.far => works ? (farTitle, far) : (emptyTitle, empty),
+        Trouble.slow => (slowTitle, slow),
+      };
 
   /// The server answered though the phone said that it has no connection. Phones get that wrong.
   void Function()? onReached;
@@ -131,14 +155,20 @@ class HttpApi extends Api {
   }
 
   static const _away = 'We can’t reach Malete right now. Check your internet and try again.';
-  static const _far = 'Your network can’t reach Malete right now. Try again, or use another network.';
-  static const _slow = 'Your network is very slow right now. Try again, or move somewhere with better signal.';
   static const _ours = 'Something went wrong on our side. Please try again in a minute.';
   static const _wall = 'This Wi-Fi wants you to log in to it first. Do that in your browser, or use mobile data.';
   static const _clock = 'Your phone’s date or time is wrong. Set it right in your phone’s settings, then try again.';
 
   /// The phone's clock is outside the days our certificate is good for.
   bool _wrongDay = false;
+
+  /// Nobody could be reached on this network, whichever way we went.
+  Problem _nobody() {
+    if (!connected) return const Problem(_away);
+    trouble = Trouble.far;
+    onFar?.call();
+    return Problem(why!.$2);
+  }
 
   HttpClient _open([int most = 6]) => HttpClient()
     ..findProxy = ((_) => 'DIRECT')
@@ -178,6 +208,8 @@ class HttpApi extends Api {
       } on Problem catch (p) {
         // Our server answers in its own words, so there's no use asking again for those.
         final again = p.lost || p.status >= 500 && !p.data.has('error');
+        // Every way there has had its chance, and they have waited long enough to hear it.
+        if (trouble == Trouble.far && since.elapsed >= _ways.limit) rethrow;
         if (!again || _wrongDay || n >= tries || !connected || since.elapsed + rest * (n * n) > most * .8) rethrow;
       }
       await Future<void>.delayed(rest * (n * n));
@@ -243,17 +275,20 @@ class HttpApi extends Api {
         client.close();
         _client = _open();
       }
-      throw Problem(road == null ? _far : _slow);
+      if (road == null) throw _nobody();
+      trouble = Trouble.slow;
+      throw const Problem(Api.slow);
     } on HandshakeException catch (e) {
       debugPrint('No safe line for $path: $e');
-      throw Problem(_wrongDay ? _clock : _away);
+      throw _wrongDay ? const Problem(_clock) : _nobody();
     } on Exception catch (e) {
       debugPrint('No answer from $path: $e');
-      throw Problem(connected && road == null ? _far : _away);
+      throw road == null ? _nobody() : const Problem(_away);
     }
   }
 
   void _reached() {
+    trouble = null;
     if (!connected) onReached?.call();
   }
 
