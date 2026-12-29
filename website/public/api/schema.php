@@ -81,6 +81,8 @@ function changes(): array {
         "CREATE TABLE IF NOT EXISTS slips (k CHAR(64) PRIMARY KEY, what VARCHAR(300) NOT NULL, spot VARCHAR(600) NOT NULL, build INT NOT NULL, phone VARCHAR(80) NOT NULL, n INT NOT NULL DEFAULT 1, last BIGINT NOT NULL, KEY (last))$end",
         // The seller brings it themselves, and gets the delivery fee.
         'ALTER TABLE orders ADD by_seller TINYINT NOT NULL DEFAULT 0',
+        // People who left their email on the coming soon page, and when each email went to them.
+        "CREATE TABLE IF NOT EXISTS early ($id, email VARCHAR(190) NOT NULL UNIQUE, hello BIGINT NOT NULL DEFAULT 0, told BIGINT NOT NULL DEFAULT 0, stopped BIGINT NOT NULL DEFAULT 0, lost TINYINT NOT NULL DEFAULT 0, created BIGINT NOT NULL)$end",
     ];
 }
 

@@ -53,7 +53,7 @@ test('every address asks who you are first', async () => {
   const routes = fs.readdirSync(api).flatMap((f) => [...fs.readFileSync(path.join(api, f), 'utf8').matchAll(/^ {8}'(GET|POST) ([\w./-]+)' => /gm)].map((m) => [m[1], m[2]]));
   assert.ok(routes.length > 95, `${routes.length} routes`);
   // These are for people who aren't in yet, or for everyone.
-  const open = ['me', 'signup', 'signup/code', 'signup/again', 'login', 'login/send', 'login/code', 'logout', 'google', 'front', 'reviews', 'push/key', 'slip', 'team/join'], before = all();
+  const open = ['me', 'signup', 'signup/code', 'signup/again', 'login', 'login/send', 'login/code', 'logout', 'google', 'front', 'reviews', 'push/key', 'slip', 'team/join', 'early'], before = all();
   const stranger = person(s.site), wrong = [];
   for (const [method, at] of routes.filter(([, a]) => !open.includes(a))) {
     const r = await stranger.call(method, `api/${at}`, method === 'POST' ? '{}' : undefined); if (r.status !== 401) wrong.push(`${method} ${at} ${r.status} for a stranger`);

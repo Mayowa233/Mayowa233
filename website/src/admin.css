@@ -53,6 +53,11 @@ html body { background: var(--panel); }
 .most li { display: flex; align-items: center; padding: 8px 0; } .most .thumb { margin-right: 13px; } .most li > div { flex: 1; } .most p { display: flex; justify-content: space-between; } .most p > :first-child { overflow: hidden; margin-right: 14px; color: var(--ink); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; } .most strong { font-weight: 650; font-variant-numeric: tabular-nums; } .most small { color: var(--mute); font-size: 14.500px; }
 .meter { display: block; height: 6px; margin: 5px 0 4px; border-radius: 3px; background: var(--s0); } .room .meter { background: var(--peach); overflow: hidden; } .room .meter i { display: block; height: 100%; border-radius: 3px; background: var(--s0); }
 
+/* ——— Before launch day ——— */
+.box.before { display: flex; align-items: center; margin-bottom: 18px; padding: 12px 18px 12px 14px; color: var(--ink); font-weight: 450; } .before:hover { border-color: var(--outline); text-decoration: none; } .before > :nth-child(2) { flex: 1; margin: 0 14px; } .before b { font-weight: 700; }
+.waitlist .state { margin: 12px 0 18px; } .waitlist > .btn { min-width: 170px; } .waitlist > .link { display: flex; margin-top: 8px; } .letter textarea { min-height: 170px; } .box.letter { margin-top: 0; }
+.halves + .group { margin-top: 26px; }
+
 /* ——— Tables ——— */
 .tablebox { overflow-x: auto; }
 .table { width: 100%; border-collapse: collapse; font-size: 15.5px; }
@@ -79,7 +84,7 @@ html body { background: var(--panel); }
 .sendbar { display: flex; flex-wrap: wrap; align-items: center; margin: 22px 0 -8px; } .sendbar > * { margin: 0 14px 10px 0; }
 .room { color: var(--soft); font-size: 15.5px; } .room .meter { margin: 8px 0 10px; }
 .sends li { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); } .sends button { flex: 1; padding: 5px 12px 5px 0; } .sends button:hover b { color: var(--link); } .sends b { display: block; font-weight: 650; overflow-wrap: anywhere; } .sends small { color: var(--mute); font-size: 14.500px; }
-.lookmail { display: block; width: 100%; height: 480px; height: min(480px, 60vh); border: 1px solid var(--line); border-radius: 14px; background: #fff; } .sheet:has(.lookmail) { width: min(660px, 100vw - 32px); }
+.lookmail { display: block; width: 100%; height: 480px; height: min(480px, 60vh); border: 1px solid var(--line); border-radius: 14px; background: #fff; } @media (min-width: 821px) { .sheet:has(.lookmail) { width: min(660px, 100vw - 32px); } }
 .parts li { display: grid; grid-template-columns: minmax(0, 1fr) 104px 44px; gap: 8px; align-items: center; margin-bottom: 8px; } .percent { position: relative; } .percent .input { padding-right: 34px; text-align: right; } .percent b { position: absolute; right: 13px; top: 14px; color: var(--mute); }
 .adds { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 10px; color: var(--soft); } .adds.over span { color: var(--red); font-weight: 650; }
 .mate { display: flex; align-items: center; justify-content: flex-end; } .mate select { width: auto; min-height: 44px; margin-right: 14px; font-size: 15.5px; } .roles { margin-top: 20px; } .roles div + div { margin-top: 10px; } .roles dt { font-weight: 650; } .roles dd { color: var(--mute); font-size: 15.5px; }

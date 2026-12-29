@@ -53,8 +53,8 @@ const join = async (p, name, email, number, { code = true } = {}) => {
 };
 const paper = async (p, label, name) => { await p.locator('.paper', { hasText: label }).locator('input').setInputFiles(img(name)); await p.locator('.paper', { hasText: label }).locator('.hole img').waitFor(); };
 
-const start = async (port, match) => {
-  s = await serve(root, port, match);
+const start = async (port, match, how) => {
+  s = await serve(root, port, match, how);
   b = await chromium.launch();
   if (process.env.SHOTS) fs.mkdirSync(process.env.SHOTS, { recursive: true });
   return s;

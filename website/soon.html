@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Malete Marketplace, coming soon to Google Play</title>
+<meta name="description" content="The app for Malete. Shop, sell and order food from people around you, delivered to your door. Join early.">
+<meta name="theme-color" content="#fce6d4">
+<meta name="color-scheme" content="light">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Malete Marketplace">
+<meta property="og:title" content="Malete Marketplace is coming to your phone">
+<meta property="og:description" content="Shop, sell and order food around Malete, all in one app. Join early.">
+<meta property="og:url" content="https://maletemarketplace.tech/">
+<meta property="og:image" content="https://maletemarketplace.tech/shots/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://maletemarketplace.tech/">
+<link rel="icon" href="/logo.svg?2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/src/base.css">
+<link rel="stylesheet" href="/src/soon.css">
+<link rel="stylesheet" href="/src/old.css">
+</head>
+<body class="dawn">
+<header class="dawn-top"><span class="brand"><img src="/logo.svg?2" alt="" width="44" height="44">Malete Marketplace</span></header>
+
+<main class="dawn-main">
+  <div class="dawn-words">
+    <p class="dawn-tag">Coming soon</p>
+    <h1>All of Malete, in one app</h1>
+    <p class="dawn-lead">Shop, sell and order food from people around you, delivered to your door.</p>
+
+    <form class="dawn-form" id="join" novalidate>
+      <label for="email">Join early and get a launch reward</label>
+      <div class="dawn-row">
+        <input class="input" id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="190" placeholder="Your email" aria-describedby="wrong">
+        <button class="btn" id="send">Get early access</button>
+      </div>
+      <p class="error" id="wrong" role="alert" hidden></p>
+      <p class="dawn-hush" aria-hidden="true"><label>Leave this empty <input name="note" class="input" tabindex="-1" autocomplete="off"></label></p>
+      <p class="dawn-small">We’ll email you about the app. Unsubscribe anytime.</p>
+    </form>
+    <div class="dawn-done" id="done" role="status" tabindex="-1" hidden>
+      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M5 12.500l4.600 4.600L19 7.500" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div><b>You’re on the list</b><p id="done-to"></p><button type="button" id="more">Add another email</button></div>
+    </div>
+
+    <p class="dawn-play">
+      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="#00a0ff" d="M3.600 1.900c-.3.300-.4.700-.4 1.200v17.800c0 .5.100.900.400 1.200L13.700 12z"/><path fill="#ffce00" d="M17.100 15.400 13.700 12l3.400-3.400 4.200 2.400c1.200.700 1.200 1.300 0 2z"/><path fill="#ff3a44" d="M17.100 15.400 13.700 12 3.600 22.100c.400.400 1 .4 1.700.100z"/><path fill="#00d06a" d="M17.100 8.600 5.300 1.800c-.7-.4-1.300-.300-1.700.100L13.700 12z"/></svg>
+      Coming to Google Play
+    </p>
+  </div>
+
+  <div class="dawn-show" aria-hidden="true">
+    <svg class="dawn-arch" viewBox="0 0 640 620"><path d="M330 620V240a150 150 0 0 1 300 0V620H555V240a75 75 0 0 0 -150 0V620Z" fill="#f4b58d"/><path d="M10 620V240a150 150 0 0 1 300 0V620H235V240a75 75 0 0 0 -150 0V620Z" fill="#8a2a30"/></svg>
+    <div class="dawn-phone dawn-far"><img src="/shots/app-food.webp" alt="" width="660" height="1428"></div>
+    <div class="dawn-phone dawn-near"><img src="/shots/app-shop.webp" alt="" width="660" height="1428"></div>
+  </div>
+</main>
+
+<footer class="dawn-foot"><div><a href="mailto:info@maletemarketplace.tech">info@maletemarketplace.tech</a><nav aria-label="Footer"><a href="/terms">Terms</a><a href="/privacy">Privacy</a></nav></div></footer>
+<script type="module" src="/src/soon.ts"></script>
+</body>
+</html>

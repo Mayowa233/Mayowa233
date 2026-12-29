@@ -32,7 +32,7 @@ function team_state(): array {
         'team' => array_map(fn ($u) => ['id' => (int) $u['id'], 'manager' => (int) $u['team'] === MANAGER] + person($u), rows('SELECT * FROM users WHERE team>0 ORDER BY id')),
         'log' => array_map(fn ($l) => ['who' => $l['name'], 'did' => $l['did'], 'at' => (int) $l['created']], rows('SELECT l.*, u.name FROM team_log l JOIN users u ON u.id=l.user_id ORDER BY l.id DESC LIMIT 60')),
         'app' => app_out(), 'slips' => array_map(fn ($x) => ['what' => $x['what'], 'spot' => $x['spot'], 'build' => (int) $x['build'], 'phone' => $x['phone'], 'n' => (int) $x['n'], 'last' => (int) $x['last']], rows('SELECT * FROM slips ORDER BY last DESC LIMIT 30')),
-        'pay' => (int) setting('driver_pay', '0'), 'payBank' => pay_bank(), 'google' => setting('google_client'), 'money' => money(), 'shares' => shares(),
+        'early' => ['open' => launched(), 'people' => (int) val('SELECT COUNT(*) FROM early')], 'pay' => (int) setting('driver_pay', '0'), 'payBank' => pay_bank(), 'google' => setting('google_client'), 'money' => money(), 'shares' => shares(),
     ])];
 }
 const TEAM_ORDER = 'SELECT o.*, s.name shop, s.side, (SELECT stars FROM reviews r WHERE r.order_id=o.id) stars, (SELECT words FROM reviews r WHERE r.order_id=o.id) said, u.name driver_name, u.phone driver_phone FROM orders o JOIN shops s ON s.id=o.shop_id LEFT JOIN drivers d ON d.id=o.driver_id LEFT JOIN users u ON u.id=d.user_id WHERE o.paid=1 ';

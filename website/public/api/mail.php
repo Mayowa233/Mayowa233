@@ -28,7 +28,7 @@ function email_html(string $subject, string $words, string $stop = ''): string {
         } elseif (preg_match('/^\d{3} \d{3}$/', $p)) $out .= '<p style="margin:22px 0;font-size:34px;font-weight:bold;letter-spacing:4px">' . $p . '</p>';
         else $out .= '<p style="margin:0 0 16px">' . nl2br(htmlspecialchars($p)) . '</p>';
     }
-    if ($stop !== '') $out .= '<p style="margin:34px 0 0;padding-top:16px;border-top:1px solid #ece0d8;color:#6c534d;font-size:14px">You get this because you have an account with Malete Marketplace. <a href="' . htmlspecialchars($stop) . '" style="color:#9c3d14">Stop these emails</a></p>';
+    if ($stop !== '') $out .= '<p style="margin:34px 0 0;padding-top:16px;border-top:1px solid #ece0d8;color:#6c534d;font-size:14px">You get this because you ' . (str_contains($stop, 'e=') ? 'asked for early access to' : 'have an account with') . ' Malete Marketplace. <a href="' . htmlspecialchars($stop) . '" style="color:#9c3d14">Stop these emails</a></p>';
     return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' . htmlspecialchars($subject) . '</title><body style="margin:0;background:#fffbf8"><div style="max-width:520px;margin:0 auto;padding:32px 24px;font:17px/1.5 Figtree,Arial,sans-serif;color:#35211e"><p style="margin:0 0 26px;font-weight:bold;color:#8a2a30">Malete Marketplace</p>' . $out . '</div></body></html>';
 }
 function email_text(string $words): string { return preg_replace_callback('~^([^|\n]+) \| (/\S*|https://\S+)$~mu', fn ($m) => $m[1] . ': ' . (str_starts_with($m[2], '/') ? site() . $m[2] : $m[2]), $words); }
@@ -48,10 +48,13 @@ function send_outbox(): void {
             insert('mail_sent', ['mailout' => 0, 'created' => now()]);
         } catch (Throwable $e) { error_log('malete mail: ' . $e->getMessage()); $wire = null; }
     }
+    if (microtime(true) < $stop) send_early($wire, $stop);
     if (microtime(true) < $stop) send_news($wire, $stop);
     $wire?->bye();
     q('DELETE FROM outbox WHERE mailout=0 AND tries>=6 AND next<?', [now()]);
 }
+/** They said that nobody has this address, and not that we've sent too many. */
+function no_such_address(Throwable $e): bool { return preg_match('/said 55[013]/', $e->getMessage()) && !preg_match('/limit|quota|rate/i', $e->getMessage()); }
 /** Emails to many people go out a few at a time once the others have gone, and stop for the day before they use up what the plan allows. */
 function send_news(?Wire &$wire, float $stop): void {
     if (!val('SELECT COUNT(*) FROM outbox WHERE mailout>0 AND next<=?', [now()]) || !($room = min(25, news_room())) || !val("SELECT GET_LOCK('malete-news', 0)")) return;
@@ -69,7 +72,7 @@ function send_news(?Wire &$wire, float $stop): void {
             } catch (Throwable $e) {
                 error_log('malete news: ' . $e->getMessage()); $wire = null;
                 // An address that doesn't exist is given up on. For anything else, everyone who is left waits half an hour.
-                if (preg_match('/said 55[013]/', $e->getMessage()) && !preg_match('/limit|quota|rate/i', $e->getMessage())) { q('UPDATE mailouts SET failed=failed+1 WHERE id=?', [$m['mailout']]); continue; }
+                if (no_such_address($e)) { q('UPDATE mailouts SET failed=failed+1 WHERE id=?', [$m['mailout']]); continue; }
                 insert('outbox', ['email' => $m['email'], 'subject' => '', 'words' => '', 'mailout' => $m['mailout'], 'user_id' => $m['uid'], 'next' => now()]);
                 q('UPDATE outbox SET next=? WHERE mailout>0', [now() + 30 * 60000]);
                 break;
@@ -79,9 +82,11 @@ function send_news(?Wire &$wire, float $stop): void {
 }
 /** The page behind "Stop these emails". Mail programs can also press it for someone, which arrives as a POST. */
 function news_page(bool $post): never {
-    $id = (int) ($_GET['u'] ?? 0); $ok = hash_equals(news_key($id), (string) ($_GET['k'] ?? ''));
-    if ($ok && $post) q('UPDATE users SET news=0 WHERE id=?', [$id]);
-    [$h, $p] = !$ok ? ['This link doesn’t work', 'Open it from the email again.'] : ($post ? ['We’ve stopped them', 'You’ll still get emails about your orders and your account.'] : ['Stop news from Malete Marketplace?', 'You’ll still get emails about your orders and your account.']);
+    // Someone who only left their email on the coming soon page has no account.
+    $early = isset($_GET['e']); $id = (int) ($_GET[$early ? 'e' : 'u'] ?? 0); $ok = hash_equals($early ? early_key($id) : news_key($id), (string) ($_GET['k'] ?? ''));
+    if ($ok && $post) q($early ? 'UPDATE early SET stopped=? WHERE id=? AND stopped=0' : 'UPDATE users SET news=0 WHERE id=?', $early ? [now(), $id] : [$id]);
+    $still = $early ? 'You won’t hear from us when the app is out.' : 'You’ll still get emails about your orders and your account.';
+    [$h, $p] = !$ok ? ['This link doesn’t work', 'Open it from the email again.'] : ($post ? ['We’ve stopped them', $early ? 'You won’t get any more emails from us.' : $still] : ['Stop news from Malete Marketplace?', $still]);
     http_response_code($ok ? 200 : 404); header('Content-Type: text/html; charset=utf-8'); header('X-Robots-Tag: noindex');
     exit('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' . $h . '</title><body style="margin:0;background:#fffbf8"><main style="max-width:460px;margin:0 auto;padding:60px 24px;font:17px/1.5 system-ui,sans-serif;color:#35211e"><p style="font-weight:bold;color:#8a2a30">Malete Marketplace</p><h1 style="font-size:30px;line-height:1.15">' . $h . '</h1><p>' . $p . '</p>'
         . ($ok && !$post ? '<form method="post"><button style="min-height:52px;padding:0 24px;border:0;border-radius:14px;background:#8a2a30;color:#fffbf6;font:bold 17px system-ui,sans-serif">Yes, stop them</button></form>' : '') . '</main></body></html>');

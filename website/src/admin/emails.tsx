@@ -13,7 +13,7 @@ const names: Record<string, string> = { everyone: 'Everyone', customers: 'Custom
 const blank = { subject: '', words: '', button: '', link: '', must: false };
 
 /** How long it takes, since the mailbox only sends so many a day. */
-function takes(n: number, m: Mail['mail']) {
+export function takes(n: number, m: { room: number; day: number; most: number }) {
   if (n <= m.room) return 'It goes out over the next few minutes.';
   const days = 1 + Math.ceil((n - m.room) / Math.max(1, m.most));
   return `Your mailbox can send ${m.day} emails in a day, and we keep some of them for codes and orders. So this takes about ${count(days, 'day')}.`;

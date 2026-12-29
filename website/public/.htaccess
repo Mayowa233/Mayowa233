@@ -8,14 +8,16 @@ RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
 RewriteRule ^ https://%1%{REQUEST_URI} [R=301,L]
 
 # The server program answers /api, and gives out photos and private files.
-RewriteCond %{REQUEST_URI} !^/api/index\.php$
+RewriteCond %{REQUEST_URI} !^/api/(index|page)\.php$
 RewriteRule ^(api|media|private)(/|$) /api/index.php [L]
 
-# Each address that isn't a file belongs to one of the apps.
+# The admin dashboard is always open.
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule ^(vis-ghf1|drive|privacy|terms|delete-account)(/[^.]*)?$ /$1.html [L]
+RewriteRule ^vis-ghf1(/[^.]*)?$ /vis-ghf1.html [L]
+# Every other page. Until launch day most of them lead to the coming soon page, and api/page.php knows which.
+RewriteRule ^((index|soon|seller|drive|privacy|terms|delete-account)\.html)?$ /api/page.php [L]
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule ^(?!$)[^.]*$ /seller.html [L]
+RewriteRule ^[^.]*$ /api/page.php [L]
 
 <IfModule mod_headers.c>
   Header always unset X-Powered-By
@@ -25,16 +27,16 @@ RewriteRule ^(?!$)[^.]*$ /seller.html [L]
   Header set Permissions-Policy "camera=(self), microphone=(), geolocation=()"
   Header set Strict-Transport-Security "max-age=31536000"
   # Only our own files run on our pages, and Google's button for logging in.
-  <FilesMatch "\.html$">
+  <FilesMatch "(\.html|^page\.php)$">
     Header set Content-Security-Policy "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; connect-src 'self' https://accounts.google.com/gsi/; frame-src 'self' https://accounts.google.com/gsi/; img-src 'self' data: blob: https://*.googleusercontent.com; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
   </FilesMatch>
-  <FilesMatch "^(seller|vis-ghf1)\.html$">
+  <FilesMatch "^vis-ghf1\.html$">
     Header set X-Robots-Tag "noindex"
   </FilesMatch>
   <FilesMatch "(\.html|\.webmanifest|^sw\.js|^first\.js)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
-  <FilesMatch "\.(webp|woff2|svg|png)$">
+  <FilesMatch "\.(webp|woff2|svg|png|jpg)$">
     Header set Cache-Control "public, max-age=604800"
   </FilesMatch>
 </IfModule>

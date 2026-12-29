@@ -4,6 +4,7 @@ import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Enter, Join, LogIn } from './account';
 import { AskPage, Asks } from './admin/help';
+import { Early } from './admin/early';
 import { MoneyPage } from './admin/money';
 import { Emails } from './admin/emails';
 import { doubt, OrderPage, Orders } from './admin/orders';
@@ -40,6 +41,7 @@ function Invited() {
 interface Page { at: string; label: string; icon: IconName; dot?: () => number; /** Only managers see it. */ money?: boolean; /** One of the few at the bottom of a phone. */ main?: boolean; also?: string[] }
 const pages: Page[] = [
   { at: '', label: 'Overview', icon: 'chart', money: true, main: true },
+  { at: 'early', label: 'Early access', icon: 'send', money: true },
   { at: 'orders', label: 'Orders', icon: 'bag', main: true, dot: () => now().orders.filter((o) => (o.problem || o.report || doubt(o)) && !o.cancelled).length },
   { at: 'items', label: 'Items', icon: 'tag', main: true, dot: () => now().items.length, also: ['live'] },
   { at: 'shops', label: 'Shops', icon: 'shop', main: true, dot: () => now().shops.filter((s) => s.badge === 1).length },
@@ -66,7 +68,7 @@ function App() {
   const page = {
     '': () => <Overview />, orders: () => (one ? <OrderPage key={one} id={one} /> : <Orders />), items: () => (one ? <Review key={one} id={one} /> : <Items />), live: () => <OnSale />,
     shops: () => (one ? <ShopPage key={one} id={one} /> : <Shops />), people: () => (one ? <PersonPage key={one} id={one} /> : <People />), drivers: () => (one ? <DriverPage key={one} id={one} /> : <Drivers />),
-    help: () => (one ? <AskPage key={one} id={one} /> : <Asks />), reviews: () => <Reviews />, points: () => <Points />, money: () => <MoneyPage />, emails: () => <Emails key={location.search} />, team: () => <Team />, settings: () => <Settings />,
+    help: () => (one ? <AskPage key={one} id={one} /> : <Asks />), reviews: () => <Reviews />, points: () => <Points />, money: () => <MoneyPage />, early: () => <Early />, emails: () => <Emails key={location.search} />, team: () => <Team />, settings: () => <Settings />,
     more: () => <More pages={tabs.filter((t) => t.wide)} />,
   }[at]!;
   const tabs: Tab[] = mine.map((p) => ({ href: p.at ? `${HOME}/${p.at}` : HOME, label: p.label, icon: p.icon, dot: p.dot?.() ?? 0, on: p.at === at || !!p.also?.includes(at), wide: !p.main }));

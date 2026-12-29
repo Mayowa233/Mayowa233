@@ -111,6 +111,8 @@ TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
 | `src/admin.tsx`, `src/admin` | The admin pages: sales and sums, orders, items, shops, customers, drivers, payments, reviews, points and boosts, emails, the team and settings. Managers see everything. Helpers only see orders, items, shops, reviews, points and drivers |
 | `src/art.ts`, `src/picture.tsx` | The picture a shop starts with, and changing it |
 | `terms.html`, `privacy.html` | What everyone agrees to. `lib/data/terms.dart` has the buyers' short version, so change both. When a change matters, raise `TERMS` in `lib.php` and everyone is asked to agree again |
+| `soon.html`, `src/soon.ts` | The coming soon page |
+| `public/api/page.php`, `public/api/early.php` | Which pages are open, the early access list, and launching |
 | `public/api/index.php` | Every address the server answers |
 | `public/api/orders.php` | Orders and their money, from the shop to the buyer |
 | `public/api/buyer.php` | What the app needs for buyers: the shops, buying, the wallet, chats and reviews |
@@ -118,6 +120,14 @@ TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
 | `public/api/check.php` | The checks of new items and of the videos sellers record |
 | `public/api/schema.php` | The database tables. They make themselves; only add to the end of the list |
 | `public/sw.js`, `public/api/push.php` | Alerts: what rings, for whom, and when it stops |
+
+### Before launch day
+
+Until a manager presses Launch in the admin pages, `soon.html` is the only page people can open, and it takes their
+email. `public/api/page.php` gives out the pages. `/terms`, `/privacy`, `/delete-account`, the admin pages, and the pages the
+app opens itself always work. `public/api/early.php` keeps the list, sends a short welcome, and sends the launch email once
+Google Play has the app. Emails go out slowly, inside the mail plan's limit for a day, and each has a link that stops them.
+`website/tests/soon.test.cjs` goes through all of it.
 
 ### How an order works
 

@@ -3,9 +3,10 @@ const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const zlib = require('node:zlib');
 
-exports.serve = async (root, port, match = '') => {
+/** Open means after launch day. Before it, the public only gets the coming soon page. */
+exports.serve = async (root, port, match = '', { open = true, play = '' } = {}) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'malete-')), name = `malete_test_${port}`, site = `http://localhost:${port}`;
-  const env = { ...process.env, MALETE_CONFIG: path.join(__dirname, 'php/config.php'), MALETE_DIR: dir, MALETE_DB: name, MALETE_SITE: site, MALETE_MATCH: match, PHP_CLI_SERVER_WORKERS: '6' };
+  const env = { ...process.env, MALETE_CONFIG: path.join(__dirname, 'php/config.php'), MALETE_DIR: dir, MALETE_DB: name, MALETE_SITE: site, MALETE_MATCH: match, MALETE_PLAY: play, PHP_CLI_SERVER_WORKERS: '6' };
   execFileSync('php', ['-r', `$d=new PDO('mysql:host=127.0.0.1;port='.(getenv('MALETE_DB_PORT')?:3307),'malete','malete');$d->exec('DROP DATABASE IF EXISTS ${name}');$d->exec('CREATE DATABASE ${name}');`]);
   const php = spawn('php', ['-S', `localhost:${port}`, '-t', root, '-d', 'upload_max_filesize=64M', '-d', 'post_max_size=64M', path.join(__dirname, 'php/router.php')], { env, stdio: 'ignore', detached: true });
   for (let i = 0; i < 50; i += 1) { try { await fetch(`${site}/api/me`); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
@@ -14,6 +15,7 @@ exports.serve = async (root, port, match = '') => {
   /** Moves the shops' clocks, in Nigerian time. They start on a Wednesday at noon, so shops are open whenever the tests run. */
   const clock = (at) => sql(`INSERT INTO settings (k,v) VALUES ('shift','${Math.ceil((new Date(`${at}:00+01:00`) - Date.now()) / 1000) + 1}') ON DUPLICATE KEY UPDATE v=VALUES(v)`);
   clock('2026-12-23T12:00');
+  if (open) sql("INSERT INTO settings (k,v) VALUES ('launched','1')");
   /** Emails are sent just after the answer, so wait for one. */
   const mailTo = async (to, has = '', after = 0) => { for (let i = 0; i < 60; i += 1) { const m = mail().slice(after).filter((x) => x.to === to && (x.subject + x.words).includes(has)).at(-1); if (m) return m; await new Promise((r) => setTimeout(r, 50)); } throw new Error(`No email to ${to} with "${has}"`); };
   return { site, dir, mail, mailTo, clock, sql: (q) => { const t = sql(q); return t ? JSON.parse(t) : []; }, stop: () => { try { process.kill(-php.pid); } catch { /* Gone already. */ } fs.rmSync(dir, { recursive: true, force: true }); } };

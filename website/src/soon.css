@@ -1,0 +1,57 @@
+/* The page before launch day. */
+.dawn { display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; background: radial-gradient(90% 90% at 72% 70%, #fffbf6 0%, #fdeee1 48%, var(--dusk) 100%) no-repeat var(--dusk); }
+.dawn-top, .dawn-main, .dawn-foot > div { width: min(1160px, 100% - 48px); margin-inline: auto; }
+.dawn-top { padding: 22px 0; }
+.dawn .brand { display: inline-flex; align-items: center; gap: 12px; font-weight: 700; font-size: 19px; letter-spacing: -.02em; }
+.dawn-main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(28px, 5vw, 76px); align-items: center; }
+.dawn-words { padding: 12px 0 40px; }
+.dawn-tag { display: inline-block; padding: 7px 16px 8px; border-radius: 99px; background: #fbd6ba; color: #8f3712; font-weight: 700; font-size: 15.5px; line-height: 1.3; }
+.dawn h1 { margin-top: 20px; color: var(--main); font-size: clamp(42px, 5.300vw, 72px); font-weight: 800; line-height: 1; letter-spacing: -.045em; }
+.dawn-lead { max-width: 25em; margin-top: 18px; color: var(--soft); font-size: clamp(18px, 1.500vw, 20.5px); line-height: 1.45; }
+.dawn-form { margin-top: 30px; }
+.dawn-form > label { display: block; margin-bottom: 10px; font-weight: 700; font-size: 17.5px; }
+.dawn-row { display: flex; gap: 10px; max-width: 500px; }
+.dawn-row .input { flex: 1; min-height: 58px; font-size: 18px; }
+.dawn-row .btn { flex: none; min-height: 58px; font-size: 17.5px; white-space: nowrap; }
+.dawn-form .error { margin-top: 9px; color: var(--red); font-weight: 600; font-size: 15.5px; }
+.dawn-form .error button { min-height: 32px; color: var(--link); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.dawn-form .bad { border-color: var(--red); }
+.dawn-small { margin-top: 12px; color: var(--mute); font-size: 14.5px; }
+.dawn-hush { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.dawn-done { display: flex; gap: 16px; align-items: center; max-width: 500px; margin-top: 30px; padding: 18px 20px; border-radius: 20px; background: var(--card); }
+.dawn-done:focus { outline: 0; }
+.dawn-done svg { flex: none; width: 46px; height: 46px; padding: 10px; border-radius: 50%; background: var(--sage); color: var(--green); }
+.dawn-done b { display: block; font-size: 20px; letter-spacing: -.015em; } .dawn-done button { min-height: 32px; color: var(--link); font-weight: 600; font-size: 15.5px; } .dawn-done p { margin-top: 1px; color: var(--soft); overflow-wrap: anywhere; }
+.dawn-play { display: flex; align-items: center; gap: 11px; margin-top: 30px; font-weight: 600; font-size: 16.5px; }
+
+.dawn-show { position: relative; align-self: end; height: clamp(480px, 78vh, 700px); overflow: hidden; }
+.dawn-arch { position: absolute; left: 50%; bottom: 0; width: min(100%, 640px); transform: translateX(-50%); }
+.dawn-phone { position: absolute; width: clamp(236px, 23.500vw, 316px); padding: 9px; border-radius: 46px; background: #2a1614; box-shadow: 0 26px 50px rgb(84 40 24 / .26), inset 0 0 0 1.500px #59403b; }
+.dawn-phone img { width: 100%; height: auto; border-radius: 37px; }
+.dawn-phone::after { content: ''; position: absolute; left: 50%; top: 19px; width: 13px; height: 13px; margin-left: -6.500px; border-radius: 50%; background: #2a1614; }
+.dawn-near { left: 9%; top: 7%; }
+.dawn-far { right: 7%; top: 21%; }
+@media (prefers-reduced-motion: no-preference) {
+  .dawn-phone { animation: dawn-up .9s var(--ease) backwards; } .dawn-far { animation-delay: .12s; }
+  @keyframes dawn-up { from { transform: translateY(90px); opacity: 0; } }
+}
+/* The ground the arches stand on. */
+.dawn-foot { background: #f6d5bc; }
+.dawn-foot > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 24px; padding: 13px 0; font-size: 15px; }
+.dawn-foot a { display: inline-flex; align-items: center; min-height: 40px; color: var(--soft); }
+.dawn-foot nav { display: flex; gap: 24px; }
+
+@media (max-width: 860px) {
+  .dawn-top { padding: 18px 0 6px; } .dawn .brand { font-size: 18px; }
+  .dawn-main { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  .dawn-words { padding: 18px 0 0; }
+  .dawn h1 { margin-top: 16px; font-size: clamp(40px, 12.500vw, 64px); }
+  .dawn-row, .dawn-done { max-width: none; }
+  .dawn-show { width: min(100%, 460px); height: min(116vw, 440px); margin: auto auto 0; align-self: center; } .dawn-play { margin-bottom: 32px; }
+  .dawn-phone { width: min(58%, 240px); border-radius: 38px; padding: 7px; } .dawn-phone img { border-radius: 31px; } .dawn-phone::after { top: 15px; width: 10px; height: 10px; margin-left: -5px; }
+  .dawn-near { left: 0; top: 4%; } .dawn-far { right: 0; top: 19%; }
+}
+@media (max-width: 520px) {
+  .dawn-top, .dawn-main, .dawn-foot > div { width: calc(100% - 40px); }
+  .dawn-row { flex-direction: column; }
+}

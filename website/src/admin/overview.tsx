@@ -58,6 +58,7 @@ export function Overview() {
   return (
     <><Head title="Overview">{s && <a class="btn soft small" href={`/api/team/orders.csv?days=${days}`} download target="_blank"><Ic name="down" size={20} /><span>Download<span class="wideword"> the orders</span></span></a>}</Head>
       <div class="page board">
+        {!now().early.open && <a class="box before" href={`${HOME}/early`}><span class="blob"><Ic name="send" /></span><span><b>{count(now().early.people, 'person', 'people')}</b> waiting for launch</span><Ic name="right" size={20} /></a>}
         <Filter label="Which days" options={periods} value={days} onPick={pick} />
         {!s ? <Loading bad={bad} again={again} /> : <Sheets s={s} dim={asking && !value} show={show} onShow={setShow} todo={todo} />}
       </div></>
