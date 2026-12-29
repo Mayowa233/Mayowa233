@@ -114,6 +114,8 @@ TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
 | `soon.html`, `src/soon.ts` | The coming soon page |
 | `public/api/page.php`, `public/api/early.php` | Which pages are open, the early access list, and launching |
 | `public/api/index.php` | Every address the server answers |
+| `public/api/account.php` | Accounts for buyers, sellers and bikers |
+| `public/api/staff.php` | The team's accounts. They have their own table, cookie and login under `team/`, and nothing in a customer's account opens the admin pages |
 | `public/api/orders.php` | Orders and their money, from the shop to the buyer |
 | `public/api/buyer.php` | What the app needs for buyers: the shops, buying, the wallet, chats and reviews |
 | `public/api/points.php` | Points, what gives them, and boosting items |
@@ -181,7 +183,8 @@ enough to tap and that words can be read. The build also works in older phones' 
 
 `tests/human.test.cjs` closes the page while someone is in another app, loses answers and presses twice. `tests/monkey.test.cjs` is
 random people on a network that breaks (`FROM=100 MONKEYS=50` for 50 others). `tests/safe.test.cjs` tries to break in: it asks for
-every address as a stranger, another buyer, another seller, a biker and a helper.
+every address as a stranger, another buyer, another seller, a biker and a helper. `tests/doors.test.cjs` has one person with a shop and an
+admin account under the same email, and checks that neither opens the other.
 
 `npm run dev` shows changes as you make them, and expects the PHP server on port 8099.
 

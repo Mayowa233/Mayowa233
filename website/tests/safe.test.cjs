@@ -50,16 +50,18 @@ before(async () => {
 after(() => { s?.stop(); pages?.close(); });
 
 test('every address asks who you are first', async () => {
-  const routes = fs.readdirSync(api).flatMap((f) => [...fs.readFileSync(path.join(api, f), 'utf8').matchAll(/^ {8}'(GET|POST) ([\w./-]+)' => /gm)].map((m) => [m[1], m[2]]));
+  // Some are written once for both doors: the customers' and the team's.
+  const routes = fs.readdirSync(api).flatMap((f) => [...fs.readFileSync(path.join(api, f), 'utf8').matchAll(/^ {8}['"](GET|POST) (\{\$at\})?([\w./-]+)['"] => /gm)].flatMap((m) => (m[2] ? ['', 'team/'] : ['']).map((at) => [m[1], at + m[3]])));
+  for (const at of ['login', 'team/login', 'team/password', 'team/push/on']) assert.ok(routes.some((r) => r[1] === at), at);
   assert.ok(routes.length > 95, `${routes.length} routes`);
   // These are for people who aren't in yet, or for everyone.
-  const open = ['me', 'signup', 'signup/code', 'signup/again', 'login', 'login/send', 'login/code', 'logout', 'google', 'front', 'reviews', 'push/key', 'slip', 'team/join', 'early'], before = all();
+  const open = ['me', 'signup', 'signup/code', 'signup/again', 'login', 'login/send', 'login/code', 'logout', 'google', 'front', 'reviews', 'push/key', 'slip', 'team/join', 'early', 'team/me', 'team/login', 'team/login/send', 'team/login/code', 'team/logout'], before = all();
   const stranger = person(s.site), wrong = [];
   for (const [method, at] of routes.filter(([, a]) => !open.includes(a))) {
     const r = await stranger.call(method, `api/${at}`, method === 'POST' ? '{}' : undefined); if (r.status !== 401) wrong.push(`${method} ${at} ${r.status} for a stranger`);
     if (at === 'me/delete') continue; // She just proved herself with a code from her email, so this would really do it.
     const buyer = await zee.call(method, `api/${at}`, method === 'POST' && at.startsWith('team/') ? '{"id":1}' : undefined);
-    if (at.startsWith('team/') && buyer.status !== 403) wrong.push(`${method} ${at} ${buyer.status} for a buyer`);
+    if (at.startsWith('team/') && buyer.status !== 401) wrong.push(`${method} ${at} ${buyer.status} for a buyer`);
     if (/^(seller|driver)\//.test(at) && method === 'GET' && at === 'seller/state' && buyer.status !== 409) wrong.push(`${at} ${buyer.status} for a buyer`);
   }
   assert.deepEqual(wrong, []); assert.equal(all(), before);
@@ -156,7 +158,7 @@ test('writing to the team, and hearing back', async () => {
   assert.equal((await helper.get('team/state')).state.help, 1); const a = (await helper.get('team/help')).asks[0]; assert.deepEqual([a.name, a.text, a.ours], ['Zainab Musa', 'I sent it an hour ago', false]);
   const one = await helper.post('team/help', { id: a.id, text: 'We’ve found it. Your order is confirmed.' }); assert.deepEqual(one.lines.map((l) => l.me), [false, false, true]); assert.equal((await helper.get('team/help')).asks.length, 0); assert.equal((await helper.get('team/help?show=all')).asks.length, 1);
   assert.equal((await zee.get('me')).who.help, 1); await s.mailTo('zee@example.com', 'We’ve found it'); assert.equal((await zee.post('help/read')).who.help, 0);
-  assert.deepEqual((await ada.get('help')).help, []); assert.equal((await zee.get('team/help')).status, 403);
+  assert.deepEqual((await ada.get('help')).help, []); assert.equal((await zee.get('team/help')).status, 401);
 });
 
 test('a changed password or bank account sends an email, because it could be a thief', async () => {
@@ -210,7 +212,7 @@ test('a seller’s account can be deleted: the shop closes at once, and goes whe
 });
 
 test('the team can delete an account for someone who asked by email', async () => {
-  const u = (await boss.get('team/people?q=lola')).people[0]; assert.equal((await boss.post('team/erase', { id: u.id })).status, 200); assert.equal((await boss.get('team/people?q=lola')).people.length, 0); assert.equal((await boss.post('team/erase', { id: 1 })).status, 400, 'not someone on the team');
+  const u = (await boss.get('team/people?q=lola')).people[0]; assert.equal((await boss.post('team/erase', { id: u.id })).status, 200); assert.equal((await boss.get('team/people?q=lola')).people.length, 0); assert.equal((await boss.get('team/state')).state.team.length, 2, 'the team is somewhere else');
 });
 
 test('the app hears about a newer one, and we hear when it stops working', async () => {

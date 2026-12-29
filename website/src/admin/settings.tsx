@@ -1,5 +1,6 @@
 /** The team, what bikers earn, who shares the profit, and logging out. */
 import { useState } from 'preact/hooks';
+import { NewPassword } from '../account';
 import { Alerts } from '../alerts';
 import { useBusy, type Bad } from '../api';
 import type { IconName } from '../icons';
@@ -16,10 +17,11 @@ export function Settings() {
     <><Head title="Settings" /><div class="page board settings">
       {!mail && <div class="fix"><Ic name="msg" /><div><b>Email isn’t set up yet</b><p>Sellers and bikers can use the website, but nobody gets emails or sign-up codes until it is.</p></div></div>}
       <div class="halves">
-        {boss() && <div class="pile"><Shares /><MailDay /></div>}
-        <div class="pile">{boss() && <><PayBank /><Prices /><Google /><TheApp /></>}
-        <section class="box"><Alerts title="Alerts on this phone" url={HOME}>Your phone tells you when an item, a shop or a biker needs checking.</Alerts>
-          <h2>You</h2><p class="how">{me.name}, {live.who?.user.email}</p><LogOut /></section></div>
+        <div class="pile">{boss() && <><Shares /><MailDay /></>}
+          <section class="box"><Alerts title="Alerts on this phone" url={HOME}>Your phone tells you when an item, a shop or a biker needs checking.</Alerts>
+            <h2>You</h2><p class="how">{me.name}, {live.who?.user.email}</p><LogOut /></section>
+          <section class="box"><NewPassword /></section></div>
+        {boss() && <div class="pile"><PayBank /><Prices /><Google /><TheApp /></div>}
       </div>
     </div></>
   );

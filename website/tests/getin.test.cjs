@@ -21,6 +21,7 @@ before(async () => {
   boss = person(s.site);
   await boss.post('team/join', { key: 'first-key', name: 'Team Lead', email: 'team@example.com', phone: '08030000020', password: pw });
   await boss.post('team/google', { client: CLIENT });
+  await sign('Amina Bello', 'amina@example.com', '08030000021');
 });
 after(async () => { await stop(); certs?.close(); });
 
@@ -65,7 +66,7 @@ test('someone opens a shop with Google, and gives their number there', async () 
   await button(p, 'Open my shop').click();
   await p.getByText('Enter an 11-digit number').waitFor();
   await p.getByLabel('Shop name').fill('Tola Bags'); await pill(p, 'Bags'); await p.getByLabel(/^Where is/).fill('Beside the pharmacy');
-  await p.getByLabel('Your phone number').fill('08030000020'); await button(p, 'Open my shop').click();
+  await p.getByLabel('Your phone number').fill('08030000021'); await button(p, 'Open my shop').click();
   await p.getByText('Another account uses this number').waitFor();
   await p.getByLabel('Your phone number').fill('08030000041'); await button(p, 'Open my shop').click();
   await p.waitForURL('**/today'); await p.locator('.front .sign', { hasText: 'Tola Bags' }).waitFor();

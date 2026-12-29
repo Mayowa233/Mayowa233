@@ -4,7 +4,7 @@ import { forgetForms } from './draft';
 import { redraw, toast } from './words';
 
 export interface User { name: string; email: string; phone: string }
-export interface Who { user: User; team: boolean; manager?: boolean; shop: boolean; driver: string | null; /** Said yes to the terms as they are now. */ agreed: boolean; /** They have one, so they can be asked for it. */ password: boolean; /** When they asked us to delete the account, while we still owe them money. */ closing: number }
+export interface Who { user: User; shop: boolean; driver: string | null; /** Said yes to the terms as they are now. */ agreed: boolean; /** They have one, so they can be asked for it. */ password: boolean; /** When they asked us to delete the account, while we still owe them money. */ closing: number }
 
 export type Bad = Record<string, string>;
 export class Problem extends Error {
@@ -14,6 +14,10 @@ const OFF = 'We can’t reach the internet. Check your connection and try again.
 /** They're connected, and still nothing gets to us. */
 export const FAR = 'Your network provider isn’t connecting to Malete. Switch to another network or turn on a VPN, then try again.';
 const ours = { 'X-Malete': '1' };
+
+/** The team has accounts of its own, and gets in through its own door. The admin pages set this before anything else. */
+export let door = '';
+export const teamDoor = () => { door = 'team/'; };
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -82,7 +86,7 @@ export class Live<S> {
   edit(change: (s: S) => void) { const next = structuredClone(this.value!); change(next); this.value = next; redraw(); }
   async start() {
     try {
-      const me = await get('me');
+      const me = await get(`${door}me`);
       this.who = me.who;
       mailOn = me.mail;
       googleId = me.google ?? '';
@@ -123,7 +127,7 @@ export class Live<S> {
     }
   }
   private out() { this.who = null; this.value = null; forgetForms(); }
-  async logOut() { await this.post('logout').catch(() => {}); this.out(); redraw(); }
+  async logOut() { await this.post(`${door}logout`).catch(() => {}); this.out(); redraw(); }
 }
 
 /** Runs one thing at a time, and says what went wrong if it does. */

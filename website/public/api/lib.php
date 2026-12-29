@@ -130,7 +130,7 @@ function ip(): string { return $_SERVER['REMOTE_ADDR'] ?? ''; }
 function only_once(string $route, string $id): void {
     global $once;
     if (!preg_match('/^[\w-]{20,64}$/', $id)) return;
-    $m = me(false); $k = hash('sha256', ($m['id'] ?? 'new') . "|$route|$id");
+    $team = str_starts_with($route, 'team/'); $m = $team ? staff(false) : me(false); $k = hash('sha256', ($m['id'] ?? 'new') . "|$route|$id");
     // Cut off halfway, the answer that let them in can leave their pass behind and nothing else.
     if ($m && ($a = one('SELECT said FROM answers WHERE k=? AND user_id=? AND said IS NOT NULL', [hash('sha256', "new|$route|$id"), $m['id']]))) answer(json(gzuncompress($a['said'])));
     for ($i = 0; $i < 120; $i++) {
@@ -138,7 +138,7 @@ function only_once(string $route, string $id): void {
         $a = one('SELECT * FROM answers WHERE k=?', [$k]);
         if ($a && $a['said'] !== null) {
             // They joined or logged in, and the phone never got its pass.
-            if (!$m && $a['user_id'] && now() - $a['created'] < 5 * 60000) start_session((int) $a['user_id']);
+            if (!$m && $a['user_id'] && now() - $a['created'] < 5 * 60000) $team ? start_staff((int) $a['user_id']) : start_session((int) $a['user_id']);
             answer(json(gzuncompress($a['said'])));
         }
         // The first one stopped halfway, so this one takes over.
@@ -176,8 +176,8 @@ function start_session(int $user, bool $byCode = false): void {
     session_cookie($token, stay());
 }
 function stay(): int { return time() + (from_app() ? 3650 : STAY_DAYS) * 86400; }
-function session_cookie(string $v, int $until): void {
-    setcookie(COOKIE, $v, ['expires' => $until, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !config('debug')]);
+function session_cookie(string $v, int $until, string $name = COOKIE): void {
+    setcookie($name, $v, ['expires' => $until, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !config('debug')]);
 }
 function me(bool $must = true): ?array {
     static $me = false;
@@ -208,9 +208,9 @@ function my_driver(bool $approved = true): array {
 function agreed(): void { staying(); if (me()['terms'] < TERMS) fail('Read our terms and agree to them first. Open this page again to see them.', 409); }
 /** Someone whose account is being deleted can't start anything new. */
 function staying(): void { if ((int) me()['closing']) fail('You asked us to delete this account. Choose to keep it first.', 409); }
-/** Everyone on the team. Helpers check things and follow orders. */
-function team(): array { $m = me(); return $m['team'] ? $m : fail('This page is for the Malete team.', 403); }
 /** Managers also see the money, email everyone and change the settings. */
 const MANAGER = 1;
 const HELPER = 2;
-function manager(): array { $m = team(); return (int) $m['team'] === MANAGER ? $m : fail('Only managers can do this. Ask one of them.', 403); }
+/** Everyone on the team. Helpers check things and follow orders. */
+function team(): array { return staff(); }
+function manager(): array { $m = team(); return (int) $m['role'] === MANAGER ? $m : fail('Only managers can do this. Ask one of them.', 403); }

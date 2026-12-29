@@ -1,11 +1,11 @@
 <?php
-/** One account for a person, whether they buy, sell, deliver or are on the team. */
+/** One account for a person, whether they buy, sell or deliver. The team's accounts are in staff.php, and log in the same way through a door of their own. */
 declare(strict_types=1);
 defined('MALETE') or exit;
 
 function who(int $id): array {
     $u = one('SELECT * FROM users WHERE id=?', [$id]);
-    return ['user' => ['name' => $u['name'], 'email' => $u['email'], 'phone' => phone_text($u['phone'])], 'team' => (bool) $u['team'], 'manager' => (int) $u['team'] === MANAGER,
+    return ['user' => ['name' => $u['name'], 'email' => $u['email'], 'phone' => phone_text($u['phone'])],
         'shop' => (bool) val('SELECT COUNT(*) FROM shops WHERE user_id=?', [$id]), 'driver' => val('SELECT status FROM drivers WHERE user_id=?', [$id]) ?: null, 'agreed' => $u['terms'] >= TERMS,
         'news' => (bool) $u['news'], 'password' => $u['pass'] !== '', 'closing' => (int) $u['closing'], 'help' => help_unread($id)];
 }
@@ -37,9 +37,9 @@ function use_code(string $email, string $why): array {
     q('DELETE FROM codes WHERE id=?', [$c['id']]);
     return json($c['extra']);
 }
-function new_user(array $u, bool $emailOk, int $team = 0): int {
+function new_user(array $u, bool $emailOk): int {
     try {
-        return insert('users', ['name' => $u['name'], 'email' => $u['email'], 'phone' => $u['phone'], 'pass' => $u['pass'], 'email_ok' => (int) $emailOk, 'team' => $team, 'created' => now()] + (empty($u['terms']) ? [] : ['terms' => $u['terms'], 'terms_at' => now()]));
+        return insert('users', ['name' => $u['name'], 'email' => $u['email'], 'phone' => $u['phone'], 'pass' => $u['pass'], 'email_ok' => (int) $emailOk, 'created' => now()] + (empty($u['terms']) ? [] : ['terms' => $u['terms'], 'terms_at' => now()]));
     } catch (PDOException $e) {
         if ($e->getCode() === '23000') fail('There’s already an account with this email or phone number. Log in instead.');
         throw $e;
@@ -52,23 +52,79 @@ function need_phone(): void {
     check(['phone' => !$p ? 'Enter an 11-digit number that starts with 070, 080, 081, 090 or 091' : (val('SELECT COUNT(*) FROM users WHERE phone=?', [$p]) ? 'Another account uses this number' : false)]);
     update('users', (int) $m['id'], ['phone' => $p]);
 }
-/** The boxes everyone fills in to join. People on the team don't sell or deliver, so they agree to the terms only if they start to. Buyers give a phone number with their first order. */
+/** The boxes everyone fills in to join. Buyers give a phone number with their first order, and the team has no terms to agree to. */
 function joining(bool $team = false): array {
-    $buyer = !$team && yes('buyer');
+    $buyer = !$team && yes('buyer'); $table = $team ? 'staff' : 'users';
     $u = ['name' => text('name', 80), 'email' => email_of(), 'phone' => phone(text('phone', 30))];
     check([
         'name' => mb_strlen($u['name']) < 2 ? 'Enter your full name' : false,
-        'email' => !$u['email'] ? 'Enter an email address like name@example.com' : (val('SELECT COUNT(*) FROM users WHERE email=?', [$u['email']]) ? 'There’s already an account with this email. Log in instead.' : false),
-        'phone' => $buyer ? false : (!$u['phone'] ? 'Enter an 11-digit number that starts with 070, 080, 081, 090 or 091' : (val('SELECT COUNT(*) FROM users WHERE phone=?', [$u['phone']]) ? 'There’s already an account with this number. Log in instead.' : false)),
+        'email' => !$u['email'] ? 'Enter an email address like name@example.com' : (val("SELECT COUNT(*) FROM $table WHERE email=?", [$u['email']]) ? 'There’s already an account with this email. Log in instead.' : false),
+        'phone' => $buyer ? false : (!$u['phone'] ? 'Enter an 11-digit number that starts with 070, 080, 081, 090 or 091' : (val("SELECT COUNT(*) FROM $table WHERE phone=?", [$u['phone']]) ? 'There’s already an account with this number. Log in instead.' : false)),
         'pw' => password_wrong(raw_password(), $u['phone']),
         'agree' => !$team && !yes('agree') ? 'Tick this box to carry on' : false,
     ]);
     return ['phone' => $buyer ? null : $u['phone']] + $u + ['terms' => $team ? 0 : TERMS, 'pass' => password_hash(raw_password(), PASSWORD_DEFAULT)];
 }
 
-function account_routes(): array {
+/**
+ * Coming in and going out. Customers and the team each have a door of their own, with their own accounts, passwords, codes and
+ * cookie, so nothing from one side opens the other.
+ */
+function door_routes(bool $team): array {
+    [$at, $table, $sessions, $why] = $team ? ['team/', 'staff', 'staff_sessions', 'team'] : ['', 'users', 'sessions', 'login'];
+    $here = fn (bool $must = true) => $team ? staff($must) : me($must);
+    $say = fn (int $id) => ['who' => $team ? staff_who($id) : who($id)];
+    $open = fn (int $id, bool $byCode = false) => $team ? start_staff($id, $byCode) : start_session($id, $byCode);
     return [
-        'GET me' => fn () => ['who' => ($m = me(false)) ? who((int) $m['id']) : null, 'mail' => mail_on(), 'google' => setting('google_client')],
+        "GET {$at}me" => fn () => (($m = $here(false)) ? $say((int) $m['id']) : ['who' => null]) + ['mail' => mail_on(), 'google' => $team ? '' : setting('google_client')],
+        "POST {$at}login" => function () use ($table, $why, $say, $open) {
+            $login = mb_strtolower(text('login', 190)); $phone = phone($login);
+            check(['login' => $login === '' ? 'Enter your email' : false, 'pw' => raw_password() === '' ? 'Enter your password' : false]);
+            limit("$why|$login", 10, 15); limit('logins|' . ip(), 120, 15);
+            $u = $phone ? one("SELECT * FROM $table WHERE phone=?", [$phone]) : one("SELECT * FROM $table WHERE email=?", [$login]);
+            // The same work is done when nobody has this email, so the time taken gives nothing away.
+            $ok = password_verify(raw_password(), $u['pass'] ?? '$2y$10$CzBUPbsLH.N6xPX8UJ4ZQuxeeUVx0hX/b9e7/Ydi6jWa2rgI/zU5K');
+            if (!$u || !$ok) check(['pw' => 'That email or password is wrong. Try again, or ask for a code.']);
+            if ($u['blocked']) fail('This account is paused. Reply to our last email so we can sort it out.', 403);
+            clear_limit("$why|$login");
+            if (!$u['email_ok'] && mail_on()) { send_code($u['email'], $why); return ['sent' => true, 'email' => $u['email']]; }
+            $open((int) $u['id']);
+            return $say((int) $u['id']);
+        },
+        "POST {$at}login/send" => function () use ($table, $why) {
+            $e = email_of();
+            check(['login' => !$e ? 'Enter your email address first, then we can send you a code' : false]);
+            if (!mail_on()) fail('We can’t send emails right now. Log in with your password.');
+            if (one("SELECT id FROM $table WHERE email=? AND blocked=0", [$e])) send_code($e, $why);
+            return ['sent' => true];
+        },
+        "POST {$at}login/code" => function () use ($table, $why, $say, $open) {
+            $e = email_of();
+            use_code($e, $why);
+            $u = one("SELECT * FROM $table WHERE email=? AND blocked=0", [$e]) ?? fail('We can’t find that account.');
+            update($table, (int) $u['id'], ['email_ok' => 1]);
+            clear_limit("$why|$e");
+            $open((int) $u['id'], true);
+            return $say((int) $u['id']);
+        },
+        "POST {$at}logout" => function () use ($team, $sessions, $here) {
+            if ($m = $here(false)) q("DELETE FROM $sessions WHERE token=?", [$m['token']]);
+            session_cookie('', 1, $team ? STAFF_COOKIE : COOKIE);
+        },
+        "POST {$at}password" => function () use ($team, $table, $sessions, $here) {
+            $m = $here();
+            limit(($team ? 'teampw|' : 'pw|') . $m['id'], 10, 15);
+            // Someone who just used an emailed code may have forgotten the old one.
+            $recent = now() - $m['by_code'] < 30 * 60000 || $m['pass'] === '';
+            check(['old' => !$recent && !password_verify(raw_password('old'), $m['pass']) ? 'That’s not your password now. Log out and use an emailed code if you’ve forgotten it.' : false, 'pw' => password_wrong(raw_password(), (string) $m['phone'])]);
+            update($table, (int) $m['id'], ['pass' => password_hash(raw_password(), PASSWORD_DEFAULT)]);
+            q("DELETE FROM $sessions WHERE user_id=? AND token<>?", [$m['id'], $m['token']]);
+            email($m['email'], 'Your password was changed', 'The password of your Malete ' . ($team ? 'admin' : 'Marketplace') . " account was just changed, and every other phone was logged out.\n\nIf this wasn’t you, log in with a code from your email and change it back.");
+        },
+    ];
+}
+function account_routes(): array {
+    return door_routes(false) + [
         'POST signup' => function () {
             limit('signup|' . ip(), 60, 60);
             $u = joining();
@@ -88,55 +144,11 @@ function account_routes(): array {
             start_session($id, true);
             return ['who' => who($id)];
         },
-        'POST login' => function () {
-            $login = mb_strtolower(text('login', 190)); $phone = phone($login);
-            check(['login' => $login === '' ? 'Enter your email' : false, 'pw' => raw_password() === '' ? 'Enter your password' : false]);
-            limit("login|$login", 10, 15); limit('logins|' . ip(), 120, 15);
-            $u = $phone ? one('SELECT * FROM users WHERE phone=?', [$phone]) : one('SELECT * FROM users WHERE email=?', [$login]);
-            // The same work is done when nobody has this email, so the time taken gives nothing away.
-            $ok = password_verify(raw_password(), $u['pass'] ?? '$2y$10$CzBUPbsLH.N6xPX8UJ4ZQuxeeUVx0hX/b9e7/Ydi6jWa2rgI/zU5K');
-            if (!$u || !$ok) check(['pw' => 'That email or password is wrong. Try again, or ask for a code.']);
-            if ($u['blocked']) fail('This account is paused. Reply to our last email so we can sort it out.', 403);
-            clear_limit("login|$login");
-            if (!$u['email_ok'] && mail_on()) { send_code($u['email'], 'login'); return ['sent' => true, 'email' => $u['email']]; }
-            start_session((int) $u['id']);
-            return ['who' => who((int) $u['id'])];
-        },
-        'POST login/send' => function () {
-            $e = email_of();
-            check(['login' => !$e ? 'Enter your email address first, then we can send you a code' : false]);
-            if (!mail_on()) fail('We can’t send emails right now. Log in with your password.');
-            if (one('SELECT id FROM users WHERE email=? AND blocked=0', [$e])) send_code($e, 'login');
-            return ['sent' => true];
-        },
-        'POST login/code' => function () {
-            $e = email_of();
-            use_code($e, 'login');
-            $u = one('SELECT * FROM users WHERE email=? AND blocked=0', [$e]) ?? fail('We can’t find that account.');
-            update('users', (int) $u['id'], ['email_ok' => 1]);
-            clear_limit("login|$e");
-            start_session((int) $u['id'], true);
-            return ['who' => who((int) $u['id'])];
-        },
         // For people who joined before the terms, or before they changed.
         'POST agree' => function () {
             $m = me();
             q('UPDATE users SET terms=?, terms_at=? WHERE id=? AND terms<?', [TERMS, now(), $m['id'], TERMS]);
             return ['who' => who((int) $m['id'])];
-        },
-        'POST logout' => function () {
-            if ($m = me(false)) q('DELETE FROM sessions WHERE token=?', [$m['token']]);
-            session_cookie('', 1);
-        },
-        'POST password' => function () {
-            $m = me();
-            limit('pw|' . $m['id'], 10, 15);
-            // Someone who just used an emailed code may have forgotten the old one.
-            $recent = now() - $m['by_code'] < 30 * 60000 || $m['pass'] === '';
-            check(['old' => !$recent && !password_verify(raw_password('old'), $m['pass']) ? 'That’s not your password now. Log out and use an emailed code if you’ve forgotten it.' : false, 'pw' => password_wrong(raw_password(), (string) $m['phone'])]);
-            update('users', (int) $m['id'], ['pass' => password_hash(raw_password(), PASSWORD_DEFAULT)]);
-            q('DELETE FROM sessions WHERE user_id=? AND token<>?', [$m['id'], $m['token']]);
-            email($m['email'], 'Your password was changed', "The password of your Malete Marketplace account was just changed, and every other phone was logged out.\n\nIf this wasn’t you, log in with a code from your email and change it back.");
         },
         'POST account' => function () {
             $m = me(); $name = text('name', 80); $phone = phone(text('phone', 30));
@@ -161,8 +173,8 @@ function bank_rules(): array {
 }
 /** Lets the team know something is waiting, without an email for every single thing. When someone can't wait half an hour, $now always sends it. */
 function tell_team(string $what, bool $now = false): void {
-    foreach (rows('SELECT id,email FROM users WHERE team>0 AND blocked=0') as $t) {
-        alert((int) $t['id'], 'Something to check', $what, ADMIN);
+    foreach (rows('SELECT id,email FROM staff WHERE blocked=0') as $t) {
+        alert((int) $t['id'], 'Something to check', $what, ADMIN, staff: true);
         $k = 'teammail' . $t['id'];
         if ($now) { email($t['email'], 'Please look at this now', "$what\n\nOpen the team page | " . ADMIN); continue; }
         if ((int) val('SELECT COUNT(*) FROM limits WHERE k=? AND until>?', [hash('sha256', $k), now()])) continue;

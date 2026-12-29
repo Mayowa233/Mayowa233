@@ -15,8 +15,8 @@ html body { background: var(--panel); }
 .dim { opacity: .55; transition: opacity .2s; }
 
 .box { border: 1px solid var(--line); border-radius: 20px; background: var(--card); padding: 22px 24px; }
-.box > h2 { font-size: 19.5px; margin-bottom: 12px; } .box > * + h2 { margin-top: 26px; }
-.box form { margin-top: 18px; } .box .fix { margin: 18px 0 0; } .box .fix a { display: inline-block; padding: 8px 0; }
+.box > h2, .box > form > h2 { font-size: 19.5px; margin-bottom: 12px; } .box > * + h2 { margin-top: 26px; }
+.box form { margin-top: 18px; } .box > form:first-child { margin-top: 0; } .box .fix { margin: 18px 0 0; } .box .fix a { display: inline-block; padding: 8px 0; }
 .halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; } .tiles + .halves { margin-top: 18px; } .halves > .pile { display: grid; gap: 18px; }
 
 /* ——— Sales ——— */

@@ -19,7 +19,7 @@ function help_people(): array {
 }
 function help_with(int $id): array {
     team(); $u = one('SELECT id,name,help_at FROM users WHERE id=? AND gone=0', [$id]) ?? fail('We can’t find that person.', 404);
-    return ['id' => $id, 'name' => $u['name'], 'since' => (int) $u['help_at'], 'lines' => array_map(fn ($h) => help_line($h, true), array_reverse(rows('SELECT h.*, u.name who FROM helps h LEFT JOIN users u ON u.id=h.staff WHERE h.user_id=? ORDER BY h.id DESC LIMIT 200', [$id])))];
+    return ['id' => $id, 'name' => $u['name'], 'since' => (int) $u['help_at'], 'lines' => array_map(fn ($h) => help_line($h, true), array_reverse(rows('SELECT h.*, u.name who FROM helps h LEFT JOIN staff u ON u.id=h.staff WHERE h.user_id=? ORDER BY h.id DESC LIMIT 200', [$id])))];
 }
 
 function help_routes(): array {

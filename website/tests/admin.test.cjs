@@ -98,8 +98,8 @@ test('every naira is accounted for', async () => {
   const f = async (k) => (await ada.photo(k, png(300, 300))).url;
   await ada.post('driver/apply', { vehicle: 'Motorbike', plate: 'abc 123', area: 'Malete', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: await f('photo'), paper: await f('private'), licence: await f('private'), ride: await f('private') });
   await boss.post('team/driver', { id: 1, do: 'approve' });
-  order({ buyer_id: 5 });                                                                             // 11,200 + 1,200. Seller 10,000, driver 400: we keep 2,000.
-  order({ shop_id: 2, item: rice, name: 'Jollof rice', price: 2800, gets: 2500, buyer_id: 5 });       // 2,800 + 1,200. Seller 2,500, driver 400: we keep 1,100.
+  order({ buyer_id: 4 });                                                                             // 11,200 + 1,200. Seller 10,000, driver 400: we keep 2,000.
+  order({ shop_id: 2, item: rice, name: 'Jollof rice', price: 2800, gets: 2500, buyer_id: 4 });       // 2,800 + 1,200. Seller 2,500, driver 400: we keep 1,100.
   order({ way: "'pickup'", fee: 0, driver_id: 'NULL', pay: 0 });                                      // 11,200. We keep 1,200.
   order({ stage: 0, done: 0, driver_id: 'NULL', pay: 0, cancelled: "'Not filmed'" });                // All of it goes back.
   order({ stage: 2, done: 0, cancelled: "'The buyer changed their mind.'", back: "'They changed their mind'" }); // They get 11,200 back, and their 1,200 pays for the trip: 800.
@@ -128,7 +128,7 @@ test('every naira is accounted for', async () => {
   assert.equal((await sums(7)).now.sales, n.sales); assert.equal((await sums(1)).now.orders, 0);
   for (const [d, by] of [[90, 'week'], [365, 'month'], [0, 'week']]) { const x = await sums(d); assert.deepEqual([x.by, x.now.orders], [by, 7], `${d} days`); assert.equal(x.bars.reduce((a, b) => a + b.sales, 0), x.now.sales); }
   assert.equal((await sums(0)).before, null);
-  assert.deepEqual([n.people, t.all.kitchens, t.all.drivers], [5, 1, 1]);
+  assert.deepEqual([n.people, t.all.kitchens, t.all.drivers], [4, 1, 1]);
   const page = (await boss.get('team/shop?id=1')).shop;
   assert.deepEqual([page.orders, page.cancelled, page.gets, page.items.length], [3, 3, 30000, 1]);
 });
@@ -179,13 +179,13 @@ test('helpers check things, and only managers see the money and email everyone',
   assert.match((await s.mailTo('help@example.com', 'Join the Malete')).words, /\/vis-ghf1\/join/);
   helper = person(s.site);
   await helper.post('team/join', { key: r.link.split('key=')[1], name: 'Kemi Help', email: 'help@example.com', phone: '08030000021', password: pw });
-  assert.deepEqual([(await helper.get('me')).who.team, (await helper.get('me')).who.manager], [true, false]);
+  assert.deepEqual([(await helper.get('team/me')).who.manager, (await helper.get('me')).who], [false, null]);
   const st = await state(helper);
   assert.equal(st.me.manager, false);
   for (const k of ['money', 'team', 'log', 'ai', 'shares', 'pay']) assert.equal(k in st, false, k);
   for (const at of ['team/sums', 'team/people', 'team/person?id=1', 'team/mail', 'team/orders.csv']) assert.equal((await helper.get(at)).status, 403, at);
   for (const at of ['person', 'driver-paid', 'shares', 'mail-look', 'mail', 'mail-stop', 'mail-day', 'role', 'paid', 'refunded', 'pay', 'invite', 'remove']) assert.equal((await helper.post(`team/${at}`, { id: 1, shop: 1 })).status, 403, at);
-  for (const at of ['team/sums', 'team/people', 'team/mail', 'team/shop?id=1', 'team/orders?q=a']) { assert.equal((await shop.get(at)).status, 403, at); assert.equal((await person(s.site).get(at)).status, 401, at); }
+  for (const at of ['team/sums', 'team/people', 'team/mail', 'team/shop?id=1', 'team/orders?q=a']) for (const p of [shop, person(s.site)]) assert.equal((await p.get(at)).status, 401, at);
   assert.equal((await helper.get('team/orders?q=Jollof')).orders.length, 3);
   const id = (await state(boss)).team.find((x) => x.name === 'Kemi Help').id;
   assert.equal((await boss.post('team/role', { id, manager: true })).state.team.find((x) => x.id === id).manager, true);
@@ -197,7 +197,7 @@ test('helpers check things, and only managers see the money and email everyone',
 
 test('people can be found and paused', async () => {
   const list = async (q) => (await boss.get(`team/people?${q}`));
-  assert.equal((await list('')).count, 6);
+  assert.equal((await list('')).count, 4, 'the team isn’t among them');
   assert.deepEqual((await list('who=customers')).people.map((p) => [p.name, p.orders, p.spent]), [['Zainab Musa', 2, 16400]]);
   assert.deepEqual([(await list('who=shops')).count, (await list('who=food')).count, (await list('who=drivers')).count], [2, 1, 1]);
   for (const q of ['Zainab', 'zainab@example.com', '0803 000 0077']) assert.equal((await list(`q=${encodeURIComponent(q)}`)).people[0].name, 'Zainab Musa', q);
@@ -212,13 +212,13 @@ test('people can be found and paused', async () => {
   await s.mailTo('zainab@example.com', 'Your account is paused');
   assert.equal((await list('who=paused')).count, 1);
   assert.equal((await boss.post('team/person', { id, blocked: false })).person.blocked, false);
-  assert.equal((await boss.post('team/person', { id: 1, blocked: true, note: 'Oops oops' })).status, 400, 'not themselves');
+  assert.equal((await boss.post('team/person', { id: 9999, blocked: true, note: 'Oops oops' })).status, 404);
 });
 
 const news = { who: 'shops', subject: 'New this week', words: 'Hello {name},\n\nBuyers can now see your shop picture.' };
 test('an email goes to a whole group, with each name in it and a way to stop', async () => {
   const m = await mail();
-  assert.deepEqual([m.groups.everyone.every, m.groups.customers.every, m.groups.shops.every, m.groups.market.every, m.groups.food.every, m.groups.drivers.every], [5, 1, 2, 1, 1, 1], 'the first person came with a link, so their address was never checked');
+  assert.deepEqual([m.groups.everyone.every, m.groups.customers.every, m.groups.shops.every, m.groups.market.every, m.groups.food.every, m.groups.drivers.every], [4, 1, 2, 1, 1, 1], 'customers only, never the team');
   assert.deepEqual([m.day, m.most], [100, 50]);
   assert.deepEqual(Object.keys((await boss.post('team/mail', { who: 'shops', button: 'Open', link: 'not a link' })).fields).sort(), ['link', 'subject', 'words']);
   assert.equal((await boss.post('team/mail', { ...news, who: 'aliens' })).fields.who, 'Choose who gets it');
@@ -259,11 +259,11 @@ test('emails to many people leave room for codes and orders, and can be stopped'
   for (let i = 0; i < 70; i += 1) s.sql(`INSERT INTO users (name,email,phone,pass,email_ok,terms,created) VALUES ('Extra ${i}','x${i}@example.com','0810000${String(1000 + i)}','x',1,1,${now})`);
   s.sql('DELETE FROM mail_sent');
   const n = s.mail().length;
-  assert.equal((await boss.post('team/mail', { ...news, who: 'everyone', subject: 'To everyone' })).mail.sends[0].people, 74);
+  assert.equal((await boss.post('team/mail', { ...news, who: 'everyone', subject: 'To everyone' })).mail.sends[0].people, 73);
   await until(async () => (await mail()).sends[0].sent === 50, 'half of the 100');
   for (let i = 0; i < 4; i += 1) await tick();
   const m = await mail();
-  assert.deepEqual([m.sends[0].sent, m.sends[0].left, m.room, m.today], [50, 24, 0, 50]);
+  assert.deepEqual([m.sends[0].sent, m.sends[0].left, m.room, m.today], [50, 23, 0, 50]);
   await buyer.post('login/send', { email: 'zainab@example.com' });
   await s.mailTo('zainab@example.com', 'is your Malete', n);
   assert.equal((await mail()).today, 51, 'a code still goes out');

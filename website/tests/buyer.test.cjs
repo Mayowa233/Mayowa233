@@ -103,7 +103,7 @@ test('paying by transfer: the shop hears about it once the team has the money', 
   await s.mailTo('team@example.com', '₦16,200', n);
   const w = (await boss.get('team/state')).state.money.pays[0];
   assert.deepEqual([w.sum, w.sender, w.status, w.ref], [16200, 'Zainab A Musa', 'said', r.payment.ref]);
-  assert.equal((await seller.post('team/payment', { id: w.id, do: 'here' })).status, 403);
+  assert.equal((await seller.post('team/payment', { id: w.id, do: 'here' })).status, 401);
   await boss.post('team/payment', { id: w.id, do: 'here' });
   assert.equal((await boss.post('team/payment', { id: w.id, do: 'here' })).status, 409, 'only once');
   const o = (await seller.get('seller/state')).state.orders[0];

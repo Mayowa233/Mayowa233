@@ -9,7 +9,6 @@ const LEAVING = 2;
 /** What has to be finished first, because someone else is waiting for it. */
 function unfinished(int $id): array {
     $say = [];
-    if ((int) val('SELECT team FROM users WHERE id=?', [$id])) $say[] = 'You’re on the Malete team. Ask a manager to take you off it first.';
     $refs = fn (array $r) => implode(', ', array_map('order_ref', $r));
     if ($r = rows("SELECT id FROM orders WHERE buyer_id=? AND paid=1 AND test=0 AND stage<3 AND cancelled=''", [$id])) $say[] = $refs($r) . (count($r) === 1 ? ' is still on its way to you.' : ' are still on their way to you.');
     if ($r = rows("SELECT id FROM orders WHERE buyer_id=? AND test=0 AND stage=3 AND cancelled='' AND report<>'' AND settled=0", [$id])) $say[] = 'We’re still sorting out the problem you reported with ' . $refs($r) . '.';
@@ -48,7 +47,7 @@ function erase(int $id): void {
     $shop = (int) val('SELECT id FROM shops WHERE user_id=?', [$id]); $files = rows('SELECT id,kind FROM files WHERE user_id=?', [$id]);
     together(function () use ($id, $u, $shop) {
         foreach (rows("SELECT * FROM payments WHERE user_id=? AND status='waiting'", [$id]) as $p) payment_off($p, 'You didn’t pay for it.');
-        q("UPDATE users SET name='Deleted account', email=CONCAT('deleted-',id,'@deleted.invalid'), phone=NULL, google=NULL, pass='', email_ok=0, news=0, blocked=1, team=0, places=NULL, closing=0, gone=? WHERE id=?", [now(), $id]);
+        q("UPDATE users SET name='Deleted account', email=CONCAT('deleted-',id,'@deleted.invalid'), phone=NULL, google=NULL, pass='', email_ok=0, news=0, blocked=1, places=NULL, closing=0, gone=? WHERE id=?", [now(), $id]);
         q("UPDATE orders SET buyer='Deleted account', buyer_phone='', place='', note='' WHERE buyer_id=?", [$id]);
         q("UPDATE payments SET sender='' WHERE user_id=?", [$id]); q("UPDATE cashouts SET bank='{}', note='' WHERE user_id=?", [$id]); q("UPDATE reviews SET name='Someone' WHERE user_id=?", [$id]);
         q('DELETE w FROM messages w JOIN chats c ON c.id=w.chat_id WHERE c.buyer_id=? OR c.shop_id=?', [$id, $shop]); q('DELETE FROM chats WHERE buyer_id=? OR shop_id=?', [$id, $shop]);
@@ -58,7 +57,10 @@ function erase(int $id): void {
             q('DELETE FROM boosts WHERE shop_id=?', [$shop]); q('DELETE FROM points WHERE shop_id=?', [$shop]); q('DELETE FROM reminds WHERE shop_id=?', [$shop]); q("DELETE FROM saves WHERE kind='shop' AND thing=?", [$shop]);
         }
         q("UPDATE drivers SET status='gone', note='', on_duty=0, by_email=0, plate='', area='', id_kind='', backer='', backer_phone='', bank=NULL, papers='{}' WHERE user_id=?", [$id]);
-        foreach (['sessions', 'bells', 'notices', 'pushes', 'reminds', 'saves', 'helps', 'answers'] as $t) q("DELETE FROM $t WHERE user_id=?", [$id]);
+        foreach (['sessions', 'bells', 'reminds', 'saves', 'helps'] as $t) q("DELETE FROM $t WHERE user_id=?", [$id]);
+        // Someone on the team can have the same number.
+        foreach (['notices', 'pushes'] as $t) q("DELETE FROM $t WHERE user_id=? AND staff=0", [$id]);
+        q("DELETE FROM answers WHERE user_id=? AND route NOT LIKE 'team/%'", [$id]);
         q('DELETE FROM codes WHERE email=?', [$u['email']]); q('DELETE FROM outbox WHERE user_id=? OR email=?', [$id, $u['email']]);
         foreach (rows("SELECT id FROM files WHERE user_id=? AND kind='video'", [$id]) as $f) q("UPDATE orders SET video='' WHERE video=?", [$f['id']]);
         q('DELETE FROM files WHERE user_id=?', [$id]);
@@ -103,7 +105,6 @@ function close_routes(): array {
         // For someone who asked us by email, because they can't log in.
         'POST team/erase' => function () {
             manager(); $id = number('id'); $u = one('SELECT * FROM users WHERE id=? AND gone=0', [$id]) ?? fail('We can’t find that person.', 404);
-            if ($u['team']) fail('Take them off the team first.');
             if (unfinished($id)) fail('They still have something to finish: ' . lcfirst(unfinished($id)[0]), 409);
             if ($w = wallet_of($id)) fail('They still have ' . naira($w) . ' in their wallet.', 409);
             if ($o = owed_to($id)) fail('Send them the ' . naira($o) . ' they’re owed first.', 409);

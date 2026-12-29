@@ -95,7 +95,7 @@ function driver_routes(): array {
         'POST driver/mismatch' => function () {
             $o = my_job(1); if (side_of($o) === 'food') fail(MOVED);
             film_again($o, 'The biker said the item doesn’t match your video.');
-            did('Said ' . order_ref($o) . ' doesn’t match its video');
+            did('Said ' . order_ref($o) . ' doesn’t match its video', (int) me()['id']);
             tell_seller($o, 'The biker couldn’t take it', 'The item for ' . order_ref($o) . ' doesn’t match your video. Record the right item, and we’ll send a biker again', kind: 'problem');
             tell_team(me()['name'] . ' said the item for ' . order_ref($o) . ' doesn’t match the seller’s video.', true);
             return driver_state();
@@ -103,7 +103,7 @@ function driver_routes(): array {
         'POST driver/too-big' => function () {
             $o = my_job(1); if (side_of($o) === 'food') fail(MOVED);
             too_big($o);
-            did('Said ' . order_ref($o) . ' is too big for a bike');
+            did('Said ' . order_ref($o) . ' is too big for a bike', (int) me()['id']);
             return driver_state();
         },
         // The buyer looked at it and didn't want it, so it goes back to the shop.

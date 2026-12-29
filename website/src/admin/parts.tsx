@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { forgetPhone } from '../alerts';
 import type { Side } from '../art';
-import { get, Live, useBusy, type Bad, type Problem } from '../api';
+import { get, Live, teamDoor, useBusy, type Bad, type Problem } from '../api';
 import { go } from '../router';
 import type { Item, Order } from '../store';
 import { Empty, Field, Ic, Sheet } from '../ui';
@@ -27,7 +27,8 @@ export interface State extends Managers { me: { id: number; name: string; manage
 
 /** The address of the dashboard. ADMIN in admin.php, vite.config.ts and .htaccess know it too. */
 export const HOME = '/vis-ghf1';
-export const live = new Live<State>('team/state', (w) => w.team, 20000);
+teamDoor();
+export const live = new Live<State>('team/state', () => true, 20000);
 export const act = (at: string, body?: object) => live.post(`team/${at}`, body);
 export const now = () => live.value!;
 export const boss = () => now().me.manager;

@@ -3,11 +3,12 @@
 declare(strict_types=1);
 defined('MALETE') or exit;
 
-function did(string $what): void { insert('team_log', ['user_id' => me()['id'], 'did' => mb_substr($what, 0, 300), 'created' => now()]); }
+/** Writes down who did what. With $biker, it was one of our bikers. */
+function did(string $what, int $biker = 0): void { insert('team_log', ($biker ? ['user_id' => $biker] : ['staff' => team()['id']]) + ['did' => mb_substr($what, 0, 300), 'created' => now()]); }
 function person(array $r): array { return ['name' => $r['name'], 'email' => $r['email'], 'phone' => phone_text($r['phone']), 'since' => (int) $r['created']]; }
 
 function team_state(): array {
-    $me = team(); $boss = (int) $me['team'] === MANAGER;
+    $me = team(); $boss = (int) $me['role'] === MANAGER;
     $shops = []; $stars = stars(); $on = boosted();
     foreach (rows("SELECT s.*, u.name owner, u.email, u.phone, (SELECT COUNT(*) FROM items i WHERE i.shop_id=s.id AND i.deleted=0 AND i.status='live') live, (SELECT COUNT(*) FROM items i WHERE i.shop_id=s.id AND i.status='refused') refused FROM shops s JOIN users u ON u.id=s.user_id WHERE u.gone=0 ORDER BY s.id DESC LIMIT 1000") as $s) {
         $b = json($s['badge_info']);
@@ -29,8 +30,8 @@ function team_state(): array {
         'orders' => array_map('team_order', rows(TEAM_ORDER . 'ORDER BY o.id DESC LIMIT 200')),
         'mail' => mail_on(), 'fee' => FEE, 'delivery' => DELIVERY['market'], 'foodDelivery' => DELIVERY['food'], 'help' => (int) val(HELP_WAITING),
     ] + (!$boss ? [] : [
-        'team' => array_map(fn ($u) => ['id' => (int) $u['id'], 'manager' => (int) $u['team'] === MANAGER] + person($u), rows('SELECT * FROM users WHERE team>0 ORDER BY id')),
-        'log' => array_map(fn ($l) => ['who' => $l['name'], 'did' => $l['did'], 'at' => (int) $l['created']], rows('SELECT l.*, u.name FROM team_log l JOIN users u ON u.id=l.user_id ORDER BY l.id DESC LIMIT 60')),
+        'team' => array_map(fn ($u) => ['id' => (int) $u['id'], 'manager' => (int) $u['role'] === MANAGER] + person($u), rows('SELECT * FROM staff WHERE gone=0 ORDER BY id')),
+        'log' => array_map(fn ($l) => ['who' => $l['name'], 'did' => $l['did'], 'at' => (int) $l['created']], rows('SELECT l.*, COALESCE(t.name,u.name) name FROM team_log l LEFT JOIN staff t ON t.id=l.staff LEFT JOIN users u ON u.id=l.user_id ORDER BY l.id DESC LIMIT 60')),
         'app' => app_out(), 'slips' => array_map(fn ($x) => ['what' => $x['what'], 'spot' => $x['spot'], 'build' => (int) $x['build'], 'phone' => $x['phone'], 'n' => (int) $x['n'], 'last' => (int) $x['last']], rows('SELECT * FROM slips ORDER BY last DESC LIMIT 30')),
         'early' => ['open' => launched(), 'people' => (int) val('SELECT COUNT(*) FROM early')], 'pay' => (int) setting('driver_pay', '0'), 'payBank' => pay_bank(), 'google' => setting('google_client'), 'money' => money(), 'shares' => shares(),
     ])];
@@ -265,43 +266,14 @@ function team_routes(): array {
         },
         // Goes through every step with nobody buying anything, so the team can see it work.
         'POST team/test-order' => function () {
-            team();
+            $m = team();
             $i = one("SELECT * FROM items WHERE id=? AND deleted=0 AND status='live'", [number('item')]) ?? fail('Choose an item that is live.');
             $s = array_values(array_filter(json($i['stock']), fn ($s) => $s['left'] > 0))[0] ?? fail('That item is sold out.');
             $way = $i['large'] ? 'seller' : (pick('way', ['delivery', 'pickup']) ?: 'delivery');
-            $id = create_order((int) $i['shop_id'], [['item' => (int) $i['id'], 'label' => $s['label'], 'qty' => 1]], ['buyer_id' => me()['id'], 'buyer' => 'Test buyer', 'buyer_phone' => (string) me()['phone'], 'way' => $way, 'place' => $way === 'pickup' ? '' : 'Test address', 'paid' => 1], true);
+            $id = create_order((int) $i['shop_id'], [['item' => (int) $i['id'], 'label' => $s['label'], 'qty' => 1]], ['buyer_id' => null, 'buyer' => 'Test buyer', 'buyer_phone' => (string) $m['phone'], 'way' => $way, 'place' => $way === 'pickup' ? '' : 'Test address', 'paid' => 1], true);
             did("Made test order MM-$id");
             return team_state();
         },
         'POST team/pay' => function () { manager(); set_setting('driver_pay', (string) number('pay')); did('Set driver pay to ' . naira(number('pay'))); return team_state(); },
-        'POST team/invite' => function () {
-            manager(); $e = email_of(); $boss = !yes('helper');
-            check(['email' => !$e ? 'Enter their email address' : (val('SELECT team FROM users WHERE email=?', [$e]) ? 'They’re already on the team' : false)]);
-            $t = bin2hex(random_bytes(24));
-            q('INSERT INTO invites (token,email,until,role) VALUES (?,?,?,?)', [hash('sha256', $t), $e, now() + 7 * DAY_MS, $boss ? MANAGER : HELPER]);
-            email($e, 'Join the Malete Marketplace team', me()['name'] . " invited you to help run Malete Marketplace. The link works once, for 7 days.\n\nJoin the team | " . ADMIN . "/join?key=$t");
-            did("Invited $e to be a " . ($boss ? 'manager' : 'helper'));
-            return ['link' => site() . ADMIN . "/join?key=$t"] + team_state();
-        },
-        'POST team/remove' => function () {
-            $m = manager(); $id = number('id');
-            if ($id === (int) $m['id']) fail('You can’t remove yourself.');
-            $u = one('SELECT name FROM users WHERE id=? AND team>0', [$id]) ?? fail('They’re not on the team.');
-            update('users', $id, ['team' => 0]);
-            did("Removed $u[name] from the team");
-            return team_state();
-        },
-        // Someone with an invitation makes an account, or adds the team page to the one they have.
-        'POST team/join' => function () {
-            limit('join|' . ip(), 30, 60);
-            $key = hash('sha256', text('key', 100));
-            $v = one('SELECT * FROM invites WHERE token=? AND until>?', [$key, now()]) ?? fail('This invitation has been used or has run out. Ask for a new one.');
-            $m = me(false);
-            $u = $m ? null : joining(true);
-            if (!q('DELETE FROM invites WHERE token=?', [$key])->rowCount()) fail('This invitation has been used.');
-            // Only an invitation that was emailed proves the address.
-            if ($m) { $id = (int) $m['id']; if ((int) $m['team'] !== MANAGER) update('users', $id, ['team' => (int) $v['role']]); } else { $id = new_user($u, $v['email'] !== '' && $v['email'] === $u['email'], (int) $v['role']); start_session($id); }
-            return ['who' => who($id)];
-        },
     ];
 }

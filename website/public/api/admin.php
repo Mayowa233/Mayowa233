@@ -102,7 +102,7 @@ function driver_dues(int $driver = 0): array {
 /** Who an email or a list can be about. */
 const GROUPS = [
     'everyone' => 'u.gone=0',
-    'customers' => 'u.gone=0 AND u.team=0 AND NOT EXISTS (SELECT 1 FROM shops s WHERE s.user_id=u.id) AND NOT EXISTS (SELECT 1 FROM drivers d WHERE d.user_id=u.id)',
+    'customers' => 'u.gone=0 AND NOT EXISTS (SELECT 1 FROM shops s WHERE s.user_id=u.id) AND NOT EXISTS (SELECT 1 FROM drivers d WHERE d.user_id=u.id)',
     'shops' => 'u.gone=0 AND EXISTS (SELECT 1 FROM shops s WHERE s.user_id=u.id)',
     'market' => "u.gone=0 AND EXISTS (SELECT 1 FROM shops s WHERE s.user_id=u.id AND s.side='market')",
     'food' => "u.gone=0 AND EXISTS (SELECT 1 FROM shops s WHERE s.user_id=u.id AND s.side='food')",
@@ -111,7 +111,7 @@ const GROUPS = [
 const PERSON = 'SELECT u.*, s.id shop_id, s.name shop, s.side, s.blocked shop_blocked, d.id driver_id, d.status driver FROM users u LEFT JOIN shops s ON s.user_id=u.id LEFT JOIN drivers d ON d.user_id=u.id WHERE ';
 function person_row(array $u, array $orders): array {
     $mine = array_filter($orders, fn ($o) => $o['buyer_id'] === $u['id'] && $o['cancelled'] === '');
-    return ['id' => (int) $u['id'], 'closing' => (int) $u['closing'], 'gone' => (int) $u['gone']] + person($u) + ['shop' => $u['shop'], 'shopId' => (int) $u['shop_id'], 'side' => $u['side'], 'driver' => $u['driver'], 'driverId' => (int) $u['driver_id'], 'team' => (int) $u['team'], 'blocked' => (bool) $u['blocked'], 'news' => (bool) $u['news'], 'proved' => (bool) $u['email_ok'],
+    return ['id' => (int) $u['id'], 'closing' => (int) $u['closing'], 'gone' => (int) $u['gone']] + person($u) + ['shop' => $u['shop'], 'shopId' => (int) $u['shop_id'], 'side' => $u['side'], 'driver' => $u['driver'], 'driverId' => (int) $u['driver_id'], 'blocked' => (bool) $u['blocked'], 'news' => (bool) $u['news'], 'proved' => (bool) $u['email_ok'],
         'orders' => count($mine), 'spent' => array_sum(array_map(fn ($o) => order_total($o) + (int) $o['fee'], $mine))];
 }
 function bought_by(array $ids): array { return $ids ? rows('SELECT o.*, s.name shop FROM orders o JOIN shops s ON s.id=o.shop_id WHERE o.test=0 AND o.paid=1 AND o.buyer_id IN (' . implode(',', array_map('intval', $ids)) . ') ORDER BY o.id DESC') : []; }
@@ -143,7 +143,7 @@ function mail_state(): array {
     manager(); $groups = [];
     foreach (GROUPS as $k => $w) $groups[$k] = array_map('intval', one('SELECT COUNT(*) every, COALESCE(SUM(u.news),0) news FROM users u WHERE u.blocked=0 AND u.email_ok=1 AND ' . $w));
     return ['groups' => $groups, 'on' => mail_on(), 'day' => mail_day(), 'today' => sent_today(), 'room' => news_room(), 'most' => mail_day() - mail_kept(),
-        'sends' => array_map('mailout_out', rows('SELECT m.*, u.name, (SELECT COUNT(*) FROM outbox o WHERE o.mailout=m.id) waiting FROM mailouts m JOIN users u ON u.id=m.user_id ORDER BY m.id DESC LIMIT 50'))];
+        'sends' => array_map('mailout_out', rows('SELECT m.*, t.name, (SELECT COUNT(*) FROM outbox o WHERE o.mailout=m.id) waiting FROM mailouts m JOIN staff t ON t.id=m.staff ORDER BY m.id DESC LIMIT 50'))];
 }
 /** What was typed, checked and with its button at the end. */
 function mail_typed(): array {
@@ -200,9 +200,8 @@ function admin_routes(): array {
             fclose($f); exit;
         },
         'POST team/person' => function () {
-            $m = manager(); $id = number('id'); $u = one('SELECT * FROM users WHERE id=?', [$id]) ?? fail('We can’t find that person.', 404); $block = yes('blocked');
-            if ($id === (int) $m['id']) fail('You can’t pause yourself.'); if ($u['gone']) fail('This account has been deleted.', 409);
-            if ($block && $u['team']) fail('Take them off the team first.');
+            manager(); $id = number('id'); $u = one('SELECT * FROM users WHERE id=?', [$id]) ?? fail('We can’t find that person.', 404); $block = yes('blocked');
+            if ($u['gone']) fail('This account has been deleted.', 409);
             $note = $block ? reason() : '';
             update('users', $id, ['blocked' => (int) $block]);
             if ($block) q('DELETE FROM sessions WHERE user_id=?', [$id]);
@@ -247,7 +246,7 @@ function admin_routes(): array {
             $n = (int) val("SELECT COUNT(*) FROM users u WHERE $where");
             if (!$n) fail($to ? 'They turned these emails off, or their address was never checked.' : 'Nobody in this group can get it.');
             together(function () use ($m, $who, $subject, $words, $must, $n, $where) {
-                $id = insert('mailouts', ['user_id' => $m['id'], 'who' => $who, 'subject' => $subject, 'words' => $words, 'must' => (int) $must, 'people' => $n, 'created' => now()]);
+                $id = insert('mailouts', ['staff' => $m['id'], 'who' => $who, 'subject' => $subject, 'words' => $words, 'must' => (int) $must, 'people' => $n, 'created' => now()]);
                 q("INSERT INTO outbox (email,subject,words,next,mailout,user_id) SELECT u.email,'','',?,?,u.id FROM users u WHERE $where ORDER BY u.id", [now(), $id]);
             });
             did("Emailed “{$subject}” to " . ($to ? val('SELECT name FROM users WHERE id=?', [$to]) : number_format($n) . ($n === 1 ? ' person' : ' people')));
@@ -264,12 +263,6 @@ function admin_routes(): array {
         'POST team/app' => function () {
             manager(); $n = number('least'); $a = json(setting('app')); check(['least' => $n > (int) ($a['build'] ?? 0) ? 'There’s no app that new yet' : false]);
             set_setting('app', json_encode(['least' => $n] + $a)); did($n ? "Asked everyone with an app older than build $n to update" : 'Let people keep older apps'); return team_state();
-        },
-        'POST team/role' => function () {
-            $m = manager(); $id = number('id'); if ($id === (int) $m['id']) fail('Someone else has to change what you can do.');
-            $u = one('SELECT name FROM users WHERE id=? AND team>0', [$id]) ?? fail('They’re not on the team.'); $boss = yes('manager');
-            update('users', $id, ['team' => $boss ? MANAGER : HELPER]); did("Made $u[name] a " . ($boss ? 'manager' : 'helper'));
-            return team_state();
         },
     ];
 }

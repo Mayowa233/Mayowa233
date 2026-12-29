@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { mp4, person, png, serve } = require('./serve.cjs');
 
-let s, seller, item, boss, ada, bayo;
+let s, seller, item, boss, ada, bayo, zee;
 const pw = 'plenty good words';
 before(async () => { s = await serve(path.join(__dirname, '../public'), 8191); });
 after(() => s?.stop());
@@ -56,7 +56,7 @@ test('signing up needs real details and the emailed code', async () => {
   assert.equal((await p.post('signup/code', { email: 'fola@example.com', code: right === '111111' ? '222222' : '111111' })).status, 422);
   assert.equal((await p.get('me')).who, null);
   const ok = await p.post('signup/code', { email: 'fola@example.com', code: right });
-  assert.deepEqual(ok.who, { user: { name: 'Fola Ade', email: 'fola@example.com', phone: '0803 000 0010' }, team: false, manager: false, shop: false, driver: null, agreed: true, news: true, password: true, closing: 0, help: 0 });
+  assert.deepEqual(ok.who, { user: { name: 'Fola Ade', email: 'fola@example.com', phone: '0803 000 0010' }, shop: false, driver: null, agreed: true, news: true, password: true, closing: 0, help: 0 });
   assert.equal((await p.post('signup/code', { email: 'fola@example.com', code: right })).status, 400, 'a code works once');
   const again = await person(s.site).post('signup', { name: 'Someone', email: 'fola@example.com', phone: '08030000010', password: pw, agree: true });
   assert.deepEqual(Object.keys(again.fields), ['email', 'phone']);
@@ -84,8 +84,8 @@ test('other websites and strangers can’t act for a seller', async () => {
   assert.equal((await fetch(`${s.site}/api/logout`, { method: 'POST', headers: { cookie: seller.cookie } })).status, 403);
   const p = person(s.site);
   for (const at of ['seller/state', 'driver/state', 'team/state']) assert.equal((await p.get(at)).status, 401);
-  assert.equal((await seller.get('team/state')).status, 403);
-  assert.equal((await seller.post('team/pay', { pay: 1 })).status, 403);
+  assert.equal((await seller.get('team/state')).status, 401);
+  assert.equal((await seller.post('team/pay', { pay: 1 })).status, 401);
   assert.equal((await seller.post('team/join', { key: 'guess' })).status, 400);
   assert.equal((await fetch(`${s.site}/api/lib.php`)).status, 404);
 });
@@ -289,16 +289,17 @@ test('an order nobody records again in 24 hours is cancelled and refunded', asyn
   // Orders without an account behind them are still sent back by hand.
   const { refund } = (await boss.get('team/state')).state.money;
   assert.deepEqual(refund.map((r) => [r.id, r.sum]), [[id, 11840]], 'the price with our 12%, and the delivery');
-  assert.equal((await seller.post('team/refunded', { id })).status, 403);
+  assert.equal((await seller.post('team/refunded', { id })).status, 401);
   assert.equal((await boss.post('team/refunded', { id, sum: 1 })).status, 409, 'not a different amount');
   assert.equal((await boss.post('team/refunded', { id, sum: 11840 })).state.money.refund.length, 0);
   assert.equal((await boss.post('team/refunded', { id, sum: 11840 })).status, 409);
 });
 
 test('a buyer can refuse it at the door, and it goes back to the shop', async () => {
+  zee = await join('Zainab Musa', 'zee@example.com', '08030000088');
   for (const [why, sum] of [['It’s the wrong item', 11840], ['They changed their mind', 10640]]) {
     const o = await order();
-    s.sql(`UPDATE orders SET test=0 WHERE id=${num(o.id)}`);
+    s.sql(`UPDATE orders SET test=0, buyer_id=(SELECT id FROM users WHERE email='zee@example.com') WHERE id=${num(o.id)}`);
     await film(o.id);
     await ada.post('driver/take', { id: o.id });
     assert.equal((await ada.post('driver/back', { id: o.id, why })).status, 409, 'not before it was collected');
@@ -310,14 +311,14 @@ test('a buyer can refuse it at the door, and it goes back to the shop', async ()
     assert.ok((await seller.post('seller/order/returned', { id: o.id })).state.orders[0].cancelled);
     const past = (await ada.get('driver/state')).state;
     assert.deepEqual([past.mine.length, past.past[0].id, past.past[0].pay], [0, o.id, 400], 'the driver is still paid');
-    assert.equal((await boss.get('buyer/state')).mine.wallet.lines[0].sum, sum, 'in the wallet at once');
+    assert.equal((await zee.get('buyer/state')).mine.wallet.lines[0].sum, sum, 'in the wallet at once');
   }
 });
 
 test('the money waits 2 days, and a report holds it', async () => {
   const done = async () => {
     const o = await order();
-    s.sql(`UPDATE orders SET test=0 WHERE id=${num(o.id)}`);
+    s.sql(`UPDATE orders SET test=0, buyer_id=(SELECT id FROM users WHERE email='zee@example.com') WHERE id=${num(o.id)}`);
     await film(o.id); await ada.post('driver/take', { id: o.id }); await ada.post('driver/collect', { id: o.id });
     assert.equal((await ada.post('driver/done', { id: o.id, code: o.code })).status, 200);
     return o.id;
@@ -343,7 +344,7 @@ test('the money waits 2 days, and a report holds it', async () => {
   assert.equal(m.pay[0].sum, 9500, 'a trip is only taken off once');
   m = (await boss.post('team/order', { id: b, do: 'refund', note: 'The item didn’t work.' })).state.money;
   assert.equal(m.pay.length, 0);
-  assert.deepEqual((({ sum, why }) => [sum, why])((await boss.get('buyer/state')).mine.wallet.lines[0]), [11840, `Returned for ${b}`]);
+  assert.deepEqual((({ sum, why }) => [sum, why])((await zee.get('buyer/state')).mine.wallet.lines[0]), [11840, `Returned for ${b}`]);
 });
 
 test('collecting from the shop uses the buyer’s code, which can’t be guessed', async () => {
@@ -390,12 +391,13 @@ test('the team can pause a shop, invite and remove people', async () => {
   await boss.post('team/shop', { id: shop.id, blocked: false });
   assert.equal((await seller.get('seller/state')).status, 200);
   const { link } = await boss.post('team/invite', { email: 'ada@example.com' });
-  assert.equal((await ada.post('team/join', { key: link.split('key=')[1] })).who.team, true);
+  assert.equal((await ada.post('team/join', { key: link.split('key=')[1], name: 'Ada Obi', email: 'ada@example.com', phone: '08030000011', password: pw })).who.team, true);
   assert.equal((await ada.get('team/state')).status, 200);
   const them = (await boss.get('team/state')).state.team.find((x) => x.email === 'ada@example.com');
   assert.equal((await boss.post('team/remove', { id: st.me.id })).status, 400);
   await boss.post('team/remove', { id: them.id });
-  assert.equal((await ada.get('team/state')).status, 403);
+  assert.equal((await ada.get('team/state')).status, 401);
+  assert.equal((await ada.get('me')).who.user.email, 'ada@example.com', 'her own account is untouched');
 });
 
 test('settings, a new password and logging out', async () => {

@@ -259,9 +259,9 @@ test('a rude review can be hidden, and what it did goes with it', async () => {
 });
 
 test('helpers look after reviews, but only managers touch points', async () => {
-  const p = person(s.site);
-  s.sql("UPDATE users SET team=2 WHERE email='eve@example.com'"); await p.post('login', { login: 'eve@example.com', password: pw });
+  const p = person(s.site), { link } = await boss.post('team/invite', { email: 'help@example.com', helper: true });
+  await p.post('team/join', { key: link.split('key=')[1], name: 'Kemi Help', email: 'help@example.com', phone: '08030000021', password: pw });
   assert.equal((await p.get('team/points')).status, 200); assert.equal((await p.get('team/reviews')).status, 200);
   for (const [to, what] of [['team/points', { shop, sum: 5, note: 'Hello' }], ['team/boost-stop', { id: Number(item['Travel bag']), note: 'Hello' }], ['team/points-rules', { rules: {} }]]) assert.equal((await p.post(to, what)).status, 403, to);
-  for (const who of [seller, zee, person(s.site)]) for (const to of ['team/points', 'team/reviews']) assert.ok([401, 403].includes((await who.get(to)).status));
+  for (const who of [seller, zee, person(s.site)]) for (const to of ['team/points', 'team/reviews']) assert.equal((await who.get(to)).status, 401);
 });

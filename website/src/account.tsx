@@ -1,8 +1,8 @@
-/** Joining and logging in. Sellers, drivers and the team all use the same account. */
+/** Joining and logging in. Sellers and bikers use the same account, and the team has its own. */
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { keep, kept } from './draft';
-import { mailOn, post, useBusy, type Bad, type Problem, type Who } from './api';
+import { door, mailOn, post, useBusy, type Bad, type Problem, type Who } from './api';
 import { phoneApp, Ways } from './google';
 import { useStep } from './router';
 import { Empty, Field, Ic, Password, Tick, toFirstError } from './ui';
@@ -109,15 +109,15 @@ export function Join({ title, lead, login, onStep, onWho, at = 'signup', extra =
 }
 
 export function LogIn({ title, onWho, google = true, children }: { title: string; onWho: (w: Who) => void; google?: boolean; children?: ComponentChildren }) {
-  const [login, setLogin] = useState(''), [password, setPassword] = useState(''), [email, setTo] = useState(() => kept('code', { email: '' }, 30).email);
-  const setEmail = (to: string) => { setTo(to); keep('code', to ? { email: to } : null); };
+  const [login, setLogin] = useState(''), [password, setPassword] = useState(''), [email, setTo] = useState(() => kept(`${door}code`, { email: '' }, 30).email);
+  const setEmail = (to: string) => { setTo(to); keep(`${door}code`, to ? { email: to } : null); };
   const [bad, check, clear, setBad] = useBad(), [busy, run] = useBusy(setBad);
-  const sendCode = async (to: string) => { await post('login/send', { email: to }); setEmail(to); };
-  if (email) return <Code email={email} onBack={() => setEmail('')} onAgain={() => sendCode(email)} onCode={async (code) => { const { who } = await post('login/code', { email, code }); keep('code', null); onWho(who); }} />;
+  const sendCode = async (to: string) => { await post(`${door}login/send`, { email: to }); setEmail(to); };
+  if (email) return <Code email={email} onBack={() => setEmail('')} onAgain={() => sendCode(email)} onCode={async (code) => { const { who } = await post(`${door}login/code`, { email, code }); keep(`${door}code`, null); onWho(who); }} />;
   const form = (
     <form noValidate onSubmit={(e) => {
       e.preventDefault();
-      if (check({ login: !emailOk(login) && 'Enter an email address like name@example.com', pw: !password && 'Enter your password' })) run(async () => { const r = await post('login', { login, password }); if (r.sent) setEmail(r.email); else onWho(r.who); });
+      if (check({ login: !emailOk(login) && 'Enter an email address like name@example.com', pw: !password && 'Enter your password' })) run(async () => { const r = await post(`${door}login`, { login, password }); if (r.sent) setEmail(r.email); else onWho(r.who); });
     }}>
       <Field label="Email" type="email" autocomplete="username" value={login} onInput={(e) => { setLogin(e.currentTarget.value); clear('login'); }} error={bad.login} />
       <Password label="Password" auto="current-password" value={password} onInput={(v) => { setPassword(v); clear('pw'); }} error={bad.pw} />
@@ -152,7 +152,7 @@ export const Leaving = ({ who }: { who: Who }) => <main class="wait"><Empty titl
 export function NewPassword() {
   const [d, setD] = useState({ old: '', password: '' }), [bad, check, clear, setBad] = useBad(), [busy, run] = useBusy(setBad);
   return (
-    <form noValidate onSubmit={async (e) => { e.preventDefault(); if (check({ pw: passwordBad(d.password) }) && await run(() => post('password', d))) { setD({ old: '', password: '' }); toast('Password changed. Other phones were logged out.'); } }}>
+    <form noValidate onSubmit={async (e) => { e.preventDefault(); if (check({ pw: passwordBad(d.password) }) && await run(() => post(`${door}password`, d))) { setD({ old: '', password: '' }); toast('Password changed. Other phones were logged out.'); } }}>
       <h2>Password</h2>
       <Password label="Password now" auto="current-password" value={d.old} onInput={(old) => { setD((o) => ({ ...o, old })); clear('old'); }} error={bad.old} hint="Leave it empty if you just logged in with an emailed code." />
       <Password label="New password" auto="new-password" value={d.password} onInput={(password) => { setD((o) => ({ ...o, password })); clear('pw'); }} error={bad.pw} />

@@ -90,7 +90,8 @@ test('ratings and boosts are on the shops, the items, the orders and the first p
 });
 
 test('helpers can look, but not change points', async () => {
-  s.sql("UPDATE users SET team=2 WHERE email='zee@example.com'"); const p = await as(zee);
+  const { link } = await t.post('team/invite', { email: 'help@example.com', helper: true }), helper = person(s.site);
+  await helper.post('team/join', { key: link.split('key=')[1], name: 'Kemi Help', email: 'help@example.com', phone: '08030000021', password: 'plenty good words' }); const p = await as(helper);
   await p.goto(`${s.site}/vis-ghf1/points`); await row(p, 'Running shoes').waitFor(); assert.equal(await p.getByRole('button', { name: 'End it' }).count(), 0); assert.equal(await p.getByRole('button', { name: 'What gives points' }).count(), 0);
   await p.goto(`${s.site}/vis-ghf1/shops/1`); await p.getByText('Points', { exact: true }).last().waitFor(); assert.equal(await p.getByRole('button', { name: 'Give or take' }).count(), 0);
   assert.deepEqual(errors, []);

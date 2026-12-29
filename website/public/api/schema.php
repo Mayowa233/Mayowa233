@@ -83,6 +83,18 @@ function changes(): array {
         'ALTER TABLE orders ADD by_seller TINYINT NOT NULL DEFAULT 0',
         // People who left their email on the coming soon page, and when each email went to them.
         "CREATE TABLE IF NOT EXISTS early ($id, email VARCHAR(190) NOT NULL UNIQUE, hello BIGINT NOT NULL DEFAULT 0, told BIGINT NOT NULL DEFAULT 0, stopped BIGINT NOT NULL DEFAULT 0, lost TINYINT NOT NULL DEFAULT 0, created BIGINT NOT NULL)$end",
+        // The team has accounts of its own, so nothing that happens to a customer's account can open the admin pages. role is 1 for a manager and 2 for a helper.
+        "CREATE TABLE IF NOT EXISTS staff ($id, name VARCHAR(80) NOT NULL, email VARCHAR(190) NOT NULL UNIQUE, phone VARCHAR(11) NULL UNIQUE, pass VARCHAR(255) NOT NULL, email_ok TINYINT NOT NULL DEFAULT 0, role TINYINT NOT NULL, blocked TINYINT NOT NULL DEFAULT 0, gone BIGINT NOT NULL DEFAULT 0, created BIGINT NOT NULL)$end",
+        "CREATE TABLE IF NOT EXISTS staff_sessions (token CHAR(64) PRIMARY KEY, user_id INT UNSIGNED NOT NULL, seen BIGINT NOT NULL, by_code BIGINT NOT NULL DEFAULT 0, KEY (user_id))$end",
+        'INSERT IGNORE INTO staff (id,name,email,phone,pass,email_ok,role,created) SELECT id,name,email,phone,pass,email_ok,team,created FROM users WHERE team>0 AND gone=0',
+        'ALTER TABLE users DROP team',
+        // In the log, user_id is a biker and staff is someone on the team.
+        'ALTER TABLE team_log ADD staff INT UNSIGNED NOT NULL DEFAULT 0, MODIFY user_id INT UNSIGNED NOT NULL DEFAULT 0',
+        'UPDATE team_log l JOIN staff t ON t.id=l.user_id SET l.staff=l.user_id, l.user_id=0',
+        'ALTER TABLE mailouts CHANGE user_id staff INT UNSIGNED NOT NULL',
+        // One browser can be logged in as a customer and as the team, and gets the alerts of both.
+        'ALTER TABLE pushes ADD staff TINYINT NOT NULL DEFAULT 0, DROP KEY hash, ADD UNIQUE KEY whose (hash, staff)',
+        'ALTER TABLE notices ADD staff TINYINT NOT NULL DEFAULT 0',
     ];
 }
 

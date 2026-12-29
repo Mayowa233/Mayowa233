@@ -61,7 +61,7 @@ const start = async (port, match, how) => {
 };
 const stop = async () => { await b?.close(); s?.stop(); };
 /** Opens a page already logged in as someone made without a browser. */
-const as = async (who, ...how) => { const p = await open(...how), [name, value] = who.cookie.split('='); await p.context().addCookies([{ name, value, url: s.site }]); return p; };
+const as = async (who, ...how) => { const p = await open(...how); await p.context().addCookies(who.cookie.split('; ').map((c) => { const [name, value] = c.split('='); return { name, value, url: s.site }; })); return p; };
 const sign = async (name, email, number) => {
   const u = person(s.site), n = s.mail().length;
   await u.post('signup', { name, email, phone: number, password: pw, agree: true });

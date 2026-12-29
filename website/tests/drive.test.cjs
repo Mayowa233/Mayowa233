@@ -163,7 +163,7 @@ test('a buyer refuses one at the door, another reports a problem, and the team s
     await button(t, 'Make a test order').first().click();
     await button(t, 'Make the order').click();
     await t.locator('.toast').waitFor();
-    s.sql('UPDATE orders SET test=0');
+    s.sql('UPDATE orders SET test=0, buyer_id=(SELECT id FROM users WHERE email="bayo@example.com")');
     const { id } = await last();
     await film(id); await ada.post('driver/take', { id }); await ada.post('driver/collect', { id });
     return id;

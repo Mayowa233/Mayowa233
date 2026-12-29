@@ -17,7 +17,7 @@ const join = async (name, email, phone) => {
 const draft = async (more = {}) => ({ name: 'Canvas backpack', kind: 'Bags', about: 'Strong canvas with a padded back and two pockets.', used: false, sealed: false, large: false, price: 10000, was: 0, photos: [(await seller.photo()).url], stock: [{ label: '', left: 5 }], ...more });
 const state = async (p = seller) => (await p.get(p === seller ? 'seller/state' : p === boss ? 'team/state' : 'driver/state')).state;
 const order = async (item, way = 'delivery') => (await boss.post('team/test-order', { item, way })).state.orders[0];
-const real = (id) => s.sql(`UPDATE orders SET test=0 WHERE id=${id.replace(/\D/g, '')}`);
+const real = (id) => s.sql(`UPDATE orders SET test=0, buyer_id=(SELECT id FROM users WHERE email='bisi@example.com') WHERE id=${id.replace(/\D/g, '')}`);
 /** What has come back to the buyer's wallet for an order. */
 const back = async (id) => Number(s.sql(`SELECT COALESCE(SUM(sum),0) n FROM wallet WHERE order_id=${id.slice(3)}`)[0].n);
 const record = async (id, more = {}) => seller.post('seller/order/film', { id, video: (await seller.video()).url, frames, ...more });

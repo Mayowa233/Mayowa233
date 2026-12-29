@@ -38,19 +38,20 @@ function push_host_ok(string $endpoint): bool {
 /**
  * Tells one person something, on every phone where they turned alerts on. The app plays a sound for each kind:
  * market and food (a new order), pickup, door, hurry and problem ring even on silent. message, order and money don't.
+ * With $staff, $user is someone on the team.
  */
-function alert(int $user, string $title, string $body, string $url, string $kind = 'order', int $order = 0): void {
+function alert(int $user, string $title, string $body, string $url, string $kind = 'order', int $order = 0, bool $staff = false): void {
     global $waiting;
-    if (val('SELECT COUNT(*) FROM sessions WHERE user_id=? AND app=1', [$user]))
+    if (!$staff && val('SELECT COUNT(*) FROM sessions WHERE user_id=? AND app=1', [$user]))
         insert('bells', ['user_id' => $user, 'kind' => $kind, 'title' => mb_substr($title, 0, 120), 'body' => mb_substr($body, 0, 300), 'url' => $url, 'order_id' => $order, 'created' => now()]);
-    if (!val('SELECT COUNT(*) FROM pushes WHERE user_id=?', [$user])) return;
-    insert('notices', ['user_id' => $user, 'title' => mb_substr($title, 0, 120), 'body' => mb_substr($body, 0, 300), 'url' => $url, 'created' => now()]);
-    $waiting[$user] = true;
+    if (!val('SELECT COUNT(*) FROM pushes WHERE user_id=? AND staff=?', [$user, (int) $staff])) return;
+    insert('notices', ['user_id' => $user, 'staff' => (int) $staff, 'title' => mb_substr($title, 0, 120), 'body' => mb_substr($body, 0, 300), 'url' => $url, 'created' => now()]);
+    $waiting[(int) $staff . ",$user"] = true;
 }
 function send_pushes(): void {
     global $waiting;
     if (!$waiting) return;
-    $all = rows('SELECT * FROM pushes WHERE user_id IN (' . implode(',', array_map('intval', array_keys($waiting))) . ')');
+    $all = rows('SELECT * FROM pushes WHERE (staff,user_id) IN ((' . implode('),(', array_keys($waiting)) . '))');
     $waiting = [];
     foreach (array_chunk($all, 30) as $some) {
         $multi = curl_multi_init(); $calls = [];
@@ -72,16 +73,29 @@ function send_pushes(): void {
 }
 
 function bell_out(array $b): array { return ['id' => (int) $b['id'], 'kind' => $b['kind'], 'title' => $b['title'], 'body' => $b['body'], 'url' => $b['url'], 'order' => (int) $b['order_id'], 'seen' => (bool) $b['seen'], 'at' => (int) $b['created']]; }
-function push_routes(): array {
+/** Alerts for whoever is behind this door: a customer or someone on the team. The same browser can get both. */
+function alert_routes(bool $team): array {
+    $at = $team ? 'team/' : ''; $here = fn () => $team ? staff() : me();
     return [
-        'GET push/key' => fn () => ['key' => push_key()[1]],
-        'POST push/on' => function () {
-            $m = me(); $e = is_string(input()['endpoint'] ?? null) ? input()['endpoint'] : '';
+        "POST {$at}push/on" => function () use ($team, $here) {
+            $m = $here(); $e = is_string(input()['endpoint'] ?? null) ? input()['endpoint'] : '';
             if (strlen($e) > 700 || !push_host_ok($e)) fail('This browser’s alerts aren’t supported. Try Chrome.');
-            q('INSERT INTO pushes (user_id,endpoint,hash,created) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id)', [$m['id'], $e, hash('sha256', $e), now()]);
+            q('INSERT INTO pushes (user_id,staff,endpoint,hash,created) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id)', [$m['id'], (int) $team, $e, hash('sha256', $e), now()]);
         },
-        'POST push/off' => fn () => q('DELETE FROM pushes WHERE user_id=? AND hash=?', [me()['id'], hash('sha256', text('endpoint', 700))]) ? null : null,
-        'POST push/test' => function () { limit('pushtest' . me()['id'], 10, 60); alert(me()['id'], 'Alerts are working', 'You’ll hear from us like this, even when the website is closed.', text('url', 60) === '/drive' ? '/drive' : '/today'); },
+        // "left" means the other door still uses this browser's alerts, so it shouldn't stop them.
+        "POST {$at}push/off" => function () use ($team, $here) {
+            $h = hash('sha256', text('endpoint', 700)); q('DELETE FROM pushes WHERE user_id=? AND staff=? AND hash=?', [$here()['id'], (int) $team, $h]);
+            return ['left' => (bool) val('SELECT COUNT(*) FROM pushes WHERE hash=?', [$h])];
+        },
+        "POST {$at}push/test" => function () use ($team, $at, $here) {
+            $id = (int) $here()['id']; limit("{$at}pushtest$id", 10, 60);
+            alert($id, 'Alerts are working', 'You’ll hear from us like this, even when the website is closed.', $team ? ADMIN : (text('url', 60) === '/drive' ? '/drive' : '/today'), staff: $team);
+        },
+    ];
+}
+function push_routes(): array {
+    return alert_routes(false) + alert_routes(true) + [
+        'GET push/key' => fn () => ['key' => push_key()[1]],
         // The app asks this every few seconds while someone is waiting for something. "ringing" are the orders that still need them,
         // so a phone goes quiet as soon as someone else has taken a delivery.
         'GET ring' => function () {
@@ -100,7 +114,8 @@ function push_routes(): array {
         },
         'POST bells/read' => function () { q('UPDATE bells SET seen=1 WHERE user_id=? AND id<=?', [me()['id'], number_big('last')]); },
         'GET push/latest' => function () {
-            $n = one('SELECT title,body,url FROM notices WHERE user_id=? AND created>? ORDER BY id DESC LIMIT 1', [me()['id'], now() - 3600000]);
+            $m = me(false); $t = staff(false); if (!$m && !$t) fail('Log in again to carry on.', 401);
+            $n = one('SELECT title,body,url FROM notices WHERE (staff,user_id) IN ((0,?),(1,?)) AND created>? ORDER BY id DESC LIMIT 1', [$m['id'] ?? 0, $t['id'] ?? 0, now() - 3600000]);
             q('DELETE FROM notices WHERE created<?', [now() - 2 * DAY_MS]);
             return ['notice' => $n];
         },

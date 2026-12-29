@@ -17,7 +17,7 @@ before(async () => {
   zee = await sign('Zainab Musa', 'zee@example.com', '08030000077');
   await shop.post('seller/shop', { name: 'Fola Wears', side: 'market', kind: 'Bags', area: 'Under G' });
   await kitchen.post('seller/shop', { name: 'Mama Bisi', side: 'food', kind: 'Rice', area: 'Oke-Odo', on: [1, 2, 3, 4, 5, 6, 7], opens: '8 am', closes: '9 pm', pickup: true });
-  s.sql('UPDATE sessions SET app=1');
+  s.sql('UPDATE sessions SET app=1'); await boss.post('team/push/on', { endpoint: 'https://fcm.googleapis.com/fcm/send/the-team' });
   team = await as(boss); cook = await as(kitchen);
 });
 after(stop);
@@ -35,14 +35,14 @@ test('a name and a price are enough for a dish, and only for a dish', async () =
   assert.deepEqual([third.photos, third.pic], [[snapped], snapped]);
   // Nobody can point at our drawings, or at anyone else's photo.
   assert.deepEqual((await kitchen.post('seller/item', dish('Rice and beans', { photos: ['/img/dish-swallow.webp', 'dish-swallow'] }))).state.items[0].photos, []);
-  assert.equal(s.sql("SELECT COUNT(*) n FROM bells WHERE title='Something to check'")[0].n, 1, 'the team hears about a menu once');
+  assert.equal(s.sql("SELECT COUNT(*) n FROM notices WHERE staff=1 AND title='Something to check'")[0].n, 1, 'the team hears about a menu once');
   await s.mailTo('team@example.com', 'Mama Bisi sent food to be checked', n);
 });
 
 test('the team approves the menu in one go, and the kitchen hears about it once', async () => {
   const q = (await state(boss)).items, n = s.mail().length, ids = q.map(({ id, sent }) => ({ id, sent }));
   assert.deepEqual(q.map((i) => i.pic), ['/img/dish-rice.webp', '/img/dish-drinks.webp', q[2].photos[0], '/img/dish-rice.webp']);
-  assert.equal((await kitchen.post('team/menu', { shop: q[0].shopId, dishes: ids })).status, 403);
+  assert.equal((await kitchen.post('team/menu', { shop: q[0].shopId, dishes: ids })).status, 401);
   await kitchen.post('seller/item', { ...dish('Rice and beans, extra'), id: q[3].id });
   const r = await boss.post('team/menu', { shop: q[0].shopId, dishes: ids });
   assert.deepEqual(r.state.items.map((i) => i.name), ['Rice and beans, extra'], 'what changed since is left out');

@@ -14,26 +14,22 @@ import { Points, Reviews } from './admin/points';
 import { People, PersonPage } from './admin/people';
 import { More, Settings, Team } from './admin/settings';
 import { DriverPage, Drivers, Items, OnSale, Review, ShopPage, Shops } from './admin/shops';
-import { post, useBusy, type Who } from './api';
+import type { Who } from './api';
 import { AppFrame, startApp, type Tab } from './frame';
 import type { IconName } from './icons';
 import { go, setFits, setInside, usePath } from './router';
 import { ShopFront, Waiting } from './ui';
-import { toast, useShared } from './words';
+import { useShared } from './words';
 
 setInside((p) => p === HOME || p.startsWith(`${HOME}/`));
 setFits((p) => !!live.value || p === HOME || p === `${HOME}/join`);
 
 // ——— Getting in
 
-async function welcome(w: Who) {
-  live.who = w;
-  if (w.team) { await live.pull(); go(HOME, { replace: true, force: true }); } else { toast('That account isn’t on the Malete team. Ask someone on the team to invite you.'); }
-}
+async function welcome(w: Who) { live.who = w; await live.pull(); go(HOME, { replace: true, force: true }); }
 function Invited() {
-  const [key] = useState(() => new URLSearchParams(location.search).get('key') ?? ''), { who } = live, [busy, run] = useBusy();
-  if (who) return <div class="form"><h1>Join the team</h1><p class="lead">You’re logged in as {who.user.name}. Use this account for the Malete team?</p><button class="btn" disabled={busy} onClick={() => run(async () => welcome((await post('team/join', { key })).who))}>Join with this account</button><button class="btn soft" onClick={() => live.logOut()}>Use another account</button></div>;
-  return <Join title="Join the Malete team" lead="Make your account. You’ll use it to check items, shops and bikers." at="team/join" extra={{ key }} onWho={welcome} />;
+  const [key] = useState(() => new URLSearchParams(location.search).get('key') ?? '');
+  return <Join title="Join the Malete team" lead="Make your admin account." at="team/join" extra={{ key }} login={HOME} onWho={welcome} />;
 }
 
 // ——— The menu

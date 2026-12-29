@@ -1,7 +1,7 @@
 /** Alerts that reach the phone when the website is closed. */
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { get, post, useBusy } from './api';
+import { door, get, post, useBusy } from './api';
 import { Ic } from './ui';
 import { toast } from './words';
 
@@ -15,7 +15,7 @@ async function now(): Promise<Can> {
   if (Notification.permission === 'denied') return 'blocked';
   const sub = await (await navigator.serviceWorker.getRegistration('/'))?.pushManager.getSubscription();
   if (!sub || Notification.permission !== 'granted') return 'ask';
-  await post('push/on', { endpoint: sub.endpoint }); // This phone may have belonged to another account before.
+  await post(`${door}push/on`, { endpoint: sub.endpoint }); // This phone may have belonged to another account before.
   return 'on';
 }
 async function turnOn() {
@@ -23,13 +23,14 @@ async function turnOn() {
   await navigator.serviceWorker.register('/sw.js');
   const reg = await navigator.serviceWorker.ready, { key } = await get('push/key');
   const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) });
-  await post('push/on', { endpoint: sub.endpoint });
+  await post(`${door}push/on`, { endpoint: sub.endpoint });
 }
 /** Before logging out, so the next person on this phone doesn't get these alerts. */
 export async function forgetPhone() {
   try {
     const sub = await (await navigator.serviceWorker?.getRegistration('/'))?.pushManager.getSubscription();
-    if (sub) { await post('push/off', { endpoint: sub.endpoint }); await sub.unsubscribe(); }
+    // Someone with a shop and a place on the team keeps the alerts of the one they're still logged in to.
+    if (sub && !(await post(`${door}push/off`, { endpoint: sub.endpoint })).left) await sub.unsubscribe();
   } catch { /* It wasn't on. */ }
 }
 
@@ -44,7 +45,7 @@ export function Alerts({ title, children, url, quiet }: { title: string; childre
     <section class="ping"><span class="blob"><Ic name="bell" /></span>
       <div><h2>{title}</h2><p>{say}</p>
         {can === 'ask' && <button class="btn small" disabled={busy} onClick={() => run(async () => { try { await turnOn(); } finally { setCan(await now()); } })}>{busy ? 'Turning on…' : 'Turn on alerts'}</button>}
-        {can === 'on' && <button class="link" disabled={busy} onClick={() => run(async () => { await post('push/test', { url }); toast('Sent. It should show up in a few seconds.'); })}>Send me a test</button>}
+        {can === 'on' && <button class="link" disabled={busy} onClick={() => run(async () => { await post(`${door}push/test`, { url }); toast('Sent. It should show up in a few seconds.'); })}>Send me a test</button>}
       </div>
     </section>
   );
