@@ -9,7 +9,7 @@ const helpTopics = <HelpTopic>[
       'Where is my order?',
       [
         'Open My orders and tap the order to see where it is.',
-        'Once a biker has it, you’ll see their name and a button to call them.',
+        'You’ll see who’s bringing it, and a button to call them.',
       ],
       link: 'See my orders',
       target: 'go:orders',
@@ -18,7 +18,7 @@ const helpTopics = <HelpTopic>[
     HelpItem(
       'How much is delivery?',
       [
-        '₦1,200 for each shop or kitchen you buy from. Several things from the same one come together, for one ₦1,200.',
+        '₦1,200 for each shop, and ₦1,000 for each kitchen. Things from the same place come together, so you pay once.',
         'Collecting it yourself is free.',
       ],
       link: '',

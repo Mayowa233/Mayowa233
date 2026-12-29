@@ -25,12 +25,12 @@ export function Settings() {
   );
 }
 function Prices() {
-  const { pay, fee, delivery } = now(), [amount, setAmount] = useState(pay ? String(pay) : ''), [busy, run] = useBusy(), left = delivery - Number(amount || 0);
+  const { pay, fee, delivery, foodDelivery: food } = now(), [amount, setAmount] = useState(pay ? String(pay) : ''), [busy, run] = useBusy(), left = food - Number(amount || 0), more = delivery - Number(amount || 0);
   return (
     <section class="box"><h2>Prices</h2>
-      <table class="ledger"><tbody><tr><th scope="row">Our fee<small>Added to every seller’s price</small></th><td>{fee}%</td></tr><tr><th scope="row">Delivery<small>What the buyer pays for each order</small></th><td>{naira(delivery)}</td></tr></tbody></table>
+      <table class="ledger"><tbody><tr><th scope="row">Our fee<small>Added to every seller’s price</small></th><td>{fee}%</td></tr><tr><th scope="row">Marketplace delivery<small>What the buyer pays for each order</small></th><td>{naira(delivery)}</td></tr><tr><th scope="row">Food delivery</th><td>{naira(food)}</td></tr></tbody></table>
       <form noValidate onSubmit={(e) => { e.preventDefault(); run(async () => { await act('pay', { pay: Number(amount) || 0 }); toast('Saved. New deliveries use it.'); }); }}>
-        <Field label="What a biker earns for each delivery" hint={!amount ? 'Leave it empty and bikers won’t see an amount.' : left < 0 ? `That’s ${naira(-left)} more than the buyer pays, so we’d lose money on every delivery.` : `We keep ${naira(left)} of each delivery. Deliveries already waiting keep the old amount.`}>{(p) => <span class="money"><b>₦</b><input class="input" inputMode="numeric" value={amount && Number(amount).toLocaleString('en-NG')} onInput={(e) => setAmount(whole(e.currentTarget.value, 6))} {...p} /></span>}</Field>
+        <Field label="What a biker earns for each delivery" hint={!amount ? 'Leave it empty and bikers won’t see an amount.' : left < 0 ? `That’s ${naira(-left)} more than a buyer pays for food delivery, so we’d lose money on those.` : `We keep ${naira(more)} of each Marketplace delivery and ${naira(left)} of each food delivery. Deliveries already waiting keep the old amount.`}>{(p) => <span class="money"><b>₦</b><input class="input" inputMode="numeric" value={amount && Number(amount).toLocaleString('en-NG')} onInput={(e) => setAmount(whole(e.currentTarget.value, 6))} {...p} /></span>}</Field>
         <button class="btn soft" disabled={busy || Number(amount || 0) === pay}>Save</button>
       </form></section>
   );

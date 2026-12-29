@@ -98,11 +98,13 @@ extension OrderLogic on Store {
     }
     if (o.food && o.stage < 2) {
       if (!o.delivery) return ('Cooking now', '$shop is making it. We’ll tell you when it’s ready.');
+      if (o.self) return ('Cooking now', '$shop is making it, and will bring it to you.');
       return (
         'Cooking now',
         b == null ? '$shop is making it, and we’re finding a biker.' : '$shop is making it. ${b.first} is going to get it.',
       );
     }
+    if (o.self && o.stage == 1) return ('$shop will bring it', 'We’ll tell you when they leave.');
     return switch ((o.stage, o.way)) {
       (0, _) => ('$shop is packing it', 'We’ll tell you when it’s on the way.'),
       (1, _) => (
@@ -124,7 +126,7 @@ extension OrderLogic on Store {
     if (o.accepted case final t?) (t, '${o.shopName} accepted it'),
     if (o.packed case final t? when !o.food || !o.delivery) (t, '${o.shopName} got it ready'),
     if (o.taken case final t?) (t, '${o.biker?.first ?? 'A biker'} went to get it'),
-    if (o.collected case final t?) (t, '${o.biker?.first ?? 'The biker'} picked it up'),
+    if (o.collected case final t?) (t, o.self ? '${o.shopName} left with it' : '${o.biker?.first ?? 'The biker'} picked it up'),
     if (o.finished case final t?) (t, 'You checked it and gave your code'),
   ].reversed.toList();
 

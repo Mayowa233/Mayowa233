@@ -89,7 +89,7 @@ function push_routes(): array {
             $new = $last > $after ? array_reverse(rows('SELECT * FROM bells WHERE user_id=? AND id>? AND created>? ORDER BY id DESC LIMIT 20', [$m['id'], $after, now() - ($after ? 60 : 2) * 60000])) : [];
             $shop = one('SELECT * FROM shops WHERE user_id=?', [$m['id']]); $rides = (bool) val("SELECT on_duty FROM drivers WHERE user_id=? AND status='approved'", [$m['id']]);
             $ringing = array_column([...($shop ? rows("SELECT id FROM orders WHERE shop_id=? AND paid=1 AND stage=0 AND accepted=0 AND wait_day=0 AND cancelled=''", [$shop['id']]) : []),
-                ...($rides ? rows("SELECT id FROM orders WHERE way='delivery' AND stage=1 AND driver_id IS NULL AND cancelled=''") : [])], 'id');
+                ...($rides ? rows("SELECT id FROM orders WHERE way='delivery' AND by_seller=0 AND stage=1 AND driver_id IS NULL AND cancelled=''") : [])], 'id');
             // Whether the phone should go on listening with the app closed. The app works it out the same way.
             $busy = $shop && ($shop['open'] || val("SELECT COUNT(*) FROM orders WHERE shop_id=? AND paid=1 AND stage<3 AND cancelled=''", [$shop['id']]));
             // An order that's going on, or an answer from a shop they wrote to in the last 12 hours.

@@ -219,7 +219,7 @@ void main() {
   });
 
   test('very slow: it gives up, says so, and the next try has a line of its own', () async {
-    s.next.addAll(List.filled(3, Luck.slow));
+    s.next.addAll(List.filled(2, Luck.slow));
     final since = Stopwatch()..start();
     await expectLater(api.post('buy', order), says('very slow'));
     expect(since.elapsedMilliseconds, lessThan(2500));

@@ -65,7 +65,7 @@ export function Overview() {
 }
 
 function Sheets({ s, dim, show, onShow, todo }: { s: Answer['sums']; dim: boolean; show: Show; onShow: (s: Show) => void; todo: ReturnType<typeof waiting> }) {
-  const n = s.now, b = s.before, than = before[s.days], { shares, pay, fee, delivery } = now(), sold = n.orders - n.cancelled, soldBefore = b ? b.orders - b.cancelled : undefined;
+  const n = s.now, b = s.before, than = before[s.days], { shares, pay, fee, delivery, foodDelivery } = now(), sold = n.orders - n.cancelled, soldBefore = b ? b.orders - b.cancelled : undefined;
   const mean = (t: Sums | null) => (t ? (t.orders - t.cancelled ? Math.round(t.sales / (t.orders - t.cancelled)) : 0) : undefined);
   const bars: Bar[] = s.bars.map((x, i) => { const [short, long] = named(x.at, s.bars[i + 1]?.at, s.by); return { short, long, values: show === 'sales' ? [x.market, x.food] : [x[show]], also: show === 'sales' ? [['Orders', String(x.orders)], ['We keep', cash(x.kept)]] : [['Sales', cash(x.sales)]] }; });
   const shared = shares.reduce((a, x) => a + x.part, 0), part = (p: number) => Math.round((n.kept * p) / 100), what = { sales: 'Sales', kept: 'What we keep', orders: 'Orders' }[show], by = { day: 'each day', week: 'each week', month: 'each month' }[s.by];
@@ -102,7 +102,7 @@ function Sheets({ s, dim, show, onShow, todo }: { s: Answer['sums']; dim: boolea
             {n.trips > 0 && <tr><th scope="row">Trips that sellers pay for<small>When something came back because of them</small></th><td>{cash(n.trips)}</td></tr>}
           </tbody><tfoot><tr><th scope="row">We keep</th><td>{cash(n.kept)}</td></tr></tfoot></table>
           <p class="how">That’s our {fee}% fee, {cash(n.fee)}, and {cash(n.delivery)} for deliveries, less what bikers get.{n.going > 0 && ` ${count(n.going, 'order')} still on the way ${n.going === 1 ? 'is' : 'are'} counted, and ${n.going === 1 ? 'comes' : 'come'} off if cancelled.`}</p>
-          {!pay && <div class="fix"><Ic name="ask" /><div><b>Bikers’ pay isn’t set</b><p>So nothing is taken off for them, and what we keep looks bigger than it is. Buyers pay {cash(delivery)} for a delivery.</p><a href={`${HOME}/settings`}>Set what bikers earn</a></div></div>}
+          {!pay && <div class="fix"><Ic name="ask" /><div><b>Bikers’ pay isn’t set</b><p>So nothing is taken off for them, and what we keep looks bigger than it is. Buyers pay {cash(delivery)} for a delivery, and {cash(foodDelivery)} for food.</p><a href={`${HOME}/settings`}>Set what bikers earn</a></div></div>}
         </section>
         <section class="box"><h2>Shops that sold most</h2><Best list={s.topShops.map((x) => ({ key: x.id, href: `${HOME}/shops/${x.id}`, name: x.name, sum: x.sum, note: count(x.count, 'order') }))} /></section></div>
         <div class="pile"><section class="box"><h2>Who gets what we keep</h2>

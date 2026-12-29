@@ -625,7 +625,7 @@ class EarnedPage extends StatelessWidget {
     return Pg(
       top: const TabBarTitle('Earnings'),
       body: Scroll(fresh: true, [
-        Spot('earned', child: Container(
+        Container(
           margin: const EdgeInsets.fromLTRB(20, 6, 20, 0),
           padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
           decoration: BoxDecoration(color: C.door, borderRadius: rounded(24)),
@@ -639,7 +639,7 @@ class EarnedPage extends StatelessWidget {
             const SizedBox(height: 14),
             Row(spacing: 12, children: [part('Last 7 days', sum(last)), part('Coming to you', store.owedToBiker)]),
           ]),
-        )),
+        ),
         const Hd('Your deliveries', top: 26),
         if (r.past.isEmpty)
           Padding(
@@ -703,12 +703,12 @@ class RiderPage extends StatelessWidget {
             sub: bank == null ? 'Add it so we can pay you' : '${bank.s('bank')}, ${bank.s('number')}',
             onTap: details,
           )),
-          Spot('alerts', child: RowLink('Notifications', icon: 'bell', onTap: () => nav.go('alerts'))),
+          RowLink('Notifications', icon: 'bell', onTap: () => nav.go('alerts')),
         ]),
         Group([
           RowLink('Go shopping', icon: 'bag', onTap: () => nav.cross(Side.market)),
           RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
-          Spot('help', child: RowLink('Get help', icon: 'ask', count: store.unreadHelp, onTap: nav.askUs)),
+          RowLink('Get help', icon: 'ask', count: store.unreadHelp, onTap: nav.askUs),
           RowLink('Log out', icon: 'out', arrow: false, onTap: nav.logOut),
         ]),
         const SizedBox(height: 10),

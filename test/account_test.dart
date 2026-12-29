@@ -150,16 +150,6 @@ void main() {
     expect([...r.store.saved, ...r.store.following, ...r.store.addresses], isEmpty);
   });
 
-  buyer('the licences page opens', (r) async {
-    await r.go('settings');
-    await r.tap('licences');
-    await r.settle(300);
-    expect(r.sheetOpen, isTrue);
-    await r.back();
-    await r.settle(400);
-    expect(r.page, 'settings');
-  });
-
   buyer('searching help', (r) async {
     await r.go('help');
     for (final (typed, answer) in [
@@ -220,6 +210,6 @@ void main() {
     final prices = {
       for (final s in all) ...RegExp(r'₦[\d,]+').allMatches(s).map((m) => m[0]!),
     };
-    expect(prices.difference({'₦1,200', '₦100'}), isEmpty);
+    expect(prices.difference({'₦1,200', '₦1,000', '₦100'}), isEmpty);
   });
 }

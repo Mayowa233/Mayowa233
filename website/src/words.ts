@@ -12,6 +12,8 @@ export const withFee = (price: number, fee: number) => price + Math.floor((price
 type Priced = { lines: { price: number; gets: number; qty: number }[] };
 /** What the seller gets for an order, and what the buyer paid for it. */
 export const total = (o: Priced) => o.lines.reduce((n, l) => n + l.gets * l.qty, 0);
+/** What the seller gets, with the delivery fee when they bring it. */
+export const earns = (o: Priced & { self: boolean; trip: number }) => total(o) + (o.self ? o.trip : 0);
 export const buyerPaid = (o: Priced) => o.lines.reduce((n, l) => n + l.price * l.qty, 0);
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const first = (name: string) => name.trim().split(/\s+/)[0] ?? '';

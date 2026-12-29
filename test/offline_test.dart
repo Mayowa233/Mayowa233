@@ -30,12 +30,14 @@ void main() {
     expect(find.byType(WelcomePage), findsNothing);
     await t.tap(find.text('Turn on data or Wi-Fi'));
     expect(asked, 1);
+    r.server.dead = true;
     await t.tap(find.text('Try again'));
     await t.pump();
     expect(find.text('Checking'), findsOneWidget);
     await r.settle(700);
     expect(find.text('Still no connection'), findsOneWidget);
 
+    r.server.dead = false;
     r.store.offline = false;
     await r.settle();
     expect(find.byType(NoInternetPage), findsNothing);

@@ -79,7 +79,7 @@ test('a dish is checked, paid for, accepted, cooked and ready', async () => {
   await p.goto(`${s.site}/today`);
   await p.getByRole('link', { name: 'Answer it' }).click();
   assert.equal(await p.locator('.days').count(), 0, 'food can’t wait for another day');
-  await button(p, 'Accept and start cooking').click();
+  await button(p, 'Accept and cook').click();
   await p.getByRole('heading', { name: 'Start cooking' }).waitFor();
   await tidy(p); await shot(p, 'kitchen-order');
   await t.goto(`${s.site}${HOME}/orders`);

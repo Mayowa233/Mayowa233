@@ -8,6 +8,7 @@ defined('MALETE') or exit;
 // For a marketplace item the seller records a video first, and sees how well it matches the listing. Then they accept, and a biker is called.
 // Food has no video: a biker is called as soon as it's accepted. accepted: when they said yes. film_by: when a video has to be made again.
 // way: a bike delivers it, the buyer collects it (pickup), or it's too big for a bike and the two of them agree in their chat (seller)
+// by_seller: the shop brings a delivery to the buyer instead of a biker, and gets the fee. Stage 1 is then the shop getting ready to go, and 2 is on the way.
 // back: why a biker is bringing it back. report: what a buyer said after getting it. settled and refunded: when money left us.
 
 /** We keep the money this long after the buyer has the item, so there's time to say something is wrong. */
@@ -38,6 +39,10 @@ function order_ref(array $o): string { return 'MM-' . $o['id']; }
 function order_total(array $o): int { return array_sum(array_map(fn ($l) => $l['price'] * $l['qty'], json($o['bits']))); }
 /** What the seller gets for them. Orders from before the fee have one price for both. */
 function order_gets(array $o): int { return array_sum(array_map(fn ($l) => ($l['gets'] ?? $l['price']) * $l['qty'], json($o['bits']))); }
+/** Brought by the shop, and not by one of our bikers. */
+function self_brought(array $o): bool { return $o['way'] === 'delivery' && (int) $o['by_seller'] === 1; }
+/** All that the seller gets, with the delivery fee when they bring it. */
+function shop_gets(array $o): int { return order_gets($o) + (self_brought($o) ? (int) $o['fee'] : 0); }
 function order_what(array $o): string { return implode(', ', array_map(fn ($l) => ($l['qty'] > 1 ? "$l[qty] × " : '') . $l['name'] . ($l['option'] ? " ($l[option])" : ''), json($o['bits']))); }
 
 /** @param array<array{item: int, label: string, qty: int}> $wants */
@@ -56,7 +61,7 @@ function create_order(int $shopId, array $wants, array $o, bool $test = false): 
         }
         if (count(array_unique($large)) > 1) fail('Large items are ordered on their own, because the seller delivers them.');
         if ($large[0]) $o['way'] = 'seller'; elseif ($o['way'] === 'seller') $o['way'] = 'delivery';
-        $o['fee'] = $o['way'] === 'delivery' ? DELIVERY : 0;
+        $o['fee'] = $o['way'] === 'delivery' ? DELIVERY[side_of(['shop_id' => $shopId])] ?? DELIVERY['market'] : 0;
         $id = insert('orders', ['shop_id' => $shopId, 'bits' => json_encode($lines, JSON_UNESCAPED_UNICODE), 'code' => code4(), 'test' => (int) $test, 'created' => now()] + $o);
         if (!empty($o['paid'])) order_paid($id);
         return $id;
@@ -79,22 +84,47 @@ function to_answer(array $o): void {
     if ($o['cancelled'] !== '' || (int) $o['stage'] || $o['accepted']) fail(MOVED, 409);
     if ($o['answer_by'] < now()) { no_answer($o); fail('Your time to answer has run out, so this order was cancelled.', 409); }
 }
-/** The seller will send it. The buyer can't cancel after this. An item with a video is ready to go, so its biker is called now, and food's biker too. */
-function accept_order(array $o): void {
-    $again = (int) $o['accepted'] > 0; $food = side_of($o) === 'food'; $bike = $o['way'] === 'delivery'; $ready = $bike || !$food;
+/** The seller will send it. The buyer can't cancel after this. An item with a video is ready to go, so its biker is called now, and food's biker too. Unless the shop brings it, $self. */
+function accept_order(array $o, bool $self = false): void {
+    $again = (int) $o['accepted'] > 0; $food = side_of($o) === 'food'; $bike = $o['way'] === 'delivery'; $ready = $bike || !$food; $self = $self && $bike;
     if ($food || !$again) to_answer($o);
     elseif ((int) $o['stage'] || $o['cancelled'] !== '') fail(MOVED, 409);
     if (!$food && $o['video'] === '') fail('Record the item first. If you can’t, get the newest Malete app.');
-    $new = ['accepted' => (int) $o['accepted'] ?: now(), 'film_by' => 0, 'problem' => ''] + ($ready ? ['stage' => $bike ? 1 : 2, 'packed' => now(), 'pay' => $bike ? (int) setting('driver_pay', '0') : 0] : []);
+    $new = ['accepted' => (int) $o['accepted'] ?: now(), 'film_by' => 0, 'problem' => ''] + ($ready ? ['stage' => $bike ? 1 : 2, 'packed' => now(), 'pay' => $bike && !$self ? (int) setting('driver_pay', '0') : 0, 'by_seller' => (int) $self] : []);
     if (!q('UPDATE orders SET ' . implode(',', array_map(fn ($k) => "$k=?", array_keys($new))) . " WHERE id=? AND stage=0 AND accepted=? AND video=? AND cancelled=''", [...array_values($new), $o['id'], $o['accepted'], $o['video']])->rowCount()) fail(MOVED, 409);
     earn_accepted($o);
     $shop = shop_name($o); $how = $o['way'] === 'pickup' ? 'It’s ready to collect. Check it before you give them your code.' : 'It’s ready. Agree with them in your chat on how you’ll get it.';
     if (!$ready) tell_buyer($o, "$shop accepted your order", 'They’re making it. We’ll tell you when it’s ready to collect.');
+    elseif ($self) tell_buyer($o, "$shop accepted your order", $food ? 'They’re making it, and they’ll bring it to you.' : 'They’ll bring it to you.');
     elseif (!$again) tell_buyer($o, "$shop accepted your order", $bike ? ($food ? 'They’re making it, and we’re finding you a biker.' : 'It’s ready, and we’re finding you a biker.') : $how);
     elseif (!$bike) tell_buyer($o, 'Your order is ready', $how);
     $score = score_out($o)['score'];
     if ($score !== null && $score < LOW) tell_team('The video for ' . order_ref($o) . " is only a $score% match with what was bought, and the seller accepted it. " . implode(' ', noticed($o['ai'])), true);
-    if ($bike) call_drivers(one('SELECT * FROM orders WHERE id=?', [$o['id']]));
+    if ($bike && !$self) call_drivers(one('SELECT * FROM orders WHERE id=?', [$o['id']]));
+}
+/** The shop brings it after all, as long as no biker has taken it. */
+function bring_it(array $o): void {
+    if (self_brought($o) && (int) $o['stage'] === 1) return;
+    if (!q("UPDATE orders SET by_seller=1, pay=0 WHERE id=? AND way='delivery' AND stage=1 AND driver_id IS NULL AND cancelled=''", [$o['id']])->rowCount()) fail($o['driver_id'] ? 'A biker is already coming for this one.' : MOVED, 409);
+    tell_buyer($o, shop_name($o) . ' will bring your order', 'You’ll hear from us when they leave with ' . order_ref($o) . '.');
+}
+/** The shop can't bring it after all, so a biker is called. */
+function send_biker(array $o): void {
+    if (!q("UPDATE orders SET by_seller=0, packed=?, pay=? WHERE id=? AND by_seller=1 AND stage=1 AND cancelled=''", [now(), (int) setting('driver_pay', '0'), $o['id']])->rowCount()) fail(MOVED, 409);
+    tell_buyer($o, 'We’re finding you a biker', 'A biker will bring ' . order_ref($o) . ' from ' . shop_name($o) . '.');
+    call_drivers(one('SELECT * FROM orders WHERE id=?', [$o['id']]));
+}
+/** The shop has left with it. */
+function set_off(array $o): void {
+    if (!q("UPDATE orders SET stage=2, collected=? WHERE id=? AND by_seller=1 AND stage=1 AND cancelled=''", [now(), $o['id']])->rowCount()) { if (self_brought($o) && (int) $o['stage'] === 2) return; fail(MOVED, 409); }
+    tell_buyer($o, 'It’s on its way', shop_name($o) . ' is bringing ' . order_ref($o) . '. Have your code ready.', 'door');
+}
+/** Whoever is bringing it to the buyer. A shop is shown the way a biker is, so every app knows how to show it. Its name has no plain spaces, because apps show only the first word of a biker's. */
+function bringer(array $o): ?array {
+    if ((int) $o['stage'] === 3) return null;
+    if (!self_brought($o)) return driver_card($o['driver_id'] ? (int) $o['driver_id'] : null);
+    $s = one('SELECT s.name,s.photo,u.phone FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [$o['shop_id']]);
+    return ['name' => str_replace(' ', "\u{A0}", $s['name']), 'phone' => phone_text($s['phone']), 'vehicle' => '', 'plate' => '', 'face' => photo_url($s['photo'])];
 }
 /** The seller has recorded the item. Nobody is told until they accept it. */
 function film_order(array $o, string $video, array $frames): void {
@@ -185,7 +215,7 @@ function finish_order(int $id): void {
 
 /** The video was wrong, so the seller films the order again and gets another day to do it. */
 function film_again(array $o, string $problem): void {
-    q("UPDATE orders SET stage=0, driver_id=NULL, taken=0, packed=0, video='', ai=NULL, film_by=?, problem=? WHERE id=? AND stage IN (1,2)", [now() + FILM, mb_substr($problem, 0, 300), $o['id']]);
+    q("UPDATE orders SET stage=0, driver_id=NULL, by_seller=0, taken=0, packed=0, video='', ai=NULL, film_by=?, problem=? WHERE id=? AND stage IN (1,2)", [now() + FILM, mb_substr($problem, 0, 300), $o['id']]);
     unearn($o, 'match');
 }
 
@@ -273,10 +303,17 @@ function sweep(): void {
     foreach (rows('SELECT s.*, r.user_id buyer FROM reminds r JOIN shops s ON s.id=r.shop_id WHERE s.blocked=0') as $s) if (open_now($s) && q('DELETE FROM reminds WHERE user_id=? AND shop_id=?', [$s['buyer'], $s['id']])->rowCount())
         alert((int) $s['buyer'], "$s[name] is open", 'Your things are still in your cart. Finish your order while they’re open.', $s['side'] === 'food' ? '/plate' : '/cart');
     q('DELETE FROM reminds WHERE created<?', [now() - 30 * DAY_MS]);
-    foreach (rows("SELECT * FROM orders WHERE way='delivery' AND stage=1 AND driver_id IS NULL AND cancelled='' AND test=0 AND packed<? AND packed>?", [now() - 15 * 60000, now() - DAY_MS]) as $o) {
+    foreach (rows("SELECT * FROM orders WHERE way='delivery' AND by_seller=0 AND stage=1 AND driver_id IS NULL AND cancelled='' AND test=0 AND packed<? AND packed>?", [now() - 15 * 60000, now() - DAY_MS]) as $o) {
         if (!once("late$o[id]|$o[packed]")) continue;
         tell_team(order_ref($o) . ' has been ready for 15 minutes and no biker has accepted it.', true);
         call_drivers($o);
+    }
+    // The shop said they'd bring it. Food can't wait as long as the rest.
+    foreach (rows("SELECT * FROM orders WHERE by_seller=1 AND way='delivery' AND stage IN (1,2) AND cancelled='' AND test=0 AND packed>?", [now() - 7 * DAY_MS]) as $o) {
+        $hours = (now() - ((int) $o['stage'] === 2 ? $o['collected'] : $o['packed'])) / 3600000; $food = side_of($o) === 'food';
+        if ($hours < ($food ? 1 : 5)) continue;
+        if (once("bring$o[id]|$o[stage]")) tell_seller($o, "$o[buyer] is still waiting", 'Take ' . order_ref($o) . " to $o[place], then type in their code", kind: 'hurry');
+        if ($hours >= ($food ? 2 : 24) && once("brought$o[id]|$o[stage]")) tell_team(shop_name($o) . ' said they’d bring ' . order_ref($o) . ' themselves, and the buyer still doesn’t have it.', true);
     }
     foreach (rows("SELECT * FROM orders WHERE way<>'delivery' AND stage=2 AND cancelled='' AND test=0 AND packed<? AND packed>?", [now() - 7 * DAY_MS, now() - 30 * DAY_MS]) as $o)
         if (once("slow$o[id]")) tell_team(order_ref($o) . ' has been ready for over 7 days, and the buyer still doesn’t have it. Call them both.');
@@ -288,6 +325,7 @@ function sweep(): void {
     q('DELETE FROM mail_sent WHERE created<?', [now() - 2 * DAY_MS]);
     q('DELETE FROM bells WHERE created<?', [now() - 30 * DAY_MS]);
     newer_app();
+    check_roads();
 }
 
 // ——— Money
@@ -301,7 +339,7 @@ function shop_dues(int $shop = 0): array {
     foreach (rows("SELECT * FROM orders WHERE test=0 AND settled=0 AND ((stage=3 AND cancelled='' AND report='' AND done<?) OR (cancelled<>'' AND (back IN ('It’s the wrong item','It’s damaged') OR done>0)))$only ORDER BY id", [now() - HOLD]) as $o) {
         $d = &$out[(int) $o['shop_id']];
         $d ??= ['sum' => 0, 'less' => 0, 'sold' => 0, 'orders' => []];
-        if ($o['cancelled']) $d['less'] += (int) $o['pay']; else { $d['sum'] += order_gets($o); $d['sold']++; }
+        if ($o['cancelled']) $d['less'] += (int) $o['pay']; else { $d['sum'] += shop_gets($o); $d['sold']++; }
         $d['orders'][] = (int) $o['id'];
         unset($d);
     }

@@ -9,7 +9,7 @@ const terms = <Section>[
     title: 'The short version',
     points: [
       'You pay us, not the shop. We keep the money until 2 days after you have your item.',
-      'Prices already include our 12% fee. Delivery by bike is ₦1,200 for each shop or kitchen you buy from.',
+      'Prices already include our 12% fee. Delivery is ₦1,200 for each shop you buy from, and ₦1,000 for each kitchen.',
       'You can cancel until the shop accepts your order, and not after.',
       'Check the item before you give your 4-digit code. If it’s wrong or damaged, you get everything back.',
       'Money from a cancelled order goes to your wallet. Spend it, or send it to your bank.',
@@ -37,7 +37,7 @@ const terms = <Section>[
     points: [
       'You can order while a shop is open. The shop answers within 1 hour of you paying. If a Marketplace shop closes before that, it answers when it opens again. For a Marketplace item, they can also say they’ll have it in 1 to 7 days, and you can wait or cancel. Without an answer, we cancel the order and return your money.',
       'For a Marketplace item, the shop records it before accepting, and the biker compares it with the video.',
-      'Give an address we can find and a number you answer. If the biker waits 15 minutes and can’t reach you, the item goes back to the shop. You get back what you paid for it, but not the ₦1,200 for delivery.',
+      'Give an address we can find and a number you answer. If the biker waits 15 minutes and can’t reach you, the item goes back to the shop. You get back what you paid for it, but not the delivery fee.',
       'Look at the item, try it on or switch it on if you can. Your code says “I have it, and it’s what I ordered”, so never give it before the item is in your hands.',
       'If it isn’t right, don’t give the code. Give the item back and say why.',
     ],
@@ -56,7 +56,7 @@ const terms = <Section>[
     points: [
       'You can cancel and get everything back until the shop accepts your order. That includes the days you’re waiting for them to have it.',
       'If the item is wrong or damaged at the door, you get everything back.',
-      'If you change your mind at the door, you get back the price of the item, but not the ₦1,200 for delivery.',
+      'If you change your mind at the door, you get back the price of the item, but not the delivery fee.',
       'After you give your code, you have 2 days to report something you couldn’t see at the door. If we agree, you get your money back once the item is back with the shop.',
       'Damage counts only if the listing didn’t mention it. Food and drinks that were fine when they arrived, and underwear and earrings that were worn, can’t be returned.',
       'What you get back goes to your wallet as soon as the order is cancelled or we’ve decided.',
@@ -109,7 +109,7 @@ const privacy = <Section>[
   (
     title: 'Who sees it',
     points: [
-      'The shop sees your name and what you bought. If the item is too big for a bike, they also get your number and address, so they can deliver it.',
+      'The shop sees your name and what you bought. If they’re the one bringing it, they also get your number and address.',
       'The biker gets your name, number and address when they accept your delivery.',
       'The Malete team sees your orders, and may read a chat when there’s a problem or when it looks like fraud.',
       'We check item photos and videos ourselves. They don’t go to another company.',

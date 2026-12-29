@@ -34,7 +34,10 @@ class Sale {
   String get ref => 'MM-$id';
   int get goods => lines.fold(0, (n, l) => n + (l['price']! as int) * (l['qty']! as int));
   int get gets => lines.fold(0, (n, l) => n + (l['gets']! as int) * (l['qty']! as int));
-  int get fee => way == 'delivery' ? 1200 : 0;
+  int get fee => way == 'delivery' ? (food ? 1000 : 1200) : 0;
+
+  /// The shop brings it instead of a biker.
+  bool self = false;
 }
 
 /// Our server, from memory. It follows the same rules as website/public/api, so what the app sends
@@ -191,6 +194,7 @@ class Server extends Api {
             {...i, 'boost': ?boosted(i['id']! as int)?['power'], ..._rated(reviews.where((r) => r['item'] == i['id']))},
         ],
         'delivery': 1200,
+        'foodDelivery': 1000,
         'transfer': bank,
         'google': google,
         'app': app,
@@ -373,19 +377,22 @@ class Server extends Api {
 
   Map<String, Object?> _toBuyer(Sale o) => {
         'id': o.ref, 'shop': o.shop['id'], 'shopName': o.shop['name'], 'side': o.shop['side'], 'area': o.shop['area'], //
-        'shopPhone': o.way == 'delivery' ? null : '0807 444 5555', 'way': o.way, 'name': o.name, 'phone': o.phone,
+        'shopPhone': o.way == 'delivery' && !o.self ? null : '0807 444 5555', 'way': o.way, 'name': o.name, 'phone': o.phone,
         'place': o.place, 'note': o.note, 'lines': o.lines, 'fee': o.fee, 'total': o.goods + o.fee, 'paid': o.paid,
         'payment': o.payment, 'stage': o.stage, 'accepted': o.accepted, 'answerBy': o.answerBy, 'waitDay': o.waitDay,
         'waitOk': o.waitOk, 'code': o.paid && o.cancelled == '' ? o.code : '', 'canCancel': _canCancel(o),
         'cancelled': o.cancelled == '' ? null : o.cancelled, 'back': o.refunded, 'coming': o.back != '', 'at': o.at,
         'packed': o.packed, 'taken': o.taken, 'collected': o.collected, 'done': o.done,
         'dueAt': o.done == 0 ? 0 : o.done + 2 * day, 'report': o.report == '' ? null : o.report, 'stars': o.stars,
-        'test': o.test, 'driver': _card(o),
+        'test': o.test, 'self': o.self,
+        'driver': o.self && o.stage < 3
+            ? {'name': '${o.shop['name']}'.replaceAll(' ', '\u00a0'), 'phone': '0807 444 5555', 'vehicle': '', 'plate': '', 'face': o.shop['photo']}
+            : _card(o),
       };
 
   Map<String, Object?> _toSeller(Sale o) => {
         'id': o.ref, 'buyer': o.name, 'way': o.way, 'place': o.way == 'pickup' ? 'Collecting from your shop' : o.place, //
-        'phone': o.way == 'seller' ? o.phone : null, 'paid': o.paid, 'stage': o.stage, 'accepted': o.accepted,
+        'phone': o.way == 'seller' || o.self && o.stage < 3 ? o.phone : null, 'self': o.self, 'trip': o.fee, 'paid': o.paid, 'stage': o.stage, 'accepted': o.accepted,
         'answerBy': o.answerBy, 'waitDay': o.waitDay, 'waitOk': o.waitOk, 'packedAt': o.packed, 'collectedAt': o.collected,
         'doneAt': o.done, 'lines': [for (final l in o.lines) {...l, 'option': l['label']}],
         'cancelled': o.cancelled == '' ? null : o.cancelled, 'at': o.at, 'note': o.note == '' ? null : o.note,
@@ -755,6 +762,16 @@ class Server extends Api {
         if (!o.test && o.waitDay == 0) earn('quick', 2, o.ref);
         accept(o);
         if (!o.food) ready(o);
+        o.self = b.b('self') && o.way == 'delivery';
+      case 'seller/order/bring':
+        if (o.stage != 1 || o.biker) fail('A biker is already coming for this one.', status: 409);
+        o.self = true;
+      case 'seller/order/biker':
+        if (o.stage != 1 || !o.self) fail('This order has moved on.', status: 409);
+        o.self = false;
+      case 'seller/order/leave':
+        if (o.stage != 1 || !o.self) fail('This order has moved on.', status: 409);
+        collect(o);
       case 'seller/order/days':
         if (o.food) fail('Food has to be made today.');
         if (b.n('days') < 1 || b.n('days') > 7) fail('Choose from 1 to 7 days.');
@@ -772,6 +789,7 @@ class Server extends Api {
       case 'seller/order/score':
         _check(o);
       case 'seller/order/hand':
+        if (o.stage != 2 || o.way == 'delivery' && !o.self) fail('This order has moved on.', status: 409);
         check({'code': b.s('code') == o.code ? null : 'That’s not the code for this order.'});
         finish(o);
         if (!o.test) earn('done', 5, o.ref);

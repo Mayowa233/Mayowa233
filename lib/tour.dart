@@ -7,25 +7,21 @@ import 'data/catalog.dart';
 import 'data/models.dart' show Side;
 import 'logic/picks.dart';
 import 'logic/store.dart';
-import 'logic/text.dart';
 import 'logic/version.dart';
 import 'nav.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
 import 'widgets/icons.dart';
 
-/// Every tour there is: the two circles, the Marketplace, Food, a shop's pages and a biker's.
+/// Every tour there is: the Marketplace, Food, a shop's pages and a biker's.
 /// The website has the same thing for sellers and bikers in website/src/tour.tsx.
-const tourNames = ['start', 'market', 'food', 'shop', 'ride'];
+const tourNames = ['market', 'food', 'shop', 'ride'];
 const _seen = -1;
 
 /// Something a tour can point at.
 class Spot extends StatefulWidget {
-  const Spot(this.name, {super.key, required this.child, this.round = false});
+  const Spot(this.name, {super.key, required this.child});
   final String name;
-
-  /// It's lit in a circle.
-  final bool round;
   final Widget child;
 
   static final _all = <String, List<BuildContext>>{};
@@ -89,117 +85,46 @@ class Stop {
   final String end;
 }
 
-const _door = Stop(
-  'When the biker arrives',
-  'Look at everything first. If it’s right, read out the 4 digits from your order. Keep them to yourself until then.',
-  icon: 'lock',
-);
-
-/// The steps, for what there is on this phone right now.
+/// The steps, for what there is on this phone right now. Never more than four, or nobody reads them.
 List<Stop> stopsOf(String name, Store store) {
-  final w = store.who, first = firstName(w?.name);
+  Stop code(String at, String end) =>
+      Stop('Your 4-digit code', 'Check your order first. If it’s right, give the code to whoever brought it.', at: at, icon: 'lock', end: end);
   switch (name) {
-    case 'start':
-      return const [
-        Stop('Hello', 'Malete has two sides. Here’s what you’ll find in each.', icon: 'home'),
-        Stop('Marketplace', 'Shoes, clothes, bags, gadgets and things for your room, from shops around Malete.', on: ['to market']),
-        Stop('Food', 'Hot meals and cold drinks from kitchens close to you.', on: ['to food']),
-        Stop('Pick one to begin', 'You can move between them any time.', icon: 'bag', end: 'OK'),
-      ];
     case 'market':
       final item = store.pickItems((p) => !p.sold).firstOrNull ?? products.values.firstOrNull;
       return [
-        const Stop('Welcome to the Marketplace', 'Take a minute to see where everything is, from finding something to having it at your door.', at: 'home', icon: 'shop'),
-        if (item != null) ...[
-          const Stop('Find anything', 'Type what you need here. It works even if the spelling isn’t perfect.', at: 'home', on: ['search']),
-          const Stop('Browse', 'Shoes, clothes, bags, gadgets. Tap a picture to see only those.', at: 'home', on: ['kinds']),
-          const Stop('Things for sale', 'They change every time you open the app. Tap one to see more of it.', at: 'home', on: ['items']),
-          Stop('Look at every photo', 'Slide left and right for the other sides. Tap a photo to make it bigger.', at: 'product', args: [item.id], on: const ['photos']),
-          Stop('Save it', 'Not buying today? Tap the heart, and it waits for you in Saved.', at: 'product', args: [item.id], on: const ['save']),
-          Stop('Ask the seller', 'Want to know about the size, the colour or how old it is? Write to them here.', at: 'product', args: [item.id], on: const ['chat']),
-          Stop('Add it to your cart', 'You can go on looking around after this, or go and pay.', at: 'product', args: [item.id], on: const ['add']),
-        ] else ...[
-          const Stop('Browse', 'Shoes, clothes, bags, gadgets and more, each in its own place.', at: 'categories', on: ['tab categories']),
-          const Stop('Save what you like', 'Tap the heart on anything, and it waits for you here.', at: 'saved', on: ['tab saved']),
-          const Stop('Ask the seller', 'Every item has a button to write to its shop. Ask about the size, the colour or how old it is.', icon: 'msg'),
-        ],
-        const Stop('Your cart', 'Everything you picked is in here, with the total. You can buy from a few shops at once.', at: 'cart', on: ['tab cart']),
-        const Stop('Paying', 'Use your own bank app. Send the exact amount to the account you’re shown, then tap “I’ve sent the money”.', at: 'cart', icon: 'bank'),
-        const Stop('On its way', 'The shop gets your order ready and a biker brings it. Your phone tells you each time something changes.', at: 'cart', icon: 'bike'),
-        _door,
-        if (w == null)
-          const Stop('Your account', 'Looking around is open to everyone. Make an account when you want to buy or write to a shop.', at: 'account', on: ['join'])
+        if (item == null)
+          const Stop('Look around', 'Shoes, clothes, bags, gadgets and more.', at: 'categories', on: ['tab categories'])
         else ...[
-          const Stop('Your orders', 'See where each one is, and everything you bought before.', at: 'account', on: ['orders']),
-          const Stop('Your wallet', 'When an order is cancelled, the money comes here. Pay for something else with it, or send it to your bank.', at: 'account', on: ['wallet']),
+          const Stop('Looking for something?', 'Search here, or tap a picture below.', at: 'home', on: ['search']),
+          Stop('Like it?', 'Add it to your cart, or ask the seller about it first.', at: 'product', args: [item.id], on: const ['buy']),
         ],
-        const Stop('Messages', 'When a shop writes to you, a number shows here.', at: 'home', on: ['msg']),
-        const Stop('Updates', 'This bell keeps everything about your orders, in case you missed it on your phone.', at: 'home', on: ['bell']),
-        const Stop('Hungry?', 'This takes you to Food. The same button there brings you back.', at: 'home', on: ['switch']),
-        const Stop('You’re all set', 'You’ll find this tour in Settings if you want to see it again.', at: 'home', icon: 'chk', end: 'Start shopping'),
+        const Stop('Your cart', 'Pay from here with your bank app.', at: 'cart', on: ['tab cart']),
+        code('home', 'Start shopping'),
       ];
     case 'food':
-      final dish = store.pickDishes((d) => !d.gone).firstOrNull;
       return [
-        const Stop('Welcome to Food', 'Meals and drinks from kitchens around Malete, brought to where you are.', at: 'fhome', icon: 'pot'),
-        const Stop('Where are you?', 'Put your address in first, so your food comes to the right door.', at: 'fhome', on: ['where']),
-        if (dish != null) ...[
-          const Stop('What do you feel like?', 'Rice, swallow, grills, drinks. Tap one, and the page shows only that.', at: 'fhome', on: ['kinds']),
-          const Stop('Slide through', 'Tap a picture to see what’s in it, or tap Add if you’ve made up your mind.', at: 'fhome', on: ['wheel']),
-          const Stop('Kitchens', 'Open one to see its whole menu and what people say about it.', at: 'fhome', on: ['kitchens']),
-          Stop('Have it your way', 'Choose what goes with it and how many you want, then add it.', at: 'dish', args: [dish.id], on: const ['add']),
-        ],
-        const Stop('Your order', 'What you add shows at the bottom of the page. Tap that when you’re ready to pay. You can leave the kitchen a note too.', at: 'fhome', icon: 'bag'),
-        const Stop('Paying', 'Use your own bank app. Send the exact amount to the account you’re shown, then tap “I’ve sent the money”.', at: 'fhome', icon: 'bank'),
-        _door,
-        const Stop('Follow your food', 'See when it’s cooking and when the biker is coming.', at: 'forders', on: ['tab forders']),
-        const Stop('Back to shopping', 'This takes you to the Marketplace. Your food order waits until you’re back.', at: 'fhome', on: ['switch']),
-        const Stop('Enjoy your meal', 'You’ll find this tour in Settings if you want to see it again.', at: 'fhome', icon: 'chk', end: 'Finish'),
+        const Stop('Where are you?', 'Put your address in, so your food finds you.', at: 'fhome', on: ['where']),
+        if (store.pickDishes((d) => !d.gone).isNotEmpty)
+          const Stop('Hungry?', 'Tap a dish, choose how many, and pay with your bank app.', at: 'fhome', on: ['wheel']),
+        code('fhome', 'Start ordering'),
       ];
     case 'shop':
-      final d = store.desk!, food = d.food, what = food ? 'kitchen' : 'shop';
+      final food = store.desk!.food;
       return [
-        Stop('Welcome, $first', 'This is where you run ${d.name}. Go through it once now, so you’re ready when the first order comes.', at: 'today', icon: food ? 'pot' : 'shop'),
-        Stop('Open or closed', 'People can order while this is green. Need a break? Close your $what here, and open it again later.', at: 'today', on: const ['sign']),
-        const Stop('What you’ve sold', 'Today is on the right. Tap another day to see how it went.', at: 'today', on: ['sold']),
-        Stop('What’s waiting for you', food ? 'New orders, what to cook, and what’s on the way. Tap one to see those orders.' : 'New orders, what to record, and what’s on the way. Tap one to see those orders.', at: 'today', on: const ['tiles']),
-        const Stop('All your orders', 'Every order starts in New and ends in Done. Slide this row to see the rest.', at: 'sales', on: ['stages']),
-        const Stop('Answer within 1 hour', 'Your phone rings when someone buys. If an hour passes without an answer, the order is cancelled.', at: 'sales', icon: 'clock'),
-        if (food) ...[
-          const Stop('Accept, then cook', 'Check what they asked for, and any note they left. Start once you’ve accepted.', at: 'sales', icon: 'pot'),
-          const Stop('Packed and hot?', 'Tap that it’s ready, and a biker comes for it.', at: 'sales', icon: 'bike'),
-        ] else ...[
-          const Stop('Record the item', 'Open the order and record it from every side, in good light. The app compares it with your photos and gives it a score.', at: 'sales', icon: 'cam'),
-          const Stop('Then accept', 'Happy with the score? Accept, and a biker is called. If it’s low, try again with more light and a steadier hand.', at: 'sales', icon: 'chk'),
-          const Stop('Don’t have it yet?', 'Pick the day you’ll have it, and we let the buyer know.', at: 'sales', icon: 'clock'),
-          const Stop('When the biker comes', 'They check the item against your video before they take it, so give them the very same one.', at: 'sales', icon: 'bike'),
-        ],
-        Stop('Messages', food ? 'People ask what’s in a dish, or how spicy it is. A quick reply often gets you the order.' : 'People ask about size, colour and condition. A quick reply often gets you the sale.', at: 'messages', on: const ['tab messages']),
-        if (d.json.has('points'))
-          Stop('Points', 'You earn them when orders go well. Spend them to put your ${food ? 'dishes' : 'items'} in front of more people.', at: 'today', on: const ['points']),
-        const Stop('Your money', 'See how much is coming to you. We send it 2 days after the buyer gets their order.', at: 'today', on: ['money']),
-        Stop(food ? 'Your menu' : 'Your items', 'Add ${food ? 'dishes' : 'items'}, change prices and put in your bank account from here.', at: 'desk', on: const ['manage']),
-        const Stop('Days and hours', 'Set the times you’re really there. People can only order in those hours.', at: 'desk', on: ['hours']),
-        const Stop('Hear every order', 'Check here that your phone can ring for you, even when it’s locked.', at: 'desk', on: ['alerts']),
-        const Stop('Need a hand?', 'Write to us here. We answer in the same place.', at: 'desk', on: ['help']),
-        const Stop('Buying something?', 'You can shop with this account too.', at: 'desk', on: ['shopping']),
-        Stop('You’re ready', 'You’ll find this tour in Settings if you want to see it again.', at: 'today', icon: 'chk', end: 'Go to my $what'),
+        const Stop('Open or closed', 'Buyers can order while you’re open.', at: 'today', on: ['sign']),
+        const Stop('New orders', 'Your phone rings for each one. Answer within 1 hour, or it’s cancelled.', at: 'today', on: ['tiles']),
+        food
+            ? const Stop('Accept, then cook', 'A biker picks it up, or you take it there and keep the delivery fee.', at: 'today', icon: 'pot')
+            : const Stop('Record, then accept', 'A biker picks it up, or you take it there and keep the delivery fee.', at: 'today', icon: 'cam'),
+        Stop(food ? 'Your menu' : 'Your items', 'Prices, stock and your bank account are here too.', at: 'desk', on: const ['manage'], end: 'Done'),
       ];
     default:
-      return [
-        Stop('Welcome, $first', 'You’re approved. Here’s how a delivery goes, from start to finish.', at: 'rides', icon: 'bike'),
-        const Stop('Start working', 'Turn this on when you’re ready to ride, and off when you’re done. Your phone only rings while it’s on.', at: 'rides', on: ['duty']),
-        const Stop('Take a delivery', 'You see the shop, where it’s going and what you earn. The first biker to take it gets it.', at: 'rides', icon: 'bell'),
-        const Stop('Get to the shop', 'The address and phone number are on the delivery. Tap “I’m at the shop” when you’re there.', at: 'rides', icon: 'pin'),
-        const Stop('Is it the same one?', 'Watch the seller’s video with the item in your hand. If it matches, take it. If it doesn’t, tap “It’s different” and leave it.', at: 'rides', icon: 'cam'),
-        const Stop('Hot food', 'There’s no video for food. Check that it’s packed well, then go straight there.', at: 'rides', icon: 'pot'),
-        const Stop('At the door', 'Let the buyer look first. Then ask for their 4 digits and type them in. That finishes the delivery.', at: 'rides', icon: 'lock'),
-        const Stop('If they don’t want it', 'Tap “They don’t want it” and pick the reason. Then take it back to the shop.', at: 'rides', icon: 'ret'),
-        const Stop('What you’ve earned', 'Today, this week, and what’s still coming to you.', at: 'earned', on: ['earned']),
-        const Stop('Your bank account', 'Make sure this is right. It’s where your money goes.', at: 'rider', on: ['bank']),
-        const Stop('Hear every delivery', 'Check here that your phone can ring for you, even when it’s locked.', at: 'rider', on: ['alerts']),
-        const Stop('Need a hand?', 'Write to us here. We answer in the same place.', at: 'rider', on: ['help']),
-        const Stop('Ride safe', 'You’ll find this tour in Settings if you want to see it again.', at: 'rides', icon: 'chk', end: 'Finish'),
+      return const [
+        Stop('Start working', 'Turn this on, and your phone rings when there’s a delivery.', at: 'rides', on: ['duty']),
+        Stop('At the shop', 'Compare the item with the seller’s video. If it’s different, leave it.', at: 'rides', icon: 'cam'),
+        Stop('At the door', 'Let the buyer check it, then type in their code.', at: 'rides', icon: 'lock'),
+        Stop('Getting paid', 'We send your money to this account.', at: 'rider', on: ['bank'], end: 'Done'),
       ];
   }
 }
@@ -229,8 +154,6 @@ class _TourHostState extends State<TourHost> with TickerProviderStateMixin {
   /// The part that's lit, where it was before, and whether this step has settled.
   Rect? _hole, _was;
 
-  /// The whole of something round, even where it runs off the side.
-  Rect? _round;
   bool _ready = false, _moved = false;
   int _tries = 0;
   Timer? _wait, _look;
@@ -263,9 +186,8 @@ class _TourHostState extends State<TourHost> with TickerProviderStateMixin {
   String? _due() {
     if (!_store.started || _store.tooOld || _nav.crossing != null || _nav.sheetUp) return null;
     String? name;
-    if (_nav.choosing) {
-      name = 'start';
-    } else if (_store.side case final side?) {
+    if (_nav.choosing) return null;
+    if (_store.side case final side?) {
       if (_store.offline || _nav.stack.length > 1 || _nav.top.name != tabsOf(side).first.$1) return null;
       final here = switch (side) {
         Side.shop => _store.desk != null,
@@ -281,7 +203,7 @@ class _TourHostState extends State<TourHost> with TickerProviderStateMixin {
     if (_name != null) {
       // Something else opened, such as an alert that was tapped. They come back to this later.
       final at = _stop.at;
-      if (_name == 'start' ? !_nav.choosing : _store.side?.name != _name || at != null && _nav.top.name != at || _store.who == null && !_store.side!.buying) {
+      if (_nav.choosing || _store.side?.name != _name || at != null && _nav.top.name != at || _store.who == null && !_store.side!.buying) {
         _leave();
       }
       return;
@@ -329,7 +251,7 @@ class _TourHostState extends State<TourHost> with TickerProviderStateMixin {
       _look = Timer(const Duration(milliseconds: 80), _measure);
       return;
     }
-    Rect? to, round;
+    Rect? to;
     if (c != null) {
       final box = c.findRenderObject()! as RenderBox;
       Rect rect() => (box.localToGlobal(Offset.zero) - me.localToGlobal(Offset.zero)) & box.size;
@@ -347,7 +269,6 @@ class _TourHostState extends State<TourHost> with TickerProviderStateMixin {
         }
       }
       final all = Offset.zero & me.size, r = rect().inflate(6);
-      if ((c.widget as Spot).round) round = r;
       to = r.intersect(all.deflate(5));
       if (to.width < 8 || to.height < 8) to = null;
     }
@@ -360,7 +281,6 @@ class _TourHostState extends State<TourHost> with TickerProviderStateMixin {
           if (!quick) _slide.forward(from: 0);
         }
         _hole = to;
-        _round = round;
       });
       if (quick) _slide.value = 1;
     }
@@ -442,12 +362,12 @@ class _TourHostState extends State<TourHost> with TickerProviderStateMixin {
 
   /// Everything is dark, except what this is about. Tapping that goes on too.
   Widget _dim(Size size, double t, EdgeInsets safe) {
-    final to = _round ?? _hole, lit = to == null ? null : Rect.lerp(_round != null || _was == null ? to.inflate(26) : _was, to, t);
+    final to = _hole, lit = to == null ? null : Rect.lerp(_was ?? to.inflate(26), to, t);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       excludeFromSemantics: true,
       onTapUp: (d) => (_hole?.contains(d.localPosition) ?? false) ? _next() : null,
-      child: CustomPaint(size: Size.infinite, painter: _Dark(lit, round: _round != null)),
+      child: CustomPaint(size: Size.infinite, painter: _Dark(lit)),
     );
   }
 
@@ -461,64 +381,49 @@ class _TourHostState extends State<TourHost> with TickerProviderStateMixin {
       child: CustomPaint(
         painter: const _Card(),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+          padding: const EdgeInsets.fromLTRB(18, 16, 14, 12),
           child: MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.35,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(spacing: 12, children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: rounded(2),
-                    child: SizedBox(
-                      height: 4,
-                      child: ColoredBox(
-                        color: C.wash,
-                        child: FractionallySizedBox(
-                          alignment: Alignment.centerLeft,
-                          widthFactor: (_i + 1) / _stops.length,
-                          child: const ColoredBox(color: F.orange),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                tx('${_i + 1} of ${_stops.length}', 14, 550, C.mute),
-              ]),
-              const SizedBox(height: 14),
               Flexible(
                 child: SingleChildScrollView(
                   key: ValueKey(_i),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     if (_hole == null && s.icon != null) ...[
                       Container(
-                        width: 58,
-                        height: 58,
+                        width: 46,
+                        height: 46,
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(color: C.sand, borderRadius: rounded(18)),
-                        child: Ic(s.icon!, size: 30, color: C.link),
+                        decoration: BoxDecoration(color: C.sand, borderRadius: rounded(15)),
+                        child: Ic(s.icon!, size: 25, color: C.link),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
                     ],
-                    Semantics(header: true, liveRegion: true, child: heading(s.title, 22, ls: -.6, lh: 1.15)),
-                    const SizedBox(height: 6),
-                    tx(s.text, 16.5, 400, C.soft, 0, 1.45),
+                    Semantics(header: true, liveRegion: true, child: heading(s.title, 19, ls: -.4, lh: 1.2)),
+                    const SizedBox(height: 4),
+                    tx(s.text, 15.5, 400, C.soft, 0, 1.4),
                   ]),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               Row(children: [
+                Semantics(
+                  label: '${_i + 1} of ${_stops.length}',
+                  child: Row(spacing: 5, children: [
+                    for (var n = 0; n < _stops.length; n++)
+                      Container(
+                        width: n == _i ? 16 : 6,
+                        height: 6,
+                        decoration: BoxDecoration(color: n == _i ? F.orange : C.wash, borderRadius: rounded(3)),
+                      ),
+                  ]),
+                ),
+                const Spacer(),
                 if (!last) ...[
-                  Lk('Skip', size: 16, color: C.soft, pad: 4, label: 'Skip the tour', onTap: _finish),
-                  const Spacer(),
+                  Lk('Skip', size: 15.5, color: C.soft, pad: 12, label: 'Skip the tour', onTap: _finish),
+                  const SizedBox(width: 4),
                 ],
-                if (_i > 0) ...[
-                  SizedBox(width: 84, child: Btn('Back', style: BtnStyle.soft, height: 46, size: 16, pad: 8, onTap: () => _step(-1))),
-                  const SizedBox(width: 8),
-                ],
-                if (last)
-                  Expanded(child: Btn(s.end, height: 46, size: 16, pad: 12, onTap: _next))
-                else
-                  SizedBox(width: 96, child: Btn(s.end, height: 46, size: 16, pad: 12, onTap: _next)),
+                Btn(s.end, height: 44, size: 15.5, pad: 18, onTap: _next),
               ]),
             ]),
           ),
@@ -541,7 +446,7 @@ class _Beside extends MultiChildLayoutDelegate {
     layoutChild(_Part.dim, BoxConstraints.tight(size));
     positionChild(_Part.dim, Offset.zero);
     if (!hasChild(_Part.words)) return;
-    final wide = math.min(size.width - 28, 400.0), top = safe.top + 10, floor = size.height - safe.bottom - 12;
+    final wide = math.min(size.width - 40, 340.0), top = safe.top + 10, floor = size.height - safe.bottom - 12;
     final h = hole, under = h == null ? 0.0 : floor - h.bottom - 16, over = h == null ? 0.0 : h.top - 16 - top;
     final words = layoutChild(_Part.words, BoxConstraints(minWidth: wide, maxWidth: wide, maxHeight: floor - top));
     final left = h == null ? (size.width - wide) / 2 : (h.center.dx - wide / 2).clamp(14.0, math.max(14.0, size.width - wide - 14)).toDouble();
@@ -573,15 +478,14 @@ class _Beside extends MultiChildLayoutDelegate {
 }
 
 class _Dark extends CustomPainter {
-  const _Dark(this.lit, {this.round = false});
+  const _Dark(this.lit);
   final Rect? lit;
-  final bool round;
 
   @override
   void paint(Canvas canvas, Size size) {
     final dark = Paint()..color = const Color(0xB31C0A0C), r = lit;
     if (r == null) return canvas.drawRect(Offset.zero & size, dark);
-    final hole = RRect.fromRectAndRadius(r, Radius.circular(round ? r.shortestSide / 2 : math.min(20, r.shortestSide / 2)));
+    final hole = RRect.fromRectAndRadius(r, Radius.circular(math.min(20, r.shortestSide / 2)));
     canvas
       ..drawPath(
         Path()
@@ -600,7 +504,7 @@ class _Dark extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Dark o) => o.lit != lit || o.round != round;
+  bool shouldRepaint(_Dark o) => o.lit != lit;
 }
 
 /// What the words are written on.

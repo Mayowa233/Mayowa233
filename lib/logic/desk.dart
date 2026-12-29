@@ -51,7 +51,7 @@ extension DeskLogic on Store {
     return _sold.where((o) => !(o.finished ?? o.at).isBefore(t)).length;
   }
 
-  int _gets(Iterable<Order> l) => l.fold(0, (n, o) => n + o.gets);
+  int _gets(Iterable<Order> l) => l.fold(0, (n, o) => n + o.earns);
 
   /// Sold, and still to be sent to the shop's bank: what's kept for 2 days, and what's ready.
   int get moneyComing => _gets(_sold.where((o) => !o.settled && o.report.isEmpty && (o.dueAt?.isAfter(now()) ?? false)));
@@ -85,13 +85,18 @@ extension DeskLogic on Store {
       if (o.video.isNotEmpty) return 'Accept it';
       return o.waitDay == null || o.accepted != null ? 'Record it' : 'You’ll have it ${dayOf(o.waitDay!)}';
     }
+    if (o.self) return o.stage > 1 ? 'On your way to ${o.name}' : o.food ? 'Cook it' : 'Take it to ${o.name}';
     if (o.stage == 1) return o.biker == null ? 'Finding a biker' : '${o.biker!.first} is coming';
     return o.delivery ? 'With the biker' : o.large ? 'Agree on delivery' : 'Ready to collect';
   }
 
   // ---- things a seller can do ----
 
-  Future<void> acceptSale(Order o) => send('seller/order/accept', {'id': o.id});
+  /// A biker is called, unless they take it there themselves.
+  Future<void> acceptSale(Order o, {bool self = false}) => send('seller/order/accept', {'id': o.id, 'self': self});
+  Future<void> takeItThere(Order o) => send('seller/order/bring', {'id': o.id});
+  Future<void> callBiker(Order o) => send('seller/order/biker', {'id': o.id});
+  Future<void> setOff(Order o) => send('seller/order/leave', {'id': o.id});
   Future<void> haveItIn(Order o, int days) => send('seller/order/days', {'id': o.id, 'days': days});
   Future<void> foodReady(Order o) => send('seller/order/ready', {'id': o.id});
   Future<void> handOver(Order o, String code) => send('seller/order/hand', {'id': o.id, 'code': code});

@@ -83,7 +83,6 @@ function Apply({ old }: { old: Me | null }) {
       <Field label="Their phone number" type="tel" value={d.backerPhone} onInput={(e) => set('backerPhone')(e.currentTarget.value)} onBlur={() => phoneOk(d.backerPhone) && set('backerPhone')(phoneText(d.backerPhone))} error={bad.backerPhone} />
       <button class="btn" disabled={busy}>{busy ? 'Sending…' : 'Send my application'}</button>
       <p class="other">Only the Malete team sees your papers. <a href="/privacy">How we keep them</a></p>
-      {!old && <Tour name="bike-form" />}
     </form>
   );
 }
@@ -181,7 +180,7 @@ function App() {
   if (!me || me.status !== 'approved') return <AppFrame><Enter scene={<Road />} steps={me && me.status !== 'waiting' && me.status !== 'fix' ? undefined : steps} at={at}>{!me || me.status === 'fix' ? <Apply key={me ? 'fix' : 'new'} old={me ?? null} /> : <Hold me={me} />}</Enter></AppFrame>;
   const [, , sub] = path.split('/');
   const tabs = ([['/drive', 'Start', 'truck'], ['/drive/done', 'Done', 'chk'], ['/drive/me', 'My details', 'me']] as [string, string, IconName][]).map(([href, label, icon]) => ({ href, label, icon, on: path === href || (href === '/drive/me' && path === '/drive/help'), dot: href === '/drive' ? value.mine.length : 0 }));
-  return <AppFrame name="Biker" home="/drive" brand={first(value.user.name)} title="Malete bikers" path={path} deep={sub === 'help'} cut={live.cut} tabs={tabs}>{sub === 'help' ? <HelpChat back="/drive/me" onRead={() => live.pull()} /> : sub === 'done' ? <Done /> : sub === 'me' ? <Details /> : <Work />}<Tour name="bike" who={value.user.name} /></AppFrame>;
+  return <AppFrame name="Biker" home="/drive" brand={first(value.user.name)} title="Malete bikers" path={path} deep={sub === 'help'} cut={live.cut} tabs={tabs}>{sub === 'help' ? <HelpChat back="/drive/me" onRead={() => live.pull()} /> : sub === 'done' ? <Done /> : sub === 'me' ? <Details /> : <Work />}<Tour name="bike" /></AppFrame>;
 }
 
 startApp(live);

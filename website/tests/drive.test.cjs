@@ -82,7 +82,7 @@ test('a test order goes from the shop, through a biker, to the buyer', async () 
   await t.getByRole('link', { name: 'Settings' }).click();
   const price = t.locator('.box', { has: t.getByRole('heading', { name: 'Prices' }) });
   await price.getByLabel('What a biker earns').fill('400');
-  await price.getByText('We keep ₦800 of each delivery').waitFor();
+  await price.getByText('We keep ₦800 of each Marketplace delivery and ₦600 of each food delivery').waitFor();
   await button(price, 'Save').click();
   await t.locator('.toast', { hasText: 'Saved' }).waitFor();
   const pays = t.locator('.box', { has: t.getByRole('heading', { name: 'Where buyers pay' }) });

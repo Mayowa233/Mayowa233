@@ -16,6 +16,7 @@ import 'package:malete_marketplace/logic/orders.dart';
 import 'package:malete_marketplace/logic/picks.dart';
 import 'package:malete_marketplace/logic/server.dart';
 import 'package:malete_marketplace/logic/store.dart';
+import 'package:malete_marketplace/logic/text.dart' show nb;
 
 /// Someone on a bad network, who taps again until it works.
 class Stubborn extends HttpApi {
@@ -220,6 +221,34 @@ void main() {
     await ada.collect(ada.jobBy(o.id)!);
     await zee.pull();
     await ada.handToBuyer(ada.jobBy(o.id)!, mine(o.id).code);
+    await zee.pull();
+    expect(mine(o.id).done, isTrue);
+  });
+
+  test('the kitchen takes it there itself, and keeps the delivery fee', () async {
+    final o = await buy('Smoky jollof rice', food: true);
+    expect(o.fee, 1000);
+    await bisi.pull();
+    await bisi.acceptSale(bisi.saleBy(o.id)!, self: true);
+    var sale = bisi.saleBy(o.id)!;
+    expect((sale.self, sale.trip, sale.earns - sale.gets, sale.phone.isEmpty), (true, 1000, 1000, false));
+    await ada.pull();
+    expect(ada.ride!.free.map((j) => j.id), isNot(contains(o.id)));
+    // A biker after all, and then not.
+    await bisi.callBiker(sale);
+    await ada.pull();
+    expect(ada.ride!.free.map((j) => j.id), contains(o.id));
+    await bisi.takeItThere(bisi.saleBy(o.id)!);
+    await expectLater(ada.takeJob(ada.ride!.free.firstWhere((j) => j.id == o.id)), throwsA(isA<Problem>()));
+    await zee.pull();
+    expect((mine(o.id).self, mine(o.id).biker!.first), (true, mine(o.id).shopName.replaceAll(' ', nb)));
+    await bisi.setOff(bisi.saleBy(o.id)!);
+    await zee.pull();
+    expect((mine(o.id).stage, zee.aboutOrder(mine(o.id)).$1), (2, '${mine(o.id).shopName} is bringing it'.replaceAll(mine(o.id).shopName, mine(o.id).biker!.first)));
+    await expectLater(bisi.handOver(bisi.saleBy(o.id)!, '0000'), throwsA(isA<Problem>()));
+    await bisi.handOver(bisi.saleBy(o.id)!, mine(o.id).code);
+    sale = bisi.saleBy(o.id)!;
+    expect((sale.done, sale.self, sale.trip), (true, true, 1000));
     await zee.pull();
     expect(mine(o.id).done, isTrue);
   });

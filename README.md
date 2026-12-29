@@ -16,7 +16,7 @@ It works on Android 7 and newer.
 **Buyers** look around without an account, then log in with an email (or Google, once it's set up) to buy. They pay by
 bank transfer or from their wallet, follow the order, message the shop, and give the biker their 4-digit code. An order
 can be cancelled until the shop accepts it, and the money goes to their wallet. In Food, dishes come from kitchens.
-One wallet pays on both sides. Bike delivery is ₦1,200 for each shop or kitchen in the order.
+One wallet pays on both sides. Delivery is ₦1,200 for each shop in the order and ₦1,000 for each kitchen.
 
 **Working days and hours** are set by each shop. While a shop is closed, its things can go in the cart but can't be ordered.
 Buyers order from the open shops now, and can ask to be reminded when the others open.
@@ -48,8 +48,12 @@ something down. The rules are in `lib/logic/picks.dart`.
 Only what real shops sell is shown. Until a side has some, its front page says so.
 
 **A guided tour** shows people around the first time: buyers in the Marketplace and in Food, sellers and bikers in the app, and
-sellers and bikers on the website. It can be skipped, and seen again from Settings. The steps are in `lib/tour.dart` and
+sellers and bikers on the website. It has 2 to 4 steps, can be skipped, and seen again from Settings. The steps are in `lib/tour.dart` and
 `website/src/tour.tsx`.
+
+**Networks that can't always reach us.** When our address doesn't answer, the app tries our other ones, with the same check of
+who it's talking to (`lib/logic/roads.dart`, `Roads.kt`). The server says which addresses work. Nothing loads for longer than
+25 seconds, and pulling a page down stops after 12. `lib/logic/net.dart` decides when to say there's no connection.
 
 **Deleting an account** is in Settings, in the app and on the website, and at `/delete-account` for anyone. Money we still owe is
 sent first. The rules are in `website/public/api/close.php`.
@@ -89,7 +93,7 @@ flutter test
 | `lib/widgets/board.dart` | The flat surface under chips, small buttons and trays |
 | `lib/widgets/icons.dart` | Malete's own icons, drawn in two tones of one colour. To add one, write its layers on a 24 by 24 grid |
 | `android/app/src/main/kotlin` | The ringing (`Alerts`), listening while the app is closed (`Listening`) and the website inside the app (`SiteActivity`) |
-| `test` | Tests that use the app the way buyers, sellers and bikers do, against a pretend server. `REAL=… flutter test test/real_test.dart` runs whole orders against the real one on your computer. `net_test` breaks the connection in every way a phone's does, `human_test` is people in a hurry on weak phones, and `monkey_test` is random people pressing anything (`FROM=300 MONKEYS=50 flutter test test/monkey_test.dart` for 50 others) |
+| `test` | Tests that use the app the way buyers, sellers and bikers do, against a pretend server. `REAL=… flutter test test/real_test.dart` runs whole orders against the real one on your computer. `net_test` breaks the connection in every way a phone's does, `away_test` leaves the app and turns data off and on, `human_test` is people in a hurry on weak phones, and `monkey_test` is random people pressing anything (`FROM=300 MONKEYS=50 flutter test test/monkey_test.dart` for 50 others) |
 
 ## The website
 
@@ -115,15 +119,16 @@ TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
 
 ### How an order works
 
-1. The buyer sees the seller's price plus Malete's 12% fee, and pays ₦1,200 for a bike to each shop's
-   order. There's no other fee. They pay by bank transfer to the account set in the admin settings, or from their wallet. A
+1. The buyer sees the seller's price plus Malete's 12% fee, and pays for the delivery of each shop's
+   order: ₦1,200, or ₦1,000 for food. There's no other fee. They pay by bank transfer to the account set in the admin settings, or from their wallet. A
    manager confirms each transfer, and Malete keeps the money.
 2. The shop has 1 hour to answer (for marketplace shops, time while they're closed isn't counted), or the order is cancelled. A marketplace seller can also say it will take 1 to 7 days. The buyer
    waits or cancels, and on the day the seller accepts or asks for more time. Kitchens only accept.
 3. A marketplace seller records the item first, sees how well the video matches the listing, and then accepts. They can record it
    again. Then every biker on duty is rung. For food they're rung as soon as the kitchen accepts.
 4. Bikers see the video and its score. The first one to accept collects it. For marketplace items they compare it with the recording first.
-5. The buyer checks it, then gives the biker their 4-digit code.
+   The seller can also bring it themselves, when they accept it or while no biker has taken it. Then they get the delivery fee.
+5. The buyer checks it, then gives whoever brought it their 4-digit code.
 6. The seller is paid their full price after 2 days. A problem reported before then holds the money until the team decides.
 
 Money from any cancelled order goes to the buyer's wallet. They can spend it, or ask for it in their bank.
@@ -195,4 +200,4 @@ drivers about bags that are waiting. Never put the real settings file in this re
 Product photos come from the Material Components web codelabs (MIT), Saleor (BSD-3-Clause) and
 PrimeReact (MIT). The leather armchair is by Ksenia Chernaya on
 [Pexels](https://www.pexels.com/photo/a-brown-leather-chair-on-a-white-surface-11112729/). The typeface is Figtree, with the naira sign from Inter (both SIL Open Font
-License). The full texts are in the app, under Settings.
+License). The full texts are in `assets/NOTICES.txt`, which goes out with the app.

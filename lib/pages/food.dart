@@ -83,7 +83,7 @@ class _FoodHomePageState extends PageState<FoodHomePage> {
         }),
         if (rate != null) RateCard(rate, key: ValueKey(rate.id)),
         const SizedBox(height: 18),
-        Spot('kinds', child: _Kinds(_kind, onPick: (k) => setState(() => _kind = k))),
+        _Kinds(_kind, onPick: (k) => setState(() => _kind = k)),
         const SizedBox(height: 20),
         Spot('wheel', child: DishWheel(
           (all ? store.pickDishes() : store.dishesInOrder(dishes.values.where((d) => d.kinds.contains(_kind)))).take(12).toList(),
@@ -91,7 +91,7 @@ class _FoodHomePageState extends PageState<FoodHomePage> {
         )),
         if (all && coming == null && rate == null && eaten != null) _Again(eaten),
         FoodHd(all ? 'Kitchens near you' : 'Who makes it'),
-        for (final (i, k) in store.pickKitchens(_kind).indexed) i == 0 ? Spot('kitchens', child: KitchenCard(k)) : KitchenCard(k),
+        for (final (i, k) in store.pickKitchens(_kind).indexed) i == 0 ? KitchenCard(k) : KitchenCard(k),
         if (all && cheap.isNotEmpty) ...[
           const FoodHd('Small and cheap', top: 14),
           HRow(gap: 16, [for (final d in cheap) DishBit(d)]),
@@ -167,7 +167,7 @@ class _Where extends StatelessWidget {
           )),
         ),
         const SizedBox(width: 14),
-        const Spot('switch', child: SwitchBtn()),
+        const SwitchBtn(),
       ]),
     );
   }

@@ -19,7 +19,7 @@ void main() {
   testWidgets('today: a new order, what was sold, and the way to the website', (t) async {
     final (r, o) = await shop(t);
     expect(r.page, 'today');
-    r.has(['Fola Footwear', 'New order', 'Running shoes', 'For Musa Ibrahim', 'Answer in', 'Sold today', 'Your money']);
+    r.has(['Fola Footwear', 'New order', 'Running shoes', 'For Musa Ibrahim', 'Answer in', 'Sold today']);
     for (final what in ['New, 1', 'To record, 0', 'Waiting, 0', 'On the way, 0']) {
       expect(r.shows(what), isTrue, reason: what);
     }
@@ -252,7 +252,7 @@ void main() {
       ..hasNot(['To record', 'Waiting']);
     await r.go('sale', [o.ref]);
     expect(r.shows('3 days'), isFalse);
-    await r.tap('Accept and start cooking');
+    await r.tap('Accept and cook');
     expect(o.stage, 1);
     r
       ..has(['Finding a biker', 'Start cooking'])
@@ -260,10 +260,66 @@ void main() {
     expect(r.server.asked, isNot(contains('seller/order/film')));
   });
 
+  testWidgets('they take it to the buyer themselves, and the delivery fee is theirs', (t) async {
+    final (r, o) = await shop(t);
+    r.server.ready(o..stage = 0);
+    o.stage = 0;
+    await r.news();
+    await r.go('sale', [o.ref]);
+    r.has(['Ready to accept', 'Accept', 'I’ll take it there, +₦1,200']);
+    await r.tap('I’ll take it there, +₦1,200');
+    expect((o.stage, o.self, r.server.asked.last), (1, true, 'seller/order/accept'));
+    r.has(['Take it to Musa Ibrahim', 'You get, with delivery', '₦14,593', 'I’m on my way', 'Call']);
+    r.hasNot(['Finding a biker', '4-digit']);
+    // They change their mind, and change it back while nobody has come.
+    await r.tap('Send a biker instead');
+    expect(o.self, isFalse);
+    r.has(['Finding a biker', '₦13,393']);
+    await r.tap('I’ll take it there, +₦1,200');
+    expect(o.self, isTrue);
+    await r.tap('I’m on my way');
+    r.has(['On your way to Musa Ibrahim']);
+    await r.fill('code', '1111');
+    await r.tap('Hand it over');
+    r.has(['That’s not the code for this order.']);
+    await r.fill('code', o.code);
+    await r.tap('Hand it over');
+    expect(o.stage, 3);
+    r.has(['Musa Ibrahim has it', 'We send you ₦14,593 after']);
+    await r.back();
+    r.has(['₦14,593']);
+  });
+
+  testWidgets('a kitchen takes the food there', (t) async {
+    final (r, o) = await shop(t, id: 4, what: const [(21, '', 1)]);
+    await r.go('sale', [o.ref]);
+    r.has(['Accept and cook', 'I’ll take it there, +₦1,000']);
+    await r.tap('I’ll take it there, +₦1,000');
+    r.has(['Cook it, then take it to Musa Ibrahim', 'I’m on my way']);
+    await r.tap('I’m on my way');
+    await r.tap('They didn’t take it');
+    r.has(['Nobody answered']);
+    r.hasNot(['They never came for it']);
+  });
+
+  testWidgets('a biker took it a moment before they did', (t) async {
+    final (r, o) = await shop(t);
+    r.server
+      ..accept(o)
+      ..ready(o);
+    await r.news();
+    await r.go('sale', [o.ref]);
+    r.has(['Finding a biker', 'I’ll take it there, +₦1,200']);
+    r.server.take(o);
+    await r.tap('I’ll take it there, +₦1,200');
+    expect(o.self, isFalse);
+    r.has(['Sani is coming for it']);
+  });
+
   testWidgets('food the buyer collects', (t) async {
     final (r, o) = await shop(t, id: 4, what: const [(21, '', 2)], way: 'pickup');
     await r.go('sale', [o.ref]);
-    await r.tap('Accept and start cooking');
+    await r.tap('Accept and cook');
     await r.tap('It’s ready');
     r.has(['Waiting for Musa Ibrahim']);
     await r.fill('code', '1111');

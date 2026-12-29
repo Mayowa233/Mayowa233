@@ -583,7 +583,7 @@ class Trip extends StatelessWidget {
     final narrow = MediaQuery.sizeOf(context).width <= 350;
     final k = compact ? .56 : narrow ? .62 : .74;
     final road = compact ? 20.0 : 26.0;
-    final riding = st == 2 && o.delivery, waiting = st == 1 && o.biker != null;
+    final riding = st == 2 && o.delivery, waiting = st == 1 && o.biker != null && !o.self;
     Widget thing(double h, double w) {
       final maxW = compact ? math.min(42.0, w) : w, maxH = compact ? math.min(50.0, h) : h, photo = o.lines.first.photo;
       if (!o.food) return Pic(photo, maxW: maxW, maxH: maxH, shadow: .2, drop: 3);

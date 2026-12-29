@@ -11,9 +11,9 @@ function item_out(array $i, bool $team = false): array {
 /** What our checks noticed about something. */
 function noticed(?string $ai): array { return array_column(json($ai)['problems'] ?? [], 'say'); }
 function order_out(array $o): array {
-    return ['id' => order_ref($o), 'buyer' => $o['buyer'], 'way' => $o['way'], 'place' => $o['way'] === 'pickup' ? 'Collecting from your shop' : $o['place'], 'phone' => $o['way'] === 'seller' ? phone_text($o['buyer_phone']) : null, 'paid' => (bool) $o['paid'], 'stage' => (int) $o['stage'], 'accepted' => (int) $o['accepted'], 'answerBy' => (int) $o['answer_by'], 'waitDay' => (int) $o['wait_day'], 'waitOk' => (bool) $o['wait_ok'], 'packedAt' => (int) $o['packed'], 'collectedAt' => (int) $o['collected'], 'doneAt' => (int) $o['done'],
+    return ['id' => order_ref($o), 'buyer' => $o['buyer'], 'way' => $o['way'], 'place' => $o['way'] === 'pickup' ? 'Collecting from your shop' : $o['place'], 'phone' => $o['way'] === 'seller' || (self_brought($o) && (int) $o['stage'] < 3) ? phone_text($o['buyer_phone']) : null, 'paid' => (bool) $o['paid'], 'stage' => (int) $o['stage'], 'accepted' => (int) $o['accepted'], 'answerBy' => (int) $o['answer_by'], 'waitDay' => (int) $o['wait_day'], 'waitOk' => (bool) $o['wait_ok'], 'packedAt' => (int) $o['packed'], 'collectedAt' => (int) $o['collected'], 'doneAt' => (int) $o['done'],
         'lines' => array_map(fn ($l) => ['photo' => photo_url($l['photo']), 'item' => (string) $l['item'], 'gets' => (int) ($l['gets'] ?? $l['price'])] + $l, json($o['bits'])),
-        'cancelled' => $o['cancelled'] ?: null, 'at' => (int) $o['created'], 'note' => $o['note'] ?: null, 'video' => private_url($o['video']), 'filmBy' => (int) $o['film_by'], 'back' => $o['back'] ?: null, 'report' => $o['report'] ?: null, 'dueAt' => (int) $o['stage'] === 3 ? due_at($o) : 0, 'settledAt' => (int) $o['settled'], 'pay' => (int) $o['pay'], 'test' => (bool) $o['test'], 'problem' => $o['problem'] ?: null, 'look' => noticed($o['ai']),
+        'cancelled' => $o['cancelled'] ?: null, 'at' => (int) $o['created'], 'note' => $o['note'] ?: null, 'video' => private_url($o['video']), 'filmBy' => (int) $o['film_by'], 'back' => $o['back'] ?: null, 'report' => $o['report'] ?: null, 'dueAt' => (int) $o['stage'] === 3 ? due_at($o) : 0, 'settledAt' => (int) $o['settled'], 'pay' => (int) $o['pay'], 'self' => self_brought($o), 'trip' => $o['way'] === 'delivery' ? (int) $o['fee'] : 0, 'test' => (bool) $o['test'], 'problem' => $o['problem'] ?: null, 'look' => noticed($o['ai']),
         'driver' => (int) $o['stage'] < 3 ? driver_card($o['driver_id'] ? (int) $o['driver_id'] : null) : null] + score_out($o);
 }
 function shop_out(array $s): array {
@@ -24,7 +24,7 @@ function seller_state(): array {
     $m = me(); $s = my_shop(); $id = $s['id'];
     $start = strtotime('today') * 1000 - 6 * DAY_MS;
     $days = array_fill(0, 7, 0);
-    foreach (rows("SELECT bits,done FROM orders WHERE shop_id=? AND test=0 AND stage=3 AND cancelled='' AND done>=?", [$id, $start]) as $o) $days[min(6, intdiv($o['done'] - $start, DAY_MS))] += order_gets($o);
+    foreach (rows("SELECT bits,done,way,by_seller,fee FROM orders WHERE shop_id=? AND test=0 AND stage=3 AND cancelled='' AND done>=?", [$id, $start]) as $o) $days[min(6, intdiv($o['done'] - $start, DAY_MS))] += shop_gets($o);
     $chats = rows('SELECT * FROM chats WHERE shop_id=? ORDER BY last DESC LIMIT 100', [$id]);
     $words = [];
     if ($chats) foreach (rows('SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY chat_id ORDER BY id DESC) n FROM messages WHERE chat_id IN (' . implode(',', array_map(fn ($c) => (int) $c['id'], $chats)) . ')) t WHERE n<=60 ORDER BY id') as $w)
@@ -149,7 +149,11 @@ function seller_routes(): array {
         // The score of the video, when it had to wait for its turn.
         'POST seller/order/score' => function () { score_video(my_order()); return seller_state(); },
         // The seller's answer to a new order: yes, or the day they'll have it.
-        'POST seller/order/accept' => function () { agreed(); accept_order(my_order()); return seller_state(); },
+        'POST seller/order/accept' => function () { agreed(); accept_order(my_order(), yes('self')); return seller_state(); },
+        // The seller takes it to the buyer. Until they leave, they can still ask for a biker.
+        'POST seller/order/bring' => function () { agreed(); bring_it(my_order()); return seller_state(); },
+        'POST seller/order/biker' => function () { send_biker(my_order()); return seller_state(); },
+        'POST seller/order/leave' => function () { set_off(my_order()); return seller_state(); },
         'POST seller/order/days' => function () { agreed(); have_it_in(my_order(), number('days')); return seller_state(); },
         // Food that the buyer comes for.
         'POST seller/order/ready' => function () {
@@ -169,7 +173,7 @@ function seller_routes(): array {
         'POST seller/order/hand' => function () {
             $o = my_order();
             limit("hand$o[id]", 8, 60, 'Too many wrong codes. Call the Malete team before you hand anything over.');
-            if ($o['cancelled'] || $o['way'] === 'delivery' || (int) $o['stage'] !== 2) fail('This order has already moved on. Open it again to see where it is.');
+            if ($o['cancelled'] || ($o['way'] === 'delivery' && !self_brought($o)) || (int) $o['stage'] !== 2) fail('This order has already moved on. Open it again to see where it is.');
             $code = preg_replace('/\D/', '', text('code'));
             check(['code' => $code === '' ? 'Ask the buyer for their 4-digit code' : (!hash_equals($o['code'], $code) ? 'That’s not the code for this order. Ask the buyer to check it.' : false)]);
             finish_order((int) $o['id']);
@@ -179,8 +183,8 @@ function seller_routes(): array {
         // Without a biker, it's the seller who says that the buyer didn't take it.
         'POST seller/order/untaken' => function () {
             $o = my_order();
-            $why = pick('why', [...DOOR, NEVER_CAME, ...($o['way'] === 'seller' ? [NO_DEAL] : [])]) ?: fail('Choose why they didn’t take it.');
-            if ($o['cancelled'] || $o['way'] === 'delivery' || (int) $o['stage'] !== 2) fail('This order has already moved on. Open it again to see where it is.');
+            $why = pick('why', [...DOOR, self_brought($o) ? 'Nobody answered' : NEVER_CAME, ...($o['way'] === 'seller' ? [NO_DEAL] : [])]) ?: fail('Choose why they didn’t take it.');
+            if ($o['cancelled'] || ($o['way'] === 'delivery' && !self_brought($o)) || (int) $o['stage'] !== 2) fail('This order has already moved on. Open it again to see where it is.');
             cancel_order($o, NOT_TAKEN[$why], $why !== 'It’s damaged');
             if (!$o['test']) tell_team(order_ref($o) . ' ended without the buyer taking it. ' . NOT_TAKEN[$why]);
             return seller_state();

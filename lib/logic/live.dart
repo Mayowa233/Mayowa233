@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../nav.dart';
 import '../widgets/pic.dart' show photosAgain;
 import 'chats.dart';
+import 'net.dart';
 import 'orders.dart';
 import 'phone.dart';
 import 'server.dart';
@@ -46,7 +47,15 @@ class Live with WidgetsBindingObserver {
       _duty = null;
       _listen();
       _awake(true);
-      _back();
+      // The network may have come back while nobody told us, or it does in a moment.
+      if (store.offline) {
+        Net.check(store, hard: true);
+        for (final ms in const [600, 1800, 3600]) {
+          store.after(Duration(milliseconds: ms), () => Net.check(store));
+        }
+      } else {
+        _back();
+      }
     } else if (state == AppLifecycleState.paused) {
       _awake(false);
     }
@@ -66,8 +75,11 @@ class Live with WidgetsBindingObserver {
   }
 
   void _tick() {
-    if (store.offline) return;
     _beat++;
+    if (store.offline) {
+      Net.check(store, hard: _beat % 3 == 0);
+      return;
+    }
     // Someone reading a chat, or waiting for a transfer or a biker, wants to know at once.
     final close = const {'chat', 'transfer', 'order', 'sale', 'job', 'rides'}.contains(nav.top.name);
     if (_beat % (close ? 1 : 4) == 0) _pull();

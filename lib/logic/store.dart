@@ -159,6 +159,8 @@ class Store extends ChangeNotifier {
     api.onPass = (v) => v == null ? prefs?.remove(passKey) : prefs?.setString(passKey, v);
     api.unheard = prefs?.getString(_unheardKey);
     api.onUnheard = (v) => prefs?.setString(_unheardKey, v);
+    api.roads = prefs?.getString(_roadsKey)?.replaceFirst('!', '').split(',') ?? const [];
+    api.onRoads = (v, detour) => prefs?.setString(_roadsKey, '${detour ? '!' : ''}${v.join(',')}');
     _load();
   }
 
@@ -219,7 +221,7 @@ class Store extends ChangeNotifier {
 
   /// The last time we asked for the shops, nobody answered.
   bool lost = false;
-  int deliveryFee = 1200;
+  int deliveryFee = 1200, foodDeliveryFee = 1000;
 
   /// Transfers can be paid into an account.
   bool canPay = false;
@@ -332,7 +334,8 @@ class Store extends ChangeNotifier {
     super.dispose();
   }
 
-  /// MainActivity and the alerts read [passKey] too.
+  /// MainActivity and the alerts read [passKey] and [_roadsKey] too.
+  static const _roadsKey = 'malete.roads';
   static const _key = 'malete.v2', _frontKey = 'malete.front', _tagKey = 'malete.tag', _unheardKey = 'malete.unheard', passKey = 'malete.pass';
 
   Map<String, dynamic> _toJson() => {
@@ -455,10 +458,16 @@ class Store extends ChangeNotifier {
     if (identical(j, _front)) return false;
     _front = j;
     stocked = true;
-    deliveryFee = j.n('delivery') == 0 ? 1200 : j.n('delivery');
+    if (j.n('delivery') > 0) deliveryFee = j.n('delivery');
+    if (j.n('foodDelivery') > 0) foodDeliveryFee = j.n('foodDelivery');
     canPay = j.b('transfer');
     google = j.has('google') ? j.s('google') : null;
     newest = j.maybe('app');
+    if (j.words('roads') case final v when v.isNotEmpty) {
+      api
+        ..roads = v
+        ..onRoads?.call(api.roads, api.detour);
+    }
     stockShops(j);
     stockKitchens(j);
     return true;

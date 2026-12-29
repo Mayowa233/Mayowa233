@@ -10,12 +10,14 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import org.json.JSONObject
 import java.io.IOException
@@ -73,16 +75,12 @@ object Ears {
     fun ask(c: Context): Long? {
         val pass = Memory.pass(c) ?: return null
         val after = Memory.last(c)
-        val line = URL("$SITE/api/ring?after=$after").openConnection() as HttpURLConnection
         try {
-            line.connectTimeout = 12_000
-            line.readTimeout = 12_000
-            line.setRequestProperty("Cookie", "malete=$pass")
-            line.setRequestProperty("User-Agent", "MaleteApp/1 (Android)")
-            line.setRequestProperty("Accept", "application/json")
-            if (line.responseCode == 401) return null
-            if (line.responseCode != 200) throw IOException("The server said ${line.responseCode}")
-            val j = JSONObject(line.inputStream.bufferedReader().use { it.readText() })
+            val r = fetch(c, "/api/ring?after=$after", mapOf("Cookie" to "malete=$pass", "User-Agent" to "MaleteApp/1 (Android)", "Accept" to "application/json"))
+            // Only our server says it like this. A Wi-Fi's own page can answer 401 too.
+            if (r.code == 401 && r.text.contains("\"error\"")) return null
+            if (r.code != 200) throw IOException("The server said ${r.code}")
+            val j = JSONObject(r.text)
             misses = 0
             val bells = j.getJSONArray("bells").let { a -> List(a.length()) { Bell(a.getJSONObject(it)) } }
             val still = j.getJSONArray("ringing").let { a -> List(a.length()) { a.getLong(it) } }.toSet()
@@ -99,8 +97,34 @@ object Ears {
             misses++
             Log.i(TAG, "Couldn't ask for news: ${e.message}")
             return 25
-        } finally {
-            line.disconnect()
+        }
+    }
+
+    /** Until when the usual way isn't tried, because another one got through and it didn't. */
+    private var detour = 0L
+
+    private fun fetch(c: Context, path: String, headers: Map<String, String>): Roads.Reply {
+        val now = SystemClock.elapsedRealtime()
+        try {
+            if (now < detour) throw IOException("Another way works")
+            val line = URL(SITE + path).openConnection() as HttpURLConnection
+            try {
+                line.connectTimeout = 10_000
+                line.readTimeout = 12_000
+                headers.forEach(line::setRequestProperty)
+                val code = line.responseCode
+                val from = if (code < 400) line.inputStream else line.errorStream
+                return Roads.Reply(code, from?.bufferedReader()?.use { it.readText() }.orEmpty())
+            } finally {
+                line.disconnect()
+            }
+        } catch (e: IOException) {
+            val all = Memory.roads(c).all.take(3)
+            if (!SITE.startsWith("https") || all.isEmpty() || c.getSystemService(ConnectivityManager::class.java).activeNetwork == null) throw e
+            detour = 0
+            val r = Roads.get(URL(SITE).host, path, headers, all)
+            detour = now + 10 * 60_000
+            return r
         }
     }
 

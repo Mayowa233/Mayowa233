@@ -33,6 +33,9 @@ object Memory {
     /** Kept at once, because the app may be about to close. */
     fun pass(c: Context, v: String) { app(c).edit().putString("flutter.malete.pass", v).commit() }
 
+    /** Every way to our server that the app knows of. */
+    fun roads(c: Context) = Roads.Way(app(c).getString("flutter.malete.roads", null))
+
     fun duty(c: Context): String = own(c).getString("duty", "none") ?: "none"
     fun duty(c: Context, v: String) = own(c).edit().putString("duty", v).apply()
 

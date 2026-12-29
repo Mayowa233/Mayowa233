@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'licences.dart';
 import 'logic/api.dart';
 import 'logic/kept.dart';
 import 'logic/live.dart';
@@ -19,7 +18,6 @@ import 'widgets/pic.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  addLicences();
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await SystemChrome.setPreferredOrientations(const [
     DeviceOrientation.portraitUp,

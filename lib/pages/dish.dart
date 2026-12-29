@@ -9,7 +9,6 @@ import '../logic/text.dart';
 import '../data/models.dart';
 import '../nav.dart';
 import '../theme.dart';
-import '../tour.dart' show Spot;
 import '../widgets/common.dart';
 import '../widgets/icons.dart';
 import '../widgets/motion.dart';
@@ -372,7 +371,7 @@ class _DishPageState extends PageState<DishPage> {
         if (can) ...[
           HowMany(_n, onStep: (by) => setState(() => _n += by)),
           Expanded(
-            child: Spot('add', child: Btn(_old != null ? 'Save, $sum' : 'Add, $sum', onTap: _save)),
+            child: Btn(_old != null ? 'Save, $sum' : 'Add, $sum', onTap: _save),
           ),
         ] else
           const Expanded(child: Btn('Finished for today', onTap: null)),

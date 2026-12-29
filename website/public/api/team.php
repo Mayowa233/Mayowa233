@@ -27,7 +27,7 @@ function team_state(): array {
             rows("SELECT i.*, s.name shop FROM items i JOIN shops s ON s.id=i.shop_id WHERE i.status='live' AND i.deleted=0 ORDER BY i.id DESC LIMIT 500")),
         'shops' => $shops, 'drivers' => $drivers,
         'orders' => array_map('team_order', rows(TEAM_ORDER . 'ORDER BY o.id DESC LIMIT 200')),
-        'mail' => mail_on(), 'fee' => FEE, 'delivery' => DELIVERY, 'help' => (int) val(HELP_WAITING),
+        'mail' => mail_on(), 'fee' => FEE, 'delivery' => DELIVERY['market'], 'foodDelivery' => DELIVERY['food'], 'help' => (int) val(HELP_WAITING),
     ] + (!$boss ? [] : [
         'team' => array_map(fn ($u) => ['id' => (int) $u['id'], 'manager' => (int) $u['team'] === MANAGER] + person($u), rows('SELECT * FROM users WHERE team>0 ORDER BY id')),
         'log' => array_map(fn ($l) => ['who' => $l['name'], 'did' => $l['did'], 'at' => (int) $l['created']], rows('SELECT l.*, u.name FROM team_log l JOIN users u ON u.id=l.user_id ORDER BY l.id DESC LIMIT 60')),
@@ -49,7 +49,7 @@ function money(): array {
         $s = one('SELECT s.name, s.bank, u.phone FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [$id]);
         $pay[] = ['id' => $id, 'shop' => $s['name'], 'phone' => phone_text($s['phone']), 'bank' => $s['bank'] ? json($s['bank']) : null, 'sum' => $d['sum'] - $d['less'], 'less' => $d['less'], 'count' => $d['sold']];
     }
-    $held = rows("SELECT bits FROM orders WHERE test=0 AND stage=3 AND cancelled='' AND settled=0 AND (report<>'' OR done>=?)", [now() - HOLD]);
+    $held = rows("SELECT bits,way,by_seller,fee FROM orders WHERE test=0 AND stage=3 AND cancelled='' AND settled=0 AND (report<>'' OR done>=?)", [now() - HOLD]);
     $drivers = [];
     foreach (driver_dues() as $id => $d) {
         $r = one('SELECT u.name, u.phone, d.bank FROM drivers d JOIN users u ON u.id=d.user_id WHERE d.id=?', [$id]);
@@ -60,7 +60,7 @@ function money(): array {
     $cash = array_map(fn ($c) => ['id' => (int) $c['id'], 'name' => $c['name'], 'phone' => phone_text($c['phone']), 'sum' => (int) $c['sum'], 'bank' => json($c['bank']), 'at' => (int) $c['created']], rows("SELECT c.*, u.name, u.phone FROM cashouts c JOIN users u ON u.id=c.user_id WHERE c.status='waiting' ORDER BY c.id"));
     return ['pays' => $pays, 'cashouts' => $cash, 'wallets' => (int) val('SELECT COALESCE(SUM(sum),0) FROM wallet'), 'pay' => array_values(array_filter($pay, fn ($p) => $p['sum'] > 0)), 'drivers' => $drivers,
         'refund' => array_map(fn ($o) => ['id' => order_ref($o), 'buyer' => $o['buyer'], 'phone' => phone_text($o['buyer_phone']), 'why' => $o['cancelled'] ?: 'For delivery. It was too big for a bike.', 'sum' => $o['cancelled'] ? refund_of($o) : (int) $o['fee']], rows('SELECT * FROM orders WHERE ' . OWED_BACK . ' ORDER BY id')),
-        'held' => array_sum(array_map('order_gets', $held)), 'heldCount' => count($held)];
+        'held' => array_sum(array_map('shop_gets', $held)), 'heldCount' => count($held)];
 }
 /** A reason is needed whenever the answer isn't yes, because the person has to act on it. */
 function reason(): string { $n = text('note', 400, true); check(['note' => mb_strlen($n) < 5 ? 'Say why, so they know what to do' : false]); return $n; }
@@ -182,7 +182,7 @@ function team_routes(): array {
                 tell_seller($o, 'Record it again', 'We looked at your video for ' . order_ref($o) . '. ' . rtrim($why, '.')); did('Asked for a new video of ' . order_ref($o));
             }
             elseif ($do === 'back') {
-                if ($o['way'] !== 'delivery' || (int) $o['stage'] !== 2 || $o['back'] !== '') fail('This order has moved on. Open it again to see where it is.', 409);
+                if ($o['way'] !== 'delivery' || self_brought($o) || (int) $o['stage'] !== 2 || $o['back'] !== '') fail('This order has moved on. Open it again to see where it is.', 409);
                 update('orders', (int) $o['id'], ['back' => 'Nobody answered', 'problem' => '']);
                 alert((int) val('SELECT user_id FROM drivers WHERE id=?', [$o['driver_id']]), 'Take ' . order_ref($o) . ' back', 'We couldn’t reach the buyer. Take it back to the shop.', '/drive', 'problem', (int) $o['id']);
                 tell_seller($o, 'An item is coming back', "Nobody answered when we delivered to $o[buyer], so " . order_ref($o) . ' is coming back to you'); did('Sent ' . order_ref($o) . ' back to the shop');

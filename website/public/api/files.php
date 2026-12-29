@@ -116,7 +116,7 @@ function show_private(string $id): never {
     $f = one('SELECT * FROM files WHERE id=? AND whole=1', [$id]);
     $m = me(false);
     $may = $f && $m && ((int) $f['user_id'] === (int) $m['id'] || $m['team']
-        || ($f['kind'] === 'video' && val("SELECT o.id FROM orders o JOIN drivers d ON d.id=o.driver_id OR (o.driver_id IS NULL AND o.stage=1 AND o.way='delivery' AND d.on_duty=1) WHERE o.video=? AND d.user_id=? AND d.status='approved' AND o.stage IN (1,2) AND o.cancelled=''", [$id, $m['id']])));
+        || ($f['kind'] === 'video' && val("SELECT o.id FROM orders o JOIN drivers d ON d.id=o.driver_id OR (o.driver_id IS NULL AND o.stage=1 AND o.way='delivery' AND o.by_seller=0 AND d.on_duty=1) WHERE o.video=? AND d.user_id=? AND d.status='approved' AND o.stage IN (1,2) AND o.cancelled=''", [$id, $m['id']])));
     if (!$may) { http_response_code(404); exit; }
     header('Cache-Control: private, no-store');
     send_file(file_path($id, $f['kind']), $f['mime']);

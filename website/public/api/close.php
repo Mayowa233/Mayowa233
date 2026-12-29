@@ -23,7 +23,7 @@ function owed_to(int $id): int {
     $sum = (int) val("SELECT COALESCE(SUM(sum),0) FROM cashouts WHERE user_id=? AND status='waiting'", [$id]);
     $sold = 0;
     if ($shop = (int) val('SELECT id FROM shops WHERE user_id=?', [$id])) {
-        foreach (rows("SELECT * FROM orders WHERE shop_id=? AND test=0 AND paid=1 AND stage=3 AND cancelled='' AND settled=0", [$shop]) as $o) $sold += order_gets($o);
+        foreach (rows("SELECT * FROM orders WHERE shop_id=? AND test=0 AND paid=1 AND stage=3 AND cancelled='' AND settled=0", [$shop]) as $o) $sold += shop_gets($o);
         $sum += max(0, $sold - (shop_dues($shop)[$shop]['less'] ?? 0));
     }
     if ($d = (int) val('SELECT id FROM drivers WHERE user_id=?', [$id])) $sum += driver_dues($d)[$d]['sum'] ?? 0;

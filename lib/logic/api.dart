@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 
 import '../data/times.dart' show clockShift;
+import 'roads.dart';
 
 /// Where everything is kept. The same place serves the shops, the pictures and the pages for opening a shop.
 const siteUrl = 'https://maletemarketplace.tech';
@@ -67,6 +68,16 @@ abstract class Api {
   /// The phone has a connection of some kind.
   bool connected = true;
 
+  /// The server answered though the phone said that it has no connection. Phones get that wrong.
+  void Function()? onReached;
+
+  /// Every way to the server that we know of, best first. Kept on the phone.
+  List<String> roads = const [];
+  void Function(List<String> roads, bool detour)? onRoads;
+
+  /// The first of [roads] works here, and the usual way doesn't.
+  bool get detour => false;
+
   Future<J> get(String at);
   Future<J> post(String at, [Map<String, Object?> body = const {}]);
 
@@ -88,15 +99,39 @@ abstract class Api {
 }
 
 class HttpApi extends Api {
-  HttpApi({this.at = siteUrl, this.version = '1', this.patience = const Duration(seconds: 30), this.rest = const Duration(milliseconds: 900)});
+  HttpApi({this.at = siteUrl, this.version = '1', this.patience = const Duration(seconds: 15), this.rest = const Duration(milliseconds: 900), Roads? ways})
+    : _ways = ways ?? Roads(known: at == siteUrl ? knownRoads : const []) {
+    _ways
+      ..onBad = (c) {
+        final now = DateTime.now();
+        _wrongDay = now.isBefore(c.startValidity) || now.isAfter(c.endValidity);
+      }
+      ..onBest = () => onRoads?.call(roads, detour);
+  }
   @override
   final String at;
   final String version;
 
-  /// How long an answer may take, and how long to wait before asking again.
+  /// How long an answer may take to start or to go on, and how long to wait before asking again.
+  /// Nobody waits longer than [_whole] for a button, whatever the network does.
   final Duration patience, rest;
+  Duration get _whole => patience * 5 ~/ 3;
+  final Roads _ways;
+
+  @override
+  bool get detour => _ways.best != null;
+  @override
+  List<String> get roads => {?_ways.best, ..._ways.known}.toList();
+  @override
+  set roads(List<String> v) {
+    final all = [for (final a in v) if (InternetAddress.tryParse(a) != null) a];
+    if (all.isEmpty) return;
+    // What the server says now comes before what we knew.
+    _ways.known = {...all, ..._ways.known}.take(12).toList();
+  }
 
   static const _away = 'We can’t reach Malete right now. Check your internet and try again.';
+  static const _far = 'Your network can’t reach Malete right now. Try again, or use another network.';
   static const _slow = 'Your network is very slow right now. Try again, or move somewhere with better signal.';
   static const _ours = 'Something went wrong on our side. Please try again in a minute.';
   static const _wall = 'This Wi-Fi wants you to log in to it first. Do that in your browser, or use mobile data.';
@@ -106,23 +141,20 @@ class HttpApi extends Api {
   bool _wrongDay = false;
 
   HttpClient _open([int most = 6]) => HttpClient()
-    ..connectionTimeout = const Duration(seconds: 15)
+    ..findProxy = ((_) => 'DIRECT')
+    ..connectionFactory = _ways.open
     ..idleTimeout = const Duration(seconds: 20)
     ..maxConnectionsPerHost = most
-    ..userAgent = 'MaleteApp/$version (Android)'
-    ..badCertificateCallback = (c, _, _) {
-      final now = DateTime.now();
-      _wrongDay = now.isBefore(c.startValidity) || now.isAfter(c.endValidity);
-      return false;
-    };
+    ..userAgent = 'MaleteApp/$version (Android)';
 
   /// Pictures wait for each other, so they never hold up an order.
   late HttpClient _client = _open(), _pictures = _open(3);
 
   @override
   void renew() {
-    _client.close();
-    _pictures.close();
+    // What was on its way there is asked again on the new one, and only done once.
+    _client.close(force: true);
+    _pictures.close(force: true);
     _client = _open();
     _pictures = _open(3);
   }
@@ -137,26 +169,29 @@ class HttpApi extends Api {
   }
 
   /// Asks again a few times when the network drops it. [once] makes sure that it's only done once.
-  Future<J> _ask(String method, String path, {List<int>? body, String type = 'application/json', String? once, int tries = 3}) async {
-    final since = Stopwatch()..start(), me = pass;
+  Future<J> _ask(String method, String path, {List<int>? body, String type = 'application/json', String? once, int tries = 3, Duration? wait}) async {
+    final since = Stopwatch()..start(), me = pass, most = wait ?? _whole;
     for (var n = 1;; n++) {
       try {
-        return await _try(method, path, body, type, once, me);
+        final left = most - since.elapsed;
+        return await _try(method, path, body, type, once, me, wait ?? (left < patience ? left : patience));
       } on Problem catch (p) {
         // Our server answers in its own words, so there's no use asking again for those.
         final again = p.lost || p.status >= 500 && !p.data.has('error');
-        if (!again || _wrongDay || n >= tries || !connected || since.elapsed > patience * 1.5) rethrow;
+        if (!again || _wrongDay || n >= tries || !connected || since.elapsed + rest * (n * n) > most * .8) rethrow;
       }
       await Future<void>.delayed(rest * (n * n));
     }
   }
 
   /// [me] is who was logged in when it was asked. They may have logged out while it was on its way.
-  Future<J> _try(String method, String path, List<int>? body, String type, String? once, String? me) async {
+  Future<J> _try(String method, String path, List<int>? body, String type, String? once, String? me, Duration wait) async {
     final client = _client;
+    String? road;
     try {
       _wrongDay = false;
-      final r = await client.openUrl(method, Uri.parse('$at/api/$path')).timeout(const Duration(seconds: 20));
+      final r = await client.openUrl(method, Uri.parse('$at/api/$path')).timeout(wait);
+      road = r.connectionInfo?.remoteAddress.address;
       r.followRedirects = false;
       if (me != null) r.headers.set(HttpHeaders.cookieHeader, 'malete=$me');
       if (method == 'POST') r.headers.set('X-Malete', '1');
@@ -167,9 +202,10 @@ class HttpApi extends Api {
         r.contentLength = body.length;
         r.add(body);
       }
-      final a = await _hear(r, patience);
+      final a = await _hear(r, wait);
       if (a.statusCode == 304 && _front != null) {
         await a.drain<void>();
+        _reached();
         return _front!;
       }
       final text = utf8.decode(await _all(a, patience), allowMalformed: true);
@@ -184,6 +220,7 @@ class HttpApi extends Api {
         if (c.name == 'malete' && pass == me) _took(c.value.isEmpty || c.value == 'deleted' ? null : c.value);
       }
       _time(a.headers.value(HttpHeaders.dateHeader));
+      _reached();
       if (a.statusCode >= 400) {
         throw Problem(
           j.s('error').isEmpty ? 'Something went wrong. Please try again.' : j.s('error'),
@@ -200,19 +237,24 @@ class HttpApi extends Api {
     } on Problem {
       rethrow;
     } on TimeoutException {
-      // Nothing more will come on this one, so the next try gets a line of its own.
+      // Nothing more will come on this one, so the next try gets a line of its own, another way if there is one.
+      if (road != null) _ways.tired(road);
       if (identical(client, _client)) {
         client.close();
         _client = _open();
       }
-      throw const Problem(_slow);
+      throw Problem(road == null ? _far : _slow);
     } on HandshakeException catch (e) {
       debugPrint('No safe line for $path: $e');
       throw Problem(_wrongDay ? _clock : _away);
     } on Exception catch (e) {
       debugPrint('No answer from $path: $e');
-      throw const Problem(_away);
+      throw Problem(connected && road == null ? _far : _away);
     }
+  }
+
+  void _reached() {
+    if (!connected) onReached?.call();
   }
 
   /// Many phones have the wrong time. The server's is right.
@@ -232,10 +274,10 @@ class HttpApi extends Api {
     onPass?.call(v);
   }
 
-  /// Everything in an answer. One that takes too long is let go of, or it would hold its line for good and
-  /// nothing after it would get through.
-  static Future<Uint8List> _all(HttpClientResponse a, Duration most) {
-    final out = BytesBuilder(copy: false), done = Completer<Uint8List>();
+  /// Everything in an answer. One that stops coming for [pause], or takes far too long, is let go of. It would hold its
+  /// line for good, and nothing after it would get through.
+  static Future<Uint8List> _all(HttpClientResponse a, Duration pause) {
+    final out = BytesBuilder(copy: false), done = Completer<Uint8List>(), since = Stopwatch()..start();
     late final StreamSubscription<List<int>> s;
     Timer? slow;
     void end(void Function() then) {
@@ -243,16 +285,22 @@ class HttpApi extends Api {
       if (!done.isCompleted) then();
     }
 
+    void hang() {
+      s.cancel().ignore();
+      end(() => done.completeError(TimeoutException('Too slow', pause)));
+    }
+
     s = a.listen(
-      (d) => out.add(d),
+      (d) {
+        out.add(d);
+        slow?.cancel();
+        if (!done.isCompleted) since.elapsed > pause * 8 ? hang() : slow = Timer(pause, hang);
+      },
       onError: (Object e, StackTrace t) => end(() => done.completeError(e, t)),
       onDone: () => end(() => done.complete(out.takeBytes())),
       cancelOnError: true,
     );
-    slow = Timer(most, () {
-      s.cancel().ignore();
-      end(() => done.completeError(TimeoutException('Too slow', most)));
-    });
+    slow = Timer(pause, hang);
     return done.future;
   }
 
@@ -341,7 +389,7 @@ class HttpApi extends Api {
       final end = math.min(sent + piece, bytes.length), took = Stopwatch()..start();
       try {
         final r = await _ask('POST', 'upload/piece?id=$id&at=$sent',
-            body: Uint8List.sublistView(bytes, sent, end), type: 'application/octet-stream', tries: 1);
+            body: Uint8List.sublistView(bytes, sent, end), type: 'application/octet-stream', tries: 1, wait: patience * 2);
         tries = 0;
         sent = r.has('has') ? r.n('has') : bytes.length;
         tell(sent / bytes.length);
@@ -362,9 +410,9 @@ class HttpApi extends Api {
   Future<Uint8List> file(String url) async {
     for (var n = 1;; n++) {
       try {
-        final r = await _pictures.getUrl(Uri.parse(url.startsWith('http') ? url : '$at$url')).timeout(const Duration(seconds: 20));
+        final r = await _pictures.getUrl(Uri.parse(url.startsWith('http') ? url : '$at$url')).timeout(patience);
         if (pass != null && !url.startsWith('http')) r.headers.set(HttpHeaders.cookieHeader, 'malete=$pass');
-        final a = await _hear(r, patience), bytes = await _all(a, patience * 3);
+        final a = await _hear(r, patience), bytes = await _all(a, patience);
         if (a.statusCode != 200 || (a.headers.contentType?.mimeType ?? '') == 'text/html') {
           throw Problem('That picture didn’t load.', status: a.statusCode == 200 ? 0 : a.statusCode);
         }

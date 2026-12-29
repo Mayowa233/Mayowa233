@@ -24,7 +24,7 @@ function front(): array {
         'shops' => array_map(fn ($s) => ['id' => (int) $s['id']] + hours_now($s) + ['badge' => (int) $s['badge'] === 3, 'since' => (int) $s['created']] + shop_out($s) + rated($stars['shop'][$s['id']] ?? null), $shops),
         'items' => array_map(fn ($i) => ['id' => (int) $i['id'], 'shop' => (int) $i['shop_id'], 'name' => $i['name'], 'kind' => $i['kind'], 'price' => with_fee((int) $i['price']), 'was' => $i['was'] ? with_fee((int) $i['was']) : 0, 'about' => $i['about'], 'large' => (bool) $i['large'], 'used' => (bool) $i['used'], 'sealed' => (bool) $i['sealed'],
             'photos' => array_map('photo_url', json($i['photos']) ?: [first_photo($i)]), 'stock' => json($i['stock']), 'at' => (int) $i['created']] + rated($stars['item'][$i['id']] ?? null) + (isset($on[$i['id']]) ? ['boost' => $on[$i['id']]['power']] : []), $items),
-        'app' => app_out(), 'delivery' => DELIVERY, 'transfer' => (bool) pay_bank(), 'google' => setting('google_client') ?: null];
+        'app' => app_out(), 'delivery' => DELIVERY['market'], 'foodDelivery' => DELIVERY['food'], 'roads' => array_values(array_filter(explode(',', setting('roads')))), 'transfer' => (bool) pay_bank(), 'google' => setting('google_client') ?: null];
 }
 
 /** Where the app is published. It sends people on to the newest build. */
@@ -39,6 +39,18 @@ function newer_app(): void {
     $c = curl_init($at); curl_setopt_array($c, [CURLOPT_NOBODY => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_FOLLOWLOCATION => false]);
     curl_exec($c); $to = (string) curl_getinfo($c, CURLINFO_REDIRECT_URL);
     if (preg_match('~^(https://\S+)/tag/build-(\d+)$~', $to, $m) && (int) $m[2] > (int) (json(setting('app'))['build'] ?? 0)) set_setting('app', json_encode(['build' => (int) $m[2], 'url' => "$m[1]/download/build-$m[2]/malete-marketplace.apk"] + json(setting('app'))));
+}
+
+/** The addresses that really are our website. Some networks can't always find us by name, and the app tries these. */
+function check_roads(): void {
+    $host = (string) parse_url(site(), PHP_URL_HOST); $good = [];
+    if (!str_starts_with(site(), 'https://') || !once_in('roads', 6 * 60)) return;
+    $all = array_unique(array_merge(...array_map(fn ($n) => gethostbynamel($n) ?: [], [$host, "www.$host", "ftp.$host"])));
+    foreach (array_slice($all, 0, 8) as $ip) {
+        $c = curl_init("https://$host/api/me"); curl_setopt_array($c, [CURLOPT_RESOLVE => ["$host:443:$ip"], CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_FOLLOWLOCATION => false]);
+        $say = curl_exec($c); if ((int) curl_getinfo($c, CURLINFO_RESPONSE_CODE) === 200 && is_array(json_decode((string) $say, true))) $good[] = $ip;
+    }
+    if ($good) set_setting('roads', implode(',', $good));
 }
 
 // ——— What they keep
@@ -99,7 +111,7 @@ function buy(): array {
     $name = text('name', 80); $phone = phone(text('phone', 30)); $place = text('place', 200);
     check(['name' => mb_strlen($name) < 2 ? 'Enter your full name' : false, 'phone' => !$phone ? 'Enter an 11-digit number, like 0803 000 0000' : false, 'place' => $far && mb_strlen($place) < 4 ? 'Say where to bring it' : false]);
     $id = together(function () use ($m, $parts, $name, $phone, $place) {
-        $have = lock_wallet((int) $m['id']); $total = 0; $ids = [];
+        $have = lock_wallet((int) $m['id']); $total = 0; $ids = []; $old = 0;
         $pay = insert('payments', ['user_id' => $m['id'], 'status' => 'waiting', 'created' => now()]);
         foreach ($parts as $p) {
             $shop = one('SELECT * FROM shops WHERE id=? AND blocked=0', [(int) ($p['shop'] ?? 0)]) ?? fail('This shop has closed.');
@@ -113,8 +125,10 @@ function buy(): array {
             $ids[] = $n = create_order((int) $shop['id'], $wants, ['buyer_id' => $m['id'], 'buyer' => $name, 'buyer_phone' => $phone, 'way' => $way, 'place' => $way === 'pickup' ? '' : $place, 'note' => $note, 'payment_id' => $pay]);
             q('DELETE FROM reminds WHERE user_id=? AND shop_id=?', [$m['id'], $shop['id']]);
             $o = one('SELECT * FROM orders WHERE id=?', [$n]); $total += order_total($o) + (int) $o['fee'];
+            // Apps before build 26 add the Marketplace's delivery fee for food too.
+            if ($o['way'] === 'delivery') $old += DELIVERY['market'] - (int) $o['fee'];
         }
-        if ($total !== number_big('total')) fail('A price has changed since you opened this page. Look at it again.', 409);
+        if (!in_array(number_big('total'), [$total, $total + $old], true)) fail('A price has changed since you opened this page. Look at it again.', 409);
         $use = yes('wallet') ? min($total, max(0, $have)) : 0; $rest = $total - $use;
         if ($rest && !pay_bank()) fail('We can’t take transfers yet. Please try again soon.', 409);
         if ($use) wallet_add((int) $m['id'], -$use, 'Paid for ' . implode(', ', array_map(fn ($i) => "MM-$i", $ids)), $ids[0]);
@@ -133,11 +147,11 @@ function my_buy(): array { return one('SELECT * FROM orders WHERE id=? AND buyer
 /** Until the shop accepts. */
 function can_cancel(array $o): bool { return $o['paid'] && $o['cancelled'] === '' && !(int) $o['stage'] && !$o['accepted']; }
 function buy_out(array $o): array {
-    return ['id' => order_ref($o), 'shop' => (int) $o['shop_id'], 'shopName' => $o['shop'], 'side' => $o['side'], 'area' => $o['area'], 'shopPhone' => $o['way'] === 'delivery' ? null : phone_text($o['shop_phone']), 'way' => $o['way'], 'name' => $o['buyer'], 'phone' => phone_text($o['buyer_phone']), 'place' => $o['place'], 'note' => $o['note'],
+    return ['id' => order_ref($o), 'shop' => (int) $o['shop_id'], 'shopName' => $o['shop'], 'side' => $o['side'], 'area' => $o['area'], 'shopPhone' => $o['way'] === 'delivery' && !self_brought($o) ? null : phone_text($o['shop_phone']), 'way' => $o['way'], 'name' => $o['buyer'], 'phone' => phone_text($o['buyer_phone']), 'place' => $o['place'], 'note' => $o['note'],
         'lines' => array_map(fn ($l) => ['item' => (int) $l['item'], 'name' => $l['name'], 'photo' => photo_url($l['photo']), 'label' => $l['label'] ?? '', 'price' => (int) $l['price'], 'qty' => (int) $l['qty']], json($o['bits'])), 'fee' => (int) $o['fee'], 'total' => order_total($o) + (int) $o['fee'],
         'paid' => (bool) $o['paid'], 'payment' => (int) $o['payment_id'], 'stage' => (int) $o['stage'], 'accepted' => (int) $o['accepted'], 'answerBy' => (int) $o['answer_by'], 'waitDay' => (int) $o['wait_day'], 'waitOk' => (bool) $o['wait_ok'], 'code' => $o['paid'] && $o['cancelled'] === '' ? $o['code'] : '', 'canCancel' => can_cancel($o),
         'cancelled' => $o['cancelled'] ?: null, 'back' => $o['refunded'] ? refund_of($o) : 0, 'coming' => $o['back'] !== '', 'at' => (int) $o['created'], 'packed' => (int) $o['packed'], 'taken' => (int) $o['taken'], 'collected' => (int) $o['collected'], 'done' => (int) $o['done'], 'dueAt' => (int) $o['done'] ? due_at($o) : 0, 'report' => $o['report'] ?: null, 'stars' => (int) $o['stars'], 'test' => (bool) $o['test'],
-        'driver' => (int) $o['stage'] < 3 ? driver_card($o['driver_id'] ? (int) $o['driver_id'] : null) : null];
+        'self' => self_brought($o), 'driver' => bringer($o)];
 }
 function buyer_state(): array {
     $m = me(); $id = (int) $m['id'];

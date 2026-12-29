@@ -22,16 +22,39 @@ abstract final class Net {
 
   /// Tells [store] now, and each time the connection comes or goes.
   static Future<void> watch(Store store) async {
+    store.api.onReached = () => store.offline = false;
     store.offline = !await connected();
     if (!_answers) return;
+    Object? now;
     _news.receiveBroadcastStream().listen(
-      (on) {
-        // It may be another network now, and what was open on the old one is dead.
-        store.api.renew();
-        store.offline = on != true;
+      (e) {
+        if (e case [final bool on, final Object at]) {
+          // What was open on the old network is dead.
+          if (now != null && now != at) store.api.renew();
+          now = at;
+          store.offline = !on;
+        }
       },
       onError: (_) {},
     );
+  }
+
+  /// Asks again while we think there's no connection. A phone that saves its battery hides the network from an app
+  /// that isn't on screen, and doesn't always say so when it's back. So with [hard] we also try our server,
+  /// whatever the phone says.
+  static Future<bool> check(Store store, {bool hard = false}) async {
+    if (!store.offline) return true;
+    var on = await connected();
+    if (!on && hard) {
+      try {
+        await store.api.get('me').timeout(const Duration(seconds: 6));
+        on = true;
+      } on Exception {
+        // Not there.
+      }
+    }
+    if (on && !store.closed) store.offline = false;
+    return on;
   }
 
   /// Opens the phone's own switches for mobile data and Wi-Fi.

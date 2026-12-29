@@ -22,6 +22,8 @@ export interface Order {
   test: boolean; problem: string | null; driver: Driver | null;
   /** When it has to be filmed by, why it's coming back, and what the buyer said after getting it. */
   filmBy: number; back: string | null; report: string | null; pay: number;
+  /** The shop brings it instead of a biker, and what the buyer paid for that. */
+  self: boolean; trip: number;
   /** When the seller accepted it, or until when they can answer. And the day they said they'd have it, and whether the buyer said yes to that. */
   accepted: number; answerBy: number; waitDay: number; waitOk: boolean;
   /** When the money can be sent, and when it was. */
@@ -94,11 +96,16 @@ export const stages = (o: Order): { names: string[]; at: number } => ({
 export function orderSays(o: Order): string {
   if (o.cancelled) return 'Cancelled';
   if (!o.stage) return isFood() ? (o.accepted ? 'Cook it' : 'Accept it') : o.video ? 'Accept it' : o.waitDay && !o.accepted ? `You’ll have it ${dayOf(o.waitDay)}` : 'Record it';
+  if (o.self && o.stage < 3) return o.stage === 1 ? (isFood() ? 'Cook it' : `Take it to ${o.buyer}`) : `On your way to ${o.buyer}`;
   if (o.stage === 1) return o.driver ? `${first(o.driver.name)} is coming` : 'Finding a biker';
   if (o.back) return 'Coming back to you';
   return { pickup: ['Ready to collect', 'Collected'], seller: ['Agree on delivery', 'With the buyer'], delivery: ['With the biker', 'Delivered'] }[o.way][o.stage - 2];
 }
-export const accept = (id: string) => act('order/accept', { id });
+export const accept = (id: string, self = false) => act('order/accept', { id, self });
+/** The shop takes it to the buyer, or a biker does after all. */
+export const bringIt = (id: string) => act('order/bring', { id });
+export const sendBiker = (id: string) => act('order/biker', { id });
+export const setOff = (id: string) => act('order/leave', { id });
 /** Asks the buyer to wait. They can say yes, or cancel. */
 export const haveItIn = (id: string, days: number) => act('order/days', { id, days });
 /** Food that the buyer comes for. */

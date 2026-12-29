@@ -13,7 +13,6 @@ import 'scenes.dart' show mine;
 
 /// Everyone a tour is for, with what's on their phone.
 final people = <(String, Side?, void Function(Server s)?, bool)>[
-  ('start', null, null, false),
   ('market', Side.market, null, false),
   ('market', Side.market, null, true),
   ('market', Side.market, (s) => s..shops.clear()..items.clear(), false),
@@ -35,6 +34,7 @@ Rect? lit(WidgetTester t) {
 
 String said(WidgetTester t) => [
       for (final w in find.descendant(of: card, matching: find.byType(RichText)).evaluate()) (w.widget as RichText).text.toPlainText(),
+      for (final w in find.descendant(of: card, matching: find.byType(Semantics)).evaluate()) ?(w.widget as Semantics).properties.label,
     ].join('\n');
 
 Future<Robot> begin(WidgetTester t, (String, Side?, void Function(Server s)?, bool) who, {Size size = const Size(390, 844), double textScale = 1, SharedPreferences? prefs, Server? server}) async {
@@ -59,7 +59,7 @@ Future<void> next(Robot r, [Finder? what]) async {
   }
 }
 
-String nameOf((String, Side?, void Function(Server s)?, bool) p) => '${p.$1}${p.$2 == Side.shop ? p.$3 == people[7].$3 ? ', a kitchen' : '' : p.$3 != null ? ', with nothing on sale' : p.$4 ? '' : ', as a guest'}';
+String nameOf((String, Side?, void Function(Server s)?, bool) p) => '${p.$1}${p.$2 == Side.shop ? p.$3 == people[6].$3 ? ', a kitchen' : '' : p.$3 != null ? ', with nothing on sale' : p.$4 ? '' : ', as a guest'}';
 
 void main() {
   final to = Platform.environment['SHOTS'], small = Platform.environment['SMALL'] != null;
@@ -84,8 +84,8 @@ void main() {
     for (final (size, scale) in const [(Size(320, 568), 1.3), (Size(360, 640), 1.0), (Size(390, 844), 1.0), (Size(430, 932), 1.6), (Size(740, 360), 1.0)]) {
       testWidgets('the ${nameOf(p)} tour can be followed at ${size.width.round()} by ${size.height.round()}, text x$scale', (t) async {
         final r = await begin(t, p, size: size, textScale: scale);
-        final stops = stopsOf(p.$1, r.store), screen = Offset.zero & size, where = '${r.pages}';
-        expect(stops.length, greaterThanOrEqualTo(p.$1 == 'start' ? 3 : 8));
+        final stops = stopsOf(p.$1, r.store), screen = Offset.zero & size, where = '[${const {'market': 'home', 'food': 'fhome', 'shop': 'today', 'ride': 'rides'}[p.$1]}]';
+        expect(stops.length, inInclusiveRange(2, 4));
         for (final (i, s) in stops.indexed) {
           expect(card, findsOneWidget, reason: '${s.title}: nothing is said');
           expect(said(t), allOf(contains(s.title), contains('${i + 1} of ${stops.length}'), contains(s.text)));
@@ -121,7 +121,7 @@ void main() {
   testWidgets('Skip ends it for good', (t) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    final r = await begin(t, people[1], prefs: prefs);
+    final r = await begin(t, people[0], prefs: prefs);
     await next(r);
     await next(r);
     await next(r, find.descendant(of: card, matching: find.text('Skip')));
@@ -131,7 +131,7 @@ void main() {
     await r.tap('Shoes');
     expect(r.page, 'list');
     await r.settle();
-    final again = await begin(t, people[1], prefs: prefs);
+    final again = await begin(t, people[0], prefs: prefs);
     expect(card, findsNothing);
     expect(again.store.tours['market'], -1);
   });
@@ -139,15 +139,13 @@ void main() {
   testWidgets('closing the app half way carries on from there', (t) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    final r = await begin(t, people[1], prefs: prefs);
-    for (var i = 0; i < 5; i++) {
-      await next(r);
-    }
+    final r = await begin(t, people[0], prefs: prefs);
+    await next(r);
     final was = said(t);
     expect(r.page, 'product');
-    expect(was, contains('6 of'));
+    expect(was, contains('2 of'));
     await t.pumpWidget(const SizedBox());
-    final again = await begin(t, people[1], prefs: prefs);
+    final again = await begin(t, people[0], prefs: prefs);
     expect(said(t), was);
     expect(again.page, 'product');
   });
@@ -160,7 +158,8 @@ void main() {
     await r.back();
     await r.settle(400);
     expect(said(t), contains('2 of'));
-    await next(r, find.descendant(of: card, matching: find.text('Back')));
+    await r.back();
+    await r.settle(400);
     expect(said(t), contains('1 of'));
     await r.back();
     await r.settle(400);
@@ -170,23 +169,21 @@ void main() {
 
   testWidgets('tapping what it points at goes on, and nothing else on the page can be tapped', (t) async {
     final r = await begin(t, people[1]);
-    await next(r);
-    expect(said(t), contains('2 of'));
     await t.tapAt(lit(t)!.center);
     await r.settle(400);
-    expect(said(t), contains('3 of'));
-    expect(r.page, 'home');
+    expect(said(t), contains('2 of'));
+    expect(r.page, 'product');
     // The dark part does nothing, whatever is under it.
-    for (final at in const [Offset(40, 46), Offset(195, 820), Offset(320, 46)]) {
+    for (final at in const [Offset(40, 46), Offset(195, 300), Offset(320, 46)]) {
       await t.tapAt(at);
       await r.settle(400);
     }
-    expect(said(t), contains('3 of'));
-    expect('${r.pages}', '[home]');
+    expect(said(t), contains('2 of'));
+    expect('${r.pages}', '[home, product]');
   });
 
   testWidgets('tapping Next many times quickly doesn’t skip past the end or break it', (t) async {
-    final r = await begin(t, people[2]);
+    final r = await begin(t, people[1]);
     for (var i = 0; i < 200 && r.store.tours['market'] != -1; i++) {
       if (card.evaluate().isNotEmpty) await t.tap(_next, warnIfMissed: false);
       await t.pump(const Duration(milliseconds: 16));
@@ -198,12 +195,10 @@ void main() {
 
   testWidgets('an alert that’s tapped in the middle wins, and the tour comes back later', (t) async {
     final s = Server();
-    final r = await begin(t, people[2], server: s);
+    final r = await begin(t, people[1], server: s);
     final o = mine(s);
     await r.store.pull();
-    for (var i = 0; i < 5; i++) {
-      await next(r);
-    }
+    await next(r);
     expect(r.page, 'product');
     r.nav.openUrl('/my/${o.id}');
     await wait(r);
@@ -216,14 +211,12 @@ void main() {
       await r.settle(400);
     }
     await wait(r);
-    expect(said(t), contains('6 of'));
+    expect(said(t), contains('2 of'));
   });
 
   testWidgets('losing the connection in the middle doesn’t stop it', (t) async {
     final r = await begin(t, people[1]);
-    for (var i = 0; i < 3; i++) {
-      await next(r);
-    }
+    await next(r);
     r.store.offline = true;
     await r.settle(400);
     for (var i = 0; i < 30 && card.evaluate().isNotEmpty; i++) {
@@ -268,28 +261,24 @@ void main() {
     expect(card, findsNothing);
   });
 
-  testWidgets('from the welcome: the two circles first, then the side that’s picked', (t) async {
+  testWidgets('from the welcome: nothing on the two circles, then the side that’s picked', (t) async {
     final r = await Robot.start(t, welcomed: false, side: null, tour: true);
     await t.tap(find.text('Get started'));
     await wait(r);
-    expect(said(t), contains('1 of 4'));
-    for (var i = 0; i < 4; i++) {
-      await next(r);
-    }
     expect(card, findsNothing);
     await r.pick('Food. Rice, suya, cold drinks');
     await wait(r);
-    expect(said(t), contains('Welcome to Food'));
+    expect(said(t), allOf(contains('Where are you?'), contains('1 of 3')));
   });
 
   test('the words are short, and say nothing twice', () async {
     final s = Store(api: Server());
     await s.refresh();
-    for (final n in ['start', 'market', 'food']) {
+    for (final n in ['market', 'food']) {
       final l = stopsOf(n, s);
       expect({for (final x in l) x.title}.length, l.length);
       for (final x in l) {
-        expect(x.text.length, lessThan(150), reason: x.title);
+        expect(x.text.length, lessThan(80), reason: x.title);
         expect(x.on.isEmpty, x.icon != null, reason: x.title);
       }
     }

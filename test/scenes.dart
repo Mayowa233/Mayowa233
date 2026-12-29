@@ -510,6 +510,26 @@ final scenes = <Scene>[
     await r.tap('Boost Running shoes');
   }, side: Side.shop),
 
+  // The shop takes it there itself.
+  _sale('taking it there', (s, o) => s
+    ..accept(o)
+    ..ready(o..self = true)),
+  _sale('on the way there', (s, o) => s
+    ..accept(o)
+    ..ready(o..self = true)
+    ..collect(o)),
+  _sale('cooking it, then taking it there', (s, o) => s.accept(o..self = true), shop: 4, lines: const [(21, '', 2)]),
+  _order('the shop is bringing it', (s, o) => s
+    ..accept(o)
+    ..ready(o..self = true)),
+  _order('the shop left with it', (s, o) => s
+    ..accept(o)
+    ..ready(o..self = true)
+    ..collect(o)),
+  _order('the kitchen is bringing it', (s, o) => s
+    ..accept(o..self = true)
+    ..collect(o), shop: 4, lines: const [(21, '', 2)]),
+
   // Selling
   for (final p in const ['today', 'sales', 'messages', 'desk'])
     Scene('shop, $p', (r) => r.open(p), side: Side.shop, before: (s) {

@@ -602,7 +602,7 @@ class _DetailsPageState extends PageState<DetailsPage> with Fields {
                 Option(
                   on: store.wayFor(g) == Way.delivery,
                   title: 'Delivery',
-                  lines: const ['A biker brings it to you'],
+                  lines: const ['Brought to your address'],
                   trail: tx(naira(store.deliveryFee), 16, 650),
                   onTap: () => store.setWay(g.shop.id, Way.delivery),
                 ),

@@ -64,18 +64,12 @@ class _HomePageState extends PageState<HomePage> {
               ),
             ),
             const SizedBox(width: 6),
-            Spot(
-              'msg',
-              child: Ib('msg', 'Messages, ${store.unreadMessages} new',
+            Ib('msg', 'Messages, ${store.unreadMessages} new',
                   bare: true, badge: store.unreadMessages, onTap: () => nav.go('messages')),
-            ),
-            Spot(
-              'bell',
-              child: Ib('bell', 'Notifications, ${store.unreadBells} new',
+            Ib('bell', 'Notifications, ${store.unreadBells} new',
                   bare: true, size: 23, badge: store.unreadBells, onTap: () => nav.go('notes')),
-            ),
             const SizedBox(width: 6),
-            const Spot('switch', child: SwitchBtn()),
+            const SwitchBtn(),
           ]),
         ),
         body: Scroll(fresh: true, [
@@ -86,10 +80,10 @@ class _HomePageState extends PageState<HomePage> {
           else ...[
           Spot('search', child: SearchLink('Search shoes, gadgets, drinks', onTap: () => nav.go('search'))),
           const SizedBox(height: 18),
-          const Spot('kinds', child: CategoryRow()),
+          const CategoryRow(),
           const SizedBox(height: 20),
           if (rate != null) ...[RateCard(rate, key: ValueKey(rate.id)), const SizedBox(height: 20)],
-          if (top.isNotEmpty) Spot('items', child: ItemWheel(top)),
+          if (top.isNotEmpty) ItemWheel(top),
           const _Shops(),
           if (fresh.isNotEmpty) ...[
             Hd('Just in', top: 30, link: 'See all', onTap: () => _list('New today')),

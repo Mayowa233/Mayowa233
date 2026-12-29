@@ -21,7 +21,6 @@ import '../widgets/icons.dart';
 import '../widgets/match.dart';
 import 'buying.dart' show ItemLine, Steps;
 import 'orders.dart' show Face;
-import 'points.dart' show PointsRow;
 
 /// 42 min, or 3 hours.
 String timeLeft(Duration d) {
@@ -60,7 +59,6 @@ class _TodayPageState extends PageState<TodayPage> {
     final d = store.desk;
     if (d == null) return const Fetching('Today', tab: true);
     final fresh = store.newSales, pack = store.toPack, waiting = store.waitingSales, leaving = store.leavingSales;
-    final done = store.endedSales.where((o) => o.done).take(3).toList();
     final gone = d.items.where((i) => i.s('status') == 'live' && _left(i) == 0).toList();
     final fix = d.items.where((i) => i.s('status') == 'fix').toList();
     return Pg(
@@ -104,7 +102,7 @@ class _TodayPageState extends PageState<TodayPage> {
           ),
           const SizedBox(height: 14),
         ],
-        Spot('sold', child: _Sold(d)),
+        _Sold(d),
         const SizedBox(height: 14),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -120,16 +118,14 @@ class _TodayPageState extends PageState<TodayPage> {
             ]),
           ])),
         ),
-        if (d.json.has('points')) ...[
-          const SizedBox(height: 14),
-          Spot('points', child: Group([PointsRow(d)], margin: const EdgeInsets.symmetric(horizontal: 20))),
-        ],
         if (pack.isNotEmpty) ...[
           Hd(d.food ? 'Cook these' : 'Record these', link: pack.length > 3 ? 'See all' : null, onTap: () => _see('To do')),
           for (final o in pack.take(3)) SaleRow(o),
         ],
-        const Hd('Your money'),
-        Spot('money', child: _MoneyBox(d)),
+        if (d.json.maybe('bank') == null || store.moneyReady + store.moneyComing > 0) ...[
+          const Hd('Your money'),
+          _MoneyBox(d),
+        ],
         if (fix.isNotEmpty || gone.isNotEmpty) ...[
           Hd(d.food ? 'Your dishes' : 'Your items'),
           Group([
@@ -148,10 +144,6 @@ class _TodayPageState extends PageState<TodayPage> {
                 onTap: () => nav.openSite('/items', title: 'Manage business'),
               ),
           ]),
-        ],
-        if (done.isNotEmpty) ...[
-          Hd('Last sales', link: 'See all', onTap: () => _see('Done')),
-          for (final o in done) SaleRow(o),
         ],
         const SizedBox(height: 18),
         const ManageBusiness(),
@@ -253,6 +245,7 @@ class _SoldState extends PageState<_Sold> {
               : '${plural(n, 'order')} finished today, ${naira(store.soldThisWeek)} in 7 days',
           style: ts(14.5, c: const Color(0xFFF6D9CC), lh: 1.4),
         ),
+        if (store.soldThisWeek == 0) const SizedBox(height: 4) else ...[
         const SizedBox(height: 16),
         SizedBox(
           height: 116,
@@ -285,6 +278,7 @@ class _SoldState extends PageState<_Sold> {
               ),
           ]),
         ),
+        ],
       ]),
     );
   }
@@ -429,7 +423,7 @@ class _NewSale extends StatelessWidget {
                     tx(left.inMinutes > 60 ? 'Answer before ${byText(o.answerBy!)}' : 'Answer in ${timeLeft(left)}', 14.5, 650, left.inMinutes < 15 ? C.red : C.amber),
                 ]),
               ),
-              tx(naira(o.gets), 18, 750),
+              tx(naira(o.earns), 18, 750),
             ]),
           ),
           const SizedBox(height: 12),
@@ -464,7 +458,7 @@ class SaleRow extends StatelessWidget {
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            tx(naira(o.gets), 16.5, 700),
+            tx(naira(o.earns), 16.5, 700),
             if (o.test) small('Test'),
           ]),
         ]),
@@ -500,14 +494,14 @@ class _SalesPageState extends PageState<SalesPage> {
     return Pg(
       top: Column(children: [
         const TabBarTitle('Orders'),
-        Spot('stages', child: HRow(gap: 8, pad: const EdgeInsets.fromLTRB(20, 2, 20, 10), [
+        HRow(gap: 8, pad: const EdgeInsets.fromLTRB(20, 2, 20, 10), [
           for (final MapEntry(key: name, value: l) in all.entries)
             Pill(
               name == 'Done' || l.isEmpty ? name : '$name (${l.length})',
               on: name == at,
               onTap: () => setState(() => store.salesTab = name),
             ),
-        ])),
+        ]),
       ]),
       body: Scroll(fresh: true, [
         if (list.isEmpty)
@@ -565,10 +559,16 @@ class _SalePageState extends PageState<SalePage> with Fields {
     return ok;
   }
 
-  Future<void> _accept(Order o) async {
+  Future<void> _accept(Order o, {bool self = false}) async {
     Phone.hush();
-    await _do(() => store.acceptSale(o), o.delivery ? 'Accepted. We’re finding a biker.' : 'Accepted');
+    await _do(() => store.acceptSale(o, self: self), o.delivery && !self ? 'Accepted. We’re finding a biker.' : 'Accepted');
   }
+
+  /// The seller takes it to the buyer, and gets the delivery fee.
+  Widget _takeIt(Order o, VoidCallback? onTap) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+        child: Btn('I’ll take it there${o.trip > 0 ? ', +${naira(o.trip)}' : ''}', style: BtnStyle.line, size: 16, onTap: _busy ? null : onTap),
+      );
 
   void _record(Order o) {
     Phone.hush();
@@ -608,7 +608,7 @@ class _SalePageState extends PageState<SalePage> with Fields {
               'It’s the wrong item',
               'It’s damaged',
               'They changed their mind',
-              if (!o.large) 'They never came for it' else 'We couldn’t agree on delivery',
+              if (o.self) 'Nobody answered' else if (!o.large) 'They never came for it' else 'We couldn’t agree on delivery',
             ] else ...[
               'It’s sold out',
               o.food ? 'We can’t make it now' : 'It’s damaged',
@@ -660,8 +660,8 @@ class _SalePageState extends PageState<SalePage> with Fields {
           padding: const EdgeInsets.only(top: 14),
           decoration: BoxDecoration(border: Border(top: BorderSide(color: context.skin.line))),
           child: Row(children: [
-            Expanded(child: tx('You get', 17, 650)),
-            tx(naira(o.gets), 20, 750),
+            Expanded(child: tx(o.self && o.trip > 0 ? 'You get, with delivery' : 'You get', 17, 650)),
+            tx(naira(o.earns), 20, 750),
           ]),
         ),
         Hd(switch (o.way) { Way.delivery => 'Going to', Way.pickup => 'They’ll collect it', Way.seller => 'Buyer' }),
@@ -701,6 +701,7 @@ class _SalePageState extends PageState<SalePage> with Fields {
       if (o.accepted != null) return o.food ? 'Cook it' : 'Record it';
       return o.waitDay == null ? 'New order from ${o.name}' : 'You’ll have it ${store.dayOf(o.waitDay!)}';
     }
+    if (o.self) return o.stage > 1 ? 'On your way to ${o.name}' : o.food ? 'Cook it, then take it to ${o.name}' : 'Take it to ${o.name}';
     final b = o.biker?.first;
     if (o.stage == 1) return b == null ? 'Finding a biker' : '$b is coming for it';
     return switch (o.way) {
@@ -726,6 +727,7 @@ class _SalePageState extends PageState<SalePage> with Fields {
         ]),
         16,
       ),
+      if (o.delivery) _takeIt(o, o.checking ? null : () => _accept(o, self: true)),
     ];
   }
 
@@ -745,9 +747,10 @@ class _SalePageState extends PageState<SalePage> with Fields {
             '${o.food ? 'Accept it' : o.video.isEmpty ? 'Record it' : 'Accept it'} ${left.inMinutes > 60 ? 'before ${byText(by!)}' : 'within ${timeLeft(left)}'}, or the order is cancelled.',
             c: left.inMinutes < 15 ? C.red : C.amber,
           ),
-        if (o.food)
-          pad(Btn('Accept and start cooking', busy: _busy, onTap: () => _accept(o)), 14)
-        else
+        if (o.food) ...[
+          pad(Btn('Accept and cook', busy: _busy, onTap: () => _accept(o)), 14),
+          if (o.delivery) _takeIt(o, () => _accept(o, self: true)),
+        ] else
           ..._recorded(o),
         if (!o.food && o.video.isEmpty) ...[
           pad(tx(o.waitDay == null ? 'Or how many days do you need?' : 'How many more days do you need?', 17, 650), 24),
@@ -804,7 +807,7 @@ class _SalePageState extends PageState<SalePage> with Fields {
     }
     final b = o.biker;
     return [
-      if (b != null && o.way == Way.delivery) ...[
+      if (b != null && o.delivery && !o.self) ...[
         Box(
           margin: const EdgeInsets.fromLTRB(20, 4, 20, 0),
           child: Row(spacing: 13, children: [
@@ -820,18 +823,30 @@ class _SalePageState extends PageState<SalePage> with Fields {
         ),
         if (o.stage == 1) note('Check their photo before you give it to them.'),
       ],
-      if (o.stage == 1 && b == null && o.food) note('Start cooking. We’ll tell you who’s coming for it.'),
-      if (o.stage == 1 && b == null && !o.food) note('We’ll tell you who’s coming for it.'),
+      if (o.stage == 1 && b == null && !o.self) ...[
+        note('${o.food ? 'Start cooking. ' : ''}We’ll tell you who’s coming for it.'),
+        const SizedBox(height: 4),
+        _takeIt(o, () => _do(() => store.takeItThere(o), 'It’s yours to deliver')),
+      ],
       if (o.returning)
         pad(Btn('I have it back', busy: _busy, onTap: () => _do(() => store.gotBack(o), 'This order is closed')), 14),
-      if (o.stage == 2 && o.way != Way.delivery) ...[
-        if (o.large && o.phone.isNotEmpty)
+      if (o.large && o.stage == 2 || o.self) ...[
+        if (o.phone.isNotEmpty)
           pad(
             Two([
               Btn('Message', icon: 'msg', style: BtnStyle.soft, onTap: () => _message(o)),
               Btn('Call', icon: 'call', style: BtnStyle.soft, onTap: () => nav.call(o.phone)),
             ]),
           ),
+      ],
+      if (o.self && o.stage == 1) ...[
+        pad(Btn('I’m on my way', busy: _busy, onTap: () => _do(() => store.setOff(o), 'We’ve told ${o.name}')), 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Lk('Send a biker instead', pad: 20, onTap: () => _do(() => store.callBiker(o), 'We’re finding a biker')),
+        ),
+      ],
+      if (o.stage == 2 && (!o.delivery || o.self)) ...[
         pad(field('code', '${o.name}’s 4-digit code', kind: FieldKind.digits, max: 4), 18),
         pad(Btn('Hand it over', busy: busy, onTap: submit)),
         Align(
@@ -857,10 +872,10 @@ class _SalePageState extends PageState<SalePage> with Fields {
             : o.report.isNotEmpty
                 ? '${o.name} reported a problem: ${o.report} We’ll call you.'
                 : o.settled
-                    ? 'We sent you ${naira(o.gets)}.'
+                    ? 'We sent you ${naira(o.earns)}.'
                     : o.dueAt?.isAfter(store.now()) ?? false
-                        ? 'We send you ${naira(o.gets)} after ${store.when(o.dueAt!)}.'
-                        : 'We’re sending you ${naira(o.gets)}.',
+                        ? 'We send you ${naira(o.earns)} after ${store.when(o.dueAt!)}.'
+                        : 'We’re sending you ${naira(o.earns)}.',
       );
 }
 
@@ -938,15 +953,15 @@ class DeskPage extends StatelessWidget {
             on: d.taking,
             onTap: () => _setOpen(nav, !d.taking),
           ),
-          Spot('hours', child: RowLink('Working days and hours', icon: 'clock', sub: _hours(d), onTap: () => nav.go('hours'))),
+          RowLink('Working days and hours', icon: 'clock', sub: _hours(d), onTap: () => nav.go('hours')),
           if (d.json.has('points'))
             RowLink('Points', icon: 'star', sub: plural(d.points, 'point'), onTap: () => nav.go('points')),
-          Spot('alerts', child: RowLink('Notifications', icon: 'bell', onTap: () => nav.go('alerts'))),
+          RowLink('Notifications', icon: 'bell', onTap: () => nav.go('alerts')),
         ]),
         Group([
-          Spot('shopping', child: RowLink('Go shopping', icon: 'bag', onTap: () => nav.cross(Side.market))),
+          RowLink('Go shopping', icon: 'bag', onTap: () => nav.cross(Side.market)),
           RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
-          Spot('help', child: RowLink('Get help', icon: 'ask', count: store.unreadHelp, onTap: nav.askUs)),
+          RowLink('Get help', icon: 'ask', count: store.unreadHelp, onTap: nav.askUs),
           RowLink('Log out', icon: 'out', arrow: false, onTap: nav.logOut),
         ]),
         const SizedBox(height: 10),

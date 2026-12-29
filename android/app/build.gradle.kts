@@ -80,6 +80,11 @@ flutter {
     source = "../.."
 }
 
+// Takes the website's pages another way when a network can't get to them. See Roads.kt.
+dependencies {
+    implementation("androidx.webkit:webkit:1.14.0")
+}
+
 // Google's sign in for the website's pages inside the app. The same versions as the google_sign_in plugin.
 dependencies {
     implementation("androidx.credentials:credentials:1.6.0")

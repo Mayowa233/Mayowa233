@@ -198,7 +198,7 @@ class OrderPage extends StatefulWidget {
 class _OrderPageState extends PageState<OrderPage> {
   final _scroll = ScrollController();
   int? _was;
-  bool _justArrived = false, _busy = false;
+  bool _justArrived = false, _busy = false, _log = false;
 
   @override
   void dispose() {
@@ -234,7 +234,7 @@ class _OrderPageState extends PageState<OrderPage> {
       topColor: tripColor(o, context.skin),
       body: Scroll(fresh: true, controller: _scroll, [
         Stack(children: [
-          Trip(o, key: ValueKey('${o.stage}${o.cancelled}${b == null}'), justArrived: _justArrived),
+          Trip(o, key: ValueKey('${o.stage}${o.cancelled}${b == null}${o.self}'), justArrived: _justArrived),
           const Positioned(left: 14, top: 8, child: BackBtn(over: true)),
         ]),
         Intro2(title, about),
@@ -248,7 +248,7 @@ class _OrderPageState extends PageState<OrderPage> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   tx(b.first, 17, 650, null, 0, 1.3),
-                  small([b.vehicle, b.plate].where((x) => x.isNotEmpty).join(', ')),
+                  if (b.vehicle.isNotEmpty) small([b.vehicle, b.plate].where((x) => x.isNotEmpty).join(', ')),
                 ]),
               ),
               Pill('Call', lead: const Ic('call', size: 19), toggles: false, onTap: () => nav.call(b.phone)),
@@ -322,8 +322,8 @@ class _OrderPageState extends PageState<OrderPage> {
             ),
           ]),
         ),
-        const Hd('Updates'),
-        for (final (i, (t, text)) in updates.indexed)
+        Hd('Updates', link: _log ? 'Hide' : 'Show', onTap: () => setState(() => _log = !_log)),
+        if (_log) for (final (i, (t, text)) in updates.indexed)
           _Update(text, cap(store.when(t)), first: i == 0, last: i == updates.length - 1),
         Hd(o.way == Way.pickup ? 'Collecting' : 'Delivery to'),
         WhoBox(o.name, [phoneText(o.phone), if (o.way != Way.pickup) o.place else o.area, if (o.note.isNotEmpty) o.note]),

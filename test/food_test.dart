@@ -214,7 +214,7 @@ void main() {
       expect(r.page, 'kitchen');
       await r.pick('View your order, 3 items, ₦7,800');
       expect(r.page, 'basket');
-      r.has(['Smoky jollof rice', 'Egusi and pounded yam', 'Large', '₦7,800', '₦1,200', '₦9,000']);
+      r.has(['Smoky jollof rice', 'Egusi and pounded yam', 'Large', '₦7,800', '₦1,000', '₦8,800']);
 
       await r.tap('Change Egusi and pounded yam');
       await r.tap('Small');
@@ -232,9 +232,9 @@ void main() {
       await r.fill('phone', '08030000000');
       await r.fill('address', 'Block C, Room 4');
       await r.tap('Save');
-      if (r.page == 'basket') await r.tap('Pay ₦9,000');
+      if (r.page == 'basket') await r.tap('Pay ₦8,800');
       expect(r.page, 'transfer');
-      r.has(['₦9,000', '5012345678']);
+      r.has(['₦8,800', '5012345678']);
       expect(r.store.food, isEmpty);
       final o = r.server.orders.single;
       expect((o.way, o.note, o.place), ('delivery', 'No onions', 'Block C, Room 4'));
@@ -264,7 +264,7 @@ void main() {
       fillForm(r);
       fillBasket(r);
       await r.go('basket');
-      await r.tap('Pay ₦9,200');
+      await r.tap('Pay ₦9,000');
       expect(r.page, 'login');
       await r.fill('email', Server.email);
       await r.fill('pw', Server.secret);
@@ -287,17 +287,17 @@ void main() {
       await r.tap('Add, ₦6,500');
       expect(r.store.foodCount, 5);
       await r.go('basket');
-      r.has(['Iya Basira Kitchen', 'The Oven Boys', 'Delivery from 2 kitchens', '₦2,400', '₦2,000']);
+      r.has(['Iya Basira Kitchen', 'The Oven Boys', 'Delivery from 2 kitchens', '₦2,000', '₦2,000']);
       r.hasNot(['Goes well with it', 'Closed now']);
       // 8,000 for the food, 6,500 for the pizza, a trip for each, and what the wallet has.
-      expect(r.shows('Pay ₦14,900'), isTrue);
+      expect(r.shows('Pay ₦14,500'), isTrue);
       await r.tap('I’ll collect it', at: 1);
-      expect(r.shows('Pay ₦13,700'), isTrue);
+      expect(r.shows('Pay ₦13,500'), isTrue);
       r.hasNot(['Delivery from 2 kitchens']);
       await r.fill('note 4', 'No onions');
-      await r.tap('Pay ₦13,700');
+      await r.tap('Pay ₦13,500');
       expect(r.page, 'transfer');
-      expect([for (final o in r.server.orders.reversed) (o.shop['id'], o.way, o.note, o.fee)], [(4, 'delivery', 'No onions', 1200), (5, 'pickup', '', 0)]);
+      expect([for (final o in r.server.orders.reversed) (o.shop['id'], o.way, o.note, o.fee)], [(4, 'delivery', 'No onions', 1000), (5, 'pickup', '', 0)]);
       expect(r.store.food, isEmpty);
       expect(r.store.ways, isEmpty);
       expect(r.store.foodNotes, isEmpty);
@@ -308,15 +308,15 @@ void main() {
       r.server.cancel(shoes, 'It’s sold out');
       await r.news();
       final had = r.store.mine!.wallet;
-      expect(had, greaterThan(9200));
+      expect(had, greaterThan(9000));
       fillForm(r);
       fillBasket(r);
       await r.go('basket');
       await r.tap('Pay from wallet');
       r.has(['Order placed']);
-      expect(r.server.wallet, had - 9200);
+      expect(r.server.wallet, had - 9000);
       await r.go('wallet');
-      r.has([naira(had - 9200), 'Order food']);
+      r.has([naira(had - 9000), 'Order food']);
       r.server.cancel(r.server.orders.first, 'We can’t make it today');
       await r.news();
       r.nav.cross(Side.market);
@@ -335,7 +335,7 @@ void main() {
       expect(r.toast, 'Added. The Oven Boys opens tomorrow at 9${nb}am');
       await r.go('basket');
       r.has(['Closed now', 'Pepperoni pizza', 'Opens tomorrow at 9 am', 'Remind me']);
-      await r.tap('Pay ₦9,200');
+      await r.tap('Pay ₦9,000');
       expect(r.page, 'transfer');
       expect(r.server.orders.single.shop['id'], 4);
       expect([for (final l in r.store.food) l.dish], ['24']);
@@ -346,7 +346,7 @@ void main() {
       r.server.shut(5, false);
       await r.store.pullFront();
       await r.settle();
-      expect(r.shows('Pay ₦7,700'), isTrue);
+      expect(r.shows('Pay ₦7,500'), isTrue);
     });
 
     eater('taking the last one out can be undone', (r) async {

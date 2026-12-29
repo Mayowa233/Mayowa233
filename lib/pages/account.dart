@@ -44,14 +44,13 @@ class AccountPage extends StatelessWidget {
 
 /// Icon, bold line and explanation. Used to say what an account is good for.
 class _Why extends StatelessWidget {
-  const _Why(this.rows, {this.gap = 13});
+  const _Why(this.rows);
   final List<(String, String, String)> rows;
-  final double gap;
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: formPad,
-        child: Column(spacing: gap, children: [
+        child: Column(spacing: 18, children: [
           for (final (icon, title, text) in rows)
             Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 14, children: [
               Padding(
@@ -85,20 +84,12 @@ class _Guest extends StatelessWidget {
             child: const Street(plate: 'You', items: ['backpack', 'headphones']),
           ),
         ),
-        const _Why([
-          ('truck', 'Follow your orders', 'See where they are, from the shop to your door'),
-          ('msg', 'Chat with shops', 'Ask about size, colour or price'),
-          ('cash', 'Your wallet', 'Money from cancelled orders comes back here'),
-        ]),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-          child: Spot(
-            'join',
-            child: Two([
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+          child: Two([
               Btn('Create account', onTap: () => nav.go('signup')),
               Btn('Log in', style: BtnStyle.soft, onTap: () => nav.go('login')),
             ]),
-          ),
         ),
         Group([
           RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
@@ -188,19 +179,13 @@ class _Member extends StatelessWidget {
         else
           const SizedBox(height: 18),
         Group([
-          Spot(
-            'orders',
-            child: RowLink(
+          RowLink(
               'My orders',
               icon: 'bag',
               sub: open.isEmpty ? null : '${open.length} still to come',
               onTap: () => nav.go('orders'),
             ),
-          ),
-          Spot(
-            'wallet',
-            child: RowLink('Wallet', icon: 'cash', sub: naira(store.mine?.wallet ?? 0), onTap: () => nav.go('wallet')),
-          ),
+          RowLink('Wallet', icon: 'cash', sub: naira(store.mine?.wallet ?? 0), onTap: () => nav.go('wallet')),
           RowLink(
             'Messages',
             icon: 'msg',
@@ -639,17 +624,6 @@ class SettingsPage extends StatelessWidget {
           Group([RowLink('Delete account', icon: 'bin', color: C.red, onTap: () => nav.go('delacc'))]),
         const SizedBox(height: 6),
         small('Malete Marketplace, version ${store.build == 0 ? '1.0' : '1.${store.build}'}', size: 13.5, align: TextAlign.center),
-        Center(
-          child: Lk(
-            'Photo, font and software licences',
-            size: 13.5,
-            onTap: () => showLicensePage(
-              context: nav.root.currentContext!,
-              applicationName: 'Malete Marketplace',
-              applicationVersion: store.build == 0 ? '1.0' : '1.${store.build}',
-            ),
-          ),
-        ),
         const SizedBox(height: 12),
       ]),
     );
@@ -831,7 +805,7 @@ class _DeleteAccountPageState extends PageState<DeleteAccountPage> with Fields {
     }
     return [
       Intro('Delete your account?', top: 12, text: tx(email, 16, 500, C.mute, 0, 1.35, null, 1)),
-      _Why(gap: 18, [
+      _Why([
         ('bin', 'Gone for good', shop.isEmpty ? 'Your profile, addresses, saved items and messages' : '$shop, your items, photos and messages'),
         const ('doc', 'What stays', 'Records of finished orders and payments, without your name'),
         if (owed > 0) ('cash', 'We send you ${naira(owed)} first', 'Your account closes once it’s in your bank'),

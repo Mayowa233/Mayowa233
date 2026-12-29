@@ -620,7 +620,7 @@ class _ProductPageState extends PageState<ProductPage> {
     if (_photo >= photos.length) _photo = 0;
     return Pg(
       body: _floating(saved, Scroll([
-        Spot('photos', child: _gallery(photos)),
+        _gallery(photos),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -699,11 +699,9 @@ class _ProductPageState extends PageState<ProductPage> {
           for (final x in similar) SizedBox(width: 164, child: ProductCard(x.id, height: 164, shop: true)),
         ])] else const SizedBox(height: 26),
       ])),
-      bottom: Foot([
+      bottom: Spot('buy', child: Foot([
         Expanded(
-          child: Spot(
-            'chat',
-            child: Btn(
+          child: Btn(
               'Chat with seller',
               icon: 'msg',
               style: BtnStyle.line,
@@ -712,14 +710,13 @@ class _ProductPageState extends PageState<ProductPage> {
               tight: true,
               onTap: () => nav.talkToShop(p.shop, item: p.id),
             ),
-          ),
         ),
         Expanded(
           child: p.sold
               ? const Btn('Sold out', onTap: null)
-              : Spot('add', child: Btn('Add to cart', onTap: _add)),
+              : Btn('Add to cart', onTap: _add),
         ),
-      ]),
+      ])),
     );
   }
 
@@ -733,9 +730,7 @@ class _ProductPageState extends PageState<ProductPage> {
           child: Row(spacing: 9, children: [
               const BackBtn(over: true),
               const Spacer(),
-              Spot(
-                'save',
-                child: Ib(
+              Ib(
                   'heart',
                   'Save',
                   over: true,
@@ -744,7 +739,6 @@ class _ProductPageState extends PageState<ProductPage> {
                   selected: saved,
                   onTap: () => nav.toggleSaved(p.id),
                 ),
-              ),
               const CartBtn(over: true),
             ]),
         ),

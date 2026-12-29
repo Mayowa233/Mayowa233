@@ -450,7 +450,9 @@ class Nav extends ChangeNotifier {
   /// Someone pulled the page down. Without a connection there's a line at the top that says so already.
   Future<void> again() async {
     photosAgain.value++;
-    if (!await store.refresh() && !store.offline) toast('That didn’t load. Your network may be weak.');
+    // What comes later than this is still shown when it comes.
+    final ok = await store.refresh().timeout(const Duration(seconds: 12), onTimeout: () => false);
+    if (!ok && !store.offline) toast('That didn’t load. Your network may be weak.');
   }
 
   /// Opens someone's shop or their deliveries, or the page that gets them there.

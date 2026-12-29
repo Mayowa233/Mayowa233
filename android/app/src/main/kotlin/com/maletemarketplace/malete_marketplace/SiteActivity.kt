@@ -10,10 +10,13 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import android.util.TypedValue
 import android.view.Choreographer
@@ -44,10 +47,14 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.GetCredentialResponse
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.webkit.ProxyConfig
+import androidx.webkit.ProxyController
+import androidx.webkit.WebViewFeature
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import org.json.JSONObject
+import java.io.IOException
 
 /**
  * A page of our website inside the app, for opening a shop and running it. Whoever is logged in to the app
@@ -68,6 +75,10 @@ class SiteActivity : Activity() {
 
     /** A page has loaded, so the cookies say who is logged in. */
     private var ready = false
+
+    /** Another way to our server, when this network can't get there the usual way. */
+    private var detour: Detour? = null
+    private val clock = Handler(Looper.getMainLooper())
 
     private fun dp(n: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, n.toFloat(), resources.displayMetrics).toInt()
 
@@ -164,8 +175,46 @@ class SiteActivity : Activity() {
             // Opened again by the phone, after someone may have logged in here.
             val pass = if (again) Memory.pass(this) else intent.getStringExtra("pass")
             pass?.let { cookies.setCookie(SITE, "malete=$it; Path=/; HttpOnly; SameSite=Lax$safe") }
-            web.loadUrl(SITE + (intent.getStringExtra("path") ?: "/"))
+            val at = SITE + (intent.getStringExtra("path") ?: "/")
+            // The app already knows that the usual way doesn't work here.
+            if (!Memory.roads(this).detour || !around { web.loadUrl(at) }) {
+                web.loadUrl(at)
+            }
+            hurry(at)
         }
+    }
+
+    /** Nobody looks at an empty page for long. After a while we try another way, and then we say so. */
+    private fun hurry(at: String) {
+        clock.removeCallbacksAndMessages(null)
+        clock.postDelayed({
+            val w = web ?: return@postDelayed
+            if (detour == null && around { w.loadUrl(at) }) return@postDelayed hurry(at)
+            w.stopLoading()
+            stop(FAR)
+        }, if (detour == null) 9_000 else 20_000)
+    }
+
+    /** Sends the pages another way from now on, then does [then]. False when this phone can't. */
+    private fun around(then: () -> Unit): Boolean {
+        val all = Memory.roads(this).all
+        if (detour != null || all.isEmpty() || !SITE.startsWith("https") || !WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) return false
+        val d = try {
+            Detour(Uri.parse(SITE).host!!, all)
+        } catch (_: IOException) {
+            return false
+        }
+        detour = d
+        ProxyController.getInstance().setProxyOverride(ProxyConfig.Builder().addProxyRule("127.0.0.1:${d.port}").build(), { runOnUiThread(it) }) {
+            if (web != null) then()
+        }
+        return true
+    }
+
+    private fun stop(text: String) {
+        clock.removeCallbacksAndMessages(null)
+        why.text = text
+        lost.visibility = View.VISIBLE
     }
 
     private fun offline(page: Int, ink: Int) = LinearLayout(this).apply {
@@ -197,7 +246,10 @@ class SiteActivity : Activity() {
                 setPadding(dp(34), 0, dp(34), 0)
                 setOnClickListener {
                     lost.visibility = View.GONE
-                    web?.reload()
+                    val w = web ?: return@setOnClickListener
+                    val at = w.url?.takeIf { it.startsWith(SITE) } ?: (SITE + (intent.getStringExtra("path") ?: "/"))
+                    if (!around { w.loadUrl(at) }) w.loadUrl(at)
+                    hurry(at)
                 }
             },
             LinearLayout.LayoutParams(WRAP_CONTENT, dp(56)).apply { topMargin = dp(18) },
@@ -291,11 +343,17 @@ class SiteActivity : Activity() {
     override fun onDestroy() {
         files?.onReceiveValue(null)
         files = null
+        clock.removeCallbacksAndMessages(null)
         web?.let {
             it.destroy()
             cookies.removeAllCookies(null)
         }
         web = null
+        detour?.let {
+            ProxyController.getInstance().clearProxyOverride({ r -> r.run() }) {}
+            it.close()
+        }
+        detour = null
         super.onDestroy()
     }
 
@@ -326,6 +384,9 @@ class SiteActivity : Activity() {
             bar.visibility = View.VISIBLE
         }
 
+        /** Something is there to look at. */
+        override fun onPageCommitVisible(v: WebView, url: String) = clock.removeCallbacksAndMessages(null)
+
         override fun onPageFinished(v: WebView, url: String) {
             bar.visibility = View.INVISIBLE
             ready = true
@@ -336,7 +397,10 @@ class SiteActivity : Activity() {
         override fun doUpdateVisitedHistory(v: WebView, url: String?, reload: Boolean) = remember()
 
         override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) {
-            if (r.isForMainFrame) stop("You’re not connected")
+            if (!r.isForMainFrame) return
+            val on = getSystemService(ConnectivityManager::class.java).activeNetwork != null
+            val at = r.url.toString()
+            if (on && around { v.loadUrl(at) }) hurry(at) else stop(if (on) FAR else "You’re not connected")
         }
 
         /** Mostly a phone with the wrong date, or a Wi-Fi that wants a log in first. */
@@ -345,11 +409,6 @@ class SiteActivity : Activity() {
             if (Uri.parse(e.url).host != Uri.parse(SITE).host) return
             val date = e.hasError(SslError.SSL_NOTYETVALID) || e.hasError(SslError.SSL_EXPIRED) || e.hasError(SslError.SSL_DATE_INVALID)
             stop(if (date) "Check the date on your phone" else "This connection isn’t safe. Try another network.")
-        }
-
-        private fun stop(text: String) {
-            why.text = text
-            lost.visibility = View.VISIBLE
         }
 
         override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean {
@@ -433,6 +492,8 @@ class SiteActivity : Activity() {
         private const val FILES = 1
         private const val CAMERA = 2
         private const val NO_GOOGLE = "Google couldn’t sign you in. Use your email."
+
+        private const val FAR = "Your network can’t reach Malete right now. Try again, or use another network."
 
         /** Nobody goes back to these once they're in. */
         private val GETTING_IN = Regex("/(signup|login|drive/join|drive/login)/?")

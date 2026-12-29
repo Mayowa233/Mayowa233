@@ -39,7 +39,7 @@ class PointsPage extends StatefulWidget {
 }
 
 class _PointsPageState extends PageState<PointsPage> {
-  bool _all = false;
+  bool _all = false, _past = false;
 
   void _open(String task) => task == 'hours'
       ? nav.go('hours')
@@ -56,8 +56,8 @@ class _PointsPageState extends PageState<PointsPage> {
     // Boosted ones are on top.
     final live = [for (final i in d.items) if (i.s('status') == 'live') i]
       ..sort((a, b) => (store.boostOf(b)?.power ?? 0) - (store.boostOf(a)?.power ?? 0));
-    final todo = [for (final t in p.l('once')) if (!t.b('done')) t], done = [for (final t in p.l('once')) if (t.b('done')) t];
-    final lines = p.l('lines');
+    final todo = [for (final t in p.l('once')) if (!t.b('done')) t];
+    final lines = p.l('lines'), more = lines.length > 4 && !_past;
     return Pg(
       top: const Bar('Points'),
       body: Scroll([
@@ -111,16 +111,9 @@ class _PointsPageState extends PageState<PointsPage> {
           padding: const EdgeInsets.fromLTRB(38, 9, 38, 0),
           child: small(p.n('from') > 0 ? 'Orders from ${naira(p.n('from'))}, once a day for each buyer' : 'Once a day for each buyer'),
         ),
-        if (done.isNotEmpty) ...[
-          const Hd('Done', top: 20),
-          Group([
-            for (final t in done)
-              _Line(t.s('name'), trail: const Ic('chk', size: 21, width: 2.8, color: C.green)),
-          ]),
-        ],
         if (lines.isNotEmpty) ...[
-          const Hd('History', top: 20),
-          for (final l in lines) _Past(l),
+          Hd('History', top: 20, link: more ? 'See all' : null, onTap: more ? () => setState(() => _past = true) : null),
+          for (final l in lines.take(_past ? lines.length : 4)) _Past(l),
         ],
         const SizedBox(height: 28),
       ]),

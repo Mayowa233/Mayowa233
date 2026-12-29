@@ -7,8 +7,8 @@ const KINDS = ['market' => ['Shoes', 'Clothes', 'Bags', 'Gadgets', 'Drinks', 'Ho
 const DAY_MS = 86400000;
 /** Added to the seller's price, in percent. Buyers see the price with it, and it's what Malete keeps. */
 const FEE = 12;
-/** What a buyer pays for a bike to bring one order. */
-const DELIVERY = 1200;
+/** What a buyer pays to have one order brought to them. */
+const DELIVERY = ['market' => 1200, 'food' => 1000];
 function with_fee(int $price): int { return $price + intdiv($price * FEE + 50, 100); }
 /** Goes up when the terms change in a way people have to agree to again. */
 const TERMS = 1;

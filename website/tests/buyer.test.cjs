@@ -86,7 +86,7 @@ test('anyone sees what’s on sale, with our part in the price', async () => {
 });
 
 test('paying by transfer: the shop hears about it once the team has the money', async () => {
-  const buy = (more = {}) => zee.post('buy', { ...to, parts: [part(shop, bag), part(food, rice, { note: 'No pepper' })], total: 12400 + 4000, ...more });
+  const buy = (more = {}) => zee.post('buy', { ...to, parts: [part(shop, bag), part(food, rice, { note: 'No pepper' })], total: 12400 + 3800, ...more });
   assert.match((await buy()).error, /can’t take transfers yet/);
   assert.equal((await boss.post('team/pay-bank', { bank: 'Zenith Bank', number: '123', holder: 'Malete' })).status, 422);
   await boss.post('team/pay-bank', { bank: 'Zenith Bank', number: '1234567890', holder: 'Malete Marketplace' });
@@ -94,15 +94,15 @@ test('paying by transfer: the shop hears about it once the team has the money', 
   assert.equal((await buy({ total: 1 })).status, 409, 'the price they saw');
   assert.match((await zee.post('buy', { ...to, parts: [part(shop, bag, { lines: [{ item: bag, label: '', qty: 41 }] })], total: 1 })).error, /sold out/);
   const n = s.mail().length, r = await buy();
-  assert.deepEqual([r.payment.sum, r.payment.status, r.mine.orders.length, r.mine.bank.number, r.mine.user.phone], [16400, 'waiting', 2, '1234567890', '0803 000 0077']);
+  assert.deepEqual([r.payment.sum, r.payment.status, r.mine.orders.length, r.mine.bank.number, r.mine.user.phone], [16200, 'waiting', 2, '1234567890', '0803 000 0077']);
   assert.deepEqual(r.mine.orders.map((o) => [o.paid, o.code, o.canCancel]), [[false, '', false], [false, '', false]]);
   assert.equal((await seller.get('seller/state')).state.orders.length, 0, 'the shop sees nothing yet');
   assert.equal((await seller.get('seller/state')).state.items.find((i) => i.id === String(bag)).stock[0].left, 39, 'but it’s kept for them');
   assert.ok((await zee.post('buy/sent', { payment: r.payment.id, sender: '' })).fields.sender);
   await zee.post('buy/sent', { payment: r.payment.id, sender: 'Zainab A Musa' });
-  await s.mailTo('team@example.com', '₦16,400', n);
+  await s.mailTo('team@example.com', '₦16,200', n);
   const w = (await boss.get('team/state')).state.money.pays[0];
-  assert.deepEqual([w.sum, w.sender, w.status, w.ref], [16400, 'Zainab A Musa', 'said', r.payment.ref]);
+  assert.deepEqual([w.sum, w.sender, w.status, w.ref], [16200, 'Zainab A Musa', 'said', r.payment.ref]);
   assert.equal((await seller.post('team/payment', { id: w.id, do: 'here' })).status, 403);
   await boss.post('team/payment', { id: w.id, do: 'here' });
   assert.equal((await boss.post('team/payment', { id: w.id, do: 'here' })).status, 409, 'only once');
@@ -145,7 +145,7 @@ test('nobody can spend the same money twice', async () => {
 });
 
 test('a shop that doesn’t answer in an hour loses the order, and the money is in the wallet', async () => {
-  for (const [item, where, total, p] of [[bag, shop, 12400, seller], [rice, food, 4000, kitchen]]) {
+  for (const [item, where, total, p] of [[bag, shop, 12400, seller], [rice, food, 3800, kitchen]]) {
     s.sql('DELETE FROM wallet');
     const id = await bought(item, where, 'delivery', total), last = (await rings(zee)).last;
     s.sql(`UPDATE orders SET answer_by=${Date.now() + 10 * 6e4} WHERE id=${num(id)}`);

@@ -79,6 +79,8 @@ function changes(): array {
         "CREATE TABLE IF NOT EXISTS helps ($id, user_id INT UNSIGNED NOT NULL, by_team TINYINT NOT NULL, staff INT UNSIGNED NOT NULL DEFAULT 0, about VARCHAR(80) NOT NULL DEFAULT '', words VARCHAR(1000) NOT NULL, seen TINYINT NOT NULL DEFAULT 0, created BIGINT NOT NULL, KEY (user_id, id))$end",
         // Mistakes in the app, so we hear about phones it doesn't work well on.
         "CREATE TABLE IF NOT EXISTS slips (k CHAR(64) PRIMARY KEY, what VARCHAR(300) NOT NULL, spot VARCHAR(600) NOT NULL, build INT NOT NULL, phone VARCHAR(80) NOT NULL, n INT NOT NULL DEFAULT 1, last BIGINT NOT NULL, KEY (last))$end",
+        // The seller brings it themselves, and gets the delivery fee.
+        'ALTER TABLE orders ADD by_seller TINYINT NOT NULL DEFAULT 0',
     ];
 }
 

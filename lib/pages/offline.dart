@@ -62,7 +62,7 @@ class _GetBackState extends PageState<_GetBack> {
   Future<void> _try() async {
     setState(() => _trying = true);
     final (on, _) = await (
-      Net.connected(),
+      Net.check(store, hard: true),
       // Long enough to see that something is happening.
       Future<void>.delayed(const Duration(milliseconds: 600)),
     ).wait;
@@ -71,7 +71,6 @@ class _GetBackState extends PageState<_GetBack> {
       _trying = false;
       _still = !on;
     });
-    if (on) store.offline = false;
   }
 
   @override

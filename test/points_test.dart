@@ -7,20 +7,14 @@ Future<Robot> seller(WidgetTester t, {int id = 1, void Function(Server s)? also}
 }
 
 void main() {
-  testWidgets('the first page has the points, and they open', (t) async {
-    final r = await seller(t);
-    await r.tap('20 points');
-    expect(r.page, 'points');
-    r.has(['20', 'Boost an item', 'Get more points', 'Get verified', '+30', 'On every order', 'Video matches 90% or more', 'History', 'Set your opening hours']);
-    await r.back();
-    expect(r.page, 'today');
-  });
-
-  testWidgets('from the shop’s own page too', (t) async {
+  testWidgets('from the shop’s own page, and back', (t) async {
     final r = await seller(t);
     await r.open('desk');
     await r.tap('Points');
     expect(r.page, 'points');
+    r.has(['20', 'Boost an item', 'Get more points', 'Get verified', '+30', 'On every order', 'Video matches 90% or more', 'History', 'Set your opening hours']);
+    await r.back();
+    expect(r.page, 'desk');
   });
 
   testWidgets('more points a day, for as long as they like', (t) async {

@@ -29,7 +29,8 @@ function jobs(): Job[] {
   const { orders, items, chats } = now(), what = (o: { lines: { name: string }[] }) => o.lines.map((l) => l.name).join(', '), open = orders.filter((o) => !o.cancelled);
   return [
     ...toStart().filter((o) => !o.waitDay || o.accepted).map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: o.video && !isFood() ? `Accept ${o.buyer}’s order` : o.accepted ? (isFood() ? `Cook ${o.buyer}’s order` : `Record ${o.buyer}’s order`) : `New order from ${o.buyer}`, sub: `${what(o)}. ${o.accepted ? (isFood() ? 'Tell them when it’s ready.' : `Record it before ${until(o.filmBy)}.`) : `Answer before ${until(o.answerBy)}.`}`, button: o.accepted ? 'See the order' : 'Answer it', photo: o.lines[0].photo, tone: 'peach' })),
-    ...(isFood() ? open.filter((o) => o.stage === 1).map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `Cook ${o.buyer}’s order`, sub: `${what(o)}. ${o.driver ? `${first(o.driver.name)} is coming for it.` : 'We’re finding a biker.'}`, button: 'See the order', photo: o.lines[0].photo, tone: 'peach' })) : []),
+    ...(isFood() ? open.filter((o) => o.stage === 1).map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `Cook ${o.buyer}’s order`, sub: `${what(o)}. ${o.self ? `Then take it to ${o.place}.` : o.driver ? `${first(o.driver.name)} is coming for it.` : 'We’re finding a biker.'}`, button: 'See the order', photo: o.lines[0].photo, tone: 'peach' })) : []),
+    ...open.filter((o) => o.self && (o.stage === 2 || (o.stage === 1 && !isFood()))).map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `Take ${what(o)} to ${o.buyer}`, sub: o.place, button: 'See the order', photo: o.lines[0].photo, tone: 'peach' })),
     ...open.filter((o) => o.back && o.stage === 2).map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `${o.buyer}’s order is coming back`, sub: 'Tell us when you have it', button: 'See the order', photo: o.lines[0].photo, tone: 'blush' })),
     ...open.filter((o) => o.stage === 2 && o.way === 'pickup').map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `${o.buyer} is coming to collect`, sub: what(o), button: 'Hand it over', photo: o.lines[0].photo, tone: 'sky' })),
     ...open.filter((o) => o.stage === 2 && o.way === 'seller').map((o) => ({ key: o.id, href: `/orders/${o.id}`, title: `Get ${what(o)} to ${o.buyer}`, sub: 'Agree on delivery in your chat', button: 'See the order', photo: o.lines[0].photo, tone: 'sky' })),
@@ -42,7 +43,7 @@ function jobs(): Job[] {
 
 export function Today() {
   const { shop, check, orders, items, days } = now(), [, run] = useBusy(), [next, ...rest] = jobs();
-  const riders = orders.filter((o) => !o.cancelled && o.way === 'delivery' && (o.stage === 1 || o.stage === 2));
+  const riders = orders.filter((o) => !o.cancelled && o.way === 'delivery' && !o.self && (o.stage === 1 || o.stage === 2));
   const checking = items.filter((i) => i.status === 'checking').length;
   const review = checking > 0 && `${count(checking, thing(), things())} in review. We’ll tell you when buyers can see ${checking === 1 ? 'it' : 'them'}.`;
 

@@ -78,9 +78,9 @@ test('nobody can order from a closed shop, and nothing is taken from them', asyn
 
 test('each shop brings its own delivery', async () => {
   await at('2026-12-23T12:00');
-  assert.equal((await pay([part(shop, bag), part(food, rice)], 11200 + 2800 + 1200)).status, 409);
-  const r = await pay([part(shop, bag), part(food, rice)], 11200 + 2800 + 2400); assert.deepEqual(r.mine.orders.slice(0, 2).map((o) => o.fee), [1200, 1200]);
-  const two = { ...part(food, rice), lines: [{ item: rice, label: '', qty: 3 }] }; assert.equal((await pay([two], 8400 + 1200)).status, 200, 'one trip for everything from one place');
+  assert.equal((await pay([part(shop, bag), part(food, rice)], 11200 + 2800 + 1000)).status, 409);
+  const r = await pay([part(shop, bag), part(food, rice)], 11200 + 2800 + 2200); assert.deepEqual(r.mine.orders.slice(0, 2).map((o) => o.fee).sort(), [1000, 1200]);
+  const two = { ...part(food, rice), lines: [{ item: rice, label: '', qty: 3 }] }; assert.equal((await pay([two], 8400 + 1000)).status, 200, 'one trip for everything from one place');
 });
 
 test('the hour to answer only runs while the shop is open', async () => {

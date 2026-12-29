@@ -304,6 +304,11 @@ class Order {
   int get fee => json.n('fee');
   int get total => json.n('total');
   int get gets => lines.fold(0, (n, l) => n + l.gets * l.quantity);
+
+  /// The shop brings it instead of a biker, and gets what the buyer paid for that. Then [biker] is the shop.
+  bool get self => json.b('self');
+  int get trip => json.n('trip');
+  int get earns => gets + (self ? trip : 0);
   int get count => lines.fold(0, (n, l) => n + l.quantity);
   bool get paid => json.b('paid');
   int get payment => json.n('payment');

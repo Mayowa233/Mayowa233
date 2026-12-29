@@ -59,7 +59,7 @@ extension FoodLogic on Store {
   Way foodWay(Kitchen k) => k.pickup && ways[k.id] == Way.pickup ? Way.pickup : Way.delivery;
   int get foodTrips => readyPots.where((p) => foodWay(p.kitchen) == Way.delivery).length;
   bool get foodBrought => foodTrips > 0;
-  int get foodFee => foodTrips * deliveryFee;
+  int get foodFee => foodTrips * foodDeliveryFee;
   int get foodTotal => foodSubtotal + foodFee;
 
   /// Eba, beef, plenty of pepper

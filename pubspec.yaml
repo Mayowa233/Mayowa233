@@ -24,10 +24,11 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  licenses:
+    - assets/NOTICES.txt
   assets:
     - assets/img/
     - assets/shadow/
-    - assets/font/OFL.txt
   fonts:
     - family: Figtree
       fonts:

@@ -13,7 +13,7 @@ function driver_state(): array {
         'face' => photo_url($p['face'] ?? ''), 'paper' => private_url($p['paper'] ?? ''), 'licence' => private_url($p['licence'] ?? ''), 'ride' => private_url($p['ride'] ?? ''), 'bank' => $d['bank'] ? json($d['bank']) : null];
     if ($d['status'] !== 'approved') return ['state' => $out];
     $sql = 'SELECT o.*, s.name shop, s.side, s.area, u.phone shop_phone FROM orders o JOIN shops s ON s.id=o.shop_id JOIN users u ON u.id=s.user_id WHERE ';
-    if ($d['on_duty']) $out['free'] = array_map(fn ($o) => job_out($o, false), rows("$sql o.way='delivery' AND o.stage=1 AND o.driver_id IS NULL AND o.cancelled='' ORDER BY o.packed LIMIT 50"));
+    if ($d['on_duty']) $out['free'] = array_map(fn ($o) => job_out($o, false), rows("$sql o.way='delivery' AND o.by_seller=0 AND o.stage=1 AND o.driver_id IS NULL AND o.cancelled='' ORDER BY o.packed LIMIT 50"));
     $out['mine'] = array_map(fn ($o) => job_out($o, true), rows("$sql o.driver_id=? AND o.stage IN (1,2) AND o.cancelled='' ORDER BY o.taken", [$d['id']]));
     $out['past'] = array_map(fn ($o) => ['id' => order_ref($o), 'shop' => $o['shop'], 'place' => $o['place'], 'at' => (int) ($o['done'] ?: $o['collected']), 'back' => $o['back'] !== '', 'pay' => (int) $o['pay'], 'paid' => (bool) $o['driver_paid'], 'test' => (bool) $o['test']], rows("$sql o.driver_id=? AND (o.stage=3 OR (o.back<>'' AND o.cancelled<>'')) ORDER BY o.id DESC LIMIT 200", [$d['id']]));
     return ['state' => $out];
@@ -61,7 +61,7 @@ function driver_routes(): array {
             // It may be theirs already, and the phone never heard.
             if (val("SELECT COUNT(*) FROM orders WHERE id=? AND driver_id=? AND stage IN (1,2) AND cancelled=''", [$id, $d['id']])) return driver_state();
             // Whoever's request arrives first changes the row. Everyone after finds nothing to change.
-            if (!q("UPDATE orders SET driver_id=?, taken=? WHERE id=? AND way='delivery' AND stage=1 AND driver_id IS NULL AND cancelled=''", [$d['id'], now(), $id])->rowCount()) throw new Halt(['error' => 'Another biker got this one first.'] + driver_state(), 409);
+            if (!q("UPDATE orders SET driver_id=?, taken=? WHERE id=? AND way='delivery' AND by_seller=0 AND stage=1 AND driver_id IS NULL AND cancelled=''", [$d['id'], now(), $id])->rowCount()) throw new Halt(['error' => val('SELECT by_seller FROM orders WHERE id=?', [$id]) ? 'The shop is taking this one themselves.' : 'Another biker got this one first.'] + driver_state(), 409);
             $s = one('SELECT u.id,u.email FROM orders o JOIN shops s ON s.id=o.shop_id JOIN users u ON u.id=s.user_id WHERE o.id=?', [$id]);
             alert((int) $s['id'], first_name(me()['name']) . ' is coming for MM-' . $id, trim("$d[vehicle] $d[plate]") . '. Check their photo on the order before you hand it over.', "/orders/MM-$id", 'order', $id);
             $o = one('SELECT * FROM orders WHERE id=?', [$id]);

@@ -63,7 +63,7 @@ function App() {
   const on = (p: string) => path === p || path.startsWith(`${p}/`) || (p === '/shop' && (path === '/verify' || path === '/settings' || path === '/help')) || (p === '/today' && path === '/');
   return (
     <AppFrame name={isFood() ? 'Your kitchen' : 'Your shop'} home="/today" brand={<>{now().shop.name}{now().check.stage === 3 && <Badge size={18} />}</>} title={now().shop.name} path={path}
-      deep={/^\/(items|messages)\/.|^\/(verify|settings|help)$/.test(path)} cut={live.cut} tabs={tabs.map(([href, label, icon]) => ({ href, label: !isFood() ? label : href === '/items' ? 'Menu' : href === '/shop' ? 'My kitchen' : label, icon, dot: waiting(href), on: on(href), wide: href === '/sales' }))}>{page(path)}<Tour name="shop" who={now().user.name} food={isFood()} some={now().items.length > 0} /></AppFrame>
+      deep={/^\/(items|messages)\/.|^\/(verify|settings|help)$/.test(path)} cut={live.cut} tabs={tabs.map(([href, label, icon]) => ({ href, label: !isFood() ? label : href === '/items' ? 'Menu' : href === '/shop' ? 'My kitchen' : label, icon, dot: waiting(href), on: on(href), wide: href === '/sales' }))}>{page(path)}<Tour name="shop" food={isFood()} some={now().items.length > 0} /></AppFrame>
   );
 }
 

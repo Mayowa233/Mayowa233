@@ -23,7 +23,7 @@ export interface Mate { id: number; name: string; email: string; phone: string; 
 export interface Share { name: string; part: number }
 /** What a manager sees on top of what a helper does. */
 interface Managers { team: Mate[]; log: { who: string; did: string; at: number }[]; pay: number; money: Money; shares: Share[]; /** Where buyers send their money, and the name Google knows our app by. */ payBank: BankOf | null; google: string; app: { build: number; least: number; url: string } | null; /** Mistakes in the phone app. */ slips: { what: string; spot: string; build: number; phone: string; n: number; last: number }[] }
-export interface State extends Managers { me: { id: number; name: string; manager: boolean }; items: Queue[]; live: LiveItem[]; shops: ShopRow[]; drivers: DriverRow[]; orders: TeamOrder[]; mail: boolean; fee: number; delivery: number; /** People waiting for an answer. */ help: number }
+export interface State extends Managers { me: { id: number; name: string; manager: boolean }; items: Queue[]; live: LiveItem[]; shops: ShopRow[]; drivers: DriverRow[]; orders: TeamOrder[]; mail: boolean; fee: number; delivery: number; foodDelivery: number; /** People waiting for an answer. */ help: number }
 
 /** The address of the dashboard. ADMIN in admin.php, vite.config.ts and .htaccess know it too. */
 export const HOME = '/vis-ghf1';

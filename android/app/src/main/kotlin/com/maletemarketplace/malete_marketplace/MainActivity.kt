@@ -23,6 +23,8 @@ class MainActivity : FlutterActivity() {
     private var phone: PhoneCalls? = null
     private val networks by lazy { getSystemService(ConnectivityManager::class.java) }
     private var watching: ConnectivityManager.NetworkCallback? = null
+    private val main = Handler(Looper.getMainLooper())
+    private var look: Runnable? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -84,25 +86,47 @@ class MainActivity : FlutterActivity() {
 
     private fun watch(events: EventChannel.EventSink) {
         stopWatching()
-        val main = Handler(Looper.getMainLooper())
-        // Going from Wi-Fi to mobile data loses one a moment before the other is there.
-        val tell = Runnable { if (watching != null) events.success(connected()) }
-        fun soon(wait: Long) {
-            main.removeCallbacks(tell)
-            main.postDelayed(tell, wait)
+        var said: List<Any>? = null
+        val tell = Runnable {
+            // Each time it's something else: whether there's a connection, and which one.
+            val now = listOf(connected(), networks.activeNetwork?.toString() ?: "")
+            if (watching != null && now != said) {
+                said = now
+                events.success(now)
+            }
         }
+        look = tell
+        // Going from Wi-Fi to mobile data loses one a moment before the other is there.
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) = soon(0)
             override fun onLost(network: Network) = soon(1200)
+            override fun onCapabilitiesChanged(network: Network, c: NetworkCapabilities) = soon(0)
+            // A phone that saves its battery hides the network from an app that's away, and shows it again after.
+            override fun onBlockedStatusChanged(network: Network, blocked: Boolean) = soon(if (blocked) 1200 else 0)
         }
         watching = callback
         networks.registerDefaultNetworkCallback(callback)
         soon(0)
     }
 
+    private fun soon(wait: Long) {
+        val tell = look ?: return
+        main.removeCallbacks(tell)
+        main.postDelayed(tell, wait)
+    }
+
     private fun stopWatching() {
         watching?.let { networks.unregisterNetworkCallback(it) }
         watching = null
+        look?.let(main::removeCallbacks)
+        look = null
+    }
+
+    override fun onResume() {
+        super.onResume()
+        soon(0)
+        // Some phones need a moment to let us through again.
+        look?.let { main.postDelayed(it, 1500) }
     }
 
     /** A panel over the app on newer phones, and the settings page on older ones. */

@@ -91,7 +91,7 @@ class Monkey {
     if (all.isEmpty) return tap();
     final e = one(all), f = find.byElementPredicate((x) => identical(x, e));
     final up = (e.widget as Scrollable).axisDirection == AxisDirection.down || (e.widget as Scrollable).axisDirection == AxisDirection.up;
-    final far = (dice.nextInt(900) - 600).toDouble();
+    final far = dice.nextInt(900) - 600.5;
     note('scrolls ${far.round()} on ${r.page}');
     await r.t.fling(f, up ? Offset(0, far) : Offset(far, 0), 900 + dice.nextInt(2500).toDouble(), warnIfMissed: false);
     await settle(one([50, 600]));
