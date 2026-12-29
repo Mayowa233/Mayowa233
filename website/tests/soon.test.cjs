@@ -90,6 +90,7 @@ test('a page on a phone and on a computer', async () => {
   for (const [name, size] of [['phone', { width: 390, height: 844 }], ['small', { width: 320, height: 600 }], ['computer', { width: 1366, height: 768 }]]) {
     const p = await open(size); await p.goto(`${s.site}/today`); await p.getByRole('heading', { name: 'All of Malete, in one app' }).waitFor(); assert.equal(new URL(p.url()).pathname, '/');
     await tidy(p); await shot(p, `soon-${name}`);
+    assert.deepEqual(await p.locator('.dawn-stores li').evaluateAll((l) => l.map((i) => [i.textContent.trim(), i.scrollWidth <= i.clientWidth])), [['Google Play', true], ['App Store', true]]);
     assert.equal(await p.locator('.dawn-phone img').evaluateAll((l) => l.every((i) => i.complete && i.naturalWidth > 0)), true);
     if (name !== 'small') assert.ok((await p.locator('#send').boundingBox()).y < size.height - 58, 'the button shows without scrolling');
     const lines = await p.locator('#send').evaluate((b) => { const r = document.createRange(); r.selectNodeContents(b); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; }); assert.equal(lines, 1);
