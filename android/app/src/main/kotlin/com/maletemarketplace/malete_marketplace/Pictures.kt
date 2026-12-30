@@ -29,7 +29,7 @@ object Pictures {
     fun allowed(c: Context) = Build.VERSION.SDK_INT >= 29 ||
         c.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
 
-    private fun file(name: String) = name.replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().ifEmpty { "Card" } + ".jpg"
+    private fun file(name: String) = name.replace(Regex("['’]"), "").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().ifEmpty { "Card" } + ".jpg"
 
     /** A photo is much smaller this way, and it looks the same. */
     private fun write(png: ByteArray, to: OutputStream) {
