@@ -1,8 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart';
 import 'package:malete_marketplace/pages/card.dart';
 import 'package:malete_marketplace/widgets/pic.dart' show loadPhoto;
 
@@ -120,5 +121,68 @@ void main() {
     await r.store.pull();
     await _wait(r);
     expect(_front(r).name, 'Fola and Sons');
+  });
+
+  testWidgets('it doesn’t wait for ever', (t) async {
+    final r = await seller(t);
+    loadPhoto = (_) => Completer<Uint8List>().future;
+    await r.open('desk', 'card');
+    await _wait(r);
+    expect(find.byType(ShopFrontCard), findsNothing);
+    await t.pump(const Duration(seconds: 15));
+    await _wait(r);
+    expect(_front(r).items, isEmpty);
+    expect(r.enabled('Share'), isTrue);
+  });
+
+  testWidgets('everything fits, whatever a seller has', (t) async {
+    ui.Image photo(double w, double h) {
+      final p = ui.PictureRecorder();
+      Canvas(p).drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = const Color(0xFF446688));
+      return p.endRecording().toImageSync(w.toInt(), h.toInt());
+    }
+
+    final shapes = [photo(400, 400), photo(300, 900), photo(1600, 300)];
+    for (final food in [false, true]) {
+      for (final own in [null, ...shapes]) {
+        for (var n = 0; n < 4; n++) {
+          for (final long in [false, true]) {
+            await t.pumpWidget(MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: FittedBox(
+                  child: ShopFrontCard(ShopFront(
+                    name: long ? 'WWWWWWWWWWWWWWWWWWWWWWWW' : 'Jo',
+                    kind: long ? 'Phones and accessories' : '',
+                    area: long ? 'Shop 14, beside the big pharmacy opposite the main gate, Westend Road, Malete, Kwara State, near the bank and the park' : 'G',
+                    food: food,
+                    verified: long,
+                    rating: 4.8,
+                    count: long ? 12345 : 0,
+                    photo: own,
+                    items: shapes.take(n).toList(),
+                    drawing: shapes.first,
+                  )),
+                ),
+              ),
+            ));
+            final what = '$food $own $n $long';
+            expect(t.takeException(), isNull, reason: what);
+            // Nothing goes under the cloth or the foot.
+            final card = t.getRect(find.byType(ShopFrontCard)), k = card.width / ShopFrontCard.size.width;
+            for (final f in [find.text(long ? 'WWWWWWWWWWWWWWWWWWWWWWWW' : 'Jo'), find.byType(RawImage)]) {
+              for (final e in f.evaluate()) {
+                final b = t.getRect(find.byElementPredicate((x) => x == e));
+                expect(b.top, greaterThan(card.top + 76 * k), reason: what);
+                expect(b.bottom, lessThan(card.bottom - 98 * k), reason: what);
+                expect(b.left, greaterThan(card.left + 10 * k), reason: what);
+                expect(b.right, lessThan(card.right - 10 * k), reason: what);
+              }
+            }
+          }
+        }
+      }
+    }
   });
 }

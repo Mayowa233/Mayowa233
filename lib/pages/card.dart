@@ -302,6 +302,17 @@ class _CardPageState extends PageState<CardPage> {
   ShopFront? _front;
   String? _of;
 
+  /// Photos on their way, and when we go on without them.
+  final _coming = <VoidCallback>{};
+  Timer? _enough;
+
+  void _stopWaiting() {
+    _enough?.cancel();
+    for (final stop in _coming.toList()) {
+      stop();
+    }
+  }
+
   /// save or share, while it's happening.
   String? _busy;
 
@@ -310,8 +321,10 @@ class _CardPageState extends PageState<CardPage> {
     super.didChangeDependencies();
     final d = store.desk;
     if (d == null || _of == _key(d)) return;
+    _stopWaiting();
     _of = _key(d);
     _front = null;
+    _enough = Timer(const Duration(seconds: 15), _stopWaiting);
     _draw(d).ignore();
   }
 
@@ -322,6 +335,7 @@ class _CardPageState extends PageState<CardPage> {
 
   @override
   void dispose() {
+    _stopWaiting();
     for (final p in _photos) {
       p.dispose();
     }
@@ -342,6 +356,7 @@ class _CardPageState extends PageState<CardPage> {
     final got = items.nonNulls.take(3).toList();
     final drawing = own == null && got.isEmpty ? await _photo(d.food ? 'c-kitchen' : 's-shop', 960) : null;
     if (!mounted || of != _of) return;
+    _enough?.cancel();
     setState(() => _front = ShopFront(
           name: d.name,
           kind: d.shop.s('kind'),
@@ -363,19 +378,20 @@ class _CardPageState extends PageState<CardPage> {
     final ImageProvider from = name.startsWith('/') ? NetPhoto(name, width: width) : AssetImage('assets/img/$name.webp');
     final stream = from.resolve(ImageConfiguration.empty);
     late final ImageStreamListener ear;
+    late final VoidCallback stop;
     void done(ImageInfo? i) {
       if (got.isCompleted) return i?.dispose();
-      if (i != null) mounted ? _photos.add(i) : i.dispose();
-      got.complete(mounted ? i?.image : null);
+      if (i != null) _photos.add(i);
+      got.complete(i?.image);
+      _coming.remove(stop);
       stream.removeListener(ear);
     }
 
+    stop = () => done(null);
     ear = ImageStreamListener((i, _) => done(i), onError: (_, _) => done(null));
+    _coming.add(stop);
     stream.addListener(ear);
-    return got.future.timeout(const Duration(seconds: 15), onTimeout: () {
-      done(null);
-      return null;
-    });
+    return got.future;
   }
 
   Future<void> _send({required bool share}) async {
