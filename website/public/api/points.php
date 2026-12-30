@@ -4,11 +4,11 @@ declare(strict_types=1);
 defined('MALETE') or exit;
 
 /** Things a shop does once. */
-const POINTS_ONCE = ['hours', 'photo', 'bank', 'about', 'item', 'five', 'badge'];
+const POINTS_ONCE = ['early', 'hours', 'photo', 'bank', 'about', 'item', 'five', 'badge'];
 /** Things that count for every order. */
 const POINTS_EACH = ['match', 'quick', 'done', 'stars'];
 /** What each gives, the fewest points a day for a boost, and the smallest order that counts. Managers can change them. */
-const POINTS = ['hours' => 10, 'photo' => 10, 'bank' => 10, 'about' => 5, 'item' => 10, 'five' => 20, 'badge' => 30, 'match' => 5, 'quick' => 2, 'done' => 5, 'stars' => 5, 'least' => 20, 'from' => 1000];
+const POINTS = ['early' => 50, 'hours' => 10, 'photo' => 10, 'bank' => 10, 'about' => 5, 'item' => 10, 'five' => 20, 'badge' => 30, 'match' => 5, 'quick' => 2, 'done' => 5, 'stars' => 5, 'least' => 20, 'from' => 1000];
 /** How good a video has to be, and how fast an answer has to come. */
 const GREAT = 90;
 const QUICK = 10 * 60000;
@@ -17,7 +17,7 @@ const BOOST_DAYS = 7;
 function points_rules(): array { return array_intersect_key(json(setting('points')), POINTS) + POINTS; }
 function points_name(string $what, bool $food): string {
     [$shop, $item, $items] = $food ? ['kitchen', 'dish', 'dishes'] : ['shop', 'item', 'items'];
-    return ['hours' => 'Set your opening hours', 'photo' => "Add a picture of your $shop", 'bank' => 'Add your bank account', 'about' => "Write about your $shop", 'item' => "Your first $item on sale", 'five' => "Five $items on sale", 'badge' => 'Get verified',
+    return ['early' => 'Joined early', 'hours' => 'Set your opening hours', 'photo' => "Add a picture of your $shop", 'bank' => 'Add your bank account', 'about' => "Write about your $shop", 'item' => "Your first $item on sale", 'five' => "Five $items on sale", 'badge' => 'Get verified',
         'match' => 'Video matches ' . GREAT . '% or more', 'quick' => 'Accept an order in ' . QUICK / 60000 . ' minutes', 'done' => 'Order delivered', 'stars' => 'A 5-star rating', 'team' => 'From the Malete team'][$what] ?? '';
 }
 
@@ -50,10 +50,15 @@ function earn_accepted(array $o): void {
     if (!$o['accepted'] && !$o['wait_day'] && now() - $since <= QUICK) earn_for($o, 'quick');
 }
 
+/** Shops that opened before the launch, and the ones whose owner was on the early list. */
+function was_early(array $s): bool {
+    $open = launched();
+    return !$open || (int) $s['created'] < $open || val('SELECT COUNT(*) FROM early e JOIN users u ON u.email=e.email WHERE u.id=?', [$s['user_id']]);
+}
 /** What this shop has done of the things that count once. @return array<string, bool> */
 function set_up(array $s, array $items): array {
     $live = count(array_filter($items, fn ($i) => $i['status'] === 'live'));
-    return ['hours' => (bool) $s['hours_set'], 'photo' => $s['photo'] !== '', 'bank' => (bool) $s['bank'], 'about' => mb_strlen($s['about']) >= 20, 'item' => $live > 0, 'five' => $live >= 5, 'badge' => (int) $s['badge'] === 3];
+    return ['early' => was_early($s), 'hours' => (bool) $s['hours_set'], 'photo' => $s['photo'] !== '', 'bank' => (bool) $s['bank'], 'about' => mb_strlen($s['about']) >= 20, 'item' => $live > 0, 'five' => $live >= 5, 'badge' => (int) $s['badge'] === 3];
 }
 
 // ——— Boosting
@@ -80,10 +85,10 @@ function boost_waited(array $i): void { if ($i['status'] === 'checking') q('UPDA
 
 /** Tells a seller when the last boost on something is over, so they can go on with it. */
 function boosts_over(): void {
-    foreach (rows("SELECT b.item_id, MAX(b.ends) ends, i.name, i.shop_id, s.user_id FROM boosts b JOIN items i ON i.id=b.item_id JOIN shops s ON s.id=i.shop_id WHERE i.status='live' AND i.deleted=0 AND s.blocked=0 GROUP BY b.item_id HAVING ends<=? AND ends>?", [now(), now() - DAY_MS]) as $b) {
+    foreach (rows("SELECT b.item_id, MAX(b.ends) ends, i.name, i.shop_id, s.user_id, s.side FROM boosts b JOIN items i ON i.id=b.item_id JOIN shops s ON s.id=i.shop_id WHERE i.status='live' AND i.deleted=0 AND s.blocked=0 GROUP BY b.item_id HAVING ends<=? AND ends>?", [now(), now() - DAY_MS]) as $b) {
         if (!once("boost$b[item_id]|$b[ends]")) continue;
         $has = max(0, points_of((int) $b['shop_id']));
-        alert((int) $b['user_id'], "The boost of $b[name] has ended", 'You have ' . $has . ($has === 1 ? ' point.' : ' points.'), '/points', 'points');
+        alert((int) $b['user_id'], "The boost of $b[name] has ended", 'You have ' . $has . ($has === 1 ? ' point.' : ' points.'), page_of($b, '/points'), 'points');
     }
 }
 
@@ -94,9 +99,10 @@ function points_out(array $s, array $items): array {
     foreach (set_up($s, $items) as $k => $did) if ($did && $rules[$k] && !in_array($k, $has, true)) { earn($id, $k, $rules[$k]); $has[] = $k; }
     $names = array_column($items, 'name', 'id'); $board = [];
     foreach (boosted() as $b) if ($b['side'] === $s['side']) $board[$b['kind']][] = $b['power'];
-    $list = fn (array $all) => array_values(array_filter(array_map(fn ($k) => ['id' => $k, 'name' => points_name($k, $food), 'sum' => $rules[$k], 'done' => in_array($k, $has, true)], $all), fn ($t) => $t['sum'] && (!$food || $t['id'] !== 'match')));
+    $list = fn (array $all) => array_values(array_filter(array_map(fn ($k) => ['id' => $k, 'name' => points_name($k, $food), 'sum' => $rules[$k], 'done' => in_array($k, $has, true)], $all), fn ($t) => $t['sum'] && (!$food || $t['id'] !== 'match') && ($t['id'] !== 'early' || $t['done'])));
     return [
-        'sum' => points_of($id), 'least' => $rules['least'], 'from' => $rules['from'],
+        // They're saved up until the launch, and can be used from then on.
+        'sum' => points_of($id), 'locked' => !launched(), 'least' => $rules['least'], 'from' => $rules['from'],
         'once' => $list(POINTS_ONCE), 'each' => $list(POINTS_EACH),
         // The points a day of everything boosted in each kind, the most first, and how many shops there are on this side.
         'board' => (object) $board, 'shops' => (int) val("SELECT COUNT(DISTINCT s.id) FROM shops s JOIN items i ON i.shop_id=s.id WHERE s.side=? AND s.blocked=0 AND i.status='live' AND i.deleted=0", [$s['side']]),
@@ -125,12 +131,12 @@ function team_points(): array {
 }
 /** Nobody can spend the same points twice, because the second request waits here for the first. */
 function lock_points(int $shop): int { q('SELECT id FROM shops WHERE id=? FOR UPDATE', [$shop]); return points_of($shop); }
-function owner_of(int $shop): array { return one('SELECT s.id, s.name, u.id uid, u.email FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [$shop]) ?? fail('We can’t find that shop.', 404); }
+function owner_of(int $shop): array { return one('SELECT s.id, s.name, s.side, u.id uid, u.email FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [$shop]) ?? fail('We can’t find that shop.', 404); }
 
 function points_routes(): array {
     return [
         'POST seller/boost' => function () {
-            agreed(); $i = my_item(); $power = number('power'); $days = number('days'); $shop = (int) $i['shop_id']; $least = points_rules()['least'];
+            agreed(); if (!launched()) fail('You can use your points from launch day.', 409); $i = my_item(); $power = number('power'); $days = number('days'); $shop = (int) $i['shop_id']; $least = points_rules()['least'];
             if ($i['deleted'] || $i['status'] !== 'live') fail('Buyers can’t see this one yet.', 409);
             check(['power' => $power < $least ? "Use at least $least points a day" : false, 'days' => $days < 1 || $days > BOOST_DAYS ? 'Choose for how long' : false]);
             together(function () use ($i, $power, $days, $shop) {
@@ -150,7 +156,7 @@ function points_routes(): array {
                 $has = lock_points((int) $s['id']); if ($take && $has < $n) fail("$s[name] has " . max(0, $has) . ' points.', 409);
                 insert('points', ['shop_id' => $s['id'], 'what' => 'team:' . bin2hex(random_bytes(6)), 'sum' => $take ? -$n : $n, 'note' => mb_substr($note, 0, 200), 'created' => now()]);
             });
-            alert((int) $s['uid'], $take ? "$n points were taken off" : "You got $n points", $note, '/points', 'points');
+            alert((int) $s['uid'], $take ? "$n points were taken off" : "You got $n points", $note, page_of($s, '/points'), 'points');
             did(($take ? "Took $n points from" : "Gave $n points to") . " $s[name]: $note");
             return team_points();
         },
@@ -164,7 +170,7 @@ function points_routes(): array {
                 if ($left) insert('points', ['shop_id' => $s['id'], 'what' => "back:$i[id]:" . now(), 'sum' => $left, 'note' => mb_substr($note, 0, 200), 'created' => now()]);
                 return $left;
             });
-            alert((int) $s['uid'], "The boost of $i[name] ended", $note . ($left ? " You got $left points back." : ''), '/points', 'points');
+            alert((int) $s['uid'], "The boost of $i[name] ended", $note . ($left ? " You got $left points back." : ''), page_of($s, '/points'), 'points');
             did("Ended the boost of $i[name] from $s[name]: $note");
             return team_points();
         },

@@ -18,7 +18,7 @@ export function Columns({ bars, names, title, money = true }: { bars: Bar[]; nam
   const [at, setAt] = useState(-1), { from, size, ticks } = scale(bars, money), n = bars.length;
   const up = (v: number) => `${((v - from) / size) * 100}%`, say = money ? cash : (v: number) => v.toLocaleString('en-NG');
   const sum = (b: Bar) => b.values.reduce((a, v) => a + v, 0), best = bars.reduce((a, b, i) => (sum(b) > sum(bars[a]) ? i : a), 0);
-  const every = Math.ceil(n / (innerWidth < 820 ? 5 : 8)), seen = bars[at] as Bar | undefined, x = (i: number) => (n > 1 ? (i / (n - 1)) * 100 : 50);
+  const every = Math.ceil(n / (innerWidth < 350 ? 4 : innerWidth < 820 ? 5 : 8)), seen = bars[at] as Bar | undefined, x = (i: number) => (n > 1 ? (i / (n - 1)) * 100 : 50);
   // Beside the column on a computer, so it doesn't hide the others. Above them all on a phone.
   const beside = (i: number) => (innerWidth < 820 ? { left: `${x(i)}%`, bottom: 'calc(100% + 6px)', transform: `translateX(-${x(i)}%)` } : i < n / 2 ? { left: `calc(${((i + 1) / n) * 100}% + 8px)`, top: 0 } : { right: `calc(${(1 - i / n) * 100}% + 8px)`, top: 0 });
   const point = (e: PointerEvent) => { const r = (e.currentTarget as Element).getBoundingClientRect(); setAt(Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - r.left) / r.width) * n)))); };

@@ -14,7 +14,7 @@ exports.world = async (port) => {
   const boss = person(s.site);
   await boss.post('team/join', { key: 'first-key', name: 'Oluwadamilare Ogunbanjo', email: 'team@example.com', phone: '08030000020', password: pw });
   const [seller, driver, fresh] = [await sign('Folashade Adeyemi-Ogunleye', 'folashade.adeyemi@example.com', '08030000010'), await sign('Ada Musa', 'ada@example.com', '08030000040'), await sign('Bayo Sule', 'bayo@example.com', '08030000050')];
-  await seller.post('seller/shop', { name: 'Folashade Fashion House', kind: 'Clothes', area: 'Second gate, beside the University of Ilorin school gate' });
+  await seller.post('seller/shop', { agree: true, name: 'Folashade Fashion House', kind: 'Clothes', area: 'Second gate, beside the University of Ilorin school gate' });
   const photo = async (n) => (await seller.photo('photo', fs.readFileSync(img(n)))).url;
   const add = async (n, name, price, more = {}) => { await seller.post('seller/item', { name, kind: 'Clothes', about: 'Soft and warm. It has been washed once, and there are no holes or stains anywhere on it.', used: false, large: false, sealed: false, price, was: 0, photos: [await photo(n)], stock: [{ label: '40', left: 3 }, { label: '41', left: 0 }], ...more }); return (await boss.get('team/state')).state.items.find((i) => i.name === name); };
   const items = [];
@@ -36,7 +36,7 @@ exports.world = async (port) => {
   await driver.post('driver/collect', { id: orders.done.id });
   await driver.post('driver/done', { id: orders.done.id, code: orders.done.code });
   const cook = await sign('Bisi Alade', 'bisi@example.com', '08030000060');
-  await cook.post('seller/shop', { name: 'Mama Bisi’s Home Kitchen', side: 'food', kind: 'Rice', area: 'Second gate, beside the school' });
+  await cook.post('seller/shop', { agree: true, name: 'Mama Bisi’s Home Kitchen', side: 'food', kind: 'Rice', area: 'Second gate, beside the school' });
   await cook.post('seller/item', { name: 'Jollof rice and chicken', kind: 'Rice', about: 'A big plate of smoky jollof rice with a piece of fried chicken.', price: 2500, was: 0, photos: [(await cook.photo('photo', png(400, 300))).url], stock: [{ label: '', left: 12 }] });
   const dish = (await boss.get('team/state')).state.items.find((i) => i.side === 'food'); await boss.post('team/item', { id: dish.id, sent: dish.sent, do: 'approve' });
   const meal = await made(dish, 'delivery');

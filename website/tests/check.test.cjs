@@ -32,7 +32,7 @@ before(async () => {
   boss = person(s.site);
   await boss.post('team/join', { key: 'first-key', name: 'Team Lead', email: 'team@example.com', phone: '08030000020', password: pw });
   seller = await join('Fola Ade', 'fola@example.com', '08030000010');
-  await seller.post('seller/shop', { name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate' });
+  await seller.post('seller/shop', { agree: true, name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate' });
   driver = await join('Ada Rider', 'ada@example.com', '08030000040');
 });
 after(() => { s?.stop(); match?.stop(); });
@@ -86,7 +86,7 @@ test('a price that looks like a typing mistake is asked about once', async () =>
 
 test('photos that are dark, small, or another shop’s are noticed', async () => {
   const other = await join('Bisi Ade', 'bisi@example.com', '08030000060');
-  await other.post('seller/shop', { name: 'Bisi Bags', kind: 'Bags', area: 'Under G' });
+  await other.post('seller/shop', { agree: true, name: 'Bisi Bags', kind: 'Bags', area: 'Under G' });
   const scene = (light, w = 600) => Buffer.from(execFileSync('php', ['-r', `mt_srand(4);$i=imagecreatetruecolor(${w},${w});for($n=0;$n<40;$n++){$v=fn()=>(int)(mt_rand(40,255)*${light});imagefilledrectangle($i,$x=mt_rand(0,${w}),$y=mt_rand(0,${w}),$x+mt_rand(20,${w}/2),$y+mt_rand(20,${w}/2),imagecolorallocate($i,$v(),$v(),$v()));}imagejpeg($i,null,92);`]));
   const put = async (who, bytes, more = {}) => who.post('seller/item', await draft({ photos: [(await who.photo('photo', bytes)).url], ...more }));
   assert.match((await put(seller, scene(0.12))).ask.list.join(), /too dark/);

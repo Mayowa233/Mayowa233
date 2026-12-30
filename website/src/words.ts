@@ -1,5 +1,6 @@
 /** Words, numbers and short messages that every page uses. */
 import { useEffect, useState } from 'preact/hooks';
+import type { IconName } from './icons';
 
 export const digits = (t: string) => { const d = t.replace(/\D/g, ''); return d.startsWith('234') && d.length === 13 ? `0${d.slice(3)}` : d; };
 export const phoneText = (t: string) => { const d = digits(t).slice(0, 11); return [d.slice(0, 4), d.slice(4, 7), d.slice(7)].filter(Boolean).join(' '); };
@@ -20,6 +21,15 @@ export const first = (name: string) => name.trim().split(/\s+/)[0] ?? '';
 export const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 /** The small copy of a photo, for lists. */
 export const small = (url: string) => url.replace(/^(\/media\/[a-f0-9]+)\.jpg$/, '$1-s.jpg');
+/** What a seller has to know before opening, in a few words. The app has the same ones in lib/data/terms.dart. */
+export const sellerTerms = (food: boolean): [IconName, string][] => [
+  ['tag', 'You get your full price. We add 12%.'],
+  ['clock', 'Answer each order within 1 hour.'],
+  food ? ['pot', 'Cook it fresh, and say what’s in it.'] : ['cam', 'Record the item, and send that same one.'],
+  ['truck', 'Wrong or damaged? You pay the return.'],
+  ['bank', 'We pay you 1 day after the buyer gets it.'],
+  ['lock', 'Only take payment through the app.'],
+];
 const DAY = 864e5;
 export function when(at: number): string {
   const d = new Date(at), now = new Date(), mins = Math.round((now.getTime() - at) / 6e4);

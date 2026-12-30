@@ -23,6 +23,12 @@ Buyers order from the open shops now, and can ask to be reminded when the others
 
 **Sellers** sign in from the welcome screen. They see sales and new orders, accept an order or say how many days it will take
 (1 to 7), record a marketplace item before it leaves, and chat. *Manage business* opens the website, already logged in.
+One account can have a shop in the Marketplace and a kitchen in Food, and turn between them in the app and on the website.
+Pages and alerts say which one they're about with `?side=market` or `?side=food`. Opening a shop shows the terms in six short
+lines first, and when the terms change (`TERMS` in `website/public/api/lib.php`) everyone who sells is asked again.
+
+**Photos** are always shown whole, in front of a soft copy that fills the space around them (`Whole` in `lib/widgets/pic.dart`,
+`Photo` in `website/src/ui.tsx`). Only faces and the food circles are cut to fit.
 
 **Bikers** sign in from the welcome screen too. Every biker on duty is rung for a pickup and the first to accept gets it. They
 compare the item with the seller's recording, collect it, and finish with the buyer's code.
@@ -37,7 +43,7 @@ each phone gets its own mix. Closed shops and things that are sold out come last
 
 **Points** are earned by sellers in the app and spent on boosting an item for 1, 3 or 7 days. The seller chooses how many points a
 day go on it, and can add more at any time. What gives points, and how many, is set in the admin pages. The rules are in
-`website/public/api/points.php`.
+`website/public/api/points.php`. Sellers who open before launch day get some for being early, and points can be used from launch day.
 
 **Boosts.** The more points a day an item has, the more often it's first: 40 a day is first twice as often as 20. That goes for the
 front pages, the categories, the lists of shops, "similar items" and searches, where it counts among the things that are called what
@@ -143,7 +149,7 @@ Google Play has the app. Emails go out slowly, inside the mail plan's limit for 
 4. Bikers see the video and its score. The first one to accept collects it. For marketplace items they compare it with the recording first.
    The seller can also bring it themselves, when they accept it or while no biker has taken it. Then they get the delivery fee.
 5. The buyer checks it, then gives whoever brought it their 4-digit code.
-6. The seller is paid their full price after 2 days. A problem reported before then holds the money until the team decides.
+6. The seller is paid their full price after 1 day. A problem reported before then holds the money until the team decides.
 
 Money from any cancelled order goes to the buyer's wallet. They can spend it, or ask for it in their bank.
 

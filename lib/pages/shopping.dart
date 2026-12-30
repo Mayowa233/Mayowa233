@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Thumb;
 
 import '../actions.dart';
 import '../data/catalog.dart';
@@ -460,13 +460,7 @@ class _SearchPageState extends PageState<SearchPage> {
       if (s.items.isNotEmpty) _label('Items'),
       for (final p in s.items)
         _row(
-          lead: Tile(
-            photo: p.photos.first,
-            width: 54,
-            height: 54,
-            r: 15,
-            child: Pic(p.photos.first, maxW: 44, maxH: 42),
-          ),
+          lead: Thumb(p.photos.first, w: 54, h: 54),
           text: tx(p.name, 16.5),
           sub: shops[p.shop]!.name,
           trail: tx(naira(p.price), 16.5, 700),
@@ -764,7 +758,7 @@ class _ProductPageState extends PageState<ProductPage> {
                   label: 'View larger photo',
                   onTap: () => showPhotos(nav, photos, _photo),
                   child: SizedBox.expand(
-                    child: Cover(n, label: '${p.name}, photo ${i + 1}'),
+                    child: Whole(n, label: '${p.name}, photo ${i + 1}'),
                   ),
                 ),
             ],
@@ -798,13 +792,7 @@ class _ProductPageState extends PageState<ProductPage> {
                     width: 2,
                   ),
                 ),
-                child: Tile(
-                  photo: n,
-                  width: 60,
-                  height: 52,
-                  r: 12,
-                  child: Pic(n, maxW: 48, maxH: 40),
-                ),
+                child: Thumb(n, w: 60, h: 56),
               ),
             ),
         ],

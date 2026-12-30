@@ -56,7 +56,7 @@ test('signing up needs real details and the emailed code', async () => {
   assert.equal((await p.post('signup/code', { email: 'fola@example.com', code: right === '111111' ? '222222' : '111111' })).status, 422);
   assert.equal((await p.get('me')).who, null);
   const ok = await p.post('signup/code', { email: 'fola@example.com', code: right });
-  assert.deepEqual(ok.who, { user: { name: 'Fola Ade', email: 'fola@example.com', phone: '0803 000 0010' }, shop: false, driver: null, agreed: true, news: true, password: true, closing: 0, help: 0 });
+  assert.deepEqual(ok.who, { user: { name: 'Fola Ade', email: 'fola@example.com', phone: '0803 000 0010' }, shop: false, shops: [], paused: [], driver: null, agreed: true, news: true, password: true, closing: 0, help: 0 });
   assert.equal((await p.post('signup/code', { email: 'fola@example.com', code: right })).status, 400, 'a code works once');
   const again = await person(s.site).post('signup', { name: 'Someone', email: 'fola@example.com', phone: '08030000010', password: pw, agree: true });
   assert.deepEqual(Object.keys(again.fields), ['email', 'phone']);
@@ -92,8 +92,8 @@ test('other websites and strangers can’t act for a seller', async () => {
 
 test('a shop opens straight away', async () => {
   assert.equal((await seller.get('seller/state')).status, 409);
-  assert.deepEqual(Object.keys((await seller.post('seller/shop', { name: '', area: '' })).fields), ['name', 'area']);
-  const r = await seller.post('seller/shop', { name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate' });
+  assert.deepEqual(Object.keys((await seller.post('seller/shop', { agree: true, name: '', area: '' })).fields), ['name', 'area']);
+  const r = await seller.post('seller/shop', { agree: true, name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate' });
   assert.equal(r.state.shop.name, 'Fola Wears');
   await s.mailTo('fola@example.com', 'Fola Wears is open');
 });
@@ -143,7 +143,7 @@ test('an item needs a photo, a name, a price and a few words', async () => {
   const empty = await seller.post('seller/item', { name: 'x' });
   assert.deepEqual(Object.keys(empty.fields), ['photos', 'name', 'kind', 'about', 'used', 'price']);
   const other = await join('Other Seller', 'other@example.com', '08030000030');
-  await other.post('seller/shop', { name: 'Other Shop', kind: 'Bags', area: 'Main road' });
+  await other.post('seller/shop', { agree: true, name: 'Other Shop', kind: 'Bags', area: 'Main road' });
   assert.ok((await other.post('seller/item', { ...good })).fields.photos, 'someone else’s photos are refused');
   const r = await seller.post('seller/item', good);
   assert.equal(r.how, 'checking');
@@ -315,7 +315,7 @@ test('a buyer can refuse it at the door, and it goes back to the shop', async ()
   }
 });
 
-test('the money waits 2 days, and a report holds it', async () => {
+test('the money waits a day, and a report holds it', async () => {
   const done = async () => {
     const o = await order();
     s.sql(`UPDATE orders SET test=0, buyer_id=(SELECT id FROM users WHERE email='zee@example.com') WHERE id=${num(o.id)}`);
@@ -323,17 +323,17 @@ test('the money waits 2 days, and a report holds it', async () => {
     assert.equal((await ada.post('driver/done', { id: o.id, code: o.code })).status, 200);
     return o.id;
   };
-  const a = await done(), b = await done(), money = async () => (await boss.get('team/state')).state.money, old = Date.now() - 49 * 36e5;
+  const a = await done(), b = await done(), money = async () => (await boss.get('team/state')).state.money, old = Date.now() - 25 * 36e5;
   let m = await money();
   assert.deepEqual([m.pay.length, m.held, m.heldCount], [0, 19000, 2]);
-  assert.ok(Math.abs((await find(a)).dueAt - Date.now() - 48 * 36e5) < 6e4);
+  assert.ok(Math.abs((await find(a)).dueAt - Date.now() - 24 * 36e5) < 6e4);
   await boss.post('team/order', { id: b, do: 'report', note: 'It stopped working.' });
   await s.mailTo('fola@example.com', 'A buyer reported a problem');
   s.sql(`UPDATE orders SET done=${old} WHERE id IN (${num(a)},${num(b)})`);
   m = await money();
   assert.deepEqual(m.pay.map((p) => [p.sum, p.less, p.count]), [[9100, 400, 1]], 'less the trip for the wrong item');
   assert.equal(m.held, 9500);
-  assert.equal((await boss.post('team/order', { id: a, do: 'report', note: 'Too late to say this.' })).status, 400, 'the 2 days are over');
+  assert.equal((await boss.post('team/order', { id: a, do: 'report', note: 'Too late to say this.' })).status, 400, 'the day is over');
   assert.equal((await boss.post('team/paid', { shop: m.pay[0].id, sum: 1 })).status, 409);
   assert.equal((await boss.post('team/paid', { shop: m.pay[0].id, sum: 9100 })).state.money.pay.length, 0);
   await s.mailTo('fola@example.com', 'We sent you ₦9,100');
@@ -370,9 +370,9 @@ test('the badge goes from request to visit to verified, and a new name ends it',
   await boss.post('team/badge', { id: shop.id, do: 'verify' });
   await s.mailTo('fola@example.com', 'is verified');
   assert.equal((await seller.get('seller/state')).state.check.stage, 3);
-  r = await seller.post('seller/shop', { name: 'New Name', kind: 'Bags', area: 'Near the school gate', days: 'Every day', opens: '9 am', closes: '7 pm', pickup: true });
+  r = await seller.post('seller/shop', { agree: true, name: 'New Name', kind: 'Bags', area: 'Near the school gate', days: 'Every day', opens: '9 am', closes: '7 pm', pickup: true });
   assert.equal(r.state.check.stage, 0);
-  assert.equal((await seller.post('seller/shop', { name: 'New Name', area: 'Near the gate', opens: '9 am', closes: '8 am' })).status, 422);
+  assert.equal((await seller.post('seller/shop', { agree: true, name: 'New Name', area: 'Near the gate', opens: '9 am', closes: '8 am' })).status, 422);
 });
 
 test('messages hide account numbers but keep phone numbers', async () => {

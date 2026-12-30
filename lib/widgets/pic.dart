@@ -62,9 +62,16 @@ class NetPhoto extends ImageProvider<NetPhoto> {
   static Directory get _folder => Directory('${Directory.systemTemp.path}/photos');
   File? get _file => keep ? File('${_folder.path}/${url.split('/').last}') : null;
 
-  Future<Uint8List> _bytes(File? file) async {
+  /// Photos on their way. The same one is often drawn twice at once, and only has to come once.
+  static final _coming = <String, Future<Uint8List>>{};
+
+  Future<Uint8List> _bytes(File? file) {
     if (file == null) return loadPhoto(url);
     if (file.existsSync() && file.lengthSync() > 0) return file.readAsBytes();
+    return _coming[url] ??= _fetch(file).whenComplete(() => _coming.remove(url));
+  }
+
+  Future<Uint8List> _fetch(File file) async {
     final bytes = await loadPhoto(url);
     // Under another name until all of it is there. The app may be closed half way, or the phone may be full.
     final part = File('${file.path}.part${_count++}');
@@ -125,7 +132,50 @@ class _Arriving extends ImageStreamCompleter {
   }
 }
 
-/// A photo that covers the space it's given.
+/// All of a photo, whatever its shape. The space next to it takes on the photo's own colours.
+class Whole extends StatelessWidget {
+  const Whole(this.name, {super.key, this.width, this.height, this.r = 0, this.label});
+  final String name;
+  final double? width, height;
+  final double r;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final ours = fromServer(name) ? dishDrawings[name] : name;
+    return ClipRRect(
+      borderRadius: rounded(r),
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: LayoutBuilder(builder: (context, b) => Stack(fit: StackFit.expand, children: [
+          ColoredBox(color: C.tile),
+          // The same photo, a few dots wide. Drawn this large it's only a soft blur, and costs next to nothing.
+          Opacity(
+            opacity: .5,
+            child: Image(
+              image: ours != null ? ResizeImage(AssetImage('assets/img/$ours.webp'), width: 5) : NetPhoto(sized(name, _dots(context, b)), width: 5),
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              filterQuality: FilterQuality.high,
+              excludeFromSemantics: true,
+              errorBuilder: (_, _, _) => const SizedBox(),
+            ),
+          ),
+          Cover(name, whole: true, label: label),
+        ])),
+      ),
+    );
+  }
+
+  static double _dots(BuildContext context, BoxConstraints b) =>
+      b.biggest.longestSide * MediaQuery.devicePixelRatioOf(context) * (LiteMode.of(context) ? .5 : 1);
+
+  /// The server keeps a small copy too, which is enough for anything up to [dots] wide.
+  static String sized(String name, double dots) => dots.isFinite && dots <= 460 ? name.replaceFirst(RegExp(r'\.jpg$'), '-s.jpg') : name;
+}
+
+/// A photo that covers the space it's given, for faces and for food in circles.
 class Cover extends StatelessWidget {
   const Cover(this.name, {super.key, this.width, this.height, this.r = 0, this.label, this.whole = false});
   final String name;
@@ -143,7 +193,7 @@ class Cover extends StatelessWidget {
       width: width,
       height: height,
       child: LayoutBuilder(builder: (context, b) {
-        final dots = b.biggest.longestSide * MediaQuery.devicePixelRatioOf(context) * (LiteMode.of(context) ? .5 : 1);
+        final dots = Whole._dots(context, b);
         final fit = whole ? BoxFit.contain : BoxFit.cover;
         final ours = fromServer(name) ? dishDrawings[name] : name;
         if (ours != null) {
@@ -159,8 +209,7 @@ class Cover extends StatelessWidget {
             ),
           );
         }
-        // The server keeps a small copy too.
-        final url = dots.isFinite && dots <= 460 ? name.replaceFirst(RegExp(r'\.jpg$'), '-s.jpg') : name;
+        final url = Whole.sized(name, dots);
         return SizedBox.expand(
           child: ColoredBox(
             color: whole ? const Color(0x00000000) : C.tile,
@@ -331,7 +380,7 @@ class Tile extends StatelessWidget {
   );
 }
 
-/// A photo that fills its space, cut at the edges.
+/// One of our drawings, filling its space. Photos are shown whole.
 class FillPic extends StatelessWidget {
   const FillPic(this.name, {super.key, required this.width, required this.height});
   final String name;
@@ -344,7 +393,7 @@ class FillPic extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => fills(name) ? Cover(name, width: width, height: height) : SizedBox(
+  Widget build(BuildContext context) => fills(name) ? Whole(name, width: width, height: height) : SizedBox(
     width: width,
     height: height,
     child: OverflowBox(
@@ -385,7 +434,7 @@ class Pic extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = sizeFor(name, maxW, maxH);
-    if (fills(name)) return Cover(name, width: s.width, height: s.height, r: math.min(14, s.shortestSide * .16), label: label);
+    if (fills(name)) return Whole(name, width: s.width, height: s.height, r: math.min(14, s.shortestSide * .16), label: label);
     final px = MediaQuery.devicePixelRatioOf(context) * (LiteMode.of(context) ? .5 : 1);
     final natural = imgSizes[name]!.width;
     final photo = Image.asset(

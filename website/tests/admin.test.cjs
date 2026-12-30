@@ -39,12 +39,11 @@ before(async () => {
 after(() => s?.stop());
 
 test('a shop is for the Marketplace or for Food, and each has its own kinds', async () => {
-  assert.equal((await shop.post('seller/shop', { name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate' })).state.shop.side, 'market', 'a shop unless they say so');
-  const k = await kitchen.post('seller/shop', { name: 'Mama Bisi Kitchen', side: 'food', kind: 'Bags', area: 'Oke-Odo' });
+  assert.equal((await shop.post('seller/shop', { agree: true, name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate' })).state.shop.side, 'market', 'a shop unless they say so');
+  const k = await kitchen.post('seller/shop', { agree: true, name: 'Mama Bisi Kitchen', side: 'food', kind: 'Bags', area: 'Oke-Odo' });
   assert.deepEqual([k.state.shop.side, k.state.shop.kind, k.state.most], ['food', 'Rice', 7], 'bags aren’t food');
   assert.match((await s.mailTo('bisi@example.com', 'kitchen')).words, /Add a dish/);
-  assert.equal((await kitchen.post('seller/shop', { name: 'Mama Bisi Kitchen', side: 'market', kind: 'Bags', area: 'Oke-Odo' })).state.shop.side, 'market', 'can change while it’s empty');
-  assert.equal((await kitchen.post('seller/shop', { name: 'Mama Bisi Kitchen', side: 'food', kind: 'Swallow', area: 'Oke-Odo' })).state.shop.kind, 'Swallow');
+  assert.equal((await kitchen.post('seller/shop', { agree: true, name: 'Mama Bisi Kitchen', side: 'food', kind: 'Swallow', area: 'Oke-Odo' })).state.shop.kind, 'Swallow');
 });
 
 test('a dish needs no size, and nobody asks if it’s used or fits a bike', async () => {
@@ -53,7 +52,6 @@ test('a dish needs no size, and nobody asks if it’s used or fits a bike', asyn
   const r = await kitchen.post('seller/item', { ...dish, used: null });
   assert.equal(r.how, 'checking');
   assert.deepEqual([r.state.items[0].used, r.state.items[0].sealed, r.state.items[0].large], [false, false, false]);
-  assert.equal((await kitchen.post('seller/shop', { name: 'Mama Bisi Kitchen', side: 'market', kind: 'Rice', area: 'Oke-Odo' })).state.shop.side, 'food', 'it stays a kitchen once something is listed');
   const b = await shop.post('seller/item', { name: 'Canvas backpack', kind: 'Bags', about: 'Strong canvas with a padded back.', used: false, sealed: false, large: false, price: 10000, was: 0, photos: [(await shop.photo('photo', png(300, 300))).url], stock: [{ label: '', left: 20 }] });
   bag = b.state.items[0].id; rice = r.state.items[0].id;
   for (const q of (await state(boss)).items) { assert.equal(q.side, q.id === rice ? 'food' : 'market'); await boss.post('team/item', { id: q.id, sent: q.sent, do: 'approve' }); }
@@ -201,7 +199,7 @@ test('people can be found and paused', async () => {
   assert.deepEqual((await list('who=customers')).people.map((p) => [p.name, p.orders, p.spent]), [['Zainab Musa', 2, 16400]]);
   assert.deepEqual([(await list('who=shops')).count, (await list('who=food')).count, (await list('who=drivers')).count], [2, 1, 1]);
   for (const q of ['Zainab', 'zainab@example.com', '0803 000 0077']) assert.equal((await list(`q=${encodeURIComponent(q)}`)).people[0].name, 'Zainab Musa', q);
-  assert.equal((await list('q=Kitchen')).people[0].shop, 'Mama Bisi Kitchen');
+  assert.equal((await list('q=Kitchen')).people[0].shops[0].name, 'Mama Bisi Kitchen');
   assert.equal((await list('q=%25')).count, 0);
   const id = (await list('q=Zainab')).people[0].id;
   assert.equal((await boss.get(`team/person?id=${id}`)).person.bought.length, 2);

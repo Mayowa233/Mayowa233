@@ -66,9 +66,9 @@ test('someone opens a shop with Google, and gives their number there', async () 
   await button(p, 'Open my shop').click();
   await p.getByText('Enter an 11-digit number').waitFor();
   await p.getByLabel('Shop name').fill('Tola Bags'); await pill(p, 'Bags'); await p.getByLabel(/^Where is/).fill('Beside the pharmacy');
-  await p.getByLabel('Your phone number').fill('08030000021'); await button(p, 'Open my shop').click();
+  await p.getByLabel('Your phone number').fill('08030000021'); await button(p, 'Open my shop').click(); await button(p, 'I agree').click();
   await p.getByText('Another account uses this number').waitFor();
-  await p.getByLabel('Your phone number').fill('08030000041'); await button(p, 'Open my shop').click();
+  await p.getByLabel('Your phone number').fill('08030000041'); await button(p, 'Open my shop').click(); await button(p, 'I agree').click();
   await p.waitForURL('**/today'); await p.locator('.front .sign', { hasText: 'Tola Bags' }).waitFor();
   assert.deepEqual(s.sql("SELECT phone FROM users WHERE email='tola@example.com'"), [{ phone: '08030000041' }]);
   // Nothing about joining is behind them now.
@@ -122,7 +122,7 @@ test('Back goes through every page, one at a time', async () => {
   await join(p, 'Fola Ade', 'fola@example.com', '08030000010'); await h1(p, 'Set up your shop');
   await back(p, '/signup'); await h1(p, 'What are you opening?'); await p.getByRole('link', { name: /^Marketplace/ }).click();
   await p.getByLabel('Shop name').fill('Fola Bags'); await pill(p, 'Bags'); await p.getByLabel(/^Where is/).fill('Beside the gate'); assert.equal(await p.getByLabel('Your phone number').count(), 0);
-  await button(p, 'Open my shop').click(); await p.waitForURL('**/today');
+  await button(p, 'Open my shop').click(); await button(p, 'I agree').click(); await p.waitForURL('**/today');
   await p.goto(`${s.site}/today`);
   const tabs = (name) => p.getByRole('navigation').getByRole('link', { name: new RegExp(`^${name}`) }).click();
   await tabs('Orders'); await tabs('Items'); await h1(p, 'Items'); await tabs('My shop'); await p.getByRole('link', { name: /Settings/ }).first().click(); await h1(p, 'Settings');

@@ -1,8 +1,7 @@
 /* Only for older phones. src/old.ts turns these on. */
 @supports not (aspect-ratio: 1) {
   .stand::before { content: ''; padding-top: 100%; }
-  .photos li::before { content: ''; display: block; padding-top: 100%; } .photos li > img, .photos .add label { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-  .shots img { height: 160px; }
+  .photos li::before { content: ''; display: block; padding-top: 100%; } .photos .add label { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 }
 .nogap .btn .ic, .nogap .link .ic, .nogap .brand img, .nogap .who a .ic, .nogap address a .ic { margin-right: 9px; } .nogap .withg svg { margin-right: 10px; } .nogap .or::before { margin-right: 12px; } .nogap .or::after { margin-left: 12px; } .nogap .write .ic { margin: 0; } .nogap .named > * + *, .nogap .state small { margin-left: 8px; }
 .nogap .head > * + *, .nogap .aside > * + *, .nogap .tabs > * + *, .nogap .fix > * + *, .nogap .ping > * + *, .nogap .ask > * + *, .nogap .row > * + *, .nogap .topic > * + *, .nogap .people a > * + *, .nogap .who > * + *, .nogap .lines li > * + *, .nogap .best li > * + *, .nogap .paper label > * + *, .nogap .ticked label > * + *, .nogap .switch > * + *, .nogap .write > * + *, .nogap .savebar > * + *, .nogap .by > * + *, .nogap .safe > * + *, .nogap .facts div > * + *, .nogap .toast > * + *, .nogap .need li > * + *, .nogap nav > a + a, .nogap summary::after { margin-left: 14px; }

@@ -43,8 +43,8 @@ before(async () => {
   boss = person(s.site); await boss.post('team/join', { key: 'first-key', name: 'Team Lead', email: 'team@example.com', phone: '08030000001', password: pw });
   seller = await join('Fola Ade', 'fola@example.com', '08030000010'); kitchen = await join('Bisi Ojo', 'bisi@example.com', '08030000020');
   zee = await join('Zainab Musa', 'zee@example.com', '', true); rider = await join('Ada Rider', 'ada@example.com', '08030000040');
-  await seller.post('seller/shop', { name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate' });
-  await kitchen.post('seller/shop', { name: 'Mama Bisi', side: 'food', kind: 'Rice', area: 'Oke-Odo' });
+  await seller.post('seller/shop', { agree: true, name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate' });
+  await kitchen.post('seller/shop', { agree: true, name: 'Mama Bisi', side: 'food', kind: 'Rice', area: 'Oke-Odo' });
   const pic = async (k) => (await rider.photo(k)).url;
   await rider.post('driver/apply', { vehicle: 'Motorbike', plate: 'abc 123', area: 'Malete', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: await pic('photo'), paper: await pic('private'), licence: await pic('private'), ride: await pic('private') });
   await boss.post('team/driver', { id: 1, do: 'approve' }); await boss.post('team/pay', { pay: 500 }); await rider.post('driver/duty', { on: true });
@@ -58,7 +58,7 @@ test('setting up a shop gives points, once for each thing', async () => {
   await seller.post('seller/hours', hours); await kitchen.post('seller/hours', hours);
   assert.deepEqual([await sum(), await done()], [10, ['hours']]);
   await seller.post('seller/photo', { photo: (await seller.photo()).url });
-  await seller.post('seller/shop', { name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate', about: 'Bags that last through all your years here.', ...hours });
+  await seller.post('seller/shop', { agree: true, name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate', about: 'Bags that last through all your years here.', ...hours });
   assert.deepEqual([await sum(), await done()], [25, ['hours', 'photo', 'about']]);
   // Taking it down and doing it again gives nothing more.
   await seller.post('seller/photo', { photo: '' }); await seller.post('seller/photo', { photo: (await seller.photo()).url }); await seller.post('seller/hours', { ...hours, closes: '10 pm' }); await seller.post('seller/hours', hours);
@@ -191,7 +191,7 @@ test('time spent waiting for a check isn’t taken off a boost', async () => {
 test('the seller hears when a boost is over, once', async () => {
   const sweep = async () => { s.sql(`DELETE FROM limits WHERE until<=${Date.now() + 61000}`); await person(s.site).get('me'); await new Promise((r) => setTimeout(r, 200)); };
   s.sql("UPDATE sessions SET app=1 WHERE user_id=(SELECT id FROM users WHERE email='fola@example.com')");
-  const said = () => s.sql("SELECT id FROM bells WHERE title='The boost of Laptop sleeve has ended' AND url='/points' AND kind='points'").length;
+  const said = () => s.sql("SELECT id FROM bells WHERE title='The boost of Laptop sleeve has ended' AND url='/points?side=market' AND kind='points'").length;
   await give(200); const before = said(), id = item['Laptop sleeve'];
   await boost(id, 20); await boost(id, 20, 3); await sweep(); assert.equal(said(), before, 'not while it runs');
   s.sql(`UPDATE boosts SET ends=${Date.now() - 1000} WHERE item_id=${id} ORDER BY id LIMIT 1`); await sweep(); assert.equal(said(), before, 'not while some of it is left');

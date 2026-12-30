@@ -37,11 +37,26 @@ extension ServerLogic on Store {
       news = true;
     }
     if (r.maybe('state') != null) {
-      if (at.startsWith('seller')) desk = Desk.of(r.j('state'));
+      if (at.startsWith('seller')) _hearShops(r);
       if (at.startsWith('driver')) ride = Ride.of(r.j('state'));
       news = true;
     }
     if (news) changed();
+  }
+
+  /// The shop it was about, and the one they have on the other side.
+  void _hearShops(J r) {
+    final d = Desk.of(r.j('state'));
+    if (r.map.containsKey('also')) {
+      desks.clear();
+      if (r.maybe('also') case final also?) {
+        final o = Desk.of(also);
+        desks[o.side] = o;
+      }
+    }
+    desks[d.side] = d;
+    // Someone with one shop works on that one. So does someone whose other shop is paused.
+    if (!desks.containsKey(counter)) stand(d.side);
   }
 
   /// Asks again for everything this person can see. What can't be reached stays as it was. False if nobody answered.
@@ -113,7 +128,8 @@ extension ServerLogic on Store {
     api.onPass?.call(null);
     who = null;
     mine = null;
-    desk = null;
+    desks.clear();
+    stand(null);
     ride = null;
     unsent.clear();
     auth.clear();

@@ -42,7 +42,7 @@ function team_order(array $o): array {
 }
 /** Buyers without an account who are waiting for money. Everyone else gets it in their wallet at once. All of it for a cancelled order, or the delivery fee when the item was too big for a bike. */
 const OWED_BACK = "test=0 AND paid=1 AND refunded=0 AND (cancelled<>'' OR (way='seller' AND fee>0))";
-/** Money that has to be sent: to sellers after the 2 days, and back to buyers. */
+/** Money that has to be sent: to sellers a day after delivery, and back to buyers. */
 function money(): array {
     $pay = [];
     foreach (shop_dues() as $id => $d) {
@@ -71,20 +71,20 @@ function team_routes(): array {
         'GET team/state' => fn () => team_state(),
         'POST team/item' => function () {
             team();
-            $i = one("SELECT i.*, s.name shop, u.id uid, u.email FROM items i JOIN shops s ON s.id=i.shop_id JOIN users u ON u.id=s.user_id WHERE i.id=? AND i.deleted=0", [number('id')]) ?? fail('That item has been deleted.', 404);
+            $i = one("SELECT i.*, s.name shop, s.side, u.id uid, u.email FROM items i JOIN shops s ON s.id=i.shop_id JOIN users u ON u.id=s.user_id WHERE i.id=? AND i.deleted=0", [number('id')]) ?? fail('That item has been deleted.', 404);
             $do = pick('do', ['approve', 'fix', 'refuse', 'takedown']);
             if ($do === 'takedown' ? $i['status'] !== 'live' : ($i['status'] !== 'checking' || (int) $i['sent'] !== number_big('sent'))) fail('This item has changed since you opened it. Look at it again.', 409);
             boost_waited($i);
             if ($do === 'approve') {
                 update('items', (int) $i['id'], ['status' => 'live', 'passed' => 1, 'note' => '']);
-                email($i['email'], "$i[name] is live", "We checked $i[name], and buyers can now see it in $i[shop].\n\nWhen someone orders it, we’ll tell you straight away.\n\nSee your items | /items");
-                alert((int) $i['uid'], "$i[name] is live", 'Buyers can see it now.', '/items');
+                email($i['email'], "$i[name] is live", "We checked $i[name], and buyers can now see it in $i[shop].\n\nWhen someone orders it, we’ll tell you straight away.\n\nSee your items | " . page_of($i, '/items'));
+                alert((int) $i['uid'], "$i[name] is live", 'Buyers can see it now.', page_of($i, '/items'));
                 if (!$i['passed']) tell_followers((int) $i['shop_id'], $i['name'], "/item/$i[id]");
             } else {
                 $note = reason(); $fix = $do !== 'refuse';
                 update('items', (int) $i['id'], ['status' => $fix ? 'fix' : 'refused', 'passed' => 0, 'note' => $note]);
-                email($i['email'], $fix ? "$i[name] needs a fix" : "We can’t list $i[name]", $fix ? "Buyers can’t see $i[name] yet. This needs fixing first:\n\n$note\n\nChange it and send it again.\n\nFix it | /items/$i[id]" : "We looked at $i[name], and we can’t list it.\n\n$note");
-                alert((int) $i['uid'], $fix ? "$i[name] needs a fix" : "We can’t list $i[name]", $note, $fix ? "/items/$i[id]" : '/items');
+                email($i['email'], $fix ? "$i[name] needs a fix" : "We can’t list $i[name]", $fix ? "Buyers can’t see $i[name] yet. This needs fixing first:\n\n$note\n\nChange it and send it again.\n\nFix it | " . page_of($i, "/items/$i[id]") : "We looked at $i[name], and we can’t list it.\n\n$note");
+                alert((int) $i['uid'], $fix ? "$i[name] needs a fix" : "We can’t list $i[name]", $note, page_of($i, $fix ? "/items/$i[id]" : '/items'));
             }
             did(['approve' => 'Approved', 'fix' => 'Asked for a fix to', 'refuse' => 'Refused', 'takedown' => 'Took down'][$do] . " $i[name] from $i[shop]");
             return team_state();
@@ -93,14 +93,14 @@ function team_routes(): array {
         'POST team/menu' => function () {
             team(); $sent = [];
             foreach (array_slice(is_array(input()['dishes'] ?? null) ? input()['dishes'] : [], 0, 200) as $d) if (is_array($d)) $sent[(int) ($d['id'] ?? 0)] = (int) ($d['sent'] ?? 0);
-            $s = one('SELECT s.name, u.id uid, u.email FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [number('shop')]) ?? fail('We can’t find that shop.', 404);
+            $s = one('SELECT s.name, s.side, u.id uid, u.email FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [number('shop')]) ?? fail('We can’t find that shop.', 404);
             $now = array_filter(rows("SELECT id,name,status,sent FROM items WHERE shop_id=? AND status='checking' AND deleted=0", [number('shop')]), fn ($i) => ($sent[(int) $i['id']] ?? -1) === (int) $i['sent']);
             if (!$now) fail('These have changed since you opened the page. Look at them again.', 409);
             foreach ($now as $i) { boost_waited($i); update('items', (int) $i['id'], ['status' => 'live', 'passed' => 1, 'note' => '']); }
             $n = count($now); $names = array_column($now, 'name');
             $what = $n === 1 ? "$names[0] is" : ($n < 4 ? implode(', ', array_slice($names, 0, -1)) . ' and ' . end($names) . ' are' : "$n dishes are");
-            email($s['email'], "$what live", "Now on the menu at $s[name]:\n\n" . implode("\n", $names) . "\n\nSee your menu | /items");
-            alert((int) $s['uid'], "$what live", 'Buyers can order now.', '/items');
+            email($s['email'], "$what live", "Now on the menu at $s[name]:\n\n" . implode("\n", $names) . "\n\nSee your menu | " . page_of($s, '/items'));
+            alert((int) $s['uid'], "$what live", 'Buyers can order now.', page_of($s, '/items'));
             tell_followers(number('shop'), $n < 4 ? implode(', ', $names) : "$n new dishes", $n === 1 ? '/item/' . reset($now)['id'] : '/shops/' . number('shop'));
             did("Approved $n " . ($n === 1 ? 'dish' : 'dishes') . " from $s[name]: " . implode(', ', $names));
             return team_state();
@@ -122,8 +122,8 @@ function team_routes(): array {
                 update('shops', (int) $s['id'], ['badge' => 0, 'badge_note' => $note]);
                 $say = [$do === 'remove' ? 'Your verified badge was removed' : 'We couldn’t verify your shop yet', "$note\n\nYou can keep selling, and you can ask again."];
             }
-            email($s['email'], $say[0], "$say[1]\n\nSee your badge | /verify");
-            alert((int) $s['uid'], $say[0], $say[1], '/verify');
+            email($s['email'], $say[0], "$say[1]\n\nSee your badge | " . page_of($s, '/verify'));
+            alert((int) $s['uid'], $say[0], $say[1], page_of($s, '/verify'));
             did(['book' => 'Booked a visit to', 'verify' => 'Verified', 'back' => 'Sent back the badge request from', 'remove' => 'Removed the badge from'][$do] . " $s[name]");
             return team_state();
         },
@@ -132,7 +132,7 @@ function team_routes(): array {
             $s = one('SELECT s.*, u.email FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [number('id')]) ?? fail('We can’t find that shop.', 404);
             $block = yes('blocked'); if ((int) $s['blocked'] === LEAVING) fail('The owner is closing this shop.', 409); $note = $block ? reason() : '';
             update('shops', (int) $s['id'], ['blocked' => (int) $block]);
-            email($s['email'], $block ? "$s[name] is paused" : "$s[name] is open again", $block ? "Buyers can’t see your shop for now.\n\n$note\n\nReply to this email to sort it out." : "Buyers can see your shop again.\n\nOpen your shop | /today");
+            email($s['email'], $block ? "$s[name] is paused" : "$s[name] is open again", $block ? "Buyers can’t see your shop for now.\n\n$note\n\nReply to this email to sort it out." : "Buyers can see your shop again.\n\nOpen your shop | " . page_of($s, '/today'));
             did(($block ? 'Paused ' : 'Reopened ') . $s['name']);
             return team_state();
         },
@@ -142,7 +142,7 @@ function team_routes(): array {
             $s = one('SELECT s.*, u.email FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [number('id')]) ?? fail('We can’t find that shop.', 404); $note = reason();
             if ($s['photo'] === '') fail('This shop has our drawing already.', 409);
             update('shops', (int) $s['id'], ['photo' => '']);
-            email($s['email'], "We took down the picture of $s[name]", "Buyers see our drawing of a shop for now.\n\n$note\n\nYou can add another picture.\n\nChange the picture | /shop");
+            email($s['email'], "We took down the picture of $s[name]", "Buyers see our drawing of a shop for now.\n\n$note\n\nYou can add another picture.\n\nChange the picture | " . page_of($s, '/shop'));
             did("Took down the picture of $s[name]");
             return team_state();
         },
@@ -210,9 +210,9 @@ function team_routes(): array {
             $sum = $d['sum'] - $d['less'];
             if ($sum !== number_big('sum')) fail('The amount has changed. Look at it again.', 409);
             q('UPDATE orders SET settled=? WHERE settled=0 AND id IN (' . implode(',', $d['orders']) . ')', [now()]);
-            $s = one('SELECT s.name, u.id uid, u.email FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [$id]);
-            email($s['email'], 'We sent you ' . naira($sum), 'We sent ' . naira($sum) . " to your bank account for your sales at $s[name].\n\nSee your sales | /sales");
-            alert((int) $s['uid'], 'We sent you ' . naira($sum), 'It’s for your sales.', '/sales', 'money');
+            $s = one('SELECT s.name, s.side, u.id uid, u.email FROM shops s JOIN users u ON u.id=s.user_id WHERE s.id=?', [$id]);
+            email($s['email'], 'We sent you ' . naira($sum), 'We sent ' . naira($sum) . " to your bank account for your sales at $s[name].\n\nSee your sales | " . page_of($s, '/sales'));
+            alert((int) $s['uid'], 'We sent you ' . naira($sum), 'It’s for your sales.', page_of($s, '/sales'), 'money');
             did('Paid ' . naira($sum) . " to $s[name]");
             return team_state();
         },

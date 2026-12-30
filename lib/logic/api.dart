@@ -64,6 +64,9 @@ abstract class Api {
   String? pass;
   void Function(String? pass)? onPass;
 
+  /// Which of their shops a seller is working on, market or food. Someone with one shop doesn't need it.
+  String? counter;
+
   /// The ids of things we sent and never heard about. Kept on the phone, so that doing the same thing again
   /// after the app was closed is still the same thing to the server, and nobody pays twice.
   String? unheard;
@@ -227,6 +230,7 @@ class HttpApi extends Api {
       r.followRedirects = false;
       if (me != null) r.headers.set(HttpHeaders.cookieHeader, 'malete=$me');
       if (method == 'POST') r.headers.set('X-Malete', '1');
+      if (counter case final c? when path.startsWith('seller')) r.headers.set('X-Side', c);
       if (once != null) r.headers.set('X-Once', once);
       if (path == 'front' && tag != null) r.headers.set(HttpHeaders.ifNoneMatchHeader, tag!);
       if (body != null) {

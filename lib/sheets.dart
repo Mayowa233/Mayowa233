@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'actions.dart';
 import 'data/catalog.dart';
 import 'data/models.dart';
+import 'data/terms.dart';
 import 'logic/account.dart';
 import 'logic/cart.dart';
 import 'logic/food.dart';
@@ -411,6 +412,69 @@ class SaveChangesSheet extends StatelessWidget {
       children: [
         tx('You changed something on this page.', 16.5, 400, C.soft),
         const SizedBox(height: 14),
+      ],
+    );
+  }
+}
+
+/// A seller who has a shop on one side, and wants one on the other too.
+class OpenOther extends StatelessWidget {
+  const OpenOther(this.side, {super.key});
+  final Side side;
+
+  @override
+  Widget build(BuildContext context) {
+    final food = side == Side.food, nav = context.nav;
+    return SheetBody(
+      title: food ? 'Open a kitchen' : 'Open a shop',
+      foot: [
+        Btn(food ? 'Set up my kitchen' : 'Set up my shop', onTap: () {
+          nav.close();
+          nav.openSite('/signup?side=${side.name}', title: food ? 'Open a kitchen' : 'Open a shop');
+        }),
+      ],
+      children: [
+        const SizedBox(height: 4),
+        Row(spacing: 14, children: [
+          Container(
+            width: 54,
+            height: 54,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: context.skin.chosen, borderRadius: rounded(18)),
+            child: Ic(food ? 'pot' : 'shop', size: 27, color: C.link),
+          ),
+          Expanded(child: tx(food ? 'Sell your cooking in Food, with the same account.' : 'Sell your things in the Marketplace, with the same account.', 16.5, 400, C.soft, 0, 1.4)),
+        ]),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+}
+
+/// The parts of the terms that matter most to a seller. Shown when the terms have changed since they said yes.
+class SellerTerms extends StatelessWidget {
+  const SellerTerms({super.key, required this.food});
+  final bool food;
+
+  @override
+  Widget build(BuildContext context) {
+    final nav = context.nav;
+    return SheetBody(
+      title: 'Selling on Malete',
+      stackFoot: true,
+      foot: [
+        Btn('I agree', onTap: () async {
+          if (await nav.attempt(() => nav.store.send('agree'))) nav.close();
+        }),
+        Btn('Read the full terms', style: BtnStyle.soft, onTap: () => nav.openSite('/terms', title: 'Terms')),
+      ],
+      children: [
+        for (final (icon, text) in sellerTerms(food: food))
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(spacing: 14, children: [Ic(icon, size: 23, color: C.link), Expanded(child: tx(text, 16.5, 500, null, 0, 1.35))]),
+          ),
+        const SizedBox(height: 6),
       ],
     );
   }

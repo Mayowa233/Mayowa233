@@ -12,7 +12,7 @@ defined('MALETE') or exit;
 // back: why a biker is bringing it back. report: what a buyer said after getting it. settled and refunded: when money left us.
 
 /** We keep the money this long after the buyer has the item, so there's time to say something is wrong. */
-const HOLD = 2 * DAY_MS;
+const HOLD = DAY_MS;
 /** How long a seller has to answer a new order, while the shop is open. After that it's cancelled, and the buyer has their money back. */
 const ANSWER = 3600000;
 /** How long a seller has to record an item again, when the biker or the team sent the first video back. */
@@ -184,7 +184,7 @@ function due_at(array $o): int { return (int) $o['done'] + HOLD; }
 
 /** A buyer says something is wrong after getting it. Their money stays with us until the team decides. */
 function report_order(array $o, string $what): void {
-    if ((int) $o['stage'] !== 3 || $o['cancelled'] || $o['settled'] || now() > due_at($o)) fail('The 2 days to report a problem have passed.');
+    if ((int) $o['stage'] !== 3 || $o['cancelled'] || $o['settled'] || now() > due_at($o)) fail('The day to report a problem has passed.');
     update('orders', (int) $o['id'], ['report' => $what]);
     tell_seller($o, 'A buyer reported a problem', order_ref($o) . ": $what We’re holding the money while we sort it out", kind: 'problem');
     tell_team(order_ref($o) . " has a problem after delivery: $what", true);
@@ -210,7 +210,7 @@ function driver_card(?int $id): ?array {
 function finish_order(int $id): void {
     update('orders', $id, ['stage' => 3, 'done' => now(), 'problem' => '']); $o = one('SELECT * FROM orders WHERE id=?', [$id]);
     earn_for($o, 'done');
-    tell_buyer($o, side_of($o) === 'food' ? 'Enjoy your food' : 'You have your order', 'If something is wrong with ' . order_ref($o) . ', tell us within 2 days. The shop is paid after that.');
+    tell_buyer($o, side_of($o) === 'food' ? 'Enjoy your food' : 'You have your order', 'If something is wrong with ' . order_ref($o) . ', tell us within 1 day. The shop is paid after that.');
 }
 
 /** The video was wrong, so the seller films the order again and gets another day to do it. */
@@ -332,7 +332,7 @@ function sweep(): void {
 
 /** What a buyer gets back. Someone who changed their mind at the door still pays for the trip. */
 function refund_of(array $o): int { return order_total($o) + ((BACK[$o['back']] ?? '') === 'buyer' ? 0 : (int) $o['fee']); }
-/** What a shop is due now: delivered orders past the 2 days, less trips we paid for because the item was wrong, at the door or later. */
+/** What a shop is due now: delivered orders past the day buyers have to report a problem, less trips we paid for because the item was wrong, at the door or later. */
 function shop_dues(int $shop = 0): array {
     $out = [];
     $only = $shop ? " AND shop_id=$shop" : '';

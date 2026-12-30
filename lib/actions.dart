@@ -137,18 +137,39 @@ extension Actions on Nav {
 
   /// Opens our website inside the app, to open a shop, manage one, or ask to deliver.
   Future<void> openSite(String path, {String? title}) async {
+    // The website opens on the same one of their shops.
+    if (store.side == Side.shop && store.counter != null && !path.contains('side=')) path += '${path.contains('?') ? '&' : '?'}side=${store.counter!.name}';
+    final had = store.who?.json.words('shops') ?? const [];
     final r = await Phone.site(path, pass: store.api.pass, title: title);
     if (r.pass != null && r.pass != store.api.pass) {
       await store.bring(r.pass!);
     } else {
       await store.pullMe();
     }
+    // They opened one more shop while they were there.
+    final more = Side.values.where((s) => (store.who?.sells(s) ?? false) && !had.contains(s.name)).firstOrNull;
+    if (more != null && store.side == Side.shop) stand(more);
     if (r.go != null) return openUrl(r.go!);
     // They made their shop, or asked to deliver, while they were there.
     final role = top.name == 'login' || top.name == 'signup' || top.name == 'apply' ? top.arg(0) : null;
     final side = Side.values.where((s) => s.name == role).firstOrNull;
     final w = store.who;
     if (side != null && w != null) work(side);
+  }
+
+  /// Goes to a seller's shop on that side, or offers to open one there.
+  Future<void> turnTo(Side s) async {
+    if (store.counter == s && store.desks.containsKey(s)) return;
+    if (store.desks.containsKey(s)) {
+      HapticFeedback.selectionClick();
+      return stand(s);
+    }
+    if (store.who?.paused(s) ?? false) {
+      return toast('Your ${s == Side.food ? 'kitchen' : 'shop'} is paused. Reply to our last email so we can sort it out.');
+    }
+    // It's there, and hasn't come to this phone yet.
+    if (store.who?.sells(s) ?? false) return stand(s);
+    await sheet((_) => OpenOther(s));
   }
 
   /// Adds a dish as it comes, or opens it first if something has to be chosen.

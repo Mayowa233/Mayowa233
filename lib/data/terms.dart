@@ -4,11 +4,21 @@ library;
 
 typedef Section = ({String title, List<String> points});
 
+/// What a seller has to know before opening, in a few words. The website has the same ones in src/words.ts.
+List<(String icon, String text)> sellerTerms({required bool food}) => [
+  const ('tag', 'You get your full price. We add 12%.'),
+  const ('clock', 'Answer each order within 1 hour.'),
+  food ? const ('pot', 'Cook it fresh, and say what’s in it.') : const ('cam', 'Record the item, and send that same one.'),
+  const ('ret', 'Wrong or damaged? You pay the return.'),
+  const ('bank', 'We pay you 1 day after the buyer gets it.'),
+  const ('lock', 'Only take payment through the app.'),
+];
+
 const terms = <Section>[
   (
     title: 'The short version',
     points: [
-      'You pay us, not the shop. We keep the money until 2 days after you have your item.',
+      'You pay us, not the shop. We keep the money until 1 day after you have your item.',
       'Prices already include our 12% fee. Delivery is ₦1,200 for each shop you buy from, and ₦1,000 for each kitchen.',
       'You can cancel until the shop accepts your order, and not after.',
       'Check the item before you give your 4-digit code. If it’s wrong or damaged, you get everything back.',
@@ -57,7 +67,7 @@ const terms = <Section>[
       'You can cancel and get everything back until the shop accepts your order. That includes the days you’re waiting for them to have it.',
       'If the item is wrong or damaged at the door, you get everything back.',
       'If you change your mind at the door, you get back the price of the item, but not the delivery fee.',
-      'After you give your code, you have 2 days to report something you couldn’t see at the door. If we agree, you get your money back once the item is back with the shop.',
+      'After you give your code, you have 1 day to report something you couldn’t see at the door. If we agree, you get your money back once the item is back with the shop.',
       'Damage counts only if the listing didn’t mention it. Food and drinks that were fine when they arrived, and underwear and earrings that were worn, can’t be returned.',
       'What you get back goes to your wallet as soon as the order is cancelled or we’ve decided.',
     ],
@@ -72,7 +82,7 @@ const terms = <Section>[
   (
     title: 'When people disagree',
     points: [
-      'Report it from the order within 2 days, with photos, and don’t use the item any more. We hold the money, and the shop has 2 days to answer.',
+      'Report it from the order within 1 day, with photos, and don’t use the item any more. We hold the money, and the shop has 2 days to answer.',
       'We compare the listing, the shop’s video, the chat, the biker’s report and your photos. What’s written in your chat counts for more than what someone says was agreed on a call.',
       'We decide within 5 working days of hearing from you both, and tell you why. If you think we got it wrong, reply within 3 days with anything new, and we look at it again.',
       'Our decision settles what happens to the money we’re holding. It doesn’t stop you from going to the Federal Competition and Consumer Protection Commission or to court.',

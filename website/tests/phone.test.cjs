@@ -4,7 +4,7 @@ const { after, before, test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
 const { chromium } = require('playwright');
-const { toured } = require('./browser.cjs');
+const { overlaps, toured } = require('./browser.cjs');
 const { world } = require('./world.cjs');
 
 const root = path.join(__dirname, '../dist');
@@ -45,7 +45,7 @@ const troubles = () => {
     if (!slides(e)) for (const r of g.getClientRects()) if (r.width && (r.right > w + 1 || r.left < -1)) out.add(`off the side: ${name(e)}`);
     const c = getComputedStyle(e); if (parseFloat(c.fontSize) < 13 && c.fontSize !== '0px') out.add(`tiny words (${c.fontSize}): ${name(e)}`);
     const faint = contrast(e, c); if (faint) out.add(`hard to read (${faint}): ${name(e)}`);
-    for (let a = e; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a); if (s.overflowX === 'hidden' && s.textOverflow !== 'ellipsis' && a.scrollWidth > a.clientWidth + 2 && !a.closest('.scene, .facade, .hero, .opening, .front, .tablebox')) out.add(`cut off: ${name(a)}`); }
+    for (let a = e; a && a !== document.body; a = a.parentElement) { const s = getComputedStyle(a); if (s.overflowX === 'hidden' && s.textOverflow !== 'ellipsis' && a.scrollWidth > a.clientWidth + 2 && !a.querySelector('.soft-back') && !a.closest('.scene, .facade, .hero, .opening, .front, .tablebox')) out.add(`cut off: ${name(a)}`); }
   }
   for (const e of document.querySelectorAll('a[href], button, select, summary, input:not([type=file], [type=radio], [type=checkbox]), textarea')) {
     if (!seen(e)) continue; const r = e.getBoundingClientRect(), c = getComputedStyle(e);
@@ -66,7 +66,7 @@ for (const [size, width, height] of phones) test(`${size}, ${width} by ${height}
     p.on('response', (r) => { if (r.status() >= 400 && !/\/api\//.test(r.url())) errors.push(`${r.status()} ${r.url()} on ${p.url()}`); });
     for (const at of all) {
       await p.goto(s.site + at); await p.locator('h1').first().waitFor({ timeout: 8000 }); await p.waitForTimeout(120);
-      const bad = await p.evaluate(troubles); if (bad.length) found[at] = bad;
+      const bad = [...await p.evaluate(troubles), ...await overlaps(p)]; if (bad.length) found[at] = bad;
       if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `m-${size}-${k}${at.replace(/\W+/g, '-')}.png`), fullPage: true });
     }
     await c.close();

@@ -24,7 +24,7 @@ function front(): array {
         'shops' => array_map(fn ($s) => ['id' => (int) $s['id']] + hours_now($s) + ['badge' => (int) $s['badge'] === 3, 'since' => (int) $s['created']] + shop_out($s) + rated($stars['shop'][$s['id']] ?? null), $shops),
         'items' => array_map(fn ($i) => ['id' => (int) $i['id'], 'shop' => (int) $i['shop_id'], 'name' => $i['name'], 'kind' => $i['kind'], 'price' => with_fee((int) $i['price']), 'was' => $i['was'] ? with_fee((int) $i['was']) : 0, 'about' => $i['about'], 'large' => (bool) $i['large'], 'used' => (bool) $i['used'], 'sealed' => (bool) $i['sealed'],
             'photos' => array_map('photo_url', json($i['photos']) ?: [first_photo($i)]), 'stock' => json($i['stock']), 'at' => (int) $i['created']] + rated($stars['item'][$i['id']] ?? null) + (isset($on[$i['id']]) ? ['boost' => $on[$i['id']]['power']] : []), $items),
-        'app' => app_out(), 'delivery' => DELIVERY['market'], 'foodDelivery' => DELIVERY['food'], 'roads' => array_values(array_filter(explode(',', setting('roads')))), 'transfer' => (bool) pay_bank(), 'google' => setting('google_client') ?: null];
+        'app' => app_out(), 'delivery' => DELIVERY['market'], 'foodDelivery' => DELIVERY['food'], 'roads' => array_values(array_filter(explode(',', setting('roads')))), 'transfer' => (bool) pay_bank(), 'early' => !pay_bank() && !launched(), 'google' => setting('google_client') ?: null];
 }
 
 /** Where the app is published. It sends people on to the newest build. */
@@ -130,7 +130,7 @@ function buy(): array {
         }
         if (!in_array(number_big('total'), [$total, $total + $old], true)) fail('A price has changed since you opened this page. Look at it again.', 409);
         $use = yes('wallet') ? min($total, max(0, $have)) : 0; $rest = $total - $use;
-        if ($rest && !pay_bank()) fail('We can’t take transfers yet. Please try again soon.', 409);
+        if ($rest && !pay_bank()) fail(launched() ? 'We can’t take transfers yet. Please try again soon.' : 'Orders open on launch day.', 409);
         if ($use) wallet_add((int) $m['id'], -$use, 'Paid for ' . implode(', ', array_map(fn ($i) => "MM-$i", $ids)), $ids[0]);
         update('payments', $pay, ['sum' => $rest, 'wallet' => $use]);
         if (!$rest) payment_in(one('SELECT * FROM payments WHERE id=?', [$pay]));

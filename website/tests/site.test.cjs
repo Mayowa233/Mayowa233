@@ -53,7 +53,7 @@ test('a seller joins with an emailed code and opens a shop', async () => {
   await button(p, 'Open my shop').click(); assert.match(await p.locator('.error').innerText(), /after opening time/);
   await p.getByLabel('Closes').selectOption('8 pm');
   await shot(p, 'open-shop');
-  await button(p, 'Open my shop').click();
+  await button(p, 'Open my shop').click(); await button(p, 'I agree').click();
   await p.getByRole('heading', { name: 'Add your first item' }).waitFor();
   await tidy(p);
   await shot(p, 'today-new');
@@ -70,7 +70,7 @@ test('an item is a photo, a name, a price and a few words', async () => {
   await shot(p, 'item-new');
   await wide(p, 'item-new');
   await p.locator('.photos input').setInputFiles([img('headphones'), img('yellow-earbuds')]);
-  await p.locator('.photos li img').nth(1).waitFor();
+  await p.locator('.photos li .full').nth(1).waitFor();
   await p.getByLabel('Name', { exact: true }).fill('Wireless headphones');
   await p.getByLabel('Your price', { exact: true }).fill('24000');
   assert.match(await p.locator('.split').textContent(), /₦24,000.*₦2,880.*₦26,880/, 'the new price shows before it’s sent');

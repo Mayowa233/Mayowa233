@@ -15,8 +15,8 @@ before(async () => {
   shop = await sign('Fola Ade', 'fola@example.com', '08030000010');
   kitchen = await sign('Bisi Alade', 'bisi@example.com', '08030000011');
   zee = await sign('Zainab Musa', 'zee@example.com', '08030000077');
-  await shop.post('seller/shop', { name: 'Fola Wears', side: 'market', kind: 'Bags', area: 'Under G' });
-  await kitchen.post('seller/shop', { name: 'Mama Bisi', side: 'food', kind: 'Rice', area: 'Oke-Odo', on: [1, 2, 3, 4, 5, 6, 7], opens: '8 am', closes: '9 pm', pickup: true });
+  await shop.post('seller/shop', { agree: true, name: 'Fola Wears', side: 'market', kind: 'Bags', area: 'Under G' });
+  await kitchen.post('seller/shop', { agree: true, name: 'Mama Bisi', side: 'food', kind: 'Rice', area: 'Oke-Odo', on: [1, 2, 3, 4, 5, 6, 7], opens: '8 am', closes: '9 pm', pickup: true });
   s.sql('UPDATE sessions SET app=1'); await boss.post('team/push/on', { endpoint: 'https://fcm.googleapis.com/fcm/send/the-team' });
   team = await as(boss); cook = await as(kitchen);
 });
@@ -125,7 +125,7 @@ test('a dish can get its photo later', async () => {
   await p.goto(`${s.site}/items`);
   await p.getByRole('link', { name: /^Smoky jollof/ }).click();
   await p.getByRole('heading', { level: 1, name: 'Edit dish' }).waitFor();
-  assert.equal(await p.locator('.photos li img').getAttribute('src'), '/img/dish-rice.webp');
+  assert.equal(await p.locator('.photos li .full').getAttribute('src'), '/img/dish-rice.webp');
   await tidy(p); await shot(p, 'dish-edit');
   await p.getByLabel('Your price', { exact: true }).fill('2600');
   await button(p, 'Save').click();
@@ -133,7 +133,7 @@ test('a dish can get its photo later', async () => {
   assert.equal((await front()).items.find((i) => i.name === 'Smoky jollof').price, 2912, 'a new price needs no check');
   await p.getByRole('link', { name: /^Smoky jollof/ }).click();
   await p.locator('.photos input').setInputFiles(img('mug'));
-  await p.locator('.photos li img[src^="/media/"]').waitFor();
+  await p.locator('.photos li .full[src^="/media/"]').waitFor();
   await button(p, 'Send for review').click();
   await p.getByRole('heading', { level: 1, name: 'Menu' }).waitFor();
   assert.equal((await state(kitchen)).items.find((i) => i.name === 'Smoky jollof').status, 'checking');

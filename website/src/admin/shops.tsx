@@ -18,8 +18,8 @@ export const Items = () => {
     <><Head title="Items" /><div class="page board"><Both on="items" />
       {!items.length ? <Empty title="Nothing to check" icon="chk" action={<a class="btn soft" href={`${HOME}/live`}>See what’s on sale</a>}>New items and dishes from sellers show up here. We’ll email you too.</Empty>
         : <Table name="Items to check" first="Item" rows={items} id={(i) => i.id} href={(i) => `${HOME}/items/${i.id}`}
-          main={(i) => ({ pic: <Thumb src={i.pic} size={52} />, title: i.name, sub: i.noticed.length ? 'Look closely at this one' : i.again ? 'Sent again' : i.large ? 'Large item' : undefined, phone: `${i.shop}, ${naira(i.price)}` })}
-          cols={[{ head: 'Shop', cell: (i) => i.shop }, { head: 'Side', cell: (i) => sideName(i.side) }, { head: 'Kind', cell: (i) => i.kind }, { head: 'Seller’s price', num: true, cell: (i) => naira(i.price) }, { head: 'Sent', cell: (i) => when(i.sent), end: true }]} />}
+          main={(i) => ({ pic: <Thumb src={i.pic} size={52} />, title: i.name, sub: i.noticed.length ? 'Look closely at this one' : i.again ? 'Sent again' : i.large ? 'Large item' : undefined, phone: <>{i.shop}, {naira(i.price)}<br />{when(i.sent)}</> })}
+          cols={[{ head: 'Shop', cell: (i) => i.shop }, { head: 'Side', cell: (i) => sideName(i.side) }, { head: 'Kind', cell: (i) => i.kind }, { head: 'Seller’s price', num: true, cell: (i) => naira(i.price) }, { head: 'Sent', tight: true, cell: (i) => when(i.sent) }]} />}
     </div></>
   );
 };
@@ -116,7 +116,7 @@ export function ShopPage({ id }: { id: string }) {
         {s.badge === 1 && <><h2>They want the badge</h2><ul class="must"><li>The sign shows “{s.shop}”</li><li>The name on the ID is {s.owner}</li><li>You can go on {s.ask!.day}, {lower(s.ask!.time)}</li></ul><button class="btn" disabled={busy} onClick={() => run(() => badge('book', 'Visit booked. We’ve emailed them.'))}>Book the visit</button></>}
         {s.badge === 2 && <><h2>Visit on {s.ask!.day}, {lower(s.ask!.time)}</h2><ul class="must"><li>The shop is where they say it is</li><li>It looks like their photos</li><li>{s.owner} is there with their ID</li></ul><button class="btn" disabled={busy} onClick={() => run(() => badge('verify', `${s.shop} is verified`))}>We went, and it matches</button></>}
         {s.ask && <button class="btn soft" onClick={() => setAsk('back')}>Send it back</button>}
-        <Facts rows={[['Where', s.ask?.address || s.area], ['Near', s.ask?.landmark], ['Owner', s.owner], ['Phone', <Call phone={s.phone} />], ['Email', s.email], ['Side', sideName(s.side)], ['Sells', s.kind], ['Open', m && (m.open ? m.hours : `Closed for now. ${m.hours}`)], ['On sale', count(s.live, 'item')], ['Refused', s.refused > 0 && count(s.refused, 'item')], ['Opened', when(s.since)]]} />
+        <Facts rows={[['Where', s.ask?.address || s.area], ['Near', s.ask?.landmark], ['Owner', boss() && m ? <a href={`${HOME}/people/${m.userId}`}>{s.owner}</a> : s.owner], ['Phone', <Call phone={s.phone} />], ['Email', s.email], ['Side', sideName(s.side)], ['Sells', s.kind], ['Open', m && (m.open ? m.hours : `Closed for now. ${m.hours}`)], ['On sale', count(s.live, 'item')], ['Refused', s.refused > 0 && count(s.refused, 'item')], ['Opened', when(s.since)]]} />
         {m && m.about && <p class="about">{m.about}</p>}
         {boss() && m && <a class="btn soft" href={`${HOME}/emails?to=${m.userId}`}>Email {first(s.owner)}</a>}
         {s.badge === 3 && <button class="link red" onClick={() => setAsk('remove')}>Remove the badge</button>}

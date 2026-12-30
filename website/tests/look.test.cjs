@@ -12,7 +12,7 @@ before(async () => {
   t = person(s.site); u = await sign('Fola Adeyemi', 'fola@example.com', '08030000010');
   d = await sign('Ada Musa', 'ada@example.com', '08030000040');
   await t.post('team/join', { key: 'first-key', name: 'Team Lead', email: 'team@example.com', phone: '08030000020', password: 'plenty good words' });
-  await u.post('seller/shop', { name: 'Fola Home', kind: 'Home', area: 'Beside the school gate' });
+  await u.post('seller/shop', { agree: true, name: 'Fola Home', kind: 'Home', area: 'Beside the school gate' });
   const f = async (k) => (await d.photo(k, png(300, 300))).url;
   await d.post('driver/apply', { vehicle: 'Motorbike', plate: 'abc 123', area: 'Malete', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: await f('photo'), paper: await f('private'), licence: await f('private'), ride: await f('private') });
   await t.post('team/driver', { id: (await t.get('team/state')).state.drivers[0].id, do: 'approve' });
@@ -25,7 +25,7 @@ test('we ask about the size and the photos, and the seller decides', async () =>
   const p = seller;
   await p.goto(`${s.site}/items/new`);
   await p.locator('.photos input').setInputFiles(img('mug'));
-  await p.locator('.photos li img').first().waitFor();
+  await p.locator('.photos li .full').first().waitFor();
   await p.getByLabel('Name', { exact: true }).fill('Three-seat sofa');
   await p.getByLabel('Your price', { exact: true }).fill('150000');
   await p.getByLabel('Description').fill('A brown leather sofa. One arm has a small scratch.');

@@ -29,8 +29,8 @@ before(async () => {
   boss = person(s.site); await boss.post('team/join', { key: 'first-key', name: 'Team Lead', email: 'team@example.com', phone: '08030000001', password: pw });
   seller = await join('Fola Ade', 'fola@example.com', '08030000010'); kitchen = await join('Bisi Ojo', 'bisi@example.com', '08030000020'); zee = await join('Zainab Musa', 'zee@example.com', '08030000077');
   const all = { days: 'Every day', opens: '5 am', closes: '11 pm' };
-  await seller.post('seller/shop', { name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate', ...all });
-  await kitchen.post('seller/shop', { name: 'Mama Bisi', side: 'food', kind: 'Rice', area: 'Oke-Odo', ...all });
+  await seller.post('seller/shop', { agree: true, name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate', ...all });
+  await kitchen.post('seller/shop', { agree: true, name: 'Mama Bisi', side: 'food', kind: 'Rice', area: 'Oke-Odo', ...all });
   s.sql("UPDATE shops SET opens='12 am', closes='11:59 pm', pickup=1");
   const add = async (p, more) => { const r = await p.post('seller/item', { kind: 'Bags', about: 'Strong canvas with a padded back.', used: false, sealed: false, large: false, price: 10000, was: 0, photos: [(await p.photo('photo', png(300, 300))).url], stock: [{ label: '', left: 40 }], sure: true, sureSize: true, ...more }); assert.equal(r.status, 200, r.error); };
   await add(seller, { name: 'Canvas backpack' }); await add(seller, { name: 'Double-door fridge', kind: 'Home', large: true, price: 180000 });
@@ -78,7 +78,7 @@ test('a seller accepts an order, takes it there and gets the delivery fee', asyn
   assert.ok((await seller.post('seller/order/hand', { id, code: b.code === '1111' ? '2222' : '1111' })).fields.code);
   assert.equal((await seller.post('seller/order/hand', { id, code: b.code })).status, 200);
   o = await sells(id); assert.deepEqual([o.stage, o.phone], [3, null]);
-  // 2 days later, they're paid for both.
+  // Days later, they're paid for both.
   s.sql(`UPDATE orders SET done=${Date.now() - 3 * DAY} WHERE id=${id.replace(/\D/g, '')}`);
   const st = (await boss.get('team/state')).state;
   assert.equal(st.money.pay.find((p) => p.id === shop).sum, 10000 + 1200); assert.equal(st.money.drivers.length, 0);

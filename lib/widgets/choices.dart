@@ -5,7 +5,7 @@ import '../data/models.dart';
 import '../nav.dart';
 import '../theme.dart';
 import 'common.dart';
-import 'pic.dart';
+import 'cards.dart';
 
 /// Buttons four or five to a row, for sizes.
 class SizeGrid extends StatelessWidget {
@@ -134,13 +134,7 @@ class ItemSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = products[item.id]!;
     return Row(children: [
-      Tile(
-        photo: p.photos.first,
-        width: 84,
-        height: 84,
-        r: 18,
-        child: Pic(p.photos.first, maxW: 72, maxH: 66),
-      ),
+      Thumb(p.photos.first, w: 84, h: 84),
       const SizedBox(width: 14),
       Expanded(
         child: Column(

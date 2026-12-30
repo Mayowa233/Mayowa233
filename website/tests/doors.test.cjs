@@ -12,7 +12,7 @@ before(async () => {
   s = await start(8230);
   seller = person(s.site); await seller.post('signup', { name: 'May Shop', ...mine, password: pw, agree: true });
   assert.equal((await seller.post('signup/code', { email: mine.email, code: await code(0) })).who.user.name, 'May Shop');
-  await seller.post('seller/shop', { name: 'May Bags', kind: 'Bags', area: 'Near the school gate' });
+  await seller.post('seller/shop', { agree: true, name: 'May Bags', kind: 'Bags', area: 'Near the school gate' });
 });
 after(() => stop());
 

@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { go } from '../router';
 import { useBusy } from '../api';
 import { accept, bringIt, buyerPaid, cancelOrder, chatFor, count, dayOf, earns, first, foodReady, gotBack, handOver, haveItIn, isFood, isOpen, lower, naira, now, orderSays, sendBiker, setOff, small, stages, toast, total, until, untaken, when, type Order } from '../store';
-import { Draw, Empty, Field, Head, Ic, InApp, Sheet, Thumb } from '../ui';
+import { Draw, Empty, Field, Head, Ic, InApp, Photo, Sheet, Thumb } from '../ui';
 
 const tone = (o: Order) => (o.cancelled ? 'field' : o.stage === 3 ? 'sage' : o.stage === 0 ? 'sand' : o.way === 'delivery' ? 'peach' : 'sky');
 
@@ -91,9 +91,9 @@ export function OrderPage({ id }: { id: string }) {
     <>
       <Head title={o.id} back="/orders"><button class="btn soft small" disabled={busy} onClick={chat}><Ic name="msg" size={20} />Message<span class="wideword"> {o.buyer}</span></button></Head>
       <div class={`scene ${tone(o)}`} aria-hidden="true">
-        <div class="mini">{(o.stage < 2 || o.self) && o.stage < 3 && !o.cancelled && <img src={small(o.lines[0].photo)} alt="" />}{o.stage === 2 && !rider && !o.self && !o.cancelled && <Draw what="bag" />}</div>
+        <div class="mini">{(o.stage < 2 || o.self) && o.stage < 3 && !o.cancelled && <Photo src={small(o.lines[0].photo)} />}{o.stage === 2 && !rider && !o.self && !o.cancelled && <Draw what="bag" />}</div>
         {((o.stage === 1 && who) || (o.stage === 2 && (rider || o.self))) && !o.cancelled && <Draw what="rider" />}
-        <div class="mini">{o.stage === 3 ? <img src={small(o.lines[0].photo)} alt="" /> : <i><Ic name={o.way === 'pickup' ? 'people' : 'home'} size={34} />{first(o.buyer)}</i>}</div>
+        <div class="mini">{o.stage === 3 ? <Photo src={small(o.lines[0].photo)} /> : <i><Ic name={o.way === 'pickup' ? 'people' : 'home'} size={34} />{first(o.buyer)}</i>}</div>
         <div class="road" />
       </div>
       <div class="page two order">

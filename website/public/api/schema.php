@@ -95,6 +95,8 @@ function changes(): array {
         // One browser can be logged in as a customer and as the team, and gets the alerts of both.
         'ALTER TABLE pushes ADD staff TINYINT NOT NULL DEFAULT 0, DROP KEY hash, ADD UNIQUE KEY whose (hash, staff)',
         'ALTER TABLE notices ADD staff TINYINT NOT NULL DEFAULT 0',
+        // One account can have a shop in the Marketplace and a kitchen in Food.
+        'ALTER TABLE shops DROP INDEX user_id, ADD UNIQUE KEY mine (user_id, side)',
     ];
 }
 

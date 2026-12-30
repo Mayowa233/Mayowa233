@@ -226,13 +226,16 @@ class CartPage extends StatelessWidget {
               ...fromSaved,
             ]),
       bottom: n > 0
-          ? ready.isEmpty
-              ? PayBar(store.closedShops.first.hours, overTabs: true, onTap: null)
+          ? ready.isEmpty || store.early
+              ? PayBar(store.early ? opensLater : store.closedShops.first.hours, overTabs: true, onTap: null)
               : PayBar('Checkout', overTabs: true, onTap: () => nav.loggedIn(() => nav.go('details')))
           : null,
     );
   }
 }
+
+/// On the button to pay, before launch day.
+const opensLater = 'Opens on launch day';
 
 /// Delivery from 2 shops
 String _delivery(Store s) => s.deliveries > 1 ? 'Delivery from ${s.deliveries} shops' : 'Delivery';

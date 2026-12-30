@@ -6,7 +6,7 @@ import type { Side } from '../art';
 import { get, Live, teamDoor, useBusy, type Bad, type Problem } from '../api';
 import { go } from '../router';
 import type { Item, Order } from '../store';
-import { Empty, Field, Ic, Sheet } from '../ui';
+import { Empty, Field, Ic, Photo, Sheet } from '../ui';
 import { naira, small, toast } from '../words';
 
 export type Queue = Item & { shop: string; shopId: number; side: Side; badge: boolean; owner: string; phone: string; again: boolean; noticed: string[] };
@@ -64,7 +64,7 @@ export const Loading = ({ bad, again }: { bad: string; again: () => void }) => (
 
 export const Call = ({ phone }: { phone: string }) => <a href={`tel:${phone.replace(/ /g, '')}`}>{phone}</a>;
 export const Facts = ({ rows }: { rows: [string, ComponentChildren][] }) => <dl class="facts">{rows.filter(([, v]) => v || v === 0).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
-export const Shots = ({ files }: { files: [string, string][] }) => <ul class="shots">{files.filter(([, u]) => u).map(([t, u]) => <li key={u}><a href={u} target="_blank" rel="noopener"><img src={small(u)} alt={t} loading="lazy" /></a>{t}</li>)}</ul>;
+export const Shots = ({ files }: { files: [string, string][] }) => <ul class="shots">{files.filter(([, u]) => u).map(([t, u]) => <li key={u}><a href={u} target="_blank" rel="noopener"><Photo src={small(u)} alt={t} lazy /></a>{t}</li>)}</ul>;
 export const Find = ({ value, onValue, label }: { value: string; onValue: (v: string) => void; label: string }) => <label class="find wide"><Ic name="se" size={20} /><span class="sr">{label}</span><input type="search" placeholder={label} value={value} onInput={(e) => onValue(e.currentTarget.value)} /></label>;
 /** A word about where something is, with a dot in front. The word says it all; the colour only helps. */
 export const Chip = ({ tone = 'calm', children }: { tone?: 'calm' | 'good' | 'look' | 'bad'; children: ComponentChildren }) => <span class={`chip ${tone}`}>{children}</span>;

@@ -17,7 +17,7 @@ const joining = (name, email, number) => ({ 'Full name': name, Email: email, 'Ph
 /** Someone with an account, in a browser. */
 const inside = async (name, email, number, shop) => {
   const u = person(s.site), n = s.mail().length; await u.post('signup', { name, email, phone: number, password: pw, agree: true });
-  await u.post('signup/code', { email, code: await code(email, n) }); if (shop) await u.post('seller/shop', { area: 'Under G', kind: 'Bags', ...shop });
+  await u.post('signup/code', { email, code: await code(email, n) }); if (shop) await u.post('seller/shop', { agree: true, area: 'Under G', kind: 'Bags', ...shop });
   const p = await open(), [k, value] = u.cookie.split('='); await p.context().addCookies([{ name: k, value, url: s.site }]); return p;
 };
 
@@ -37,7 +37,7 @@ test('the phone closes the page while they read the email with the code', async 
   await fill(p, { 'Shop name': 'Sade Bags', 'Where is your shop?': 'Beside the school gate' }); await pill(p, 'Bags');
   await p.reload(); await h1(p, 'Set up your shop');
   assert.equal(await p.getByLabel('Where is your shop?').inputValue(), 'Beside the school gate');
-  await button(p, 'Open my shop').click(); await p.waitForURL('**/today');
+  await button(p, 'Open my shop').click(); await button(p, 'I agree').click(); await p.waitForURL('**/today');
   assert.equal(count("SELECT COUNT(*) FROM shops WHERE name='Sade Bags'"), 1);
   // The password they chose is the one that works.
   assert.equal((await person(s.site).post('login', { login: 'sade@example.com', password: pw })).status, 200);
@@ -46,12 +46,12 @@ test('the phone closes the page while they read the email with the code', async 
 
 test('the phone closes the page while the camera is open', async () => {
   const p = await inside('Tola Ade', 'tola@example.com', '08030000102', { name: 'Tola Bags' }); await p.goto(`${s.site}/items/new`);
-  await p.locator('.photos input[type=file]').setInputFiles(img('slip-y3')); await p.locator('.photos li img').first().waitFor();
+  await p.locator('.photos input[type=file]').setInputFiles(img('slip-y3')); await p.locator('.photos li .full').first().waitFor();
   await fill(p, { Name: 'Canvas slip-on', Description: 'Clean and hardly worn, size 41.' }); await p.locator('.money input').first().fill('8500'); await pill(p, 'Shoes'); await pill(p, '41');
   await p.reload(); await h1(p, 'Add an item');
   assert.equal(await p.getByLabel('Name', { exact: true }).inputValue(), 'Canvas slip-on');
   assert.equal(await p.locator('.money input').first().inputValue(), '8,500');
-  assert.equal(await p.locator('.photos li img').count(), 1);
+  assert.equal(await p.locator('.photos li .full').count(), 1);
   await pill(p, 'New'); await button(p, 'Send for review').click();
   // Our own check may ask something first.
   await Promise.race([p.waitForURL('**/items'), button(p, 'It’s right, send it').click().then(() => p.waitForURL('**/items'))]);
@@ -101,9 +101,9 @@ for (const seed of [3, 11, 29]) test(`opening a shop and adding an item on a ter
   await until(p, () => button(p, 'Continue').click(), sees(p, 'Enter the code'));
   await until(p, async () => p.locator('#code').fill(await code(email)), sees(p, 'Set up your shop'));
   await fill(p, { 'Shop name': `Kemi ${seed}`, 'Where is your shop?': 'Beside the school gate' }); await pill(p, 'Bags');
-  await until(p, () => button(p, 'Open my shop').click(), async () => /\/today$/.test(p.url()));
+  await until(p, () => p.locator('.agreeing button').isVisible().then((v) => button(p, v ? 'I agree' : 'Open my shop').click()), async () => /\/today$/.test(p.url()));
   await until(p, () => p.goto(`${s.site}/items/new`), sees(p, 'Add an item'));
-  await until(p, () => p.locator('.photos input[type=file]').setInputFiles(img('mug')), async () => (await p.locator('.photos li img').count()) > 0);
+  await until(p, () => p.locator('.photos input[type=file]').setInputFiles(img('mug')), async () => (await p.locator('.photos li .full').count()) > 0);
   await fill(p, { Name: 'White mug', Description: 'A big mug that keeps tea hot.' }); await p.locator('.money input').first().fill('2500'); await pill(p, 'New');
   await until(p, async () => ((await button(p, 'It’s right, send it').count()) ? button(p, 'It’s right, send it') : button(p, 'Send for review')).click(), async () => /\/items$/.test(p.url()));
   const shop = `(SELECT id FROM shops WHERE name='Kemi ${seed}')`;

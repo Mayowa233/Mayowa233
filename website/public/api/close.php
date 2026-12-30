@@ -20,38 +20,38 @@ function unfinished(int $id): array {
 /** What we still have to send them: for sales, for deliveries, and from their wallet. */
 function owed_to(int $id): int {
     $sum = (int) val("SELECT COALESCE(SUM(sum),0) FROM cashouts WHERE user_id=? AND status='waiting'", [$id]);
-    $sold = 0;
-    if ($shop = (int) val('SELECT id FROM shops WHERE user_id=?', [$id])) {
-        foreach (rows("SELECT * FROM orders WHERE shop_id=? AND test=0 AND paid=1 AND stage=3 AND cancelled='' AND settled=0", [$shop]) as $o) $sold += shop_gets($o);
-        $sum += max(0, $sold - (shop_dues($shop)[$shop]['less'] ?? 0));
+    foreach (array_column(shops_of($id), 'id') as $shop) {
+        $sold = 0; foreach (rows("SELECT * FROM orders WHERE shop_id=? AND test=0 AND paid=1 AND stage=3 AND cancelled='' AND settled=0", [$shop]) as $o) $sold += shop_gets($o);
+        $sum += max(0, $sold - (shop_dues((int) $shop)[(int) $shop]['less'] ?? 0));
     }
     if ($d = (int) val('SELECT id FROM drivers WHERE user_id=?', [$id])) $sum += driver_dues($d)[$d]['sum'] ?? 0;
     return $sum;
 }
 /** Their shop or biker account needs somewhere for that money to go. */
 function bank_missing(int $id): bool {
-    $s = one('SELECT id,bank FROM shops WHERE user_id=?', [$id]); $d = one('SELECT id,bank FROM drivers WHERE user_id=?', [$id]);
-    return ($s && !$s['bank'] && val("SELECT COUNT(*) FROM orders WHERE shop_id=? AND test=0 AND stage=3 AND cancelled='' AND settled=0", [$s['id']])) || ($d && !$d['bank'] && driver_dues((int) $d['id']));
+    $d = one('SELECT id,bank FROM drivers WHERE user_id=?', [$id]);
+    return val("SELECT COUNT(*) FROM orders o JOIN shops s ON s.id=o.shop_id WHERE s.user_id=? AND s.bank IS NULL AND o.test=0 AND o.stage=3 AND o.cancelled='' AND o.settled=0", [$id]) || ($d && !$d['bank'] && driver_dues((int) $d['id']));
 }
 function closing_out(): array {
     $m = me(); $id = (int) $m['id'];
     return ['unfinished' => unfinished($id), 'wallet' => max(0, wallet_of($id)), 'owed' => owed_to($id), 'bank' => !bank_missing($id), 'password' => asks_password($m), 'closing' => (int) $m['closing'],
-        'shop' => (string) val('SELECT name FROM shops WHERE user_id=?', [$id]), 'biker' => (bool) val('SELECT COUNT(*) FROM drivers WHERE user_id=?', [$id])];
+        'shop' => listed(shop_names($id)), 'biker' => (bool) val('SELECT COUNT(*) FROM drivers WHERE user_id=?', [$id])];
 }
+function shop_names(int $id): array { return array_values(array_unique(array_column(shops_of($id), 'name'))); }
 /** Someone who joined with Google has no password, and someone who just used an emailed code may have forgotten it. */
 function asks_password(array $m): bool { return $m['pass'] !== '' && now() - $m['by_code'] > 30 * 60000; }
 
 /** Removes who someone was, their pictures and their papers. What was sold and paid stays, without a name on it. */
 function erase(int $id): void {
     $u = one('SELECT * FROM users WHERE id=? AND gone=0', [$id]); if (!$u) return;
-    $shop = (int) val('SELECT id FROM shops WHERE user_id=?', [$id]); $files = rows('SELECT id,kind FROM files WHERE user_id=?', [$id]);
-    together(function () use ($id, $u, $shop) {
+    $shops = array_map('intval', array_column(shops_of($id), 'id')); $files = rows('SELECT id,kind FROM files WHERE user_id=?', [$id]);
+    together(function () use ($id, $u, $shops) {
         foreach (rows("SELECT * FROM payments WHERE user_id=? AND status='waiting'", [$id]) as $p) payment_off($p, 'You didn’t pay for it.');
         q("UPDATE users SET name='Deleted account', email=CONCAT('deleted-',id,'@deleted.invalid'), phone=NULL, google=NULL, pass='', email_ok=0, news=0, blocked=1, places=NULL, closing=0, gone=? WHERE id=?", [now(), $id]);
         q("UPDATE orders SET buyer='Deleted account', buyer_phone='', place='', note='' WHERE buyer_id=?", [$id]);
         q("UPDATE payments SET sender='' WHERE user_id=?", [$id]); q("UPDATE cashouts SET bank='{}', note='' WHERE user_id=?", [$id]); q("UPDATE reviews SET name='Someone' WHERE user_id=?", [$id]);
-        q('DELETE w FROM messages w JOIN chats c ON c.id=w.chat_id WHERE c.buyer_id=? OR c.shop_id=?', [$id, $shop]); q('DELETE FROM chats WHERE buyer_id=? OR shop_id=?', [$id, $shop]);
-        if ($shop) {
+        foreach ([0, ...$shops] as $shop) { q('DELETE w FROM messages w JOIN chats c ON c.id=w.chat_id WHERE c.buyer_id=? OR c.shop_id=?', [$id, $shop]); q('DELETE FROM chats WHERE buyer_id=? OR shop_id=?', [$id, $shop]); }
+        foreach ($shops as $shop) {
             q("UPDATE shops SET name='Closed shop', photo='', area='', about='', bank=NULL, badge=0, badge_note='', badge_info=NULL, open=0, blocked=1 WHERE id=?", [$shop]);
             q("UPDATE items SET deleted=1, photos='[]', about='', video='' WHERE shop_id=?", [$shop]);
             q('DELETE FROM boosts WHERE shop_id=?', [$shop]); q('DELETE FROM points WHERE shop_id=?', [$shop]); q('DELETE FROM reminds WHERE shop_id=?', [$shop]); q("DELETE FROM saves WHERE kind='shop' AND thing=?", [$shop]);
@@ -90,9 +90,9 @@ function close_routes(): array {
             if (($w = wallet_of($id)) > 0 && !yes('leave')) fail('There’s still ' . naira($w) . ' in your wallet. Send it to your bank first.', 409);
             if (asks_password($m)) { limit("pw|$id", 10, 15); check(['pw' => raw_password() === '' ? 'Enter your password' : (!password_verify(raw_password(), $m['pass']) ? 'That’s not your password' : false)]); }
             if ($w > 0) wallet_add($id, -$w, 'Given up with the account');
-            $was = val('SELECT name FROM shops WHERE user_id=?', [$id]); $rode = val("SELECT COUNT(*) FROM drivers WHERE user_id=? AND status='approved'", [$id]);
+            $was = listed(shop_names($id)); $two = count(shop_names($id)) > 1; $rode = val("SELECT COUNT(*) FROM drivers WHERE user_id=? AND status='approved'", [$id]);
             $gone = close_account($id);
-            if ($was || $rode) tell_team(($was ? "$was has closed" : "$m[name] no longer delivers") . ($gone ? '.' : ', and the account goes once we’ve sent ' . naira(owed_to($id)) . '.'));
+            if ($was || $rode) tell_team(($was ? "$was " . ($two ? 'have' : 'has') . ' closed' : "$m[name] no longer delivers") . ($gone ? '.' : ', and the account goes once we’ve sent ' . naira(owed_to($id)) . '.'));
             if ($gone) { session_cookie('', 1); return ['gone' => true, 'who' => null]; }
             return ['gone' => false, 'who' => who($id)] + closing_out();
         },

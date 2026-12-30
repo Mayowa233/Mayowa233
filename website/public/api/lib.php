@@ -11,7 +11,7 @@ const FEE = 12;
 const DELIVERY = ['market' => 1200, 'food' => 1000];
 function with_fee(int $price): int { return $price + intdiv($price * FEE + 50, 100); }
 /** Goes up when the terms change in a way people have to agree to again. */
-const TERMS = 1;
+const TERMS = 2;
 
 /** Settings and passwords live outside the public folder. */
 function config(string $key, mixed $or = null): mixed {
@@ -193,11 +193,21 @@ function me(bool $must = true): ?array {
     if (!$me && $must) fail('Log in again to carry on.', 401);
     return $me;
 }
-function my_shop(): array {
-    $s = one('SELECT * FROM shops WHERE user_id=?', [me()['id']]) ?? fail('Set up your shop first.', 409);
+/** Someone can have one shop on each side: a shop in the Marketplace and a kitchen in Food. The oldest comes first. */
+function shops_of(int $user): array { return rows('SELECT * FROM shops WHERE user_id=? ORDER BY id', [$user]); }
+/** The side they're working on. Apps before build 28 know of one shop only, and say nothing. */
+function side_said(): string { $s = $_SERVER['HTTP_X_SIDE'] ?? ''; return isset(KINDS[$s]) ? $s : ''; }
+function shop_on(string $side): ?array { return one('SELECT * FROM shops WHERE user_id=? AND side=?', [me()['id'], $side]); }
+function usable(array $s): array {
     if ((int) $s['blocked'] === LEAVING) fail('You asked us to delete this shop. To open it again, keep your account.', 403);
-    if ($s['blocked']) fail('This shop is paused. Reply to our last email so we can sort it out.', 403);
+    if ($s['blocked']) fail(($s['side'] === 'food' ? 'This kitchen' : 'This shop') . ' is paused. Reply to our last email so we can sort it out.', 403);
     return $s;
+}
+/** A page of theirs, for the shop it's about. */
+function page_of(array $s, string $page): string { return "$page?side=$s[side]"; }
+function my_shop(): array {
+    $side = side_said();
+    return usable(($side !== '' ? shop_on($side) : (shops_of((int) me()['id'])[0] ?? null)) ?? fail($side === 'food' ? 'Set up your kitchen first.' : 'Set up your shop first.', 409));
 }
 function my_driver(bool $approved = true): array {
     $d = one('SELECT * FROM drivers WHERE user_id=?', [me()['id']]) ?? fail('Send your application first.', 409);

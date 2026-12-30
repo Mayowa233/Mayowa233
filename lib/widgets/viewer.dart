@@ -6,7 +6,8 @@ import 'common.dart';
 import 'pic.dart';
 
 /// Photos at full size. Swipe for more, pinch or double-tap to zoom.
-void showPhotos(Nav nav, List<String> photos, [int start = 0, String hint = 'Double-tap to zoom, swipe for more']) {
+void showPhotos(Nav nav, List<String> photos, [int start = 0, String? say]) {
+  final hint = say ?? (photos.length == 1 ? 'Double-tap to zoom' : 'Double-tap to zoom, swipe for more');
   nav.close();
   nav.root.currentState!.push(PageRouteBuilder<void>(
     transitionDuration: const Duration(milliseconds: 180),
@@ -60,7 +61,7 @@ class _ViewerState extends State<_Viewer> {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               child: Row(children: [
                 const SizedBox(width: 12),
-                Expanded(child: heading('${_at + 1} of ${widget.photos.length}', 20, ls: -.4)),
+                Expanded(child: heading(widget.photos.length == 1 ? 'Photo' : '${_at + 1} of ${widget.photos.length}', 20, ls: -.4)),
                 Ib('x', 'Close', size: 26, onTap: context.nav.close),
               ]),
             ),

@@ -88,7 +88,7 @@ const helpTopics = <HelpTopic>[
       'How can I pay?',
       [
         'By bank transfer from any bank app, or with the money in your wallet.',
-        'The shop is paid 2 days after you get your order.',
+        'The shop is paid 1 day after you get your order.',
       ],
       link: '',
       target: '',
@@ -127,7 +127,7 @@ const helpTopics = <HelpTopic>[
       'Something is wrong with my order',
       [
         'Check it before you give your 4-digit code. If it’s wrong or damaged, don’t give the code and don’t take it.',
-        'If you find a problem later, you have 2 days. Open the order and tap Report a problem.',
+        'If you find a problem later, you have 1 day. Open the order and tap Report a problem.',
       ],
       link: 'See my orders',
       target: 'go:orders',

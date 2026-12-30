@@ -6,7 +6,8 @@ defined('MALETE') or exit;
 function who(int $id): array {
     $u = one('SELECT * FROM users WHERE id=?', [$id]);
     return ['user' => ['name' => $u['name'], 'email' => $u['email'], 'phone' => phone_text($u['phone'])],
-        'shop' => (bool) val('SELECT COUNT(*) FROM shops WHERE user_id=?', [$id]), 'driver' => val('SELECT status FROM drivers WHERE user_id=?', [$id]) ?: null, 'agreed' => $u['terms'] >= TERMS,
+        // Which sides they sell on, and which of those we've paused.
+        'shop' => (bool) ($all = shops_of($id)), 'shops' => array_column($all, 'side'), 'paused' => array_column(array_filter($all, fn ($s) => $s['blocked']), 'side'), 'driver' => val('SELECT status FROM drivers WHERE user_id=?', [$id]) ?: null, 'agreed' => $u['terms'] >= TERMS,
         'news' => (bool) $u['news'], 'password' => $u['pass'] !== '', 'closing' => (int) $u['closing'], 'help' => help_unread($id)];
 }
 function email_of(): string { $e = mb_strtolower(text('email', 190)); return filter_var($e, FILTER_VALIDATE_EMAIL) ? $e : ''; }

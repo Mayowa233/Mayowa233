@@ -11,6 +11,7 @@ import '../logic/store.dart';
 import '../logic/server.dart';
 import '../logic/text.dart';
 import '../nav.dart';
+import '../sheets.dart' show SellerTerms;
 import '../theme.dart';
 import '../tour.dart' show Spot;
 import '../widgets/cards.dart';
@@ -62,9 +63,17 @@ class _TodayPageState extends PageState<TodayPage> {
     final gone = d.items.where((i) => i.s('status') == 'live' && _left(i) == 0).toList();
     final fix = d.items.where((i) => i.s('status') == 'fix').toList();
     return Pg(
-      top: Spot('sign', child: _Top(d)),
-      body: Scroll(fresh: true, [
+      top: Column(children: [Spot('sign', child: _Top(d)), const Counters()]),
+      body: Scroll(fresh: true, key: ValueKey(d.side), [
         const SizedBox(height: 4),
+        if (!store.who!.agreed)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+            child: Box(
+              pad: const EdgeInsets.symmetric(horizontal: 2),
+              child: RowLink('Our terms have changed', icon: 'pen', sub: 'Read and agree to go on selling', minHeight: 76, onTap: () => nav.sheet((_) => SellerTerms(food: d.food))),
+            ),
+          ),
         if (!d.hours.b('set') || d.taking && !d.open)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
@@ -153,6 +162,62 @@ class _TodayPageState extends PageState<TodayPage> {
   }
 
   int _left(J i) => i.l('stock').fold(0, (n, s) => n + s.n('left'));
+}
+
+/// The Marketplace and Food, side by side. A seller can have a shop in each, and turns to the other one here.
+class Counters extends StatelessWidget {
+  const Counters({super.key, this.always = true});
+
+  /// Also there for someone with one shop, as the way to open the other.
+  final bool always;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.store, nav = context.nav, at = store.desk?.side;
+    if (at == null || !always && store.otherDesk == null) return const SizedBox();
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 2, 20, 10),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: C.panel, borderRadius: rounded(17)),
+      child: Row(children: [
+        for (final s in const [Side.market, Side.food])
+          Expanded(child: _Counter(s, on: s == at, desk: store.desks[s], onTap: () => nav.turnTo(s))),
+      ]),
+    );
+  }
+}
+
+class _Counter extends StatelessWidget {
+  const _Counter(this.side, {required this.on, required this.desk, required this.onTap});
+  final Side side;
+  final bool on;
+  final Desk? desk;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final food = side == Side.food, name = food ? 'Food' : 'Marketplace', n = on ? 0 : desk?.waiting ?? 0, color = on ? C.on : C.soft;
+    return Tap(
+      onTap: onTap,
+      selected: on,
+      label: desk == null ? 'Open ${food ? 'a kitchen in Food' : 'a shop in the Marketplace'}' : n > 0 ? '$name, $n new' : name,
+      child: AnimatedContainer(
+        duration: Duration(milliseconds: calm(context) ? 0 : 180),
+        height: 46,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: on ? C.door : C.door.withValues(alpha: 0), borderRadius: rounded(13)),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisSize: MainAxisSize.min, spacing: 7, children: [
+            Ic(food ? 'food' : 'shop', size: 20, color: color),
+            tx(name, 15.5, on ? 680 : 600, color, 0, 1.2, null, 1),
+            if (n > 0) CountDot(n) else if (desk == null) Ic('plus', size: 17, color: color),
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 /// The shop's name, whether it's open, and what's new.
@@ -330,7 +395,7 @@ class _MoneyBox extends StatelessWidget {
         ]),
         const SizedBox(height: 8),
         Row(children: [
-          Expanded(child: tx('Ready within 2 days', 16, 400, C.soft)),
+          Expanded(child: tx('Ready within 1 day', 16, 400, C.soft)),
           tx(naira(store.moneyComing), 18, 700),
         ]),
         if (bank == null) ...[
@@ -494,6 +559,7 @@ class _SalesPageState extends PageState<SalesPage> {
     return Pg(
       top: Column(children: [
         const TabBarTitle('Orders'),
+        const Counters(always: false),
         HRow(gap: 8, pad: const EdgeInsets.fromLTRB(20, 2, 20, 10), [
           for (final MapEntry(key: name, value: l) in all.entries)
             Pill(
@@ -929,7 +995,7 @@ class DeskPage extends StatelessWidget {
     if (d == null) return const Fetching('My shop', tab: true);
     final live = d.items.where((i) => i.s('status') == 'live').length;
     return Pg(
-      top: TabBarTitle(d.food ? 'My kitchen' : 'My shop'),
+      top: Column(children: [TabBarTitle(d.food ? 'My kitchen' : 'My shop'), const Counters()]),
       body: Scroll([
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
@@ -955,7 +1021,7 @@ class DeskPage extends StatelessWidget {
           ),
           RowLink('Working days and hours', icon: 'clock', sub: _hours(d), onTap: () => nav.go('hours')),
           if (d.json.has('points'))
-            RowLink('Points', icon: 'star', sub: plural(d.points, 'point'), onTap: () => nav.go('points')),
+            RowLink('Points', icon: 'star', sub: '${plural(d.points, 'point')}${d.pointsLocked ? ', saved for launch day' : ''}', onTap: () => nav.go('points')),
           RowLink('Notifications', icon: 'bell', onTap: () => nav.go('alerts')),
         ]),
         Group([

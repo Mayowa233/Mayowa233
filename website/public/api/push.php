@@ -101,16 +101,16 @@ function push_routes(): array {
         'GET ring' => function () {
             $m = me(); $after = max(0, (int) ($_GET['after'] ?? 0)); $last = (int) val('SELECT COALESCE(MAX(id),0) FROM bells WHERE user_id=?', [$m['id']]);
             $new = $last > $after ? array_reverse(rows('SELECT * FROM bells WHERE user_id=? AND id>? AND created>? ORDER BY id DESC LIMIT 20', [$m['id'], $after, now() - ($after ? 60 : 2) * 60000])) : [];
-            $shop = one('SELECT * FROM shops WHERE user_id=?', [$m['id']]); $rides = (bool) val("SELECT on_duty FROM drivers WHERE user_id=? AND status='approved'", [$m['id']]);
-            $ringing = array_column([...($shop ? rows("SELECT id FROM orders WHERE shop_id=? AND paid=1 AND stage=0 AND accepted=0 AND wait_day=0 AND cancelled=''", [$shop['id']]) : []),
+            $shops = array_filter(shops_of((int) $m['id']), fn ($s) => !$s['blocked']); $in = implode(',', array_column($shops, 'id')) ?: '0'; $rides = (bool) val("SELECT on_duty FROM drivers WHERE user_id=? AND status='approved'", [$m['id']]);
+            $ringing = array_column([...($shops ? rows("SELECT id FROM orders WHERE shop_id IN ($in) AND paid=1 AND stage=0 AND accepted=0 AND wait_day=0 AND cancelled=''") : []),
                 ...($rides ? rows("SELECT id FROM orders WHERE way='delivery' AND by_seller=0 AND stage=1 AND driver_id IS NULL AND cancelled=''") : [])], 'id');
             // Whether the phone should go on listening with the app closed. The app works it out the same way.
-            $busy = $shop && ($shop['open'] || val("SELECT COUNT(*) FROM orders WHERE shop_id=? AND paid=1 AND stage<3 AND cancelled=''", [$shop['id']]));
+            $busy = $shops && (array_filter($shops, fn ($s) => $s['open']) || val("SELECT COUNT(*) FROM orders WHERE shop_id IN ($in) AND paid=1 AND stage<3 AND cancelled=''"));
             // An order that's going on, or an answer from a shop they wrote to in the last 12 hours.
             $waits = val("SELECT COUNT(*) FROM orders WHERE buyer_id=? AND stage<3 AND cancelled='' AND NOT (accepted=0 AND wait_day>?)", [$m['id'], now()])
                 || val('SELECT COUNT(*) FROM chats c JOIN messages w ON w.chat_id=c.id WHERE c.buyer_id=? AND c.last>? AND w.by_shop=0 AND w.auto=0 AND w.created>?', [$m['id'], now() - DAY_MS / 2, now() - DAY_MS / 2]);
             $duty = $rides ? 'biker' : ($busy ? 'seller' : ($waits ? 'buyer' : 'none'));
-            return ['duty' => $duty, 'last' => $last, 'bells' => array_map('bell_out', $new), 'ringing' => array_map('intval', $ringing), 'every' => $rides ? 8 : ($shop && $shop['open'] ? (open_now($shop) ? 12 : 45) : 25)];
+            return ['duty' => $duty, 'last' => $last, 'bells' => array_map('bell_out', $new), 'ringing' => array_map('intval', $ringing), 'every' => $rides ? 8 : (array_filter($shops, fn ($s) => $s['open']) ? (array_filter($shops, 'open_now') ? 12 : 45) : 25)];
         },
         'POST bells/read' => function () { q('UPDATE bells SET seen=1 WHERE user_id=? AND id<=?', [me()['id'], number_big('last')]); },
         'GET push/latest' => function () {

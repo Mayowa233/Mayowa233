@@ -96,6 +96,15 @@ void fillBasket(Robot r) => r.store.food = [
 Sale mine(Server s, {int shop = 1, List<(int, String, int)> what = const [(11, '41', 1)], String way = 'delivery'}) =>
     s.sell(shop: shop, what: what, way: way, name: 'Aisha Bello', place: 'Room 12, Unity Hostel')..payment = 99;
 
+void _shapes(Server s) {
+  s
+    ..addItem(31, 1, 'Cold drink in a tall bottle', 'Shoes', 500, ['bottle', 'bottle-wide'], left: 9)
+    ..addItem(32, 1, 'Cold drinks', 'Shoes', 900, ['bottle-wide'], left: 9)
+    ..addItem(33, 4, 'Chilled drink', 'Drinks', 700, ['bottle'], left: 9)
+    ..addItem(34, 4, 'Pepper rice', 'Rice', 1700, ['bottle-wide'], left: 9);
+  s.shops.first['photo'] = '/media/bottle.webp';
+}
+
 Scene _page(String name, [List<String> args = const []]) => Scene('$name ${args.join(' ')}'.trim(), (r) {
       r.store.auth['email'] = 'aisha@example.com';
       return r.go(name, args);
@@ -337,6 +346,18 @@ final scenes = <Scene>[
       fillForm(r);
       await r.open('cart', p == 'cart' ? null : p);
     }, member: true, before: (s) => s.shut(3)),
+  // Sellers take photos of every shape.
+  for (final p in const ['home', 'product 31', 'list Shoes', 'shop 1', 'cart'])
+    Scene('tall and wide photos, $p', (r) async {
+      final [name, ...args] = p.split(' ');
+      if (p == 'cart') r.store.cart = [CartItem(id: '31'), CartItem(id: '32')];
+      p == 'home' || p == 'cart' ? await r.open(p) : await r.go(name, args);
+    }, before: _shapes),
+  for (final p in const ['fhome', 'dish 33', 'kitchen 4'])
+    Scene('tall and wide photos, $p', (r) async {
+      final [name, ...args] = p.split(' ');
+      p == 'fhome' ? await r.open(p) : await r.go(name, args);
+    }, side: Side.food, before: _shapes),
   Scene('a closed shop', (r) => r.go('shop', ['3']), before: (s) => s.shut(3)),
   Scene('a closed shop, product', (r) => r.go('product', ['15']), before: (s) => s.shut(3)),
   Scene('buying, payment with a wallet', (r) async {
@@ -547,6 +568,43 @@ final scenes = <Scene>[
     }),
   for (final p in const ['today', 'sales', 'desk']) Scene('kitchen, $p', (r) => r.open(p), side: Side.shop, before: (s) => _busyShop(s, shop: 4)),
   for (final p in const ['today', 'sales', 'messages']) Scene('a new shop, $p', (r) => r.open(p), side: Side.shop),
+  for (final p in const ['today', 'sales', 'messages', 'desk'])
+    Scene('two shops, $p', (r) => r.open(p), side: Side.shop, before: (s) {
+      _busyShop(s);
+      s
+        ..makeSecond()
+        ..sell(shop: 4, what: [(23, '', 1)]);
+    }),
+  Scene('two shops, the kitchen', (r) async {
+    await r.open('today');
+    await r.tap('Food');
+  }, side: Side.shop, before: (s) => s
+    ..makeSeller()
+    ..makeSecond()
+    ..sell(shop: 4, what: [(23, '', 1)])),
+  Scene('opening the other shop', (r) async {
+    await r.open('today');
+    await r.tap('Food');
+  }, side: Side.shop),
+  Scene('new terms, today', (r) => r.open('today'), side: Side.shop, before: (s) => s
+    ..makeSeller()
+    ..agreed = false),
+  Scene('new terms, in short', (r) async {
+    await r.open('today');
+    await r.tap('Our terms have changed');
+  }, side: Side.shop, before: (s) => s
+    ..makeSeller()
+    ..agreed = false),
+  Scene('cart, before launch', (r) async {
+    r.store.cart = [CartItem(id: '14')];
+    await r.open('cart');
+  }, before: (s) => s
+    ..bank = false
+    ..launched = false),
+  Scene('points, before launch', (r) => r.go('points'), side: Side.shop, before: (s) {
+    _earned(s, 1);
+    s.launched = false;
+  }),
   Scene('shop, hours', (r) => r.go('hours'), side: Side.shop),
   Scene('shop after hours, today', (r) => r.open('today'), side: Side.shop, before: (s) {
     s

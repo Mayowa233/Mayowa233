@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'actions.dart';
 import 'data/menu.dart';
 import 'data/models.dart';
 import 'logic/cart.dart';
@@ -493,17 +494,25 @@ class Nav extends ChangeNotifier {
       });
     }
     if (w == null) {
-      if (const {'orders', 'chats', 'sales', 'today', 'items', 'verify', 'points'}.contains(what)) return _begin(() => work(Side.shop));
+      if (_shopPages.contains(what)) return _begin(() => work(Side.shop));
       if (what == 'drive') return _begin(() => work(Side.ride));
       return;
     }
     switch (what) {
-      case 'orders' || 'chats' || 'sales' || 'today' || 'items' || 'verify' || 'points' when w.shop:
+      case _ when w.shop && _shopPages.contains(what):
         _begin(() {
+          _counterFor(what, id, u.queryParameters['side']);
           if (side != Side.shop) work(Side.shop);
-          tab(what == 'orders' ? 'sales' : what == 'chats' ? 'messages' : 'today');
+          tab(switch (what) {
+            'orders' => 'sales',
+            'chats' || 'messages' => 'messages',
+            _ => 'today',
+          });
           if (what == 'points') return go('points');
-          if (id != null) go(what == 'orders' ? 'sale' : 'chat', [id]);
+          // Those are pages of the website. They open here too.
+          if (const {'items', 'shop', 'verify', 'settings'}.contains(what)) return openSite(['', ...parts].join('/'), title: 'Manage business').ignore();
+          if (id != null && what == 'orders') go('sale', [id]);
+          if (id != null && const {'chats', 'messages'}.contains(what)) go('chat', [id]);
         });
       case 'drive' when w.biker != null:
         _begin(() {
@@ -529,6 +538,37 @@ class Nav extends ChangeNotifier {
           _go(what, [?id], was);
         });
     }
+  }
+
+  static const _shopPages = {'orders', 'chats', 'messages', 'sales', 'today', 'items', 'shop', 'verify', 'settings', 'points'};
+
+  /// Someone with two shops lands in the one it's about.
+  void _counterFor(String what, String? id, String? named) {
+    Side? about() => switch (what) {
+      'orders' => store.desks.values.where((d) => d.orders.any((o) => o.id == id)).firstOrNull?.side,
+      'chats' || 'messages' => store.desks.values.where((d) => d.chats.any((c) => c.id == id)).firstOrNull?.side,
+      _ => null,
+    };
+    final s = Side.values.where((s) => s.name == named).firstOrNull ?? about();
+    if (s != null) {
+      if (store.who?.sells(s) ?? false) stand(s);
+    } else if (id != null && store.otherDesk != null) {
+      // Too new to be on the phone. Which shop it's for shows once it is.
+      store.pull().then((_) {
+        final s = about();
+        if (s != null && stack.any((e) => e.args.contains(id))) stand(s);
+      }).ignore();
+    }
+  }
+
+  /// Turns to a seller's other shop. Its pages start from the top.
+  void stand(Side s) {
+    if (store.counter == s) return;
+    store
+      ..stand(s)
+      ..salesTab = null
+      ..changed();
+    store.pull().ignore();
   }
 
   void _begin(VoidCallback then) {

@@ -4,7 +4,7 @@ import { kept, useKeep } from '../draft';
 import { go, setDirty } from '../router';
 import { sendPhoto, useBusy, type Bad, type Problem } from '../api';
 import { drawn, isFood, itemBy, left, thing, things, naira, now, removeItem, saveItem, setStock, showItem, small, toast, withFee, type Ask, type Item, type Stock } from '../store';
-import { Empty, Field, Head, Ic, Pick, Sheet, Switch, Tick, toFirstError, toneOf } from '../ui';
+import { Empty, Field, Head, Ic, Photo, Pick, Sheet, Switch, Tick, toFirstError, toneOf } from '../ui';
 
 export const itemSays = (i: Item) => (i.status === 'checking' ? 'In review' : i.status === 'fix' ? 'Needs a fix' : i.status === 'refused' ? 'Not accepted' : i.status === 'hidden' ? 'Hidden' : left(i) ? 'Live' : 'Sold out');
 const filters = ['All', 'Live', 'In review', 'Needs a fix', 'Not accepted', 'Sold out', 'Hidden'];
@@ -31,7 +31,7 @@ export function Items() {
                 return (
                   <li key={i.id} class={says.replace(/ /g, '-').toLowerCase()}>
                     <a href={`/items/${i.id}`} aria-label={`${i.name}, ${says}`}>
-                      <span class={`stand ${toneOf(i.kind)}`}><span class="in"><img src={small(i.pic)} class="full" alt="" loading="lazy" />{shut && <span class="shutdoor"><b>{says}</b></span>}</span>{says === 'Sold out' && <b class="gone">Sold out</b>}</span>
+                      <span class={`stand ${toneOf(i.kind)}`}><span class="in"><Photo src={small(i.pic)} lazy />{shut && <span class="shutdoor"><b>{says}</b></span>}</span>{says === 'Sold out' && <b class="gone">Sold out</b>}</span>
                       <b>{i.name}</b><span>{naira(i.price)}<small>Buyers pay {naira(withFee(i.price, now().fee))}</small></span>
                     </a>
                     {i.status === 'fix' || i.status === 'refused' ? <p class="why">{i.note}</p> : <button class="stockline" onClick={() => setCounting(i.id)}>{left(i) ? `${left(i)} left` : 'None left'}<span>Change<span class="sr"> stock of {i.name}</span></span></button>}
@@ -138,9 +138,9 @@ export function ItemPage({ id }: { id?: string }) {
           <fieldset class={`field photos${bad.photos ? ' wrong' : ''}`}><legend>Photos{food && <span> optional</span>}</legend>
             <ul>
               {d.photos.map((p, i) => (
-                <li key={p}><img src={small(p)} alt={`Photo ${i + 1}`} class="full" />{i === 0 ? <span>First photo</span> : <button type="button" class="first" onClick={() => set({ photos: [p, ...d.photos.filter((x) => x !== p)] })}>Make first</button>}<button type="button" class="off" aria-label={`Remove photo ${i + 1}`} onClick={() => set({ photos: d.photos.filter((x) => x !== p) })}><Ic name="x" size={18} /></button></li>
+                <li key={p}><Photo src={small(p)} alt={`Photo ${i + 1}`} />{i === 0 ? <span>First photo</span> : <button type="button" class="first" onClick={() => set({ photos: [p, ...d.photos.filter((x) => x !== p)] })}>Make first</button>}<button type="button" class="off" aria-label={`Remove photo ${i + 1}`} onClick={() => set({ photos: d.photos.filter((x) => x !== p) })}><Ic name="x" size={18} /></button></li>
               ))}
-              {food && !d.photos.length && <li><img src={drawn(d.kind)} alt="" class="full" /></li>}
+              {food && !d.photos.length && <li><Photo src={drawn(d.kind)} /></li>}
               {d.photos.length < 6 && <li class="add"><label><input ref={file} type="file" accept="image/*" multiple disabled={adding > 0} onChange={(e) => add(e.currentTarget.files)} /><Ic name="cam" size={30} />{adding ? 'Adding…' : d.photos.length ? 'Add more' : 'Add photos'}</label></li>}
             </ul>
             {bad.photos ? <p class="error" role="alert">{bad.photos}</p> : <p class="hint">{food ? 'Up to 6.' : 'Use your own photos of the one you’re selling. Up to 6.'}</p>}
@@ -166,7 +166,7 @@ export function ItemPage({ id }: { id?: string }) {
           <div class="savebar"><button class="btn" disabled={busy || adding > 0}>{busy ? (recheck ? 'Checking it…' : 'Sending…') : recheck ? 'Send for review' : 'Save'}</button></div>
         </div>
         <aside class="asbuyer"><h2>How buyers will see it</h2>
-          <div class="card"><span class={`stand ${toneOf(d.kind)}`}><span class="in">{d.photos[0] || food ? <img src={d.photos[0] ? small(d.photos[0]) : drawn(d.kind)} class="full" alt="" /> : <Ic name="photo" size={34} />}</span></span>
+          <div class="card"><span class={`stand ${toneOf(d.kind)}`}><span class="in">{d.photos[0] || food ? <Photo src={d.photos[0] ? small(d.photos[0]) : drawn(d.kind)} /> : <Ic name="photo" size={34} />}</span></span>
             <span>{draft.name || `Your ${thing()}’s name`}</span><b>{naira(buyers)}{draft.was > draft.price && <s>{naira(withFee(draft.was, fee))}</s>}</b><small>{now().shop.name}{!food && d.used !== null && `, ${d.used ? 'fairly used' : 'new'}`}</small>{d.large && <small>Delivered by the seller, or picked up</small>}
             {left(draft) === 0 ? <em>Sold out</em> : left(draft) <= 3 && <em>Only {left(draft)} left</em>}</div>
         </aside>

@@ -11,7 +11,7 @@ before(async () => {
   boss = person(s.site);
   await boss.post('team/join', { key: 'first-key', name: 'Team Lead', email: 'team@example.com', phone: '08030000020', password: pw });
   shop = await sign('Fola Adeyemi', 'fola@example.com', '08030000010');
-  await shop.post('seller/shop', { name: 'Fola Bags', side: 'market', kind: 'Bags', area: 'Beside the school gate' });
+  await shop.post('seller/shop', { agree: true, name: 'Fola Bags', side: 'market', kind: 'Bags', area: 'Beside the school gate' });
   await shop.post('seller/item', { name: 'Canvas backpack', kind: 'Bags', about: 'A strong backpack with two pockets.', used: false, large: false, sealed: false, price: 10000, was: 0, photos: [(await shop.photo('photo', png(300, 300))).url], stock: [{ label: '', left: 5 }] });
   const i = (await boss.get('team/state')).state.items[0];
   await boss.post('team/item', { id: i.id, sent: i.sent, do: 'approve' });
@@ -32,6 +32,10 @@ test('someone chooses Food and opens a kitchen', async () => {
   await p.getByLabel(/^Where is/).fill('Behind the main market');
   await tidy(p); await shot(p, 'open-kitchen');
   await button(p, 'Open my kitchen').click();
+  // What matters most in the terms, before they say yes.
+  await p.getByRole('heading', { name: 'Selling on Malete' }).waitFor(); assert.equal(await p.locator('.short li').count(), 6);
+  await tidy(p); await shot(p, 'open-terms');
+  await button(p, 'I agree').click();
   await p.getByRole('heading', { name: 'Add your first dish' }).waitFor();
   assert.equal(await p.evaluate(() => document.documentElement.dataset.side), 'food');
   await tidy(p); await shot(p, 'kitchen-today'); await wide(p, 'kitchen-today');
@@ -44,12 +48,52 @@ test('someone chooses Food and opens a kitchen', async () => {
   assert.equal((await boss.get('team/state')).state.shops[0].side, 'food');
 });
 
+test('the same account opens a shop in the Marketplace, and turns between the two', async () => {
+  const p = cook, side = () => p.evaluate(() => document.documentElement.dataset.side ?? 'market'), sides = p.locator('.onlyphone .counters');
+  assert.equal(await sides.getByRole('link').count(), 2);
+  await sides.getByRole('link', { name: 'Open a shop in the Marketplace' }).click();
+  await p.getByRole('heading', { name: 'Set up your shop' }).waitFor(); assert.equal(await side(), 'market');
+  // What we know about them is filled in already.
+  assert.equal(await p.getByLabel(/^Where is/).inputValue(), 'Behind the main market');
+  await tidy(p); await shot(p, 'second-shop');
+  await p.getByRole('link', { name: 'Not now' }).click(); await p.getByRole('heading', { name: 'Add your first dish' }).waitFor(); assert.equal(await side(), 'food');
+  await sides.getByRole('link', { name: 'Open a shop in the Marketplace' }).click();
+  await p.getByLabel('Shop name').fill('Mama Bisi Bags'); await pill(p, 'Bags');
+  await button(p, 'Open my shop').click(); await button(p, 'I agree').click();
+  await p.getByRole('heading', { name: 'Add your first item' }).waitFor(); assert.equal(await side(), 'market');
+  assert.equal(new URL(p.url()).pathname, '/today');
+  await tidy(p); await shot(p, 'two-today'); await wide(p, 'two-today');
+  // Signing up again leads back here, because there's nothing left to open.
+  await p.goto(`${s.site}/signup?side=food`); await p.waitForURL('**/today');
+  await sides.getByRole('link', { name: /^Food/ }).click();
+  await p.locator('.whose', { hasText: 'Mama Bisi Kitchen' }).waitFor(); assert.equal(await side(), 'food');
+  // It's still the kitchen after a reload, and on every page.
+  await p.reload(); await p.locator('.whose', { hasText: 'Mama Bisi Kitchen' }).waitFor();
+  await p.goto(`${s.site}/items`); await p.getByRole('heading', { level: 1, name: 'Menu' }).waitFor();
+  await tidy(p); await shot(p, 'two-items');
+  await sides.getByRole('link', { name: /^Marketplace/ }).click(); await p.getByRole('heading', { level: 1, name: 'Items' }).waitFor();
+  assert.equal(p.url(), `${s.site}/items`);
+  // An email or the app says which shop a page is about.
+  await p.goto(`${s.site}/shop?side=food`); await p.getByRole('heading', { level: 1, name: 'My kitchen' }).waitFor(); assert.equal(p.url(), `${s.site}/shop`);
+  await p.goto(`${s.site}/items/new?side=market`); await p.getByRole('heading', { level: 1, name: 'Add an item' }).waitFor(); assert.equal(await side(), 'market');
+  // Leaving a half-filled page asks first.
+  await p.goto(`${s.site}/shop?side=market`); await p.getByLabel('Shop name').fill('Something else');
+  await sides.getByRole('link', { name: /^Food/ }).click(); await button(p, 'Stay here').click(); assert.equal(await side(), 'market');
+  await sides.getByRole('link', { name: /^Food/ }).click(); await button(p, 'Leave').click();
+  await p.getByRole('heading', { level: 1, name: 'My kitchen' }).waitFor(); assert.equal(await p.getByLabel('Kitchen name').inputValue(), 'Mama Bisi Kitchen');
+  // A kitchen we've paused doesn't stop the shop.
+  s.sql("UPDATE shops SET blocked=1 WHERE name='Mama Bisi Kitchen'"); await p.reload();
+  await p.getByRole('heading', { level: 1, name: 'My shop' }).waitFor();
+  await sides.getByRole('button', { name: 'Food' }).click(); await p.locator('.toast', { hasText: 'Your kitchen is paused' }).waitFor();
+  s.sql("UPDATE shops SET blocked=0 WHERE name='Mama Bisi Kitchen'"); await p.goto(`${s.site}/today?side=food`); await p.locator('.whose', { hasText: 'Mama Bisi Kitchen' }).waitFor();
+});
+
 test('a shop starts with our picture, and they can put their own', async () => {
   const p = cook, front = p.locator('.front > img');
   assert.match(await front.getAttribute('src'), /kitchen\.svg/);
   await p.locator('.front .sign', { hasText: 'Mama Bisi Kitchen' }).waitFor();
   await p.locator('.over input').setInputFiles(img('case'));
-  await p.locator('.front > img[src^="/media/"]').waitFor();
+  await p.locator('.front > .full[src^="/media/"]').waitFor();
   assert.equal(await p.locator('.front .sign').count(), 0, 'our sign isn’t drawn on their photo');
   await shot(p, 'kitchen-photo');
   await p.goto(`${s.site}/shop`);

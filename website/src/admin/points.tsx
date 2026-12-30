@@ -59,7 +59,7 @@ export function GivePoints({ shop, onClose, onDone }: { shop: { id: number; shop
 }
 
 const groups: [string, [string, string][]][] = [
-  ['Once', [['hours', 'Sets opening hours'], ['photo', 'Adds a shop picture'], ['about', 'Writes about the shop'], ['bank', 'Adds a bank account'], ['item', 'First item on sale'], ['five', 'Five items on sale'], ['badge', 'Gets verified']]],
+  ['Once', [['early', 'Joined before launch'], ['hours', 'Sets opening hours'], ['photo', 'Adds a shop picture'], ['about', 'Writes about the shop'], ['bank', 'Adds a bank account'], ['item', 'First item on sale'], ['five', 'Five items on sale'], ['badge', 'Gets verified']]],
   ['On every order', [['match', 'Video matches 90% or more'], ['quick', 'Accepts in 10 minutes'], ['done', 'Order delivered'], ['stars', 'A 5-star rating'], ['from', 'Smallest order that counts, in ₦']]],
   ['Boosts', [['least', 'Fewest points a day']]],
 ];

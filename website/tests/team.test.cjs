@@ -15,7 +15,7 @@ before(async () => {
   const shops = [['Fola Adeyemi', 'fola', 'Fola Footwear', 'market', 'Shoes', [['Running shoes', 'runner'], ['Classic slip-on', 'slip-b3']]], ['Kike Bello', 'kike', 'Kike Home', 'market', 'Home', [['Coffee mug', 'mug'], ['Armchair', 'armchair']]], ['Tobi Musa', 'tobi', 'Tobi Gadgets', 'market', 'Gadgets', [['Headphones', 'headphones']]], ['Basirat Ojo', 'iya', 'Iya Basira Kitchen', 'food', 'Rice', [['Smoky jollof rice', 'f-jollof']]]];
   for (const [n, [name, mail, shop, side, kind, things]] of shops.entries()) {
     const u = (sellers[mail] = await sign(name, `${mail}@example.com`, `0803000001${n}`));
-    await u.post('seller/shop', { name: shop, side, kind, area: 'Under G' });
+    await u.post('seller/shop', { agree: true, name: shop, side, kind, area: 'Under G' });
     await u.post('seller/hours', { on: [1, 2, 3, 4, 5, 6, 7], opens: '5 am', closes: '11 pm' });
     for (const [what, pic] of things) { const r = await u.post('seller/item', { name: what, kind, about: 'It’s in good shape, and it works well.', used: false, sealed: false, large: false, price: 12000, was: 0, photos: [(await u.photo('photo', fs.existsSync(img(pic)) ? fs.readFileSync(img(pic)) : undefined)).url], stock: [{ label: '', left: 40 }], sure: true, sureSize: true }); assert.equal(r.status, 200, r.error); item[what] = Number(r.state.items[0].id); }
   }
@@ -68,7 +68,7 @@ test('what gives points can be changed', async () => {
 
 test('reviews, the low ones, and hiding one', async () => {
   const p = team; await p.goto(`${s.site}/vis-ghf1/reviews`); await p.locator('.said li').first().waitFor(); await tidy(p); await shot(p, 'reviews'); await wide(p, 'reviews');
-  assert.equal(await p.locator('.said li').count(), 30); await button(p, 'Older').click(); await p.getByText('Page 2 of 2').waitFor(); assert.equal(await p.locator('.said li').count(), 16);
+  assert.equal(await p.locator('.said li').count(), 30); await button(p, 'Older').click(); await p.getByText('Page 2 of 2').waitFor(); await p.waitForFunction(() => document.querySelectorAll('.said li').length === 16);
   await p.getByRole('button', { name: '1 and 2 stars' }).click(); await p.waitForFunction(() => document.querySelectorAll('.said li').length === 4);
   const has = () => t.get('team/reviews').then((r) => r.by.reduce((a, n) => a + n, 0)); assert.equal(await has(), 46);
   await p.locator('.said button').first().click(); await p.getByText('Nobody sees it now').waitFor(); assert.equal(await has(), 45);

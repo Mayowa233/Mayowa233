@@ -11,7 +11,7 @@ const HELP_WAITING = 'SELECT COUNT(*) FROM users WHERE help_at>0 AND gone=0';
 
 function help_people(): array {
     team(); $all = ($_GET['show'] ?? '') === 'all';
-    $list = rows('SELECT u.id,u.name,u.email,u.phone,u.help_at,s.name shop,d.status driver,(SELECT MAX(id) FROM helps h WHERE h.user_id=u.id) newest FROM users u LEFT JOIN shops s ON s.user_id=u.id LEFT JOIN drivers d ON d.user_id=u.id
+    $list = rows('SELECT u.id,u.name,u.email,u.phone,u.help_at,(SELECT GROUP_CONCAT(s.name ORDER BY s.id SEPARATOR " and ") FROM shops s WHERE s.user_id=u.id) shop,d.status driver,(SELECT MAX(id) FROM helps h WHERE h.user_id=u.id) newest FROM users u LEFT JOIN drivers d ON d.user_id=u.id
         WHERE u.gone=0 AND ' . ($all ? 'EXISTS (SELECT 1 FROM helps h WHERE h.user_id=u.id) ORDER BY newest DESC' : 'u.help_at>0 ORDER BY u.help_at') . ' LIMIT 200');
     $last = $list ? array_column(rows('SELECT * FROM helps WHERE id IN (' . implode(',', array_filter(array_map('intval', array_column($list, 'newest'))) ?: [0]) . ')'), null, 'user_id') : [];
     return ['asks' => array_map(fn ($u) => ['id' => (int) $u['id'], 'name' => $u['name'], 'email' => $u['email'], 'phone' => phone_text($u['phone']), 'shop' => $u['shop'], 'biker' => $u['driver'] === 'approved', 'since' => (int) $u['help_at'],

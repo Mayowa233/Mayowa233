@@ -23,8 +23,8 @@ before(async () => {
   s = await serve(path.join(__dirname, '../public'), 8204);
   boss = person(s.site); await boss.post('team/join', { key: 'first-key', name: 'Team Lead', email: 'team@example.com', phone: '08030000001', password: pw });
   [seller, kitchen, zee] = await Promise.all([join('Fola Ade', 'fola@example.com', '08030000010'), join('Bisi Ojo', 'bisi@example.com', '08030000020'), join('Zainab Musa', 'zee@example.com', '', true)]);
-  await seller.post('seller/shop', { name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate' });
-  await kitchen.post('seller/shop', { name: 'Mama Bisi', side: 'food', kind: 'Rice', area: 'Oke-Odo', on: [1, 2, 3, 4, 5, 6, 7], opens: '8 am', closes: '9 pm' });
+  await seller.post('seller/shop', { agree: true, name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate' });
+  await kitchen.post('seller/shop', { agree: true, name: 'Mama Bisi', side: 'food', kind: 'Rice', area: 'Oke-Odo', on: [1, 2, 3, 4, 5, 6, 7], opens: '8 am', closes: '9 pm' });
   const add = async (p, more) => p.post('seller/item', { about: 'Strong canvas with a padded back.', used: false, sealed: false, large: false, was: 0, photos: [(await p.photo('photo', png(300, 300))).url], stock: [{ label: '', left: 40 }], sure: true, sureSize: true, ...more });
   await add(seller, { name: 'Canvas backpack', kind: 'Bags', price: 10000 }); await add(kitchen, { name: 'Jollof rice', kind: 'Rice', price: 2500 });
   for (const q of (await boss.get('team/state')).state.items) await boss.post('team/item', { id: q.id, sent: q.sent, do: 'approve' });
@@ -43,7 +43,7 @@ test('a seller chooses any days and times', async () => {
   assert.ok((await seller.post('seller/hours', { on: [0, 8], opens: '9 am', closes: '6 pm' })).fields.days);
   assert.match((await seller.post('seller/hours', { on: [1], opens: '9 am', closes: '6 am' })).fields.hours, /after opening time/, 'shops don’t open overnight');
   assert.ok((await kitchen.post('seller/hours', { on: [1], opens: '9 am', closes: '9 am' })).fields.hours);
-  x = (await seller.post('seller/shop', { name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate', on: [1, 2, 3, 4, 5, 6], opens: '9 am', closes: '6 pm', pickup: true })).state.shop;
+  x = (await seller.post('seller/shop', { agree: true, name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate', on: [1, 2, 3, 4, 5, 6], opens: '9 am', closes: '6 pm', pickup: true })).state.shop;
   assert.equal(x.hours.days, 'Monday to Saturday');
 });
 

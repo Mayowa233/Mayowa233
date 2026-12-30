@@ -52,6 +52,15 @@ class Server extends Api {
   /// The one person who uses the app, and what they can do.
   final user = <String, Object?>{'name': 'Aisha Bello', 'email': email, 'phone': '0803 000 0000'};
   Map<String, Object?>? shop, biker;
+
+  /// The seller's shop on the other side, if they have two. One of them can be paused.
+  Map<String, Object?>? second;
+  String? pausedSide;
+  bool agreed = true, launched = true;
+  List<Map<String, Object?>> get _own => [for (final s in [shop, second]) if (s != null && s['side'] != pausedSide) s];
+
+  /// The one the app says it's about.
+  Map<String, Object?> get _at => _own.firstWhere((s) => s['side'] == counter, orElse: () => _own.first);
   final Map<String, String> accounts = {email: secret};
 
   /// Everything that was asked, in order.
@@ -199,6 +208,7 @@ class Server extends Api {
         'delivery': 1200,
         'foodDelivery': 1000,
         'transfer': bank,
+        'early': !bank && !launched,
         'google': google,
         'app': app,
       };
@@ -230,19 +240,19 @@ class Server extends Api {
   static const _once = {'hours': 10, 'photo': 10, 'bank': 10, 'about': 5, 'item': 10, 'five': 20, 'badge': 30};
   static const _each = {'match': 5, 'quick': 2, 'done': 5, 'stars': 5};
 
-  Map<String, Object?> _points() => {
-        'sum': sum,
+  Map<String, Object?> _points(Map<String, Object?> own) => {
+        'sum': sum, 'locked': !launched,
         'once': [
           for (final e in _once.entries)
             {'id': e.key, 'name': _names[e.key], 'sum': e.value, 'done': points.any((p) => p['what'] == e.key)},
         ],
         'each': [
           for (final e in _each.entries)
-            if (e.key != 'match' || shop!['side'] != 'food') {'id': e.key, 'name': _names[e.key], 'sum': e.value},
+            if (e.key != 'match' || own['side'] != 'food') {'id': e.key, 'name': _names[e.key], 'sum': e.value},
         ],
         'least': 20,
         'from': 1000,
-        'shops': shops.where((s) => s['side'] == shop!['side']).length,
+        'shops': shops.where((s) => s['side'] == own['side']).length,
         'board': {
           for (final i in items)
             if (boosted(i['id']! as int) != null)
@@ -265,6 +275,7 @@ class Server extends Api {
     earn('hours', 10);
     earn('item', 10);
   }
+  void makeSecond({int id = 4}) => second = shops.firstWhere((s) => s['id'] == id);
   void makeBiker({String status = 'approved', bool duty = true, String note = ''}) => biker = {
         'status': status, 'note': note, 'duty': duty, 'byEmail': false, 'vehicle': 'Motorcycle', 'plate': 'KWL 214 QA', //
         'area': 'Malete', 'face': null, 'bank': {'bank': 'GTBank', 'number': '0123456789', 'name': 'AISHA BELLO'},
@@ -272,7 +283,7 @@ class Server extends Api {
 
   int get _unread => help.where((m) => m['me'] != true && m['seen'] != true).length;
   Map<String, Object?> get _who => {
-        'user': user, 'shop': shop != null, 'driver': biker?['status'], //
+        'user': user, 'shop': shop != null, 'shops': [for (final s in [shop, second]) ?s?['side']], 'paused': [?pausedSide], 'agreed': agreed, 'driver': biker?['status'], //
         'news': news, 'password': asksPassword, 'closing': closing, 'help': _unread,
       };
 
@@ -386,7 +397,7 @@ class Server extends Api {
         'waitOk': o.waitOk, 'code': o.paid && o.cancelled == '' ? o.code : '', 'canCancel': _canCancel(o),
         'cancelled': o.cancelled == '' ? null : o.cancelled, 'back': o.refunded, 'coming': o.back != '', 'at': o.at,
         'packed': o.packed, 'taken': o.taken, 'collected': o.collected, 'done': o.done,
-        'dueAt': o.done == 0 ? 0 : o.done + 2 * day, 'report': o.report == '' ? null : o.report, 'stars': o.stars,
+        'dueAt': o.done == 0 ? 0 : o.done + day, 'report': o.report == '' ? null : o.report, 'stars': o.stars,
         'test': o.test, 'self': o.self,
         'driver': o.self && o.stage < 3
             ? {'name': '${o.shop['name']}'.replaceAll(' ', '\u00a0'), 'phone': '0807 444 5555', 'vehicle': '', 'plate': '', 'face': o.shop['photo']}
@@ -400,7 +411,7 @@ class Server extends Api {
         'doneAt': o.done, 'lines': [for (final l in o.lines) {...l, 'option': l['label']}],
         'cancelled': o.cancelled == '' ? null : o.cancelled, 'at': o.at, 'note': o.note == '' ? null : o.note,
         'video': o.video, 'filmBy': o.recordBy, 'back': o.back == '' ? null : o.back,
-        'report': o.report == '' ? null : o.report, 'dueAt': o.stage == 3 ? o.done + 2 * day : 0, 'settledAt': o.settled,
+        'report': o.report == '' ? null : o.report, 'dueAt': o.stage == 3 ? o.done + day : 0, 'settledAt': o.settled,
         'pay': 700, 'test': o.test, 'problem': o.problem == '' ? null : o.problem, 'driver': _card(o), //
         'score': o.score, 'checking': o.checking, 'look': o.look,
       };
@@ -433,7 +444,12 @@ class Server extends Api {
       };
 
   Map<String, Object?> _shopState() {
-    final own = shop!, mine = [for (final o in orders) if (o.shop == own && o.paid) o];
+    final other = _own.where((s) => s != _at).firstOrNull;
+    return {'state': _shopOf(_at), 'also': other == null ? null : _shopOf(other)};
+  }
+
+  Map<String, Object?> _shopOf(Map<String, Object?> own) {
+    final mine = [for (final o in orders) if (o.shop == own && o.paid) o];
     final sold = List.filled(7, 0);
     for (final o in mine) {
       if (o.stage != 3 || o.cancelled != '' || o.test) continue;
@@ -442,13 +458,11 @@ class Server extends Api {
       if (back < 7) sold[6 - back] += o.gets;
     }
     return {
-      'state': {
         'user': user, 'shop': {...own, 'now': _hoursNow(own)}, 'orders': [for (final o in mine) _toSeller(o)], //
         'items': [for (final i in items) if (!empty && i['shop'] == own['id']) {...i, 'status': 'live', 'boost': boosted(i['id']! as int)}],
-        'chats': [for (final c in chats) if (c['theirs'] == true) c], 'days': sold, 'most': 7, 'bells': bells,
+        'chats': [for (final c in chats) if (c['theirs'] == true && c['shop'] == own['id']) c], 'days': sold, 'most': 7, 'bells': bells,
         'bank': {'bank': 'GTBank', 'number': '0123456789', 'name': 'AISHA BELLO'},
-        'points': _points(), 'help': _unread,
-      },
+        'points': _points(own), 'help': _unread,
     };
   }
 
@@ -589,6 +603,9 @@ class Server extends Api {
         return {'who': _who};
       case 'me/delete':
         return _delete(b);
+      case 'agree':
+        agreed = true;
+        return {'who': _who};
       case 'me/keep':
         closing = 0;
         return {'who': _who};
@@ -673,7 +690,7 @@ class Server extends Api {
         chats.firstWhere((c) => c['id'] == b.s('id'))['unread'] = 0;
       case 'seller/chat/start':
         final o = by(b.s('id').isEmpty ? b.s('order') : b.s('id'));
-        final c = chat(shop: shop!['id']! as int, order: o.ref, theirs: true, buyer: o.name);
+        final c = chat(shop: o.shop['id']! as int, order: o.ref, theirs: true, buyer: o.name);
         return {'chat': c['id'], ..._shopState()};
       default:
         fail('Nothing at $at', status: 404);
@@ -742,15 +759,16 @@ class Server extends Api {
 
   Map<String, Object?> _seller(String at, J b) {
     if (at == 'seller/open') {
-      shop!['open'] = b.b('open');
+      _at['open'] = b.b('open');
       return _shopState();
     }
     if (at == 'seller/hours') {
       check({'days': b.numbers('on').isEmpty ? 'Choose at least one day' : null});
-      shop!['hours'] = {'days': 'Some days', 'on': b.numbers('on'), 'opens': b.s('opens'), 'closes': b.s('closes'), 'set': true};
+      _at['hours'] = {'days': 'Some days', 'on': b.numbers('on'), 'opens': b.s('opens'), 'closes': b.s('closes'), 'set': true};
       return _shopState();
     }
     if (at == 'seller/boost') {
+      if (!launched) fail('You can use your points from launch day.', status: 409);
       final power = b.n('power'), days = b.n('days'), cost = power * days;
       if (power < 20) fail('Use at least 20 points a day');
       if (days < 1 || days > 7) fail('Choose for how long');
@@ -761,7 +779,7 @@ class Server extends Api {
       return _shopState();
     }
     final o = by(b.s('id'));
-    if (o.shop != shop) fail('We can’t find that order.', status: 404);
+    if (!_own.contains(o.shop)) fail('We can’t find that order.', status: 404);
     switch (at) {
       case 'seller/order/accept':
         if (o.stage > 0 || o.food && o.accepted > 0) fail('This order has moved on.', status: 409);

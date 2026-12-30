@@ -14,6 +14,7 @@ import '../widgets/icons.dart';
 import '../widgets/motion.dart';
 import '../widgets/dishes.dart';
 import '../widgets/reviews.dart';
+import '../widgets/viewer.dart';
 import 'food.dart' show Cover;
 
 /// One kitchen and everything it makes. Its photo folds away as the page moves up.
@@ -285,7 +286,11 @@ class _DishPageState extends PageState<DishPage> {
                   curve: slideCurve,
                   builder: (_, t) => Transform.scale(
                     scale: .82 + .18 * t,
-                    child: RoundPic(dish.picture, size: size, dim: !can),
+                    child: Tap(
+                      label: 'View larger photo',
+                      onTap: dish.hasPhoto ? () => showPhotos(context.nav, [dish.picture], 0) : null,
+                      child: RoundPic(dish.picture, size: size, dim: !can, tall: dish.drink),
+                    ),
                   ),
                 ),
               ),

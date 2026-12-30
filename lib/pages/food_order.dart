@@ -13,7 +13,7 @@ import '../widgets/common.dart';
 import '../widgets/fields.dart';
 import '../widgets/icons.dart';
 import '../widgets/dishes.dart';
-import 'buying.dart' show Buys;
+import 'buying.dart' show Buys, opensLater;
 import 'eating.dart' show EmptyFood;
 import 'food.dart' show pickWhere;
 
@@ -194,8 +194,8 @@ class _BasketPageState extends PageState<BasketPage> with Fields, Buys {
       ]),
       bottom: Foot([
         Expanded(
-          child: ready.isEmpty
-              ? Btn(open.isEmpty ? shut.first.kitchen.opens! : 'Finished for today', onTap: null)
+          child: ready.isEmpty || store.early
+              ? Btn(store.early ? opensLater : open.isEmpty ? shut.first.kitchen.opens! : 'Finished for today', onTap: null)
               : Btn(
                   missing.isEmpty ? payText(total) : 'Continue',
                   busy: buying,

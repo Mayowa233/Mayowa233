@@ -11,7 +11,11 @@ $name = preg_match('~^/(privacy|terms|delete-account|drive)(\.html|/|$)~', $path
 // The app shows a few of these pages itself, and they work there the whole time.
 $open = from_app() || is_open();
 header('Cache-Control: private, no-cache'); header('Vary: User-Agent');
-if (!$open && ($name === 'seller' || $name === 'drive')) { header('Location: /', true, 302); exit; }
+if (!$open && ($name === 'seller' || $name === 'drive')) {
+    // Our emails to people who have the app already lead to these, so the first page offers to open them there.
+    $to = preg_match('~^/(today|orders|items|messages|shop|points|verify|sales|settings|login|help|drive)(/[\w-]+){0,2}$~', $path) ? $path . (preg_match('/^side=(market|food)$/', $_SERVER['QUERY_STRING'] ?? '') ? "?$_SERVER[QUERY_STRING]" : '') : '';
+    header('Location: /' . ($to ? '?to=' . rawurlencode($to) : ''), true, 302); exit;
+}
 if (!$open && $name === 'index') $name = 'soon';
 if ($name === 'seller') header('X-Robots-Tag: noindex');
 header('Content-Type: text/html; charset=utf-8');

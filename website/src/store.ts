@@ -1,5 +1,5 @@
 /** What the seller app knows, and everything a seller can do. The server decides; this keeps a copy to draw. */
-import { get, Live, post, type User } from './api';
+import { get, Live, post, standAt, type User, type Who } from './api';
 import type { Side } from './art';
 import { dayOf, first, toast, total } from './words';
 export * from './words';
@@ -43,7 +43,34 @@ export interface State { user: User; /** Answers from the Malete team they haven
 const typing = new Map<string, { stock: Stock[]; timer: number }>();
 const keepTyping = (s: State): State => (typing.size ? { ...s, items: s.items.map((i) => (typing.has(i.id) ? { ...i, stock: typing.get(i.id)!.stock } : i)) } : s);
 
-export const live = new Live<State>('seller/state', (w) => w.shop, 20000, keepTyping);
+// ——— Someone can have a shop in the Marketplace and a kitchen in Food
+let side: Side = 'market';
+export const isSide = (s: string | null): s is Side => s === 'market' || s === 'food';
+const stand = (to: Side) => {
+  side = to;
+  standAt(to);
+  try { if (to === 'food') localStorage.setItem('malete-side', to); else localStorage.removeItem('malete-side'); } catch { /* Private browsing. */ }
+};
+const remembered = () => { try { return localStorage.getItem('malete-side'); } catch { return null; } };
+/** The one in the address, the one they used last, or the only one that's open. */
+function choose(w: Who) {
+  const open = w.shops.filter((s) => !w.paused.includes(s)).filter(isSide), said = [new URLSearchParams(location.search).get('side'), remembered(), 'market'];
+  const to = said.find((s) => open.some((o) => o === s)) ?? open[0] ?? w.shops[0];
+  if (isSide(to)) stand(to);
+}
+/** The shop they're looking at comes first, even in an answer from before they turned to it. */
+function sort(s: State, also: State | null): [State, State | null] {
+  if (also && s.shop.side !== side) [s, also] = [also, s];
+  if (s.shop.side !== side) stand(s.shop.side);
+  return [keepTyping(s), also && keepTyping(also)];
+}
+export const live = new Live<State>('seller/state', (w) => w.shop, 20000, sort, choose);
+/** Turns to their other shop. */
+export function turnTo(to: Side) {
+  if (live.value?.shop.side === to || live.also?.shop.side !== to) return;
+  stand(to);
+  live.swap();
+}
 /** Only read while someone with a shop is logged in. */
 export const now = () => live.value!;
 const act = (at: string, body?: object) => live.post(`seller/${at}`, body);
@@ -53,7 +80,7 @@ export const isFood = () => now().shop.side === 'food';
 export const thing = () => (isFood() ? 'dish' : 'item');
 export const things = () => (isFood() ? 'dishes' : 'items');
 
-export async function openShop(shop: { name: string; side: Side; kind: string; area: string; on: number[]; opens: string; closes: string }) { await act('shop', shop); live.who!.shop = true; }
+export async function openShop(shop: { name: string; side: Side; kind: string; area: string; phone: string; on: number[]; opens: string; closes: string }) { stand(shop.side); await act('shop', { ...shop, agree: true }); live.who!.shop = true; }
 export const saveShop = (s: Shop) => act('shop', { ...s, ...s.hours });
 export const setPicture = (photo: string) => act('photo', { photo });
 export const setOpen = (open: boolean) => { live.edit((s) => { s.shop.open = open; if (!open) s.shop.now.open = false; }); return act('open', { open }); };
@@ -124,13 +151,13 @@ export const chatFor = async (o: Order): Promise<string> => (await act('chat/sta
 export const askBadge = (d: object) => act('badge', d);
 export const withdrawBadge = () => act('badge/withdraw');
 export const saveAccount = async (d: object) => { await post('account', { ...d, for: 'seller' }); await live.pull(); };
-export const refresh = async () => { live.who = (await get('me')).who; await live.pull(); };
+export const refresh = async () => { live.who = (await get('me')).who; choose(live.who!); await live.pull(); };
 
 // ——— Counts and to-dos
 export const unread = () => now().chats.reduce((n, c) => n + c.unread, 0);
 /** Orders that wait for the seller, with the most urgent first. */
 export const toStart = () => now().orders.filter((o) => !o.cancelled && !o.stage).sort((a, b) => (a.accepted ? a.filmBy : a.answerBy) - (b.accepted ? b.filmBy : b.answerBy));
-/** Money for delivered orders that hasn't been sent yet: still in its 2 days, ready, or held because of a report. */
+/** Money for delivered orders that hasn't been sent yet: still in its first day, ready, or held because of a report. */
 export function owed() {
   const sold = now().orders.filter((o) => !o.test && !o.settledAt), done = sold.filter((o) => !o.cancelled && o.stage === 3), sum = (l: Order[]) => l.reduce((n, o) => n + total(o), 0);
   const trips = sold.filter((o) => o.cancelled && (o.stage === 3 || o.back === 'It’s the wrong item' || o.back === 'It’s damaged')).reduce((n, o) => n + o.pay, 0);

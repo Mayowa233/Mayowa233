@@ -259,7 +259,7 @@ class _DishWheelState extends State<DishWheel> with Rolling<DishWheel, Dish> {
                       child: Tap(
                         onTap: () => i == at ? context.nav.go('dish', [dish.id]) : show(i),
                         label: i == at ? 'See ${dish.name}' : dish.name,
-                        child: RoundPic(dish.picture, size: size, dim: dish.gone),
+                        child: RoundPic(dish.picture, size: size, dim: dish.gone, tall: dish.drink),
                       ),
                     ),
                   ),

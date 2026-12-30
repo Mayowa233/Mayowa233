@@ -15,10 +15,12 @@ export const Badge = ({ size = 22 }: { size?: number }) => (
 );
 export const Draw = ({ what }: { what: 'rider' | 'bag' }) => <div class={`draw ${what}`} dangerouslySetInnerHTML={{ __html: what === 'rider' ? rider : packedBag }} />;
 
+/** A photo that's never cut: all of it, in front of a soft copy that fills the space around it. */
+export const Photo = ({ src, alt = '', lazy }: { src: string; alt?: string; lazy?: boolean }) => <><img src={src} class="soft-back" alt="" aria-hidden="true" loading={lazy ? 'lazy' : undefined} /><img src={src} class="full" alt={alt} loading={lazy ? 'lazy' : undefined} /></>;
 /** An item's photo. */
 export const Thumb = ({ src, size = 64, tone = 'peach', shut = false }: { src?: string; size?: number; tone?: string; shut?: boolean }) => (
   <span class={`thumb${shut ? ' shut' : ''}`} style={{ '--s': `${size}px`, background: `var(--t-${tone})` }}>
-    {src ? <img src={small(src)} class="full" alt="" loading="lazy" /> : <Ic name="photo" />}
+    {src ? <Photo src={small(src)} lazy /> : <Ic name="photo" />}
   </span>
 );
 const tones: Record<string, string> = { Shoes: 'peach', Clothes: 'sage', Bags: 'sky', Gadgets: 'sand', Drinks: 'blush', Home: 'sand', Accessories: 'sky', Rice: 'sand', Swallow: 'sage', Grills: 'blush', Snacks: 'peach', Breakfast: 'sand' };
@@ -41,7 +43,7 @@ export function ShopFront({ name, side = 'market', photo, open = true, badge, ch
   }, [name, badge, photo, side]);
   return (
     <div class={`front${open ? '' : ' shut'}`}>
-      <img src={photo || drawing[side]} alt="" width="1200" height="750" />
+      {photo ? <Photo src={photo} /> : <img src={drawing[side]} alt="" width="1200" height="750" />}
       {!photo && <span class="sign" ref={sign} aria-hidden="true"><span>{name || (side === 'food' ? 'Your kitchen' : 'Your shop')}{badge && <Badge />}</span></span>}
       {!open && <b class="shutnote">Closed</b>}
       {children}
@@ -132,7 +134,7 @@ export function Paper({ label, hint, icon = 'cam', kind, value, onValue, error, 
   return (
     <div class={`field paper${error ? ' wrong' : ''}`}><label>
       <input type="file" accept="image/*" capture={camera} disabled={busy} onChange={(e) => { const box = e.currentTarget, f = box.files?.[0]; if (f) run(async () => onValue(await sendPhoto(f, kind))).then(() => { box.value = ''; }); }} />
-      <span class="hole">{value ? <img src={small(value)} alt="" /> : <Ic name={icon} size={28} />}</span>
+      <span class="hole">{value ? <Photo src={small(value)} /> : <Ic name={icon} size={28} />}</span>
       <span><b>{label}</b><small>{hint}</small></span><u>{busy ? 'Adding…' : value ? 'Change' : 'Add'}</u></label>
       {error && <p class="error" role="alert">{error}</p>}</div>
   );

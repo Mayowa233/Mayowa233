@@ -129,13 +129,12 @@ export function LogIn({ title, onWho, google = true, children }: { title: string
 }
 
 /** For people who joined before the terms. The points are the ones that cause arguments when nobody knows them. */
-export function Agree({ points, onYes, onOut }: { points: string[]; onYes: () => Promise<unknown>; onOut: () => void }) {
+export function Agree({ title = 'How it works', points = [], children, onYes, onOut }: { title?: string; points?: string[]; children?: ComponentChildren; onYes: () => Promise<unknown>; onOut: () => void }) {
   const [on, setOn] = useState(false), [bad, setBad] = useState(''), [busy, run] = useBusy();
   return (
     <form class="form agree" noValidate onSubmit={(e) => { e.preventDefault(); if (!on) return setBad('Tick this box to carry on'); run(onYes); }}>
-      <h1>How it works</h1>
-      <p class="lead">Read this before you start.</p>
-      <ul class="must">{points.map((p) => <li key={p}>{p}</li>)}</ul>
+      <h1>{title}</h1>
+      {children ?? <ul class="must">{points.map((p) => <li key={p}>{p}</li>)}</ul>}
       <Tick on={on} onChange={(v) => { setOn(v); setBad(''); }} error={bad} label={<>I agree to the <a href="/terms" target="_blank" rel="noopener">terms</a> and have read the <a href="/privacy" target="_blank" rel="noopener">privacy page</a></>} />
       <button class="btn" disabled={busy}>Carry on</button>
       <p class="other"><button type="button" class="link" onClick={onOut}>Log out</button></p>

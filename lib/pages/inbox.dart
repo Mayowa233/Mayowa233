@@ -22,6 +22,7 @@ import '../widgets/fetching.dart';
 import '../widgets/board.dart';
 import '../widgets/icons.dart';
 import '../widgets/motion.dart';
+import 'desk.dart' show Counters;
 import 'orders.dart';
 import 'shopping.dart';
 
@@ -167,7 +168,7 @@ class MessagesPage extends StatelessWidget {
     final inside = store.who != null;
     if (selling ? store.desk == null : store.unheard) return Fetching('Messages', tab: selling);
     return Pg(
-      top: selling ? const TabBarTitle('Messages') : const Bar('Messages'),
+      top: selling ? const Column(children: [TabBarTitle('Messages'), Counters(always: false)]) : const Bar('Messages'),
       body: Scroll(fresh: true, [
         if (chats.isEmpty)
           Empty(
@@ -193,16 +194,15 @@ class MessagesPage extends StatelessWidget {
 
 /// Whether what the chat is about is food.
 bool _isFood(Store store, Chat c) => store.side == Side.shop
-    ? store.desk?.food ?? false
+    ? store.desks[Side.food]?.chats.any((x) => x.id == c.id) ?? false
     : store.chatOrder(c)?.food ?? dishes.containsKey(c.item);
 
 /// The picture of what a chat is about.
 String? _photoOf(Store store, Chat c) {
   final o = c.order == null ? null : store.chatOrder(c);
   if (o != null) return o.lines.firstOrNull?.photo;
-  final sold = store.desk?.items.where((i) => i.s('id') == c.item).firstOrNull;
   return store.side == Side.shop
-      ? sold?.words('photos').firstOrNull
+      ? store.itemOf(c)?.words('photos').firstOrNull
       : products[c.item]?.photos.first ?? dishes[c.item]?.picture;
 }
 

@@ -108,10 +108,10 @@ const GROUPS = [
     'food' => "u.gone=0 AND EXISTS (SELECT 1 FROM shops s WHERE s.user_id=u.id AND s.side='food')",
     'drivers' => "u.gone=0 AND EXISTS (SELECT 1 FROM drivers d WHERE d.user_id=u.id AND d.status='approved')",
 ];
-const PERSON = 'SELECT u.*, s.id shop_id, s.name shop, s.side, s.blocked shop_blocked, d.id driver_id, d.status driver FROM users u LEFT JOIN shops s ON s.user_id=u.id LEFT JOIN drivers d ON d.user_id=u.id WHERE ';
+const PERSON = 'SELECT u.*, d.id driver_id, d.status driver FROM users u LEFT JOIN drivers d ON d.user_id=u.id WHERE ';
 function person_row(array $u, array $orders): array {
     $mine = array_filter($orders, fn ($o) => $o['buyer_id'] === $u['id'] && $o['cancelled'] === '');
-    return ['id' => (int) $u['id'], 'closing' => (int) $u['closing'], 'gone' => (int) $u['gone']] + person($u) + ['shop' => $u['shop'], 'shopId' => (int) $u['shop_id'], 'side' => $u['side'], 'driver' => $u['driver'], 'driverId' => (int) $u['driver_id'], 'blocked' => (bool) $u['blocked'], 'news' => (bool) $u['news'], 'proved' => (bool) $u['email_ok'],
+    return ['id' => (int) $u['id'], 'closing' => (int) $u['closing'], 'gone' => (int) $u['gone']] + person($u) + ['shops' => array_map(fn ($s) => ['id' => (int) $s['id'], 'name' => $s['name'], 'side' => $s['side']], shops_of((int) $u['id'])), 'driver' => $u['driver'], 'driverId' => (int) $u['driver_id'], 'blocked' => (bool) $u['blocked'], 'news' => (bool) $u['news'], 'proved' => (bool) $u['email_ok'],
         'orders' => count($mine), 'spent' => array_sum(array_map(fn ($o) => order_total($o) + (int) $o['fee'], $mine))];
 }
 function bought_by(array $ids): array { return $ids ? rows('SELECT o.*, s.name shop FROM orders o JOIN shops s ON s.id=o.shop_id WHERE o.test=0 AND o.paid=1 AND o.buyer_id IN (' . implode(',', array_map('intval', $ids)) . ') ORDER BY o.id DESC') : []; }
@@ -131,7 +131,7 @@ function people_out(): array {
 function person_out(int $id): array {
     manager();
     $u = one(PERSON . 'u.id=?', [$id]) ?? fail('We can’t find that person.', 404); $orders = bought_by([$id]);
-    return ['person' => person_row($u, $orders) + ['wallet' => wallet_out($id), 'agreed' => (int) $u['terms_at'], 'bought' => array_map(fn ($o) => ['id' => order_ref($o), 'shop' => $o['shop'], 'what' => order_what($o), 'sum' => order_total($o) + (int) $o['fee'], 'at' => (int) $o['created'], 'stage' => (int) $o['stage'], 'cancelled' => $o['cancelled'] !== ''], array_slice($orders, 0, 30))]];
+    return ['person' => person_row($u, $orders) + ['wallet' => wallet_out($id), 'agreed' => (int) $u['terms_at'], 'early' => (int) val('SELECT created FROM early WHERE email=?', [$u['email']]), 'bought' => array_map(fn ($o) => ['id' => order_ref($o), 'shop' => $o['shop'], 'what' => order_what($o), 'sum' => order_total($o) + (int) $o['fee'], 'at' => (int) $o['created'], 'stage' => (int) $o['stage'], 'cancelled' => $o['cancelled'] !== ''], array_slice($orders, 0, 30))]];
 }
 
 // ——— Emails to many people

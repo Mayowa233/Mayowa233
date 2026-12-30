@@ -19,6 +19,27 @@ const open = async (size = phone, { tour = false, touch = false } = {}) => {
 };
 const shot = async (p, name, full = true) => { if (process.env.SHOTS) { await p.waitForTimeout(350); await p.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`), fullPage: full }); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(150); } };
 const wide = async (p, name) => { if (!process.env.SHOTS) return; await p.setViewportSize({ width: 1280, height: 800 }); await shot(p, `${name}-w`); await p.setViewportSize(phone); };
+/** No words on top of other words, on narrow phones too. */
+const overlaps = (p) => p.evaluate(() => {
+  const root = document.documentElement, was = root.style.width, seen = new Set();
+  for (const w of innerWidth < 500 ? [0, 360, 320] : [0]) {
+    root.style.width = w ? `${w}px` : was; const words = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const e = n.parentElement; if (!n.data.trim() || e.closest('.sr, script, style, svg, option, [hidden], [inert]') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      let over = false; for (let x = e; x && x !== document.body; x = x.parentElement) { const c = getComputedStyle(x); if (/fixed|sticky/.test(c.position) || (c.clipPath !== 'none') || x.matches('.sign, .front, .shutdoor')) { over = true; break; } } if (over) continue;
+      const r = document.createRange(); r.selectNodeContents(n); for (const q of r.getClientRects()) {
+        // Only what can be seen of it.
+        const c = { left: q.left, right: q.right, top: q.top, bottom: q.bottom }; for (let x = e; x && x !== document.body; x = x.parentElement) if (getComputedStyle(x).overflow !== 'visible') { const o = x.getBoundingClientRect(); c.left = Math.max(c.left, o.left); c.right = Math.min(c.right, o.right); c.top = Math.max(c.top, o.top); c.bottom = Math.min(c.bottom, o.bottom); }
+        if (c.right - c.left > 1 && c.bottom - c.top > 1) words.push([c, n.data.trim().slice(0, 40), n]);
+      }
+    }
+    words.sort((a, b) => a[0].top - b[0].top);
+    for (let i = 0; i < words.length; i++) for (let j = i + 1; j < words.length && words[j][0].top < words[i][0].bottom - 5; j++) {
+      const [a, t, m] = words[i], [c, u, n] = words[j]; if (m !== n && Math.min(a.right, c.right) - Math.max(a.left, c.left) > 3 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 7) seen.add(`“${t}” and “${u}” are on top of each other${w ? ` at ${w} wide` : ''}`);
+    }
+  }
+  root.style.width = was; return [...seen];
+});
 /** Nothing sticks out of the page, and everything to tap is big enough. */
 const tidy = async (p) => {
   await p.locator('h1').first().waitFor();
@@ -36,7 +57,7 @@ const tidy = async (p) => {
     if (document.querySelectorAll('h1').length !== 1) out.push(`${document.querySelectorAll('h1').length} h1`);
     return out;
   });
-  assert.deepEqual(bad, [], p.url());
+  assert.deepEqual([...bad, ...await overlaps(p)], [], p.url());
 };
 const button = (p, name) => p.getByRole('button', { name, exact: true });
 const pill = (p, name) => p.locator('.pill', { hasText: new RegExp(`^${name}$`) }).click();
@@ -51,7 +72,7 @@ const join = async (p, name, email, number, { code = true } = {}) => {
   await p.getByRole('heading', { name: 'Enter the code' }).waitFor();
   if (code) await p.locator('#code').fill((await s.mailTo(email, 'is your Malete', n)).subject.replace(/\D/g, ''));
 };
-const paper = async (p, label, name) => { await p.locator('.paper', { hasText: label }).locator('input').setInputFiles(img(name)); await p.locator('.paper', { hasText: label }).locator('.hole img').waitFor(); };
+const paper = async (p, label, name) => { await p.locator('.paper', { hasText: label }).locator('input').setInputFiles(img(name)); await p.locator('.paper', { hasText: label }).locator('.hole .full').waitFor(); };
 
 const start = async (port, match, how) => {
   s = await serve(root, port, match, how);
@@ -68,4 +89,4 @@ const sign = async (name, email, number) => {
   await u.post('signup/code', { email, code: (await s.mailTo(email, 'is your Malete', n)).subject.replace(/\D/g, '') });
   return u;
 };
-module.exports = { errors, toured, open, shot, wide, tidy, button, pill, join, paper, start, stop, as, sign, img, pw };
+module.exports = { errors, overlaps, toured, open, shot, wide, tidy, button, pill, join, paper, start, stop, as, sign, img, pw };

@@ -211,7 +211,7 @@ class _Slide extends StatelessWidget {
             decoration: BoxDecoration(color: C.door, borderRadius: rounded(24)),
             child: LayoutBuilder(
               builder: (_, b) => Stack(children: [
-                Positioned(right: 0, top: 0, bottom: 0, width: b.maxWidth * .47, child: Cover(p.photos.first)),
+                Positioned(right: 0, top: 0, bottom: 0, width: b.maxWidth * .47, child: Whole(p.photos.first)),
                 Positioned(
                   left: 0,
                   top: 0,

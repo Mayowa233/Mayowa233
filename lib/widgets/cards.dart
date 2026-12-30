@@ -39,7 +39,7 @@ class Thumb extends StatelessWidget {
               width: w,
               height: h,
               r: w > 66 ? 16 : 13,
-              child: fills(photo) ? Cover(photo) : Pic(photo, maxW: w * .82, maxH: h * .78),
+              child: fills(photo) ? Whole(photo) : Pic(photo, maxW: w * .82, maxH: h * .78),
             ),
     );
     if (more == 0) return picture;
@@ -125,11 +125,11 @@ class _ProductCardState extends State<ProductCard> {
             r: 20,
             child: Stack(fit: StackFit.expand, children: [
               if (photos.length == 1)
-                Cover(photos.first)
+                Whole(photos.first)
               else
                 PageView(
                   onPageChanged: (i) => setState(() => _at = i),
-                  children: [for (final n in photos) Cover(n)],
+                  children: [for (final n in photos) Whole(n)],
                 ),
               // Only for someone who has started to swipe.
               if (_at > 0)
@@ -208,7 +208,7 @@ class ShopPhoto extends StatelessWidget {
     return ExcludeSemantics(
       child: photo == null
           ? ClipRRect(borderRadius: rounded(r), child: Signed('s-shop', s.name, width: width, height: height))
-          : Cover(photo, width: width, height: height, r: r),
+          : Whole(photo, width: width, height: height, r: r),
     );
   }
 }
@@ -468,7 +468,7 @@ class SavedCard extends StatelessWidget {
                 child: Tile(
                   height: tall,
                   r: 20,
-                  child: Cover(p.photos.first),
+                  child: Whole(p.photos.first),
                 ),
               ),
               const SizedBox(height: 10),

@@ -10,7 +10,7 @@ before(async () => {
   // A shop with one approved item, and someone on the team.
   u = await sign('Fola Adeyemi', 'fola@example.com', '08030000010'); const t = person(s.site);
   await t.post('team/join', { key: 'first-key', name: 'Team Lead', email: 'team@example.com', phone: '08030000020', password: 'plenty good words' });
-  await u.post('seller/shop', { name: 'Fola Gadgets', kind: 'Gadgets', area: 'Beside the school gate' });
+  await u.post('seller/shop', { agree: true, name: 'Fola Gadgets', kind: 'Gadgets', area: 'Beside the school gate' });
   await u.post('seller/item', { name: 'Wireless headphones', kind: 'Gadgets', about: 'Sealed over-ear headphones with a cable.', used: false, sealed: true, price: 24000, was: 0, photos: [(await u.photo('photo', png(300, 300))).url], stock: [{ label: '', left: 5 }] });
   const q = (await t.get('team/state')).state.items[0];
   await t.post('team/item', { id: q.id, sent: q.sent, do: 'approve' });

@@ -4,16 +4,16 @@ import { post, useBusy, type Bad } from '../api';
 import { Empty, Field, Head, Ic, Sheet, toFirstError } from '../ui';
 import { count, lower, toast, when } from '../words';
 import { takes } from './emails';
-import { act, Certain, Chip, Find, live, Loading, Table, useLoad, type Sure } from './parts';
+import { act, Certain, Chip, Filter, Find, HOME, live, Loading, Table, useLoad, type Sure } from './parts';
 
-interface Joined { id: number; email: string; at: number; stopped: boolean; lost: boolean; told: number }
-interface Answer { early: { people: number; today: number; stopped: number; lost: number; told: number; waiting: number; /** When each happened, or 0. */ open: number; go: number; mail: { subject: string; words: string }; on: boolean; day: number; room: number; most: number; count: number; page: number; each: number; list: Joined[] } }
+interface Joined { id: number; email: string; at: number; stopped: boolean; lost: boolean; told: number; /** Their account, once they've made one. */ person: { id: number; name: string; at: number; shops: { id: number; name: string }[]; biker: boolean } | null }
+interface Answer { early: { people: number; made: number; sellers: number; today: number; stopped: number; lost: number; told: number; waiting: number; /** When each happened, or 0. */ open: number; go: number; mail: { subject: string; words: string }; on: boolean; day: number; room: number; most: number; count: number; page: number; each: number; list: Joined[] } }
 const n = (v: number) => v.toLocaleString('en-NG');
 
 export function Early() {
-  const [q, setQ] = useState(''), [sent, setSent] = useState(''), [page, setPage] = useState(0), [sure, setSure] = useState<Sure | null>(null), [launch, setLaunch] = useState(false);
+  const [q, setQ] = useState(''), [sent, setSent] = useState(''), [page, setPage] = useState(0), [show, setShow] = useState<'' | 'in' | 'out'>(''), [sure, setSure] = useState<Sure | null>(null), [launch, setLaunch] = useState(false);
   useEffect(() => { const t = setTimeout(() => { setSent(q.trim()); setPage(0); }, 300); return () => clearTimeout(t); }, [q]);
-  const { value, bad, again } = useLoad<Answer>(`early?q=${encodeURIComponent(sent)}&page=${page}`, 20000), e = value?.early;
+  const { value, bad, again } = useLoad<Answer>(`early?q=${encodeURIComponent(sent)}&page=${page}&show=${show}`, 20000), e = value?.early;
   const [kept, setKept] = useState<Answer['early'] | null>(null);
   useEffect(() => { if (e) setKept(e); }, [e]);
   const s = e || kept;
@@ -25,6 +25,7 @@ export function Early() {
         <section class="box waitlist"><h2>People who joined</h2>
           <p class="big-sum">{n(s.people)}</p>
           <p class="how">{s.today > 0 ? `${n(s.today)} today` : 'Nobody yet today'}{s.stopped > 0 && `, ${n(s.stopped)} unsubscribed`}{s.lost > 0 && `, ${n(s.lost)} with a wrong address`}</p>
+          {s.made > 0 && <p class="how"><b>{n(s.made)}</b> {s.made === 1 ? 'has' : 'have'} an account{s.sellers > 0 && <>, <b>{n(s.sellers)}</b> opened a shop</>}</p>}
           <div class="state">{s.open ? <Chip tone="good">Website open since {lower(when(s.open))}</Chip> : <Chip tone="look">Coming soon</Chip>}</div>
           {s.go > 0 && all > 0 && <div class="room"><b>{n(s.told)}</b> of {n(all)} launch emails sent<i class="meter"><i style={{ width: `${(s.told / all) * 100}%` }} /></i></div>}
           {!s.open ? <button class="btn" onClick={() => setLaunch(true)}>Launch</button>
@@ -35,9 +36,10 @@ export function Early() {
       </div>
       <section class="group"><h2>The list</h2>
         <Find value={q} onValue={setQ} label="Search an email" />
-        {!s.list.length ? <Empty title={sent ? `Nothing for “${sent}”` : 'Nobody has joined yet'} icon="mail">{sent ? 'Try part of the address.' : 'Share maletemarketplace.tech and emails show up here.'}</Empty> : <>
-          <Table name="The list" first="Email" rows={s.list} id={(x) => x.id} main={(x) => ({ title: x.email, phone: `${when(x.at)}${x.lost ? ', wrong address' : x.stopped ? ', unsubscribed' : ''}` })}
-            cols={[{ head: 'Joined', tight: true, cell: (x) => when(x.at) }, { head: 'Launch email', cell: (x) => (x.lost ? <Chip tone="bad">Wrong address</Chip> : x.stopped ? <Chip>Unsubscribed</Chip> : x.told ? <Chip tone="good">Sent</Chip> : <Chip tone="look">Waiting</Chip>) },
+        <Filter label="Who to see" options={[['', 'Everyone', s.people], ['in', 'Has an account', s.made], ['out', 'Not yet', s.people - s.made]]} value={show} onPick={(w) => { setShow(w); setPage(0); }} />
+        {!s.list.length ? <Empty title={sent ? `Nothing for “${sent}”` : show === 'in' ? 'No accounts yet' : show === 'out' ? 'Everyone has an account' : 'Nobody has joined yet'} icon="mail">{sent ? 'Try part of the address.' : show === 'in' ? 'They show up here once they sign up.' : show === 'out' ? 'Nobody is left to wait for.' : 'Share maletemarketplace.tech and emails show up here.'}</Empty> : <>
+          <Table name="The list" first="Email" rows={s.list} id={(x) => x.id} main={(x) => ({ title: x.email, sub: x.person ? <span class="onphone"><Account p={x.person} /></span> : undefined, phone: `${when(x.at)}${x.lost ? ', wrong address' : x.stopped ? ', unsubscribed' : ''}` })}
+            cols={[{ head: 'Joined', tight: true, cell: (x) => when(x.at) }, { head: 'Account', cell: (x) => (x.person ? <Account p={x.person} /> : '–') }, { head: 'Launch email', cell: (x) => (x.lost ? <Chip tone="bad">Wrong address</Chip> : x.stopped ? <Chip>Unsubscribed</Chip> : x.told ? <Chip tone="good">Sent</Chip> : <Chip tone="look">Waiting</Chip>) },
               { head: '', end: true, cell: (x) => <button class="link" aria-label={`Remove ${x.email}`} onClick={() => setSure({ title: 'Remove this email?', text: x.email, yes: 'Remove', no: 'Keep it', done: 'Removed', send: async () => { await act('early-off', { id: x.id }); await fresh(); } })}>Remove</button> }]} />
           {last > 0 && <nav class="turn" aria-label="Pages"><button class="btn soft small" disabled={!page} onClick={() => setPage(page - 1)}>Newer</button><span>Page {page + 1} of {last + 1}</span><button class="btn soft small" disabled={page >= last} onClick={() => setPage(page + 1)}>Older</button></nav>}</>}
       </section>
@@ -46,6 +48,9 @@ export function Early() {
     </div></>
   );
 }
+
+/** Someone from the list who has made their account, and the shops they opened. */
+const Account = ({ p }: { p: NonNullable<Joined['person']> }) => <a class="account" href={`${HOME}/people/${p.id}`}><Chip tone="good">{[p.name, ...p.shops.map((s) => s.name), ...(p.biker ? ['biker'] : [])].join(', ')}</Chip></a>;
 
 /** What everyone gets on launch day. The button to the Play Store is always at the end. */
 function Letter({ s, onSaved }: { s: Answer['early']; onSaved: () => Promise<void> }) {

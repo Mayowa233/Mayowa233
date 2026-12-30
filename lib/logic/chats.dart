@@ -2,6 +2,7 @@ import '../data/catalog.dart';
 import '../data/menu.dart';
 import '../data/models.dart';
 import 'api.dart';
+import 'desk.dart';
 import 'server.dart';
 import 'store.dart';
 
@@ -15,7 +16,7 @@ extension ChatLogic on Store {
       if (wordsIn(c).isNotEmpty || isReading(c.id)) c,
   ];
   Chat? chatBy(String id) =>
-      ((_selling ? desk?.chats : mine?.chats) ?? const []).where((c) => c.id == id).firstOrNull;
+      [if (_selling) for (final d in desks.values) ...d.chats else ...?mine?.chats].where((c) => c.id == id).firstOrNull;
   int get unreadMessages => chats.fold(0, (n, c) => n + (isReading(c.id) ? 0 : c.unread));
 
   List<Bell> get bells => mine?.bells ?? const [];
@@ -78,7 +79,12 @@ extension ChatLogic on Store {
   /// The order it's about, if there is one.
   Order? chatOrder(Chat c) => c.order == null
       ? null
-      : (_selling ? desk?.orders : mine?.orders)?.where((o) => o.id == c.order).firstOrNull;
+      : _selling
+      ? saleBy(c.order!)
+      : mine?.orders.where((o) => o.id == c.order).firstOrNull;
+
+  /// What a seller is asked about, from whichever shop it's in.
+  J? itemOf(Chat c) => [for (final d in desks.values) ...d.items].where((i) => i.s('id') == c.item).firstOrNull;
 
   /// Everything said, and what's still on its way.
   List<Message> wordsIn(Chat c) => [
@@ -147,6 +153,6 @@ extension ChatLogic on Store {
   String chatSubject(Chat c) => c.order != null
       ? 'Order ${c.order}'
       : _selling
-      ? desk?.items.where((i) => i.s('id') == c.item).firstOrNull?.s('name') ?? 'Your shop'
+      ? itemOf(c)?.s('name') ?? 'Your shop'
       : products[c.item]?.name ?? dishes[c.item]?.name ?? 'The shop';
 }

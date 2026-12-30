@@ -106,6 +106,29 @@ void main() {
     expect(r.page, isNot('transfer'));
   });
 
+  buyer('before launch day the cart can be filled, not paid', member: true, (r) async {
+    r.server
+      ..bank = false
+      ..launched = false;
+    await r.store.refresh();
+    r.store
+      ..cart = [CartItem(id: '14')]
+      ..changed();
+    await r.open('cart');
+    r.has(['Opens on launch day']);
+    r.hasNot(['Checkout']);
+    await r.tap('Opens on launch day');
+    expect(r.page, 'cart');
+    // It opens while the app is still open.
+    r.server
+      ..bank = true
+      ..launched = true;
+    await r.store.refresh();
+    await r.settle();
+    await r.tap('Checkout');
+    expect(r.page, 'details');
+  });
+
   buyer('a price that changed is said before paying', member: true, (r) async {
     r.store.cart = [CartItem(id: '14')];
     fillForm(r);

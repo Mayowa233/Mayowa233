@@ -221,6 +221,13 @@ class Who {
   String get phone => _u.s('phone');
   bool get shop => json.b('shop');
 
+  /// Where they sell: the Marketplace, Food, or both. And which of those shops we've paused.
+  bool sells(Side s) => json.words('shops').contains(s.name);
+  bool paused(Side s) => json.words('paused').contains(s.name);
+
+  /// They said yes to the terms as they are now.
+  bool get agreed => json.map['agreed'] != false;
+
   /// They get news from us by email.
   bool get news => json.b('news');
 

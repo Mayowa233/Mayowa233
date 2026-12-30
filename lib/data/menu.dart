@@ -141,6 +141,7 @@ class Dish {
   }
 
   bool get hasPhoto => photo != null;
+  bool get drink => kinds.contains('Drinks');
 
   /// Something has to be chosen before it can be cooked.
   bool get mustChoose => asks.any((a) => a.must);

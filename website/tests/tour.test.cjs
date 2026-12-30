@@ -44,7 +44,7 @@ const walk = async (p, name) => {
   }
   assert.deepEqual(bad, []); assert.ok(again < 2, `pressed again ${again} times`); return seen;
 };
-const shopOf = async (name, side, kind) => { const u = await someone(name); await u.post('seller/shop', { name: `${name.split(' ')[0]}’s place`, side, kind, area: 'Near the gate', on: [1, 2, 3, 4, 5, 6], opens: '9 am', closes: '6 pm' }); return u; };
+const shopOf = async (name, side, kind) => { const u = await someone(name); await u.post('seller/shop', { agree: true, name: `${name.split(' ')[0]}’s place`, side, kind, area: 'Near the gate', on: [1, 2, 3, 4, 5, 6], opens: '9 am', closes: '6 pm' }); return u; };
 
 for (const [size, view] of Object.entries(sizes)) test(`everyone is shown around, ${size}`, { timeout: 110000 }, async () => {
   const how = [view, { tour: true, touch: size !== 'computer' }];

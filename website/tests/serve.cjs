@@ -27,12 +27,14 @@ exports.person = (site, always = {}) => {
   /** Customers and the team each have a cookie. */
   const put = (v) => { cookie = [...cookie.split('; ').filter((c) => c && c.split('=')[0] !== v.split('=')[0]), ...(/=(deleted)?$/.test(v) ? [] : [v])].join('; '); };
   const call = async (method, at, body, headers = {}) => {
-    const r = await fetch(`${site}/${at}`, { method, body, headers: { ...(cookie && { cookie }), ...(method === 'POST' && { 'X-Malete': '1' }), ...always, ...headers } });
+    const r = await fetch(`${site}/${at}`, { method, body, headers: { ...(cookie && { cookie }), ...(method === 'POST' && { 'X-Malete': '1' }), ...(me.side && { 'X-Side': me.side }), ...always, ...headers } });
     for (const c of r.headers.getSetCookie()) { const v = c.split(';')[0]; if (/^malete(_team)?=/.test(v)) put(v); }
     return r;
   };
   const json = async (r) => ({ status: r.status, ...(await r.json()) });
   const me = {
+    /** Which of their shops it's about. */
+    side: '',
     call, get cookie() { return cookie; }, set cookie(c) { cookie = c; },
     get: async (at) => json(await call('GET', `api/${at}`)),
     post: async (at, body = {}) => json(await call('POST', `api/${at}`, JSON.stringify(body), { 'Content-Type': 'application/json' })),

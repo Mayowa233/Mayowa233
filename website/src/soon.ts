@@ -39,6 +39,12 @@ box.addEventListener('input', () => { if (!wrong.hidden) say(''); });
 
 // Someone who joined on this phone before.
 try { const had = localStorage.getItem(KEY); if (had) thank(had); } catch { /* Private browsing. */ }
+// A link from one of our emails, for someone who has the app.
+const to = new URLSearchParams(location.search).get('to');
+if (to && /^\/[\w/-]+(\?side=\w+)?$/.test(to)) {
+  $('#app').hidden = false; $<HTMLAnchorElement>('#open').href = `malete:/${to === '/login' ? '/' : to}`;
+  if (!/Android/i.test(navigator.userAgent)) { $('#open').remove(); $('#app b').textContent = 'Open Malete on your phone'; }
+}
 // On a slow network the button can be pressed before this file is here.
 const early = new URLSearchParams(location.search).get('email');
 if (early && !form.hidden) { box.value = early; history.replaceState(null, '', '/'); go(); }

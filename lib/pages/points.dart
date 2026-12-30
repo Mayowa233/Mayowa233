@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 import '../actions.dart';
 import '../logic/api.dart';
 import '../logic/desk.dart';
-import '../logic/store.dart';
 import '../logic/text.dart';
 import '../nav.dart';
 import '../theme.dart';
@@ -14,22 +13,6 @@ import '../widgets/cards.dart' show Thumb;
 import '../widgets/common.dart';
 import '../widgets/fetching.dart';
 import '../widgets/icons.dart';
-
-/// How many points the shop has, for the first page.
-class PointsRow extends StatelessWidget {
-  const PointsRow(this.d, {super.key});
-  final Desk d;
-
-  @override
-  Widget build(BuildContext context) => RowLink(
-        plural(d.points, 'point'),
-        lead: const StarIcon(size: 25),
-        sub: d.food ? 'Boost a dish' : 'Boost an item',
-        bold: true,
-        minHeight: 68,
-        onTap: () => context.nav.go('points'),
-      );
-}
 
 /// What the shop's points can do, where more come from, and where these came from.
 class PointsPage extends StatefulWidget {
@@ -71,7 +54,7 @@ class _PointsPageState extends PageState<PointsPage> {
               height: 58,
               alignment: Alignment.center,
               decoration: const BoxDecoration(color: Color(0x24FFFBF6), shape: BoxShape.circle),
-              child: const StarIcon(size: 31),
+              child: d.pointsLocked ? const Ic('lock', size: 28, color: C.on) : const StarIcon(size: 31),
             ),
             Expanded(
               child: Semantics(
@@ -82,13 +65,13 @@ class _PointsPageState extends PageState<PointsPage> {
                     fit: BoxFit.scaleDown,
                     child: Text('${d.points}', style: ts(46, w: 750, c: C.on, ls: -1.6, lh: 1.08)),
                   ),
-                  Text(d.points == 1 ? 'point' : 'points', style: ts(16, w: 500, c: const Color(0xFFF6D9CC), lh: 1.3)),
+                  Text('${d.points == 1 ? 'point' : 'points'}${d.pointsLocked ? ', saved for launch day' : ''}', style: ts(16, w: 500, c: const Color(0xFFF6D9CC), lh: 1.3)),
                 ]),
               ),
             ),
           ]),
         ),
-        if (live.isNotEmpty) ...[
+        if (live.isNotEmpty && !d.pointsLocked) ...[
           Hd(
             d.food ? 'Boost a dish' : 'Boost an item',
             link: live.length > 4 ? (_all ? 'Show less' : 'See all') : null,

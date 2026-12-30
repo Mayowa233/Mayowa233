@@ -20,8 +20,15 @@ function shop_out(array $s): array {
     return ['name' => $s['name'], 'side' => $s['side'], 'kind' => $s['kind'], 'photo' => photo_url($s['photo']), 'area' => $s['area'], 'about' => $s['about'], 'open' => (bool) $s['open'], 'pickup' => (bool) $s['pickup'], 'hours' => hours_out($s)];
 }
 
+/** The shop they're working on, and the one they have on the other side. */
 function seller_state(): array {
-    $m = me(); $s = my_shop(); $id = $s['id'];
+    $all = shops_of((int) me()['id']) ?: fail('Set up your shop first.', 409); $side = side_said();
+    $on = array_values(array_filter($all, fn ($s) => !$s['blocked'])) ?: usable($all[0]);
+    if ($side !== '' && count($on) > 1 && $on[0]['side'] !== $side) $on = array_reverse($on);
+    return ['state' => shop_state($on[0]), 'also' => isset($on[1]) ? shop_state($on[1]) : null];
+}
+function shop_state(array $s): array {
+    $m = me(); $id = $s['id'];
     $start = strtotime('today') * 1000 - 6 * DAY_MS;
     $days = array_fill(0, 7, 0);
     foreach (rows("SELECT bits,done,way,by_seller,fee FROM orders WHERE shop_id=? AND test=0 AND stage=3 AND cancelled='' AND done>=?", [$id, $start]) as $o) $days[min(6, intdiv($o['done'] - $start, DAY_MS))] += shop_gets($o);
@@ -30,25 +37,32 @@ function seller_state(): array {
     if ($chats) foreach (rows('SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY chat_id ORDER BY id DESC) n FROM messages WHERE chat_id IN (' . implode(',', array_map(fn ($c) => (int) $c['id'], $chats)) . ')) t WHERE n<=60 ORDER BY id') as $w)
         $words[$w['chat_id']][] = ['me' => (bool) $w['by_shop'], 'text' => $w['words'], 'auto' => (bool) $w['auto'], 'at' => (int) $w['created']];
     $badge = json($s['badge_info']); $items = rows('SELECT * FROM items WHERE shop_id=? AND deleted=0 ORDER BY id DESC', [$id]); $stars = stars()['item']; $on = boosted();
-    return ['state' => [
+    return [
         'user' => who((int) $m['id'])['user'], 'help' => help_unread((int) $m['id']), 'followers' => (int) val("SELECT COUNT(*) FROM saves WHERE kind='shop' AND thing=?", [$id]), 'shop' => shop_out($s) + ['now' => hours_now($s)],
         'items' => array_map(fn ($i) => item_out($i) + rated($stars[$i['id']] ?? null) + ['boost' => isset($on[$i['id']]) ? array_intersect_key($on[$i['id']], ['power' => 1, 'until' => 1, 'then' => 1]) : null], $items), 'points' => points_out($s, $items),
         'orders' => array_map('order_out', rows('SELECT * FROM orders WHERE shop_id=? AND paid=1 ORDER BY id DESC LIMIT 300', [$id])),
         'chats' => array_map(fn ($c) => ['id' => (string) $c['id'], 'buyer' => $c['buyer'], 'item' => $c['item_id'] ? (string) $c['item_id'] : null, 'order' => $c['order_id'] ? "MM-$c[order_id]" : null, 'unread' => (int) $c['unread'], 'messages' => $words[$c['id']] ?? []], $chats),
         'days' => $days, 'fee' => FEE, 'most' => MOST_DAYS, 'bank' => $s['bank'] ? json($s['bank']) : null,
         'check' => ['stage' => (int) $s['badge'], 'note' => $s['badge_note'], 'address' => $badge['address'] ?? '', 'landmark' => $badge['landmark'] ?? '', 'id' => $badge['id'] ?? '', 'day' => $badge['day'] ?? '', 'time' => $badge['time'] ?? ''],
-    ]];
+    ];
 }
-/** The side is chosen once, because everything listed belongs to it. It can still change while there's nothing listed. */
-function shop_sent(?array $old): array {
-    $side = !$old || !val('SELECT COUNT(*) FROM items WHERE shop_id=? AND deleted=0', [$old['id']]) ? (pick('side', array_keys(KINDS)) ?: ($old['side'] ?? 'market')) : $old['side'];
+/** A shop stays on its side, because everything listed belongs to it. Someone who wants to sell on the other side opens one there. */
+function shop_sent(string $side, ?array $old): array {
     $kinds = KINDS[$side];
     $s = ['name' => text('name', 24), 'side' => $side, 'kind' => pick('kind', $kinds) ?: $kinds[0], 'area' => text('area', 120), 'about' => text('about', 300, true)];
     check(['name' => mb_strlen($s['name']) < 2 ? 'Enter your shop’s name' : false, 'area' => mb_strlen($s['area']) < 3 ? 'Tell buyers where to find you' : false]);
     return $s + hours_sent($old, $side === 'food');
 }
-function my_item(): array { return one('SELECT * FROM items WHERE id=? AND shop_id=?', [number('id'), my_shop()['id']]) ?? fail('We can’t find that item. It may have been deleted.', 404); }
-function my_order(): array { return one('SELECT * FROM orders WHERE id=? AND shop_id=? AND paid=1', [(int) preg_replace('/\D/', '', text('id')), my_shop()['id']]) ?? fail('We can’t find that order.', 404); }
+/** Theirs, on whichever side it is. */
+function owned(string $what, int $id, string $say): array {
+    if (!shops_of((int) me()['id'])) my_shop();
+    $x = one("SELECT x.* FROM $what x JOIN shops s ON s.id=x.shop_id WHERE x.id=? AND s.user_id=?", [$id, me()['id']]) ?? fail($say, 404);
+    usable(one('SELECT * FROM shops WHERE id=?', [$x['shop_id']]));
+    return $x;
+}
+function my_item(): array { return owned('items', number('id'), 'We can’t find that item. It may have been deleted.'); }
+function my_order(): array { $o = owned('orders', (int) preg_replace('/\D/', '', text('id')), 'We can’t find that order.'); return $o['paid'] ? $o : fail('We can’t find that order.', 404); }
+function my_chat(): array { return owned('chats', number('id'), 'We can’t find that conversation.'); }
 /** Whole numbers for each size, with nothing listed twice. */
 function stock_sent(): array {
     $out = [];
@@ -70,17 +84,21 @@ function seller_routes(): array {
     return [
         'GET seller/state' => fn () => seller_state(),
         'POST seller/shop' => function () {
-            agreed(); $m = me(); $old = one('SELECT * FROM shops WHERE user_id=?', [$m['id']]); $s = shop_sent($old); if (!$old) need_phone();
+            $m = me(); $side = pick('side', array_keys(KINDS)) ?: (side_said() ?: 'market'); $old = shop_on($side); $all = shops_of((int) $m['id']);
+            // They read the short version of the terms and said yes to it. Opening a shop always asks.
+            staying(); if (yes('agree')) q('UPDATE users SET terms=?, terms_at=? WHERE id=?', [TERMS, now(), $m['id']]); elseif ($old) agreed(); else check(['agree' => 'Agree to the terms to open it']);
+            $s = shop_sent($side, $old); if (!$old) need_phone();
             if (!$old) {
-                insert('shops', $s + ['user_id' => $m['id'], 'created' => now()]);
-                email($m['email'], "$s[name] is open", "Welcome to Malete Marketplace. " . ($s['side'] === 'food' ? "Your kitchen, $s[name], is ready.\n\nAdd your first dishes" : "Your shop, $s[name], is ready.\n\nAdd your first item") . ", and we’ll tell you when buyers can see " . ($s['side'] === 'food' ? 'them' : 'it') . ".\n\n" . ($s['side'] === 'food' ? 'Add a dish' : 'Add an item') . ' | /items/new');
+                // Their money goes to the same bank account from both.
+                insert('shops', $s + ['user_id' => $m['id'], 'bank' => $all[0]['bank'] ?? null, 'created' => now()]);
+                email($m['email'], "$s[name] is open", "Welcome to Malete Marketplace. " . ($s['side'] === 'food' ? "Your kitchen, $s[name], is ready.\n\nAdd your first dishes" : "Your shop, $s[name], is ready.\n\nAdd your first item") . ", and we’ll tell you when buyers can see " . ($s['side'] === 'food' ? 'them' : 'it') . ".\n\n" . ($s['side'] === 'food' ? 'Add a dish' : 'Add an item') . ' | ' . page_of($s, '/items/new'));
             } else {
-                my_shop();
+                usable($old);
                 // A badge belongs to the shop we visited, under the name we saw.
                 $lost = $old['badge'] == 3 && $old['name'] !== $s['name'] ? ['badge' => 0, 'badge_note' => 'You changed your shop’s name, so we need to check it again.'] : [];
                 update('shops', (int) $old['id'], $s + ['pickup' => (int) yes('pickup')] + $lost);
             }
-            return seller_state();
+            return seller_state() + ['who' => who((int) $m['id'])];
         },
         // The picture buyers see. Without one, we draw the shop with its name on the sign.
         'POST seller/photo' => function () {
@@ -95,8 +113,7 @@ function seller_routes(): array {
 
         // We look at a new item before it's saved. The answer may be a question first, and "sure" says the seller has answered it.
         'POST seller/item' => function () {
-            agreed(); $shop = my_shop();
-            $old = number('id') ? my_item() : null;
+            agreed(); $old = number('id') ? my_item() : null; $shop = $old ? one('SELECT * FROM shops WHERE id=?', [$old['shop_id']]) : my_shop();
             if ($old && ($old['deleted'] || $old['status'] === 'refused')) fail('This item can’t be changed any more.');
             // Food is never used, sealed or too big for a bike. A name and a price are enough for it.
             $food = $shop['side'] === 'food';
@@ -210,7 +227,7 @@ function seller_routes(): array {
             return ['chat' => (string) chat_of(my_order())] + seller_state();
         },
         'POST seller/chat/send' => function () {
-            $c = one('SELECT * FROM chats WHERE id=? AND shop_id=?', [number('id'), my_shop()['id']]) ?? fail('We can’t find that conversation.', 404);
+            $c = my_chat();
             limit('chat' . $c['shop_id'], 120, 10);
             $t = text('text', 1000, true);
             if ($t === '') fail('Write a message first.');
@@ -220,7 +237,7 @@ function seller_routes(): array {
             if ($c['buyer_id']) alert((int) $c['buyer_id'], shop_name($c), $t, "/chat/$c[id]", 'message');
             return ['hid' => $hid] + seller_state();
         },
-        'POST seller/chat/read' => function () { q('UPDATE chats SET unread=0 WHERE id=? AND shop_id=?', [number('id'), my_shop()['id']]); return seller_state(); },
+        'POST seller/chat/read' => function () { q('UPDATE chats SET unread=0 WHERE id=?', [my_chat()['id']]); return seller_state(); },
 
         'POST seller/badge' => function () {
             $s = my_shop();

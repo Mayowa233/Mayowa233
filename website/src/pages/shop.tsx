@@ -3,7 +3,7 @@ import { DeleteLink, NewPassword } from '../account';
 import { TourLink } from '../tour';
 import { Alerts, forgetPhone } from '../alerts';
 import { useBusy, type Bad } from '../api';
-import { kinds, type Side } from '../art';
+import { kinds } from '../art';
 import { useDraft } from '../draft';
 import { go } from '../router';
 import { HoursFields, hoursWrong } from '../hours';
@@ -15,7 +15,7 @@ import { Week } from './today';
 export function MyShop() {
   // The picture is saved on its own, straight away.
   const { d, set, changed, saved } = useDraft({ ...now().shop, photo: '', hours: { ...now().shop.hours } });
-  const { items, shop } = now(), food = d.side === 'food', what = food ? 'kitchen' : 'shop';
+  const { shop } = now(), food = d.side === 'food', what = food ? 'kitchen' : 'shop';
   const [bad, setBad] = useState<Bad>({}), v = now().check.stage, [busy, run] = useBusy((b) => { setBad(b); toFirstError(); });
   const save = (e: Event) => {
     e.preventDefault();
@@ -33,7 +33,6 @@ export function MyShop() {
         <form noValidate onSubmit={save}>
           <section class="mypicture"><ShopFront name={d.name} side={d.side} photo={shop.photo} badge={v === 3} /><p>{shop.photo ? 'Buyers see this picture first.' : 'Buyers trust a shop more when they can see it.'}</p><div><PictureButton /><DrawingButton /></div></section>
           <a class="row boxed" href="/verify">{v === 3 ? <Badge size={34} /> : <span class="blob"><Ic name="shield" /></span>}<span><b>{['Get the verified badge', 'We’re reading your details', 'Your visit is booked', 'You’re verified'][v]}</b><small>{['Show buyers someone has seen your shop', 'We’ll email you when we’re done', `${now().check.day}, ${lower(now().check.time)}`, 'Buyers see the badge beside your name'][v]}</small></span><Ic name="right" size={20} /></a>
-          {!items.length && <Pick label="Where do you sell?" name="side" options={['Marketplace', 'Food']} value={food ? 'Food' : 'Marketplace'} onPick={(p) => { const side: Side = p === 'Food' ? 'food' : 'market'; set({ side, kind: kinds[side].includes(d.kind) ? d.kind : kinds[side][0] }); }} />}
           <Field label={food ? 'Kitchen name' : 'Shop name'} maxLength={24} value={d.name} onInput={(e) => set({ name: e.currentTarget.value })} error={bad.name} hint={v === 3 ? 'If you change it, we’ll need to check your badge again.' : undefined} />
           <Pick label={food ? 'What do you mostly cook?' : 'What do you mostly sell?'} name="kind" options={kinds[d.side]} value={d.kind} onPick={(kind) => set({ kind })} />
           <Field label="Where is it?" value={d.area} onInput={(e) => set({ area: e.currentTarget.value })} error={bad.area} />
@@ -119,7 +118,7 @@ export function Sales() {
             <div class="two">
               <section><h2>What’s selling</h2><ol class="best">{top.map((t) => <li key={t.name}><Thumb src={t.photo} size={56} /><span><b>{t.name}</b><i style={{ width: `${(t.money / top[0].money) * 100}%` }} /></span><span class="qty"><b>{naira(t.money)}</b>{count(t.n, 'sold', 'sold')}</span></li>)}</ol></section>
               <section><h2>Your money</h2>
-                <dl class="facts">{([['On its way to you', money.ready], ['Waiting 2 days after delivery', money.waiting], ['Held while we sort out a problem', money.held], ['Taken off for returns', money.trips]] as [string, number][]).filter(([, n], i) => n > 0 || i === 1).map(([k, n]) => <div key={k}><dt>{k}</dt><dd>{naira(n)}</dd></div>)}</dl>
+                <dl class="facts">{([['On its way to you', money.ready], ['Ready 1 day after delivery', money.waiting], ['Held while we sort out a problem', money.held], ['Taken off for returns', money.trips]] as [string, number][]).filter(([, n], i) => n > 0 || i === 1).map(([k, n]) => <div key={k}><dt>{k}</dt><dd>{naira(n)}</dd></div>)}</dl>
                 {bank ? <p class="lead">We send it to {bank.bank}, account ending {bank.number.slice(-4)}.</p> : <p class="lead">Tell us which bank account to send it to.</p>}<a class="btn soft" href="/settings">{bank ? 'Change account' : 'Add your bank account'}</a></section>
             </div>
           </>

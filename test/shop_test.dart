@@ -140,7 +140,7 @@ void main() {
     final r = await Robot.start(t, server: s, side: Side.shop);
     r.answers['site'] = {'pass': null, 'go': null};
     await r.tap('Add your first item');
-    expect((r.asked.lastWhere((a) => a.$1 == 'site').$2! as Map)['path'], '/items/new');
+    expect((r.asked.lastWhere((a) => a.$1 == 'site').$2! as Map)['path'], '/items/new?side=market');
 
     final (r2, _) = await shop(t);
     r2.hasNot(['Add your first item']);

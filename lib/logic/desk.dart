@@ -10,7 +10,8 @@ import 'text.dart';
 
 /// Running a shop.
 extension DeskLogic on Store {
-  Order? saleBy(String id) => desk?.orders.where((o) => o.id == id).firstOrNull;
+  /// On either side, because an alert can be about the other shop.
+  Order? saleBy(String id) => [for (final d in desks.values) ...d.orders].where((o) => o.id == id).firstOrNull;
 
   /// Orders the shop hasn't answered yet, with the one that runs out first on top.
   List<Order> get newSales => [
@@ -53,7 +54,7 @@ extension DeskLogic on Store {
 
   int _gets(Iterable<Order> l) => l.fold(0, (n, o) => n + o.earns);
 
-  /// Sold, and still to be sent to the shop's bank: what's kept for 2 days, and what's ready.
+  /// Sold, and still to be sent to the shop's bank: what's kept for a day, and what's ready.
   int get moneyComing => _gets(_sold.where((o) => !o.settled && o.report.isEmpty && (o.dueAt?.isAfter(now()) ?? false)));
   int get moneyReady => _gets(_sold.where((o) => !o.settled && o.report.isEmpty && !(o.dueAt?.isAfter(now()) ?? false)));
 

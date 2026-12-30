@@ -4,7 +4,7 @@ import { forgetForms } from './draft';
 import { redraw, toast } from './words';
 
 export interface User { name: string; email: string; phone: string }
-export interface Who { user: User; shop: boolean; driver: string | null; /** Said yes to the terms as they are now. */ agreed: boolean; /** They have one, so they can be asked for it. */ password: boolean; /** When they asked us to delete the account, while we still owe them money. */ closing: number }
+export interface Who { user: User; shop: boolean; /** The sides they have a shop on, and which of those we've paused. */ shops: string[]; paused: string[]; driver: string | null; /** Said yes to the terms as they are now. */ agreed: boolean; /** They have one, so they can be asked for it. */ password: boolean; /** When they asked us to delete the account, while we still owe them money. */ closing: number }
 
 export type Bad = Record<string, string>;
 export class Problem extends Error {
@@ -19,13 +19,17 @@ const ours = { 'X-Malete': '1' };
 export let door = '';
 export const teamDoor = () => { door = 'team/'; };
 
+/** Which of a seller's shops this is about: market or food. */
+let counter = '';
+export const standAt = (side: string) => { counter = side; };
+
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Asks once. Gives up after a while, because a weak network can leave us waiting for ever. */
 async function reach(method: string, at: string, body: BodyInit | undefined, headers: Record<string, string>, wait: number): Promise<[Response, any]> {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), wait);
   try {
-    const r = await fetch(`/api/${at}`, { method, body, headers: method === 'POST' ? { ...ours, ...headers } : headers, signal: stop.signal }), text = await r.text();
+    const r = await fetch(`/api/${at}`, { method, body, headers: { ...(method === 'POST' ? ours : {}), ...(counter ? { 'X-Side': counter } : {}), ...headers }, signal: stop.signal }), text = await r.text();
     let data: any = null;
     try { data = JSON.parse(text); } catch { /* Our program always answers in JSON, so this came from something in between. */ }
     if (!data && r.status !== 413) throw new Error(r.status >= 500 ? OURS : FAR);
@@ -62,6 +66,8 @@ export async function post(at: string, body: object = {}) {
 /** What one of the three apps (sellers, bikers, team) knows. It asks again every so often while the page is open. */
 export class Live<S> {
   value: S | null = null;
+  /** The seller's shop on the other side, if they have one. */
+  also: S | null = null;
   who: Who | null = null;
   /** starting, ready, lost (no connection), or stopped by the team. */
   phase: 'starting' | 'ready' | 'lost' | 'stopped' = 'starting';
@@ -69,7 +75,7 @@ export class Live<S> {
   /** We were in, and now nothing answers. */
   cut = false;
   private turn = 0;
-  constructor(private at: string, private has: (w: Who) => boolean, every: number, private keep: (next: S) => S = (n) => n) {
+  constructor(private at: string, private has: (w: Who) => boolean, every: number, private keep: (next: S, also: S | null) => [S, S | null] = (n, a) => [n, a], private before: (w: Who) => void = () => {}) {
     const again = () => { if (!document.hidden && this.value) this.pull().catch(() => {}); };
     setInterval(again, every);
     document.addEventListener('visibilitychange', again);
@@ -77,12 +83,15 @@ export class Live<S> {
     addEventListener('online', () => { if (this.value) again(); else if (this.phase === 'lost') this.start(); });
     addEventListener('offline', () => { if (this.value && !this.cut) { this.cut = true; redraw(); } });
   }
-  private put(s: S) {
-    s = this.keep(s);
-    if (JSON.stringify(s) === JSON.stringify(this.value)) return;
+  private put(r: { state: S; also?: S | null }) {
+    const [s, also] = this.keep(r.state, r.also ?? null);
+    if (JSON.stringify([s, also]) === JSON.stringify([this.value, this.also])) return;
     this.value = s;
+    this.also = also;
     redraw();
   }
+  /** Turns to the seller's other shop. It's here already, and is brought up to date. */
+  swap() { [this.value, this.also] = [this.also, this.value]; redraw(); this.pull().catch(() => {}); }
   edit(change: (s: S) => void) { const next = structuredClone(this.value!); change(next); this.value = next; redraw(); }
   async start() {
     try {
@@ -90,7 +99,7 @@ export class Live<S> {
       this.who = me.who;
       mailOn = me.mail;
       googleId = me.google ?? '';
-      if (this.who && this.has(this.who)) await this.pull();
+      if (this.who && this.has(this.who)) { this.before(this.who); await this.pull(); }
       this.phase = 'ready';
     } catch (e) { this.stop(e); }
     redraw();
@@ -105,7 +114,7 @@ export class Live<S> {
       const r = await get(this.at);
       if (this.cut) { this.cut = false; redraw(); }
       // Something was changed while we were asking, so this answer is already old.
-      if (turn === this.turn) this.put(r.state);
+      if (turn === this.turn) this.put(r);
     } catch (e) {
       if (this.phase !== 'ready') throw e;
       if ([401, 403].includes((e as Problem).status)) { this.stop(e); redraw(); } else if (!(e as Problem).status && !this.cut) { this.cut = true; redraw(); }
@@ -117,16 +126,16 @@ export class Live<S> {
       const r = await post(at, body);
       this.turn += 1;
       if (r.who) { this.who = r.who; redraw(); }
-      if (r.state) this.put(r.state);
+      if (r.state) this.put(r);
       return r;
     } catch (e) {
       const p = e as Problem;
-      if (p.data?.state) this.put(p.data.state);
+      if (p.data?.state) this.put(p.data);
       if (p.status === 401) { this.out(); redraw(); }
       throw e;
     }
   }
-  private out() { this.who = null; this.value = null; forgetForms(); }
+  private out() { this.who = null; this.value = this.also = null; forgetForms(); }
   async logOut() { await this.post(`${door}logout`).catch(() => {}); this.out(); redraw(); }
 }
 

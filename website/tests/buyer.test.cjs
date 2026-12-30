@@ -43,10 +43,10 @@ before(async () => {
   boss = person(s.site); await boss.post('team/join', { key: 'first-key', name: 'Team Lead', email: 'team@example.com', phone: '08030000001', password: pw });
   seller = await join('Fola Ade', 'fola@example.com', '08030000010', false); kitchen = await join('Bisi Ojo', 'bisi@example.com', '08030000020');
 
-  await seller.post('seller/shop', { name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate', days: 'Every day', opens: '5 am', closes: '11 pm' });
-  await kitchen.post('seller/shop', { name: 'Mama Bisi', side: 'food', kind: 'Rice', area: 'Oke-Odo', days: 'Every day', opens: '5 am', closes: '11 pm' });
-  await seller.post('seller/shop', { name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate', days: 'Every day', opens: '5 am', closes: '11 pm', pickup: true });
-  await kitchen.post('seller/shop', { name: 'Mama Bisi', side: 'food', kind: 'Rice', area: 'Oke-Odo', days: 'Every day', opens: '5 am', closes: '11 pm', pickup: true });
+  await seller.post('seller/shop', { agree: true, name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate', days: 'Every day', opens: '5 am', closes: '11 pm' });
+  await kitchen.post('seller/shop', { agree: true, name: 'Mama Bisi', side: 'food', kind: 'Rice', area: 'Oke-Odo', days: 'Every day', opens: '5 am', closes: '11 pm' });
+  await seller.post('seller/shop', { agree: true, name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate', days: 'Every day', opens: '5 am', closes: '11 pm', pickup: true });
+  await kitchen.post('seller/shop', { agree: true, name: 'Mama Bisi', side: 'food', kind: 'Rice', area: 'Oke-Odo', days: 'Every day', opens: '5 am', closes: '11 pm', pickup: true });
   const add = async (p, more) => { await p.post('seller/item', { kind: 'Bags', about: 'Strong canvas with a padded back.', used: false, sealed: false, large: false, price: 10000, was: 0, photos: [(await p.photo('photo', png(300, 300))).url], stock: [{ label: '', left: 40 }], sure: true, sureSize: true, ...more }); };
   await add(seller, { name: 'Canvas backpack' }); await add(seller, { name: 'Double-door fridge', kind: 'Home', large: true, price: 180000 });
   await add(kitchen, { name: 'Jollof rice', kind: 'Rice', price: 2500 });
@@ -70,7 +70,7 @@ test('a buyer joins in the app with no phone number', async () => {
   assert.equal(Number(s.sql("SELECT app FROM sessions WHERE user_id=(SELECT id FROM users WHERE email='zee@example.com')")[0].app), 1);
   assert.equal((await person(s.site).get('buyer/state')).status, 401);
   // To sell or deliver, they need one.
-  assert.ok((await zee.post('seller/shop', { name: 'Zee Bags', kind: 'Bags', area: 'Oke-Odo' })).fields.phone);
+  assert.ok((await zee.post('seller/shop', { agree: true, name: 'Zee Bags', kind: 'Bags', area: 'Oke-Odo' })).fields.phone);
 });
 
 test('anyone sees what’s on sale, with our part in the price', async () => {

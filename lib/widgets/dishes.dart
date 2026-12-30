@@ -24,12 +24,15 @@ Text ft(
 
 /// Food in a circle: a photo, or our drawing when the kitchen hasn't added one.
 class RoundPic extends StatelessWidget {
-  const RoundPic(this.photo, {super.key, required this.size, this.dim = false});
+  const RoundPic(this.photo, {super.key, required this.size, this.dim = false, this.tall = false});
   final String photo;
   final double size;
 
   /// It can't be ordered now.
   final bool dim;
+
+  /// A bottle or a cup. All of its height is kept.
+  final bool tall;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
@@ -43,7 +46,7 @@ class RoundPic extends StatelessWidget {
             BoxShadow(color: const Color(0x70200608), blurRadius: size * .09, offset: Offset(0, size * .045)),
           ],
         ),
-        child: ClipOval(child: Cover(photo, width: size, height: size)),
+        child: ClipOval(child: tall ? Whole(photo, width: size, height: size) : Cover(photo, width: size, height: size)),
       ),
     ),
   );
@@ -375,7 +378,7 @@ class DishRow extends StatelessWidget {
                 ]),
               ),
               const SizedBox(width: 16),
-              RoundPic(dish.picture, size: narrow ? 88 : 104, dim: !can),
+              RoundPic(dish.picture, size: narrow ? 88 : 104, dim: !can, tall: dish.drink),
             ]),
           ),
         ),
@@ -398,7 +401,7 @@ class DishBit extends StatelessWidget {
       Tap(
         onTap: () => context.nav.go('dish', [dish.id]),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          RoundPic(dish.picture, size: width),
+          RoundPic(dish.picture, size: width, tall: dish.drink),
           const SizedBox(height: 12),
           ft(dish.name, 15.5, 600, F.ink, 1.25),
           const SizedBox(height: 2),

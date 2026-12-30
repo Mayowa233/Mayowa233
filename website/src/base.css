@@ -72,7 +72,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: i
 /* A shop's own picture, or our drawing with its name on the sign. One shape everywhere: 8 by 5. */
 .front { position: relative; display: block; width: 100%; overflow: hidden; border-radius: 22px; background: var(--dusk); }
 .front::before { content: ''; display: block; padding-top: 62.5%; }
-.front > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+.front > img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .front.shut > img { filter: brightness(.62) saturate(.7); }
 .front .sign { position: absolute; left: 27.5%; top: 21.33%; display: flex; align-items: center; justify-content: center; width: 45%; height: 12.8%; overflow: hidden; color: #8a2a30; font-weight: 750; letter-spacing: -.02em; line-height: 1; white-space: nowrap; }
 .front .sign > span { display: inline-flex; align-items: center; } .front .sign svg { width: .95em; height: .95em; margin-left: .22em; } .front .sign svg path:first-child { fill: #8a2a30; } .front .sign svg path + path { stroke: #fffbf6; }

@@ -38,7 +38,7 @@ before(async () => {
   await boss.post('team/pay-bank', { bank: 'Test Bank', number: '0123456789', holder: 'Malete Marketplace' }); await boss.post('team/pay', { pay: 700 });
   [fola, bisi, zee, ada, musa, tunde] = [await join('Fola Adeyemi', 'fola@example.com', '08030000010'), await join('Bisi Ojo', 'bisi@example.com', '08030000020'), await join('Zainab Musa', 'zee@example.com', '', true), await join('Ada Obi', 'ada@example.com', '', true), await join('Musa Bello', 'musa@example.com', '08030000040'), await join('Tunde Alao', 'tunde@example.com', '08030000050')];
   for (const [n, p, name, side, kind] of [['bag', fola, 'Fola Footwear', 'market', 'Shoes'], ['mug', bisi, 'Bisi Home', 'market', 'Home']]) {
-    await p.post('seller/shop', { name, side, kind, area: 'Near the gate', on: [1, 2, 3, 4, 5, 6, 7], opens: '5 am', closes: '11 pm' }); await p.post('seller/shop', { name, side, kind, area: 'Near the gate', on: [1, 2, 3, 4, 5, 6, 7], opens: '5 am', closes: '11 pm', pickup: true });
+    await p.post('seller/shop', { agree: true, name, side, kind, area: 'Near the gate', on: [1, 2, 3, 4, 5, 6, 7], opens: '5 am', closes: '11 pm' }); await p.post('seller/shop', { agree: true, name, side, kind, area: 'Near the gate', on: [1, 2, 3, 4, 5, 6, 7], opens: '5 am', closes: '11 pm', pickup: true });
     const r = await p.post('seller/item', { name: `A good ${n}`, kind, about: 'It’s in good shape, and it works well.', used: false, sealed: false, large: false, price: 10000, was: 0, photos: [(await p.photo('photo', png(300, 300))).url], stock: [{ label: '', left: 60 }], sure: true, sureSize: true });
     item[n] = num(r.state.items[0].id);
   }

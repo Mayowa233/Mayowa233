@@ -117,6 +117,11 @@ class Desk {
   final List<int> days;
   String get name => shop.s('name');
   bool get food => shop.s('side') == 'food';
+  Side get side => food ? Side.food : Side.market;
+
+  /// How many orders and messages are waiting for the seller.
+  int get waiting =>
+      orders.where((o) => o.open && o.stage == 0 && o.accepted == null && o.waitDay == null).length + chats.fold(0, (n, c) => n + c.unread);
 
   /// False if the seller closed it, whatever the time is.
   bool get taking => shop.b('open');
@@ -129,6 +134,9 @@ class Desk {
 
   /// How many points the shop has.
   int get points => json.j('points').n('sum');
+
+  /// They're saved up until launch day.
+  bool get pointsLocked => json.j('points').b('locked');
 
   /// The most days a buyer can be asked to wait.
   int get most => json.n('most') == 0 ? 7 : json.n('most');
@@ -209,9 +217,23 @@ class Store extends ChangeNotifier {
 
   // From the server
   Mine? mine;
-  Desk? desk;
   Ride? ride;
   Who? who;
+
+  /// A seller's shops: one in the Marketplace, one in Food, or both.
+  final desks = <Side, Desk>{};
+
+  /// The one they're working on.
+  Side? counter;
+  Desk? get desk => desks[counter] ?? desks.values.firstOrNull;
+
+  /// The one on the other side, if there is one.
+  Desk? get otherDesk => desks.values.where((d) => d != desk).firstOrNull;
+
+  void stand(Side? s) {
+    counter = s;
+    api.counter = s?.name;
+  }
 
   /// The website can send emails. Without them, nobody is asked for a code.
   bool mailOn = true;
@@ -223,8 +245,8 @@ class Store extends ChangeNotifier {
   bool lost = false;
   int deliveryFee = 1200, foodDeliveryFee = 1000;
 
-  /// Transfers can be paid into an account.
-  bool canPay = false;
+  /// Shops are filling up, and nobody can order until launch day.
+  bool early = false;
 
   /// Lets Google tell the server who someone is. Null until it's set up.
   String? google;
@@ -352,7 +374,8 @@ class Store extends ChangeNotifier {
     'addresses': [for (final a in addresses) a.toJson()],
     'mine': mine?.json,
     'who': who?.json,
-    'desk': desk?.json,
+    'desks': [for (final d in desks.values) d.json],
+    'counter': counter?.name,
     'ride': ride?.json,
     'lite': lite,
     'food': [for (final l in food) l.toJson()],
@@ -405,7 +428,8 @@ class Store extends ChangeNotifier {
     final dishes = [for (final l in j.l('food')) FoodLine.fromJson(l.map)];
     final me = j.maybe('who') == null ? null : Who.of(j.j('who'));
     final my = j.maybe('mine') == null ? null : Mine.of(j.j('mine'));
-    final shop = j.maybe('desk') == null ? null : Desk.of(j.j('desk'));
+    // Before build 28 there was one.
+    final sold = [for (final d in [...j.l('desks'), ?j.maybe('desk')]) Desk.of(d)];
     final road = j.maybe('ride') == null ? null : Ride.of(j.j('ride'));
 
     welcomed = j.b('welcomed');
@@ -419,7 +443,8 @@ class Store extends ChangeNotifier {
     if (api.pass != null) {
       who = me;
       mine = my;
-      desk = shop;
+      desks.addAll({for (final d in sold) d.side: d});
+      stand(Side.values.where((s) => s.name == j.s('counter')).firstOrNull);
       ride = road;
     }
     lite = j.b('lite');
@@ -460,7 +485,7 @@ class Store extends ChangeNotifier {
     stocked = true;
     if (j.n('delivery') > 0) deliveryFee = j.n('delivery');
     if (j.n('foodDelivery') > 0) foodDeliveryFee = j.n('foodDelivery');
-    canPay = j.b('transfer');
+    early = j.b('early');
     google = j.has('google') ? j.s('google') : null;
     newest = j.maybe('app');
     if (j.words('roads') case final v when v.isNotEmpty) {
