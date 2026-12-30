@@ -26,7 +26,6 @@ import '../widgets/reviews.dart';
 import '../widgets/roller.dart';
 import 'account.dart' show Working;
 import 'shopping.dart' show SearchBox;
-import 'version.dart';
 
 /// Chooses where food is brought: from the saved addresses, or by typing one.
 void pickWhere(BuildContext context) {
@@ -64,7 +63,6 @@ class _FoodHomePageState extends PageState<FoodHomePage> {
     return Pg(
       top: const _Where(),
       body: Scroll(fresh: true, [
-        const NewVersion(),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 15),
           child: Align(

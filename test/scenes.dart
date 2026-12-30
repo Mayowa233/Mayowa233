@@ -299,10 +299,15 @@ final scenes = <Scene>[
       await r.settle(200);
     }, side: side),
   ],
-  Scene('a newer app', (r) async {
-    r.store.build = 20;
-    await r.open('home');
-  }, before: (s) => s.app = {'build': 25, 'least': 10, 'url': 'https://example.com/app.apk'}),
+  for (final side in Side.values)
+    Scene('a newer app, ${side.name}', (r) async {
+      r.store
+        ..build = 20
+        ..changed();
+      await r.settle();
+      await r.settle(600);
+      await r.settle(400);
+    }, side: side, before: (s) => s.app = {'build': 25, 'least': 10, 'url': 'https://example.com/app.apk'}),
   Scene('too old', (r) async => r.store
     ..build = 5
     ..changed(), before: (s) => s.app = {'build': 25, 'least': 10, 'url': 'https://example.com/app.apk'}),

@@ -10,15 +10,15 @@ import 'store.dart';
 extension VersionLogic on Store {
   int get _new => newest?.n('build') ?? 0;
 
-  /// There's a newer one, and they haven't said "Later" to it.
-  bool get canUpdate => build > 0 && _new > build && later < _new;
+  /// There's a newer one, and it's time to say so: once each time the app is opened, and a day after "Later".
+  bool get canUpdate => build > 0 && _new > build && !toldOfNew && now().millisecondsSinceEpoch >= later;
 
   /// So old that the server can't work with it any more.
   bool get tooOld => build > 0 && build < (newest?.n('least') ?? 0);
 
   void notNow() {
-    later = _new;
-    changed();
+    later = now().add(const Duration(days: 1)).millisecondsSinceEpoch;
+    keep();
   }
 
   Future<bool> update() => Phone.web(newest!.s('url'));

@@ -20,7 +20,6 @@ import '../widgets/icons.dart';
 import '../widgets/pic.dart';
 import '../widgets/reviews.dart';
 import '../widgets/roller.dart';
-import 'version.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -74,7 +73,6 @@ class _HomePageState extends PageState<HomePage> {
         ),
         body: Scroll(fresh: true, [
           const SizedBox(height: 4),
-          const NewVersion(),
           if (!store.stocked) store.lost ? Unreachable(onTry: store.refresh) : const Bones()
           else if (products.isEmpty) const _Soon()
           else ...[

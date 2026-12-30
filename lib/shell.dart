@@ -201,6 +201,7 @@ class Shell extends StatelessWidget {
             child: SkinScope(skin: skin, child: const _Toast()),
           ),
           SkinScope(skin: skin, child: const Working()),
+          const NewVersion(),
           const TourHost(),
         ]);
         })),

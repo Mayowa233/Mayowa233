@@ -261,7 +261,10 @@ class Store extends ChangeNotifier {
   int build = 0;
   J? newest;
 
-  /// Someone chose "Later" for this newer build.
+  /// They've been told of it since the app was opened.
+  bool toldOfNew = false;
+
+  /// When to tell them again, after "Later".
   int later = 0;
 
   /// How far they are in each tour: the step they're at, or -1 once they've seen it or skipped it.

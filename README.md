@@ -71,6 +71,11 @@ sent first. The rules are in `website/public/api/close.php`.
 ## Updating the app
 
 Every push runs the tests, and pushes to the default branch put a new APK on the Releases page.
+[This link](../../releases/latest/download/malete-marketplace.apk) always downloads the newest one.
+
+The website looks for a new build once an hour, and then the app shows *New update available* the next time it's opened on a
+first page. "Later" waits a day (`lib/logic/version.dart`, `lib/pages/version.dart`). A manager can make very old builds update
+before they open, in the admin pages.
 
 Android only installs an update that is signed with the same key as the app it replaces. Without a
 private key, each build is signed differently, and the old app has to be uninstalled first, which
