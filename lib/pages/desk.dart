@@ -1019,6 +1019,7 @@ class DeskPage extends StatelessWidget {
             on: d.taking,
             onTap: () => _setOpen(nav, !d.taking),
           ),
+          RowLink(d.food ? 'Share my kitchen' : 'Share my shop', icon: 'share', onTap: () => nav.go('card')),
           RowLink('Working days and hours', icon: 'clock', sub: _hours(d), onTap: () => nav.go('hours')),
           if (d.json.has('points'))
             RowLink('Points', icon: 'star', sub: '${plural(d.points, 'point')}${d.pointsLocked ? ', saved for launch day' : ''}', onTap: () => nav.go('points')),

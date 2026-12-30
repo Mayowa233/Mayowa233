@@ -92,6 +92,10 @@ abstract final class Phone {
     return (pass: m?['pass'] as String?, go: m?['go'] as String?);
   }
 
+  /// Puts a picture with the phone's photos, or lets them [share] it in another app with some [words]. False if it couldn't.
+  static Future<bool> picture(Uint8List png, {required String name, required bool share, String words = ''}) async =>
+      await _ask<bool>('picture', {'png': png, 'name': name, 'share': share, 'words': words}) ?? false;
+
   /// Still pictures from a recording, for the check.
   static Future<List<String>> frames(String path, int count) async =>
       (await _ask<List<Object?>>('frames', {'path': path, 'count': count}) ?? const []).cast<String>();

@@ -26,6 +26,9 @@ class PhoneCalls(private val on: Activity, messenger: BinaryMessenger) : MethodC
     private var allow: MethodChannel.Result? = null
     private var couldExplain = false
 
+    /** What to do once we know whether we may add to their photos. Only older phones ask. */
+    private var keep: ((Boolean) -> Unit)? = null
+
     /** The page to start on. */
     var first: String? = null
 
@@ -125,8 +128,35 @@ class PhoneCalls(private val on: Activity, messenger: BinaryMessenger) : MethodC
                     on.runOnUiThread { result.success(got) }
                 }.start()
             }
+            "picture" -> {
+                val png = call.argument<ByteArray>("png")!!
+                val name = call.argument<String>("name")!!
+                if (call.argument<Boolean>("share") == true) {
+                    val words = call.argument<String>("words")
+                    later(result, { Pictures.toSend(on, png, name) }) { start(Pictures.sending(it, words)) }
+                } else if (Pictures.allowed(on)) {
+                    later(result, { Pictures.keep(on, png, name) }) { it }
+                } else {
+                    keep?.invoke(false)
+                    keep = { yes -> if (yes) later(result, { Pictures.keep(on, png, name) }) { it } else result.success(false) }
+                    on.requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), PHOTOS)
+                }
+            }
             else -> result.notImplemented()
         }
+    }
+
+    /** Does [work] away from the screen, and answers with what [then] says about it. False if it didn't work. */
+    private fun <T : Any> later(result: MethodChannel.Result, work: () -> T?, then: (T) -> Boolean) {
+        Thread {
+            val got = try {
+                work()
+            } catch (_: Exception) {
+                // No room on the phone, most likely.
+                null
+            }
+            on.runOnUiThread { result.success(got != null && then(got)) }
+        }.start()
     }
 
     private fun start(i: Intent): Boolean = try {
@@ -161,6 +191,11 @@ class PhoneCalls(private val on: Activity, messenger: BinaryMessenger) : MethodC
     }
 
     fun answered(code: Int, said: IntArray): Boolean {
+        if (code == PHOTOS) {
+            keep?.invoke(said.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            keep = null
+            return true
+        }
         if (code != ALERTS) return false
         val yes = said.firstOrNull() == PackageManager.PERMISSION_GRANTED
         allow?.success(yes)
@@ -235,5 +270,6 @@ class PhoneCalls(private val on: Activity, messenger: BinaryMessenger) : MethodC
     companion object {
         const val SITE_CLOSED = 4101
         const val ALERTS = 4102
+        const val PHOTOS = 4103
     }
 }

@@ -35,6 +35,9 @@ compare the item with the seller's recording, collect it, and finish with the bu
 
 New orders, pickups and a biker at the door ring even when the phone is on silent.
 
+**Sharing a shop.** *Share my shop* on a seller's Account page makes a card with their shop's picture, name, stars and best-liked items,
+to send to people or keep with the phone's photos. It's drawn in `lib/pages/card.dart`.
+
 **Ratings.** Items, dishes, shops and kitchens show their stars everywhere, and *New* until somebody has rated them. After a
 delivery, the front page asks the buyer how it was.
 

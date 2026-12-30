@@ -45,9 +45,14 @@ void main() {
         final p = ((x as StatefulElement).state as ScrollableState).position;
         if (p.axis != Axis.vertical || p.viewportDimension < 300) continue;
         // A chat starts at its end.
-        p.jumpTo(p.axisDirection == AxisDirection.up ? 0 : p.maxScrollExtent);
-        await t.pump();
-        await t.pump();
+        // How long a list is shows only once its last rows are there.
+        final end = p.axisDirection == AxisDirection.up ? () => 0.0 : () => p.maxScrollExtent;
+        for (var i = 0; i == 0 || p.pixels != end(); i++) {
+          expect(i, lessThan(20), reason: 'It has an end');
+          p.jumpTo(end());
+          await t.pump();
+          await t.pump();
+        }
         for (final w in find.descendant(
           of: find.byElementPredicate((y) => y == x),
           matching: find.byType(RichText),

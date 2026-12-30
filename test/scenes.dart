@@ -509,6 +509,21 @@ final scenes = <Scene>[
     await r.tap('Pay ');
   }, side: Side.food, member: true),
 
+  // A shop's card
+  Scene('the card', (r) => r.open('desk', 'card'), side: Side.shop),
+  Scene('the card, liked', (r) => r.open('desk', 'card'), side: Side.shop, before: _liked),
+  Scene('the card, a kitchen', (r) => r.open('desk', 'card'), side: Side.shop, before: (s) => s..liked()..makeSeller(id: 4)),
+  Scene('the card, a kitchen with no photo', (r) => r.open('desk', 'card'), side: Side.shop, before: (s) => s..shopBy(4)['photo'] = null..makeSeller(id: 4)),
+  Scene('the card, no photo', (r) => r.open('desk', 'card'), side: Side.shop, before: (s) => s.makeSeller(id: 3)),
+  Scene('the card, nothing on sale', (r) => r.open('desk', 'card'), side: Side.shop, before: (s) => s..makeSeller(id: 3)..empty = true),
+  Scene('the card, a photo and nothing on sale', (r) => r.open('desk', 'card'), side: Side.shop, before: (s) => s..makeSeller(id: 2)..empty = true),
+  Scene('the card, long names', (r) => r.open('desk', 'card'), side: Side.shop, before: (s) {
+    s
+      ..shopBy(1)['name'] = 'Alhaja Fabrics and More'
+      ..shopBy(1)['area'] = 'Shop 14, beside the big pharmacy opposite the main gate, Westend Road, Malete'
+      ..makeSeller();
+  }),
+
   // Stars, and things that are seen more
   for (final (name, args) in const <(String, List<String>)>[
     ('home', []), ('list', ['Results', 'shoe']), ('product', ['11']), ('shop', ['1']), ('shops', []), ('saved', []), ('reviews', ['11']), //

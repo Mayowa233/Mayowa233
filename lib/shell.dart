@@ -16,6 +16,7 @@ import 'nav.dart';
 import 'pages/account.dart';
 import 'pages/alerts.dart';
 import 'pages/buying.dart';
+import 'pages/card.dart';
 import 'pages/choose.dart';
 import 'pages/desk.dart';
 import 'pages/dish.dart';
@@ -114,6 +115,7 @@ Widget pageFor(Entry e, {required bool isTab}) {
     'desk' => const DeskPage(),
     'hours' => const HoursPage(),
     'points' => const PointsPage(),
+    'card' => const CardPage(),
     'rides' => const RidesPage(),
     'job' => JobPage(a),
     'earned' => const EarnedPage(),
@@ -134,6 +136,7 @@ String _nameOf(Entry e) {
         'dish' => dishes[a]?.name,
         'list' => a,
         'shops' => 'Shops',
+        'kitchens' => 'Kitchens',
         'reviews' => 'Reviews',
         'payment' => 'Checkout',
         'record' => 'Record it',

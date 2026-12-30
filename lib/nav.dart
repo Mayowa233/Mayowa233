@@ -49,7 +49,7 @@ List<(String, String, String)> tabsOf(Side s) => switch (s) {
 /// Pages that are only in one place. The rest are the marketplace's.
 const _only = {
   Side.food: {'fhome', 'kitchens', 'fsearch', 'forders', 'faccount', 'kitchen', 'dish', 'basket', 'fwhere'},
-  Side.shop: {'today', 'sales', 'sale', 'record', 'desk', 'hours', 'points'},
+  Side.shop: {'today', 'sales', 'sale', 'record', 'desk', 'hours', 'points', 'card'},
   Side.ride: {'rides', 'job', 'earned', 'rider'},
 };
 
