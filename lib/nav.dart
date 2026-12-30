@@ -17,12 +17,13 @@ import 'widgets/pic.dart' show photosAgain;
 const tabs = [
   ('home', 'Home', 'home'),
   ('categories', 'Categories', 'cat'),
-  ('saved', 'Saved', 'heart'),
+  ('shops', 'Shops', 'shop'),
   ('cart', 'Cart', 'cart'),
   ('account', 'Account', 'me'),
 ];
 const foodTabs = [
   ('fhome', 'Home', 'pot'),
+  ('kitchens', 'Kitchens', 'shop'),
   ('fsearch', 'Search', 'se'),
   ('forders', 'Orders', 'bill'),
   ('faccount', 'Account', 'me'),
@@ -47,7 +48,7 @@ List<(String, String, String)> tabsOf(Side s) => switch (s) {
 
 /// Pages that are only in one place. The rest are the marketplace's.
 const _only = {
-  Side.food: {'fhome', 'fsearch', 'forders', 'faccount', 'kitchen', 'dish', 'basket', 'fwhere'},
+  Side.food: {'fhome', 'kitchens', 'fsearch', 'forders', 'faccount', 'kitchen', 'dish', 'basket', 'fwhere'},
   Side.shop: {'today', 'sales', 'sale', 'record', 'desk', 'hours', 'points'},
   Side.ride: {'rides', 'job', 'earned', 'rider'},
 };
@@ -60,12 +61,12 @@ const _sharedPages = {
 };
 
 /// Where the food order so far is shown at the bottom.
-const _withBasket = {'fhome', 'fsearch', 'kitchen'};
+const _withBasket = {'fhome', 'kitchens', 'fsearch', 'kitchen'};
 
 /// Pages that have to be fetched. Without a connection, one that wasn't open before has to wait.
 const _fetched = {
   'list', 'search', 'none', 'product', 'reviews', 'shop', 'shops', 'payment', 'cashout', //
-  'kitchen', 'dish', 'signup', 'login', 'code', 'forgot', 'record',
+  'kitchens', 'kitchen', 'dish', 'signup', 'login', 'code', 'forgot', 'record',
 };
 
 /// Pages used to log in. Leaving them goes back to whatever came before.

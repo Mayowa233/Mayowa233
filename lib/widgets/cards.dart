@@ -432,7 +432,7 @@ class CategoryRow extends StatelessWidget {
   }
 }
 
-/// Something in the Saved tab.
+/// Something on the Saved page.
 class SavedCard extends StatelessWidget {
   const SavedCard(this.id, {super.key});
   final String id;

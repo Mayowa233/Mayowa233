@@ -143,6 +143,19 @@ class Server extends Api {
     review(item: 11, shop: 1, name: 'Grace', stars: 4, words: 'Good shoe. A little tight at first.');
   }
 
+  /// As many as there may be in a year.
+  void grow() {
+    const names = ['Mama T’s Store', 'Ìyá Ọlá Foods', 'Campus Phones and Accessories, Malete Main Gate', 'Zee', 'Bright Kicks', 'KWASU Bookshop', 'Sola’s Closet', 'Alhaja Fabrics'];
+    const kinds = ['Clothes', 'Food items', 'Gadgets', 'Bags', 'Shoes', 'Books', 'Clothes', 'Clothes'];
+    for (var i = 0; i < 40; i++) {
+      final n = i < 8 ? names[i] : '${names[i % 8].split(' ').first} ${i + 1}';
+      addShop(100 + i, n, kind: kinds[i % 8], area: i.isEven ? 'Under G' : 'Beside the main gate, after the pharmacy', open: i % 3 > 0);
+      addItem(1000 + i, 100 + i, 'Thing $i', 'Clothes', 3000, ['mug']);
+      addShop(200 + i, i == 0 ? 'Ìyá Moría Buka' : i == 1 ? 'Grill and Chill Spot, Westend Road' : 'Kitchen ${i + 1}', kind: const ['Local food', 'Grills', 'Rice', 'Snacks'][i % 4], food: true, open: i % 4 > 0);
+      addItem(2000 + i, 200 + i, 'Dish $i', 'Rice', 1500, i.isEven ? ['f-jollof'] : []);
+    }
+  }
+
   void addShop(int id, String name, {required String kind, bool food = false, String? photo, String area = 'Under G', bool open = true, bool pickup = true}) =>
       shops.add({
         'id': id, 'name': name, 'side': food ? 'food' : 'market', 'kind': kind, 'photo': _photo(photo), 'area': area, //

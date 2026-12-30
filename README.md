@@ -38,6 +38,9 @@ New orders, pickups and a biker at the door ring even when the phone is on silen
 **Ratings.** Items, dishes, shops and kitchens show their stars everywhere, and *New* until somebody has rated them. After a
 delivery, the front page asks the buyer how it was.
 
+**Shops and Kitchens** are tabs of their own, with every shop or kitchen there is, a search and a few filters. Names are found without
+tone marks or apostrophes, and with a wrong letter (`named` in `lib/logic/search.dart`). Searching the Marketplace finds shops too.
+
 **The front pages** are mixed: every shop has the same chance however much it sells, a few things change every 15 minutes, and
 each phone gets its own mix. Closed shops and things that are sold out come last. The rules are in `lib/logic/picks.dart`.
 

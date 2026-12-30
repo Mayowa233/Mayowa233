@@ -113,6 +113,34 @@ int editDistance(String a, String b) {
   return d[b.length];
 }
 
+const _marks = {'à': 'a', 'á': 'a', 'â': 'a', 'è': 'e', 'é': 'e', 'ê': 'e', 'ẹ': 'e', 'ì': 'i', 'í': 'i', 'î': 'i', 'ò': 'o', 'ó': 'o', 'ô': 'o', 'ọ': 'o', 'ù': 'u', 'ú': 'u', 'û': 'u', 'ṣ': 's', 'ǹ': 'n', 'ń': 'n'};
+
+/// Without capitals and tone marks: Ìyá is found as iya.
+String plain(String s) => s.toLowerCase().replaceAll(RegExp('[\u0300-\u036f]'), '').replaceAllMapped(RegExp('[^\x00-\x7f]'), (m) => _marks[m[0]] ?? m[0]!);
+
+final _between = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+
+/// Whether every word of [typed] is in [text], forgiving a wrong letter in longer words. Mama T’s is also found as mamats.
+bool like(String typed, String text, {bool exact = false}) {
+  final words = plain(typed).split(_between).where((w) => w.isNotEmpty).toList(), has = plain(text).split(_between);
+  if (words.isEmpty) return false;
+  bool near(String w, String x) =>
+      x.startsWith(w) ||
+      w.length > 3 && x.contains(w) ||
+      !exact && w.length > 3 && editDistance(w, x) <= (w.length > 6 ? 2 : 1);
+  final whole = words.join();
+  return words.every((w) => has.any((x) => near(w, x))) || whole.length > 2 && has.join().contains(whole);
+}
+
+/// The shops called something like [typed].
+List<Shop> shopsCalled(String typed) => named(typed, shops.values, (s) => s.name);
+
+/// Those with [typed] in their [name]. A name that's only close counts when there's no better one.
+List<T> named<T>(String typed, Iterable<T> from, String Function(T) name) {
+  final right = [for (final x in from) if (like(typed, name(x), exact: true)) x];
+  return right.isNotEmpty ? right : [for (final x in from) if (like(typed, name(x))) x];
+}
+
 List<String> _wordsOf(String q) => q
       .toLowerCase()
       .replaceAll(RegExp(r'size \d+'), '')
@@ -192,7 +220,7 @@ Suggestions suggest(String typed, String scope, List<Product> Function(Iterable<
   ).take(4).toList();
   final found = scope.isNotEmpty
       ? <String>[]
-      : shops.values.where((s) => starts(s.name.toLowerCase())).map((s) => s.id).take(2).toList();
+      : shopsCalled(typed).map((s) => s.id).take(3).toList();
   final fix = words.isEmpty && items.isEmpty && typed.length > 3 ? search(typed).corrected : null;
   return Suggestions(words, items, found, fix);
 }

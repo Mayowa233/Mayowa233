@@ -126,7 +126,7 @@ class _SavedPageState extends PageState<SavedPage> {
           top: 26,
           title: 'No shops yet',
           text: 'Follow a shop to find it quickly and see what’s new there.',
-          buttons: [Btn('See shops in Malete', onTap: () => nav.go('shops'))],
+          buttons: [Btn('See shops in Malete', onTap: () => nav.tab('shops'))],
         ),
       ];
     }
@@ -182,7 +182,7 @@ class MessagesPage extends StatelessWidget {
               if (!inside)
                 Btn('Log in', onTap: () => nav.go('login'))
               else if (!selling)
-                Btn('See shops in Malete', onTap: () => nav.go('shops')),
+                Btn('See shops in Malete', onTap: () => nav.tab('shops')),
             ],
           ),
         for (final c in chats) _ChatRow(c, key: ValueKey(c.id)),

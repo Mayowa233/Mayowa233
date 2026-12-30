@@ -320,16 +320,21 @@ class BasketBar extends StatelessWidget {
 
 /// A heading for part of a page.
 class FoodHd extends StatelessWidget {
-  const FoodHd(this.title, {super.key, this.top = 36, this.hint});
+  const FoodHd(this.title, {super.key, this.top = 36, this.hint, this.onAll});
   final String title;
   final String? hint;
   final double top;
+
+  /// Opens the rest of them.
+  final VoidCallback? onAll;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.fromLTRB(20, top, 20, 13),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      foodHead(title, 25),
+      onAll == null
+          ? foodHead(title, 25)
+          : Row(children: [Expanded(child: foodHead(title, 25)), Lk('See all', onTap: onAll!)]),
       if (hint != null) Padding(padding: const EdgeInsets.only(top: 4), child: ft(hint!, 15, 400, F.mute)),
     ]),
   );

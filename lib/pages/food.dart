@@ -88,8 +88,8 @@ class _FoodHomePageState extends PageState<FoodHomePage> {
           key: ValueKey(_kind),
         )),
         if (all && coming == null && rate == null && eaten != null) _Again(eaten),
-        FoodHd(all ? 'Kitchens near you' : 'Who makes it'),
-        for (final (i, k) in store.pickKitchens(_kind).indexed) i == 0 ? KitchenCard(k) : KitchenCard(k),
+        FoodHd(all ? 'Kitchens near you' : 'Who makes it', onAll: all ? () => nav.tab('kitchens') : null),
+        for (final k in all ? store.pickKitchens(_kind).take(8) : store.pickKitchens(_kind)) KitchenCard(k),
         if (all && cheap.isNotEmpty) ...[
           const FoodHd('Small and cheap', top: 14),
           HRow(gap: 16, [for (final d in cheap) DishBit(d)]),

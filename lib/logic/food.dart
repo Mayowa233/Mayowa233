@@ -4,7 +4,7 @@ import '../data/menu.dart';
 import '../data/models.dart';
 import 'cart.dart';
 import 'picks.dart';
-import 'search.dart' show editDistance;
+import 'search.dart' show like, named;
 import 'store.dart';
 import 'text.dart';
 
@@ -197,16 +197,8 @@ extension FoodLogic on Store {
 
   /// Finds dishes and kitchens, forgiving a wrong letter in longer words.
   ({List<Dish> dishes, List<Kitchen> kitchens}) findFood(String typed) {
-    final words = typed.toLowerCase().split(RegExp(r'[^a-z0-9]+')).where((w) => w.length > 1).toList();
-    if (words.isEmpty) return (dishes: const [], kitchens: const []);
-    bool near(String w, String x) =>
-        x.startsWith(w) ||
-        w.length > 3 && x.contains(w) ||
-        w.length > 3 && editDistance(w, x) <= (w.length > 6 ? 2 : 1);
-    bool all(String text) {
-      final has = text.toLowerCase().split(RegExp(r'[^a-z0-9]+'));
-      return words.every((w) => has.any((x) => near(w, x)));
-    }
+    if (typed.trim().length < 2) return (dishes: const [], kitchens: const []);
+    bool all(String text) => like(typed, text);
 
     // What it's called counts for more than what's in it.
     final byName = <Dish>[], others = <Dish>[];
@@ -220,8 +212,7 @@ extension FoodLogic on Store {
     return (
       dishes: _openFirst([...dishesInOrder(byName), ...dishesInOrder(others)]),
       kitchens: [
-        for (final k in kitchens.values)
-          if (all('${k.name} ${k.kind}')) k,
+        ...named(typed, pickKitchens(foodKinds.first.$1), (k) => '${k.name} ${k.kind}'),
       ],
     );
   }

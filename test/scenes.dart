@@ -227,7 +227,18 @@ void _chats(Server s, {bool theirs = false}) {
 
 final scenes = <Scene>[
   // Looking around
-  for (final p in const ['home', 'categories', 'saved', 'cart', 'account']) Scene(p, (r) => r.open(p)),
+  for (final p in const ['home', 'categories', 'shops', 'cart', 'account']) Scene(p, (r) => r.open(p)),
+  Scene('saved', (r) => r.go('saved')),
+  for (final (page, side) in const [('shops', Side.market), ('kitchens', Side.food)]) ...[
+    Scene('many $page', (r) => r.open(page), side: side, before: (s) => s.grow()),
+    for (final typed in const ['iya', 'mamats', 'nobody here'])
+      Scene('many $page, $typed', (r) async {
+        await r.open(page);
+        await r.t.enterText(r.within(find.byKey(const ValueKey('search'))), typed);
+        await r.settle();
+      }, side: side, before: (s) => s.grow()),
+  ],
+  Scene('searching for a shop', (r) => r.go('list', ['Results', 'fola']), before: (s) => s.grow()),
   const Scene('the welcome', _outside),
   const Scene('the welcome, buyer', _outside, member: true),
   Scene('the welcome, seller', _outside, member: true, before: (s) => s.makeSeller()),
@@ -250,7 +261,6 @@ final scenes = <Scene>[
     ('reviews', ['11']),
     ('shop', ['1']),
     ('shop', ['3']),
-    ('shops', []),
     ('terms', []),
     ('privacy', []),
     ('settings', []),
@@ -278,8 +288,8 @@ final scenes = <Scene>[
   for (final (name, args) in const <(String, List<String>)>[
     ('home', []), ('categories', []), ('shops', []), ('list', ['Shoes']), ('saved', []), ('search', []), //
   ])
-    Scene('nothing on sale, $name', (r) => name == 'home' || name == 'categories' || name == 'saved' ? r.open(name) : r.go(name, args), before: _empty),
-  for (final name in const ['fhome', 'fsearch', 'forders'])
+    Scene('nothing on sale, $name', (r) => name == 'home' || name == 'categories' || name == 'shops' ? r.open(name) : r.go(name, args), before: _empty),
+  for (final name in const ['fhome', 'kitchens', 'fsearch', 'forders'])
     Scene('nothing on sale, $name', (r) => r.open(name), side: Side.food, before: _empty),
   for (final side in const [Side.market, Side.food]) ...[
     Scene('loading, ${side.name}', (r) => _unstocked(r, side), side: side),
@@ -466,7 +476,7 @@ final scenes = <Scene>[
       ..give(16200, 'Money back for MM-20031')
       ..give(-4000, 'Paid for MM-20077');
   }),
-  for (final p in const ['fhome', 'fsearch', 'forders', 'faccount']) Scene(p, (r) => r.open(p), side: Side.food),
+  for (final p in const ['fhome', 'kitchens', 'fsearch', 'forders', 'faccount']) Scene(p, (r) => r.open(p), side: Side.food),
   for (final (name, args) in const <(String, List<String>)>[
     ('kitchen', ['4']),
     ('kitchen', ['5']),
@@ -505,7 +515,7 @@ final scenes = <Scene>[
   ])
     Scene('liked, $name', (r) async {
       r.store.saved = {'11', '14', '15'};
-      await (name == 'home' || name == 'saved' ? r.open(name) : r.go(name, args));
+      await (name == 'home' || name == 'shops' ? r.open(name) : r.go(name, args));
     }, member: true, before: _liked),
   for (final (name, args) in const <(String, List<String>)>[
     ('fhome', []), ('fsearch', []), ('dish', ['21']), ('dish', ['25']), ('kitchen', ['4']), ('reviews', ['21']), ('reviews', ['4', '', 'kitchen']), //

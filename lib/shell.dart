@@ -31,6 +31,7 @@ import 'pages/orders.dart';
 import 'pages/record.dart';
 import 'pages/points.dart';
 import 'pages/ride.dart';
+import 'pages/sellers.dart';
 import 'pages/shopping.dart';
 import 'pages/support.dart';
 import 'pages/version.dart';
@@ -66,7 +67,8 @@ Widget pageFor(Entry e, {required bool isTab}) {
     'reviews' => ReviewsPage(a, stars: int.tryParse(b) ?? 0, kitchen: c == 'kitchen'),
     'offline' => OfflinePage(a),
     'shop' => ShopPage(a),
-    'shops' => const ShopsPage(),
+    'shops' => const SellersPage(),
+    'kitchens' => const SellersPage(food: true),
     'cart' => CartPage(isTab: isTab),
     'details' => const DetailsPage(),
     'payment' => const PaymentPage(),

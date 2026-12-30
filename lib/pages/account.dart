@@ -92,6 +92,7 @@ class _Guest extends StatelessWidget {
             ]),
         ),
         Group([
+          RowLink('Saved', icon: 'heart', onTap: () => nav.go('saved')),
           RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
           RowLink('Help', icon: 'ask', onTap: () => nav.go('help')),
         ]),
@@ -196,7 +197,7 @@ class _Member extends StatelessWidget {
             'Saved',
             icon: 'heart',
             sub: saved == 0 ? null : plural(saved, 'item'),
-            onTap: () => nav.tab('saved'),
+            onTap: () => nav.go('saved'),
           ),
           RowLink(
             'My addresses',

@@ -21,6 +21,7 @@ import '../widgets/icons.dart';
 import '../widgets/pic.dart';
 import '../widgets/reviews.dart';
 import '../widgets/viewer.dart';
+import 'sellers.dart';
 
 class CategoriesPage extends StatelessWidget {
   const CategoriesPage({super.key});
@@ -74,7 +75,7 @@ class CategoriesPage extends StatelessWidget {
               sub: plural(shops.length, 'shop'),
               bold: true,
               minHeight: 72,
-              onTap: () => nav.go('shops'),
+              onTap: () => nav.tab('shops'),
             ),
           ),
         ),
@@ -98,6 +99,9 @@ class _ListPageState extends PageState<ListPage> {
   late final Found? _found =
       widget.query.isEmpty ? null : search(widget.query, widget.scope);
   late final List<Product> _all = _found?.items ?? itemsIn(widget.name);
+
+  /// The shops with that name.
+  late final List<Shop> _shops = widget.query.isEmpty || widget.scope.isNotEmpty ? const [] : shopsCalled(widget.query).take(5).toList();
 
   /// Nothing moves while somebody is looking.
   late final _draw = store.draw;
@@ -162,6 +166,8 @@ class _ListPageState extends PageState<ListPage> {
                     style: ts(15.5),
                   ),
                 ),
+              for (final s in _shops)
+                if (shops.containsKey(s.id)) SellerRow(Seller.shop(shops[s.id]!)),
             ] else if (cat != null && cat.subs.isNotEmpty && _all.isNotEmpty)
               HRow(gap: 8, pad: const EdgeInsets.fromLTRB(20, 8, 20, 0), [
                 for (final s in ['All', ...cat.subs])
@@ -223,7 +229,9 @@ class _ListPageState extends PageState<ListPage> {
                   Lk('Clear all', pad: 6, onTap: _clear),
                 ],
               ),
-            if (_all.isEmpty)
+            if (_all.isEmpty && _shops.isNotEmpty)
+              const SizedBox()
+            else if (_all.isEmpty)
               Empty(
                 title: 'Nothing here yet',
                 text: 'Try another category.',
@@ -302,7 +310,7 @@ class _SearchPageState extends PageState<SearchPage> {
       ...store.recent.where((x) => x.toLowerCase() != q.toLowerCase()),
     ].take(4).toList();
     store.keep();
-    final found = search(q, widget.scope).items.isNotEmpty;
+    final found = search(q, widget.scope).items.isNotEmpty || widget.scope.isEmpty && shopsCalled(q).isNotEmpty;
     nav.swap(found ? 'list' : 'none', found ? ['Results', q, widget.scope] : [q, widget.scope]);
   }
 
@@ -1037,59 +1045,4 @@ class _ShopPageState extends PageState<ShopPage> {
           ),
         ),
       ];
-}
-
-class ShopsPage extends StatefulWidget {
-  const ShopsPage({super.key});
-  @override
-  State<ShopsPage> createState() => _ShopsPageState();
-}
-
-class _ShopsPageState extends PageState<ShopsPage> {
-  String _show = 'All';
-
-  /// Nothing moves while somebody is looking.
-  late final _draw = store.draw;
-
-  static final _groups = <String, bool Function(Shop)>{
-    'All': (_) => true,
-    'Open now': (s) => s.open,
-    'Verified': (s) => s.verified,
-    for (final k in const ['Shoes', 'Clothes', 'Bags', 'Gadgets']) k: (s) => s.kind.contains(k),
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final list = store.pickShops(_groups[_show], _draw);
-    return Pg(
-      top: Bar('Shops', right: [
-        Ib('se', 'Search shops by name', onTap: () => context.nav.go('search')),
-      ]),
-      body: CustomScrollView(primary: false, slivers: [
-        PinnedHeaderSliver(
-          child: Afloat([
-            for (final g in _groups.keys)
-              Pill(g, on: g == _show, onTap: () => setState(() => _show = g)),
-          ]),
-        ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-          sliver: SliverList.list(children: [
-            if (list.isEmpty)
-              switch (_show) {
-                'All' => const Empty(title: 'No shops yet'),
-                'Open now' => const Empty(title: 'Every shop is closed now'),
-                _ => Empty(title: 'No ${_show == 'Verified' ? 'verified' : uncap(_show)} shops yet'),
-              },
-            for (final s in list)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: ShopCard(s.id, height: 172),
-              ),
-          ]),
-        ),
-        const UnderBar(),
-      ]),
-    );
-  }
 }

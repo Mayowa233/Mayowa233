@@ -113,7 +113,7 @@ class _Shops extends StatelessWidget {
     final l = context.store.pickShops().take(6);
     if (l.isEmpty) return const SizedBox();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Hd('Shops in Malete', top: 30, link: 'See all', onTap: () => context.nav.go('shops')),
+      Hd('Shops in Malete', top: 30, link: 'See all', onTap: () => context.nav.tab('shops')),
       HRow([for (final s in l) ShopCard(s.id, width: 284)]),
     ]);
   }

@@ -91,7 +91,8 @@ void main() {
   buyer('saving things for later', (r) async {
     await r.tap('Save Running shoes');
     expect(r.store.saved, {'11'});
-    await r.tab('Saved');
+    await r.tab('Account');
+    await r.tap('Saved');
     r.has(['Running shoes', '₦15,000']);
     await r.tap('Remove Running shoes from saved');
     expect(r.toast, 'Running shoes removed');

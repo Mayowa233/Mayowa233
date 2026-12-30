@@ -124,23 +124,23 @@ void main() {
 
   group('switching', () {
     buyer('each side stays where it was', (r) async {
-      await r.tab('Saved');
+      await r.tab('Shops');
       await r.tap('Switch to Food');
       expect(r.page, 'fhome');
       await r.tab('Orders');
       await r.tap('Switch to Marketplace');
-      expect(r.page, 'saved');
+      expect(r.page, 'shops');
       await r.tap('Switch to Food');
       expect(r.page, 'forders');
     });
 
     buyer('the button is in the same place on every main page', (r) async {
       final spots = <Offset>{};
-      for (final p in ['home', 'categories', 'saved', 'cart', 'account']) {
+      for (final p in ['home', 'categories', 'shops', 'cart', 'account']) {
         await r.open(p);
         spots.add(r.t.getCenter(r.button('Switch to Food')));
       }
-      for (final p in ['fhome', 'fsearch', 'forders', 'faccount']) {
+      for (final p in ['fhome', 'kitchens', 'fsearch', 'forders', 'faccount']) {
         await r.open(p);
         spots.add(r.t.getCenter(r.button('Switch to Marketplace')));
       }
