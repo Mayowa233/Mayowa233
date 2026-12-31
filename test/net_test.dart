@@ -32,6 +32,9 @@ enum Luck {
 
   /// Nothing at all in the answer.
   empty,
+
+  /// A line that died in someone's pocket: it looks open, and nothing ever comes back.
+  dead,
 }
 
 /// Does everything once for each id, like the real one.
@@ -62,6 +65,7 @@ class Rough {
     asked.add('${r.method} $path');
     ids.add(once);
     if (luck == Luck.dropped) return await _hangUp(r);
+    if (luck == Luck.dead) return;
     if (luck == Luck.wall || luck == Luck.moved || luck == Luck.sick) {
       await r.drain<void>();
       r.response
@@ -296,6 +300,56 @@ void main() {
     await api.post('buy', order);
     expect(since.elapsedMilliseconds, lessThan(250));
     await Future.wait(pictures);
+  });
+
+  Future<bool> comes(String url) => api.file(url).then((_) => true, onError: (_) => false);
+
+  test('pictures that got stuck don’t keep the next ones away', () async {
+    // More than there are lines for, so some give up while they're still waiting for one.
+    s.next.addAll(List.filled(40, Luck.dead));
+    await Future.wait([for (var i = 0; i < 14; i++) comes('/media/$i.jpg')]);
+    s.next.clear();
+    final since = Stopwatch()..start();
+    expect(await Future.wait([for (var i = 0; i < 14; i++) comes('/media/b$i.jpg')]), everyElement(isTrue));
+    expect(since.elapsedMilliseconds, lessThan(400));
+  });
+
+  test('all of a long menu arrives, however bad the start was', () async {
+    s.next.addAll(List.filled(6, Luck.dead));
+    expect(await Future.wait([for (var i = 0; i < 30; i++) comes('/media/$i.jpg')]), everyElement(isTrue));
+  });
+
+  test('back in the app after a while: pictures come on new lines at once', () async {
+    s.next.addAll(List.filled(4, Luck.dead));
+    final stuck = [for (var i = 0; i < 4; i++) comes('/media/$i.jpg')];
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+    final since = Stopwatch()..start();
+    api.fresh();
+    expect(await comes('/media/new.jpg'), isTrue);
+    expect(await Future.wait(stuck), everyElement(isTrue));
+    expect(since.elapsedMilliseconds, lessThan(180));
+  });
+
+  test('coming back to the app doesn’t stop an order that’s on its way', () async {
+    s.next.add(Luck.fine);
+    final sent = api.post('buy', order);
+    api.fresh();
+    await sent;
+    await api.post('chat', {'text': 'Good morning'});
+    expect(s.done, hasLength(2));
+  });
+
+  test('what they’re looking at now comes before the page they left', () async {
+    final turns = Turns(2), came = <String>[];
+    Future<void> ask(String n) => turns.take(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          came.add(n);
+        });
+    final all = [for (final n in ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']) ask(n)];
+    await Future<void>.delayed(const Duration(milliseconds: 270));
+    all.addAll([ask('X'), ask('Y')]);
+    await Future.wait(all);
+    expect(came, ['a', 'b', 'c', 'd', 'e', 'f', 'X', 'Y', 'g', 'h']);
   });
 
   // People on a very bad network, who keep tapping until it works.

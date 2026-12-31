@@ -43,6 +43,7 @@ class Live with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      store.api.fresh();
       // The server may have changed it while the app was away.
       _duty = null;
       _listen();

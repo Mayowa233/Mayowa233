@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -6,8 +7,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../data/menu.dart' show dishDrawings;
+import '../logic/api.dart' show Problem;
 import '../theme.dart';
 import 'icons.dart';
+import 'motion.dart';
 
 /// Fetches a photo from the server. Set when the app starts.
 Future<Uint8List> Function(String url) loadPhoto = (url) async => throw StateError('No server for $url');
@@ -153,14 +156,15 @@ class Whole extends StatelessWidget {
           // The same photo, a few dots wide. Drawn this large it's only a soft blur, and costs next to nothing.
           Opacity(
             opacity: .5,
-            child: Image(
-              image: ours != null ? ResizeImage(AssetImage('assets/img/$ours.webp'), width: 5) : NetPhoto(sized(name, _dots(context, b)), width: 5),
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              filterQuality: FilterQuality.high,
-              excludeFromSemantics: true,
-              errorBuilder: (_, _, _) => const SizedBox(),
-            ),
+            child: ours == null
+                ? _Fetched(NetPhoto(sized(name, _dots(context, b)), width: 5), fit: BoxFit.cover, blur: true)
+                : Image(
+                    image: ResizeImage(AssetImage('assets/img/$ours.webp'), width: 5),
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                    filterQuality: FilterQuality.high,
+                    excludeFromSemantics: true,
+                  ),
           ),
           Cover(name, whole: true, label: label),
         ])),
@@ -211,10 +215,7 @@ class Cover extends StatelessWidget {
         }
         final url = Whole.sized(name, dots);
         return SizedBox.expand(
-          child: ColoredBox(
-            color: whole ? const Color(0x00000000) : C.tile,
-            child: _Fetched(NetPhoto(url, width: dots.isFinite ? math.max(dots.ceil(), 48) : null), fit: fit, label: label),
-          ),
+          child: _Fetched(NetPhoto(url, width: dots.isFinite ? math.max(dots.ceil(), 48) : null), fit: fit, label: label),
         );
       }),
     ),
@@ -224,39 +225,67 @@ class Cover extends StatelessWidget {
 /// Goes up when photos that didn't load should be tried again, such as when the connection is back.
 final photosAgain = ValueNotifier(0);
 
-/// A photo from the server that fades in. If it doesn't load, it's tried again later.
+/// A photo from the server that fades in. If it doesn't load, it's tried again for as long as it's on the page.
 class _Fetched extends StatefulWidget {
-  const _Fetched(this.photo, {required this.fit, this.label});
+  const _Fetched(this.photo, {required this.fit, this.label, this.blur = false});
   final NetPhoto photo;
   final BoxFit fit;
   final String? label;
+
+  /// It's only the soft colours next to the real one, which already shows how it's going.
+  final bool blur;
   @override
   State<_Fetched> createState() => _FetchedState();
 }
 
 class _FetchedState extends State<_Fetched> {
   bool _failed = false;
-  int _at = 0;
+  int _at = 0, _tries = 0;
+  Timer? _next;
 
   @override
   void initState() {
     super.initState();
-    photosAgain.addListener(_again);
+    photosAgain.addListener(_now);
+  }
+
+  @override
+  void didUpdateWidget(_Fetched old) {
+    super.didUpdateWidget(old);
+    if (old.photo.url == widget.photo.url) return;
+    _next?.cancel();
+    _next = null;
+    _failed = false;
+    _tries = 0;
   }
 
   @override
   void dispose() {
-    photosAgain.removeListener(_again);
+    photosAgain.removeListener(_now);
+    _next?.cancel();
     super.dispose();
   }
 
+  void _now() {
+    _tries = 0;
+    _again();
+  }
+
   void _again() {
-    if (_failed && mounted) {
-      setState(() {
-        _failed = false;
-        _at++;
-      });
-    }
+    _next?.cancel();
+    _next = null;
+    if (!_failed || !mounted) return;
+    setState(() {
+      _failed = false;
+      _at++;
+    });
+  }
+
+  /// Soon the first time, then less and less often. One that isn't there any more isn't asked for again.
+  void _missed(Object why) {
+    _failed = true;
+    if (why is Problem && !why.unsure) return;
+    _next ??= Timer(Duration(seconds: math.min(3 << math.min(_tries++, 5), 60)), _again);
   }
 
   @override
@@ -265,17 +294,42 @@ class _FetchedState extends State<_Fetched> {
     image: widget.photo,
     fit: widget.fit,
     gaplessPlayback: true,
-    filterQuality: FilterQuality.medium,
+    filterQuality: widget.blur ? FilterQuality.high : FilterQuality.medium,
     semanticLabel: widget.label,
     excludeFromSemantics: widget.label == null,
-    frameBuilder: (_, child, frame, now) => now || calm(context)
+    frameBuilder: widget.blur ? null : (context, child, frame, now) => now || frame != null && calm(context)
         ? child
-        : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: const Duration(milliseconds: 220), child: child),
-    errorBuilder: (_, _, _) {
-      _failed = true;
-      return const Center(child: Ic('cam', color: C.mute));
+        : Stack(fit: StackFit.expand, children: [
+            child,
+            AnimatedOpacity(opacity: frame == null ? 1 : 0, duration: const Duration(milliseconds: 220), child: _Waiting(on: frame == null)),
+          ]),
+    errorBuilder: (context, why, _) {
+      _missed(why);
+      if (widget.blur) return const SizedBox();
+      final food = context.skin == Skin.food;
+      return ColoredBox(color: _Waiting.shade(context), child: Center(child: Ic('cam', color: food ? F.outline : C.mute)));
     },
   );
+}
+
+/// The space of a photo that's on its way. It slowly gets lighter and darker, so nobody takes it for an empty one.
+class _Waiting extends StatelessWidget {
+  const _Waiting({required this.on});
+  final bool on;
+
+  static Color shade(BuildContext context) => context.skin == Skin.food ? F.card : C.tile;
+
+  @override
+  Widget build(BuildContext context) {
+    final from = shade(context), to = context.skin == Skin.food ? F.raised : C.line;
+    if (!on || LiteMode.of(context)) return ColoredBox(color: from);
+    return RepaintBoundary(
+      child: Loop(
+        ms: 1500,
+        builder: (_, t) => ColoredBox(color: Color.lerp(from, to, .5 - math.cos(t * 2 * math.pi) / 2)!),
+      ),
+    );
+  }
 }
 
 /// Pixel size of every photo, so a photo has its shape before it has loaded.

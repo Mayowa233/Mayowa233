@@ -121,6 +121,9 @@ abstract class Api {
   /// Another network took over, so whatever was open on the old one is dead.
   void renew() {}
 
+  /// The app was away for a while. What was left open may have died meanwhile, without a word.
+  void fresh() {}
+
   /// Where our website is.
   String get at => siteUrl;
 }
@@ -173,15 +176,17 @@ class HttpApi extends Api {
     return Problem(why!.$2);
   }
 
-  HttpClient _open([int most = 6]) => HttpClient()
+  HttpClient _open([int? most = 6]) => HttpClient()
     ..findProxy = ((_) => 'DIRECT')
     ..connectionFactory = _ways.open
     ..idleTimeout = const Duration(seconds: 20)
     ..maxConnectionsPerHost = most
     ..userAgent = 'MaleteApp/$version (Android)';
 
-  /// Pictures wait for each other, so they never hold up an order.
-  late HttpClient _client = _open(), _pictures = _open(3);
+  /// Pictures wait for each other, so they never hold up an order. They do that in [Turns], and not at the client:
+  /// it can't tell that we've stopped waiting, and would keep a line for each one that we gave up on.
+  late HttpClient _client = _open(), _pictures = _open(null);
+  final _turns = Turns(4);
 
   @override
   void renew() {
@@ -189,7 +194,28 @@ class HttpApi extends Api {
     _client.close(force: true);
     _pictures.close(force: true);
     _client = _open();
-    _pictures = _open(3);
+    _pictures = _open(null);
+  }
+
+  @override
+  void fresh() {
+    // An order or a video that's on its way may still arrive, so only what nobody uses is closed. Pictures can come again.
+    _client.close();
+    _client = _open();
+    _pictures.close(force: true);
+    _pictures = _open(null);
+  }
+
+  /// A line to ask on. One that comes when we've stopped waiting for it is hung up, or it would be taken for good.
+  static Future<HttpClientRequest> _line(HttpClient client, String method, Uri to, Duration most) {
+    final line = client.openUrl(method, to);
+    return line.timeout(most, onTimeout: () {
+      line.then((r) {
+        r.done.ignore();
+        r.abort();
+      }).ignore();
+      throw TimeoutException('No line', most);
+    });
   }
 
   @override
@@ -225,7 +251,7 @@ class HttpApi extends Api {
     String? road;
     try {
       _wrongDay = false;
-      final r = await client.openUrl(method, Uri.parse('$at/api/$path')).timeout(wait);
+      final r = await _line(client, method, Uri.parse('$at/api/$path'), wait);
       road = r.connectionInfo?.remoteAddress.address;
       r.followRedirects = false;
       if (me != null) r.headers.set(HttpHeaders.cookieHeader, 'malete=$me');
@@ -449,19 +475,67 @@ class HttpApi extends Api {
   Future<Uint8List> file(String url) async {
     for (var n = 1;; n++) {
       try {
-        final r = await _pictures.getUrl(Uri.parse(url.startsWith('http') ? url : '$at$url')).timeout(patience);
-        if (pass != null && !url.startsWith('http')) r.headers.set(HttpHeaders.cookieHeader, 'malete=$pass');
-        final a = await _hear(r, patience), bytes = await _all(a, patience);
-        if (a.statusCode != 200 || (a.headers.contentType?.mimeType ?? '') == 'text/html') {
-          throw Problem('That picture didn’t load.', status: a.statusCode == 200 ? 0 : a.statusCode);
-        }
-        return bytes;
+        // The first try doesn't wait as long. It may be on a line that died.
+        return await _turns.take(() => _picture(url, n == 1 ? patience ~/ 2 : patience));
       } on Problem catch (p) {
         if (!p.unsure || n > 2) rethrow;
       } on Exception {
         if (n > 2 || !connected) throw const Problem('That picture didn’t load.');
       }
       await Future<void>.delayed(rest * (n * 2));
+    }
+  }
+
+  Future<Uint8List> _picture(String url, Duration most) async {
+    final client = _pictures;
+    try {
+      final r = await _line(client, 'GET', Uri.parse(url.startsWith('http') ? url : '$at$url'), patience);
+      if (pass != null && !url.startsWith('http')) r.headers.set(HttpHeaders.cookieHeader, 'malete=$pass');
+      final a = await _hear(r, most), bytes = await _all(a, patience);
+      if (a.statusCode != 200 || (a.headers.contentType?.mimeType ?? '') == 'text/html') {
+        throw Problem('That picture didn’t load.', status: a.statusCode == 200 ? 0 : a.statusCode);
+      }
+      return bytes;
+    } on TimeoutException {
+      // The others that were left open are probably just as dead, so the next ones get new lines.
+      if (identical(client, _pictures)) {
+        client.close();
+        _pictures = _open(null);
+      }
+      rethrow;
+    }
+  }
+}
+
+/// Lets [most] go at once, and the rest wait their turn. What the newest page asks for goes first: whoever just opened
+/// a dish is looking at that, and not at the page before it.
+class Turns {
+  Turns(this.most);
+  final int most;
+  int _busy = 0, _page = 0;
+  final _since = Stopwatch()..start();
+  final _waiting = <(int, Completer<void>)>[];
+
+  Future<T> take<T>(Future<T> Function() go) async {
+    // A page asks for all of its pictures at about the same time.
+    if (_since.elapsedMilliseconds > 250) _page++;
+    _since.reset();
+    if (_busy < most) {
+      _busy++;
+    } else {
+      final turn = Completer<void>();
+      _waiting.add((_page, turn));
+      await turn.future;
+    }
+    try {
+      return await go();
+    } finally {
+      if (_waiting.isEmpty) {
+        _busy--;
+      } else {
+        final newest = _waiting.fold(0, (n, w) => math.max(n, w.$1));
+        _waiting.removeAt(_waiting.indexWhere((w) => w.$1 == newest)).$2.complete();
+      }
     }
   }
 }

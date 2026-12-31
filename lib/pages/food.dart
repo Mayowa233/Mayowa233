@@ -235,7 +235,8 @@ class _DishWheelState extends State<DishWheel> with Rolling<DishWheel, Dish> {
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context), width = math.min(screen.width, 560.0);
-    final size = math.min(width * .7, math.max(180.0, screen.height * .275)), d = thing(at);
+    // No wider than its place in the row, or it isn't a circle any more.
+    final size = math.min(width * share, math.max(180.0, screen.height * .275)), d = thing(at);
     final can = !d.gone, k = kitchens[d.kitchen]!;
     return Column(children: [
       SizedBox(

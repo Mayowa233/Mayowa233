@@ -52,6 +52,11 @@ List<String> problems(Robot r) {
       bad.add('cut off: ${p.text.toPlainText()}');
     }
   }
+  // Food in a circle is really in a circle.
+  for (final e in r.within(find.byType(RoundPic)).evaluate()) {
+    final box = (e.renderObject! as RenderBox).size;
+    if ((box.width - box.height).abs() > .5) bad.add('not round, $box: ${(e.widget as RoundPic).photo}');
+  }
   // So do the days a seller can pick from.
   final days = {
     for (final e in r.within(find.byType(Tap)).evaluate())
