@@ -94,8 +94,8 @@ class _Guest extends StatelessWidget {
             ]),
         ),
         Group([
+          if (store.behind) RowLink('Update the app', icon: 'phone', count: 1, onTap: () => getUpdate(context)),
           RowLink('Saved', icon: 'heart', onTap: () => nav.go('saved')),
-          if (store.behind) RowLink('New update available', icon: 'phone', count: 1, onTap: () => getUpdate(context)),
           RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
           RowLink('Help', icon: 'ask', onTap: () => nav.go('help')),
         ]),
@@ -183,6 +183,7 @@ class _Member extends StatelessWidget {
         else
           const SizedBox(height: 18),
         Group([
+          if (store.behind) RowLink('Update the app', icon: 'phone', count: 1, onTap: () => getUpdate(context)),
           RowLink(
               'My orders',
               icon: 'bag',
@@ -210,7 +211,6 @@ class _Member extends StatelessWidget {
           ),
         ]),
         Group([
-          if (store.behind) RowLink('New update available', icon: 'phone', count: 1, onTap: () => getUpdate(context)),
           RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
           RowLink('Help', icon: 'ask', count: store.unreadHelp, onTap: () => nav.go('help')),
           RowLink('Log out', icon: 'out', arrow: false, onTap: nav.logOut),

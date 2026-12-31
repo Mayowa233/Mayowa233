@@ -97,14 +97,14 @@ void main() {
       r.nav.tab(page);
       await _wait(r);
       r.answers['web'] = true;
-      await r.tap(_title);
+      await r.tap('Update the app');
       await _wait(r);
       expect(r.asked.where((a) => a.$1 == 'web').single.$2, _url);
       r.store
         ..build = 28
         ..changed();
       await _wait(r);
-      expect(r.shows(_title), false);
+      expect(r.shows('Update the app'), false);
     });
   }
 

@@ -321,6 +321,18 @@ final scenes = <Scene>[
   Scene('too old', (r) async => r.store
     ..build = 5
     ..changed(), before: (s) => s.app = {'build': 25, 'least': 10, 'url': 'https://example.com/app.apk'}),
+  // After Later, it stays on their account.
+  for (final (page, side, member) in const [('account', Side.market, false), ('account', Side.market, true), ('faccount', Side.food, true), ('desk', Side.shop, true), ('rider', Side.ride, true)])
+    Scene('an update waiting, $page${member ? '' : ', not logged in'}', (r) async {
+      r.store
+        ..later = now + day
+        ..build = 20;
+      await r.open(page);
+    }, side: side, member: member, before: (s) {
+      s.app = {'build': 25, 'least': 10, 'url': 'https://example.com/app.apk'};
+      if (side == Side.shop) s.makeSeller();
+      if (side == Side.ride) s.makeBiker();
+    }),
 
   // Asking us, and leaving
   Scene('support, nothing yet', (r) => r.go('support', ['Order MM-20418']), member: true),

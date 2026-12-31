@@ -622,6 +622,7 @@ class FoodAccountPage extends StatelessWidget {
             ),
           ),
         Group([
+          if (store.behind) RowLink('Update the app', icon: 'phone', count: 1, onTap: () => getUpdate(context)),
           if (u != null) ...[
             RowLink(
               'My orders',
@@ -633,7 +634,6 @@ class FoodAccountPage extends StatelessWidget {
             RowLink('Messages', icon: 'msg', count: store.unreadMessages, onTap: () => nav.go('messages')),
           ],
           RowLink('My addresses', icon: 'pin', sub: store.mainAddress?.address, onTap: () => nav.go('addresses')),
-          if (store.behind) RowLink('New update available', icon: 'phone', count: 1, onTap: () => getUpdate(context)),
           RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
           RowLink('Help', icon: 'ask', onTap: () => nav.go('help')),
           if (u != null)

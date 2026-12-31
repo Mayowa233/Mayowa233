@@ -698,6 +698,7 @@ class RiderPage extends StatelessWidget {
           ]),
         ),
         Group([
+          if (store.behind) RowLink('Update the app', icon: 'phone', count: 1, onTap: () => getUpdate(context)),
           RowLink('My details', icon: 'me', onTap: details),
           Spot('bank', child: RowLink(
             'Bank account',
@@ -709,7 +710,6 @@ class RiderPage extends StatelessWidget {
         ]),
         Group([
           RowLink('Go shopping', icon: 'bag', onTap: () => nav.cross(Side.market)),
-          if (store.behind) RowLink('New update available', icon: 'phone', count: 1, onTap: () => getUpdate(context)),
           RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
           RowLink('Get help', icon: 'ask', count: store.unreadHelp, onTap: nav.askUs),
           RowLink('Log out', icon: 'out', arrow: false, onTap: nav.logOut),
