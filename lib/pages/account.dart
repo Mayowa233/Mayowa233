@@ -11,6 +11,7 @@ import '../logic/orders.dart';
 import '../logic/search.dart';
 import '../logic/server.dart';
 import '../logic/text.dart';
+import '../logic/version.dart';
 import '../nav.dart';
 import '../theme.dart';
 import '../tour.dart';
@@ -23,6 +24,7 @@ import '../widgets/board.dart';
 import '../widgets/icons.dart';
 import '../widgets/motion.dart';
 import 'orders.dart' show linePic;
+import 'version.dart' show getUpdate;
 import 'shopping.dart' show SearchBox;
 
 /// The order most worth showing: on its way first, then the furthest along.
@@ -73,7 +75,7 @@ class _Guest extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nav = context.nav;
+    final nav = context.nav, store = context.store;
     return Pg(
       top: const TabBarTitle('Account'),
       body: Scroll([
@@ -93,6 +95,7 @@ class _Guest extends StatelessWidget {
         ),
         Group([
           RowLink('Saved', icon: 'heart', onTap: () => nav.go('saved')),
+          if (store.behind) RowLink('New update available', icon: 'phone', count: 1, onTap: () => getUpdate(context)),
           RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
           RowLink('Help', icon: 'ask', onTap: () => nav.go('help')),
         ]),
@@ -207,6 +210,7 @@ class _Member extends StatelessWidget {
           ),
         ]),
         Group([
+          if (store.behind) RowLink('New update available', icon: 'phone', count: 1, onTap: () => getUpdate(context)),
           RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
           RowLink('Help', icon: 'ask', count: store.unreadHelp, onTap: () => nav.go('help')),
           RowLink('Log out', icon: 'out', arrow: false, onTap: nav.logOut),

@@ -29,8 +29,8 @@ const all = () => JSON.stringify(tables.map((t) => s.sql(`SELECT * FROM ${t} ORD
 const papers = async (p, plate) => ({ vehicle: 'Motorbike', plate, area: 'Malete and the campus', idKind: 'National ID (NIN)', backer: 'Sola Backer', backerPhone: '08030000099', face: (await p.photo()).url, paper: (await p.photo('private')).url, licence: (await p.photo('private')).url, ride: (await p.photo('private')).url });
 
 before(async () => {
-  pages = http.createServer((q, r) => { r.writeHead(302, { Location: 'https://github.com/someone/app/releases/tag/build-31' }); r.end(); }); await new Promise((r) => pages.listen(8211, r));
-  process.env.MALETE_APP = 'http://127.0.0.1:8211/latest';
+  pages = http.createServer((q, r) => { if (q.url === '/ips') return r.end(JSON.stringify({ success: true, result: { ipv4_cidrs: ['10.1.0.0/16', '10.2.0.0/16', '10.3.0.0/20', '127.0.0.0/9'], ipv6_cidrs: ['fd00:1::/32', 'fd00:2::/29'] } })); r.writeHead(302, { Location: 'https://github.com/someone/app/releases/tag/build-31' }); r.end(); }); await new Promise((r) => pages.listen(8211, r));
+  process.env.MALETE_APP = 'http://127.0.0.1:8211/latest'; process.env.MALETE_CLOUD = 'http://127.0.0.1:8211/ips';
   s = await serve(path.join(__dirname, '../public'), 8210);
   boss = person(s.site); await boss.post('team/join', { key: 'first-key', name: 'Team Lead', email: 'team@example.com', phone: '08030000001', password: pw });
   const link = (await boss.post('team/invite', { email: 'helper@example.com', helper: true })).link;
@@ -213,6 +213,20 @@ test('a seller’s account can be deleted: the shop closes at once, and goes whe
 
 test('the team can delete an account for someone who asked by email', async () => {
   const u = (await boss.get('team/people?q=lola')).people[0]; assert.equal((await boss.post('team/erase', { id: u.id })).status, 200); assert.equal((await boss.get('team/people?q=lola')).people.length, 0); assert.equal((await boss.get('team/state')).state.team.length, 2, 'the team is somewhere else');
+});
+
+test('behind Cloudflare one busy person doesn’t lock out the others, and nobody can pretend to come from there', async () => {
+  const tries = async (from, n) => { const p = person(s.site, { 'CF-Connecting-IP': from }); let last; for (let i = 0; i < n; i += 1) last = (await p.post('slip', { what: `Test ${from}`, spot: 'x', build: 30, phone: 'x' })).status; return last; };
+  await sweep(); assert.equal(JSON.parse(s.sql("SELECT v FROM settings WHERE k='cloud'")[0].v).length, 6);
+  assert.equal(await tries('41.58.1.1', 21), 429); assert.equal(await tries('41.58.1.2', 1), 200); assert.equal(await tries('2c0f:2a80::7', 1), 200); assert.equal(await tries('41.58.1.1', 1), 429);
+  // From anywhere else, what it says counts for nothing.
+  for (const list of ['["10.1.0.0/16","127.128.0.0/9","fd00:1::/32"]', '[]', '["127.0.0.1","x/8","0.0.0.0/0"]']) { s.sql(`UPDATE settings SET v='${list}' WHERE k='cloud'`); s.sql(`DELETE FROM limits WHERE k='${require('node:crypto').createHash('sha256').update('slip|127.0.0.1').digest('hex')}'`); assert.equal(await tries('41.58.2.1', 21), 429); assert.equal(await tries('41.58.2.2', 1), 429, list); }
+  s.sql('DELETE FROM limits'); s.sql('DELETE FROM slips');
+});
+
+test('a phone that has the shops only hears that nothing changed, also when it was packed on the way', async () => {
+  const p = person(s.site), tag = (await p.call('GET', 'api/front')).headers.get('etag');
+  for (const [t, status] of [[tag, 304], [`W/${tag}`, 304], ['"old"', 200]]) assert.equal((await p.call('GET', 'api/front', undefined, { 'If-None-Match': t })).status, status, t);
 });
 
 test('the app hears about a newer one, and we hear when it stops working', async () => {

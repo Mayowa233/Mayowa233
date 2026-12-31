@@ -71,7 +71,10 @@ class NetPhoto extends ImageProvider<NetPhoto> {
   Future<Uint8List> _bytes(File? file) {
     if (file == null) return loadPhoto(url);
     if (file.existsSync() && file.lengthSync() > 0) return file.readAsBytes();
-    return _coming[url] ??= _fetch(file).whenComplete(() => _coming.remove(url));
+    // The braces matter: handing back what's removed would make it wait for itself, and it would never be drawn.
+    return _coming[url] ??= _fetch(file).whenComplete(() {
+      _coming.remove(url);
+    });
   }
 
   Future<Uint8List> _fetch(File file) async {

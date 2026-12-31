@@ -9,7 +9,8 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/doors.dart';
 
-Future<void> _get(BuildContext context) async {
+/// Opens the download, or gives them the link when the phone has nothing to open it with.
+Future<void> getUpdate(BuildContext context) async {
   final nav = context.nav, store = context.store;
   if (!await store.update()) nav.copy(store.newest!.s('url'), 'Link');
 }
@@ -76,7 +77,7 @@ class NewVersionSheet extends StatelessWidget {
           nav.close();
         }),
         Btn('Update', onTap: () {
-          _get(context);
+          getUpdate(context);
           nav.close();
         }),
       ],
@@ -114,7 +115,7 @@ class TooOldPage extends StatelessWidget {
               const SizedBox(height: 8),
               tx('This version of Malete doesn’t work any more. Get the newest one to carry on.', 16.5, 400, C.mute, 0, 1.42, TextAlign.center),
               const SizedBox(height: 26),
-              Btn('Update', onTap: () => _get(context)),
+              Btn('Update', onTap: () => getUpdate(context)),
             ]),
           ),
         ),

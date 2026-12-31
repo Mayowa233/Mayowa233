@@ -60,6 +60,32 @@ void main() {
     });
   }
 
+  // On a phone they're kept, so they only have to come once.
+  for (final whole in [false, true]) {
+    testWidgets('on a phone it’s drawn the first time it comes, and then from the phone${whole ? ' (whole)' : ''}', (t) async {
+      NetPhoto.keep = true;
+      final kept = File('${Directory.systemTemp.path}/photos/$n-s.jpg');
+      if (kept.existsSync()) kept.deleteSync();
+      addTearDown(() => kept.existsSync() ? kept.deleteSync() : null);
+      answer = (_) => Future.value(photo);
+      await show(t, whole: whole);
+      for (var i = 0; i < 40 && !(drawn(t) && kept.existsSync()); i++) {
+        await decoded(t);
+      }
+      expect(drawn(t), isTrue);
+      expect(kept.lengthSync(), photo.length);
+      expect(asked, 1);
+      imageCache
+        ..clear()
+        ..clearLiveImages();
+      await t.pumpWidget(const SizedBox());
+      await show(t, whole: whole);
+      await decoded(t);
+      expect(drawn(t), isTrue);
+      expect(asked, 1);
+    });
+  }
+
   testWidgets('it’s asked for less and less often', (t) async {
     answer = (_) => Future.error(const Problem('That picture didn’t load.'));
     await show(t);

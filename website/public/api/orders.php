@@ -326,6 +326,7 @@ function sweep(): void {
     q('DELETE FROM bells WHERE created<?', [now() - 30 * DAY_MS]);
     newer_app();
     check_roads();
+    check_cloud();
 }
 
 // ——— Money

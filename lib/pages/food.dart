@@ -12,6 +12,7 @@ import '../logic/orders.dart';
 import '../logic/picks.dart';
 import '../logic/server.dart';
 import '../logic/text.dart';
+import '../logic/version.dart';
 import '../nav.dart';
 import '../sheets.dart';
 import '../theme.dart';
@@ -26,6 +27,7 @@ import '../widgets/reviews.dart';
 import '../widgets/roller.dart';
 import 'account.dart' show Working;
 import 'shopping.dart' show SearchBox;
+import 'version.dart' show getUpdate;
 
 /// Chooses where food is brought: from the saved addresses, or by typing one.
 void pickWhere(BuildContext context) {
@@ -631,6 +633,7 @@ class FoodAccountPage extends StatelessWidget {
             RowLink('Messages', icon: 'msg', count: store.unreadMessages, onTap: () => nav.go('messages')),
           ],
           RowLink('My addresses', icon: 'pin', sub: store.mainAddress?.address, onTap: () => nav.go('addresses')),
+          if (store.behind) RowLink('New update available', icon: 'phone', count: 1, onTap: () => getUpdate(context)),
           RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
           RowLink('Help', icon: 'ask', onTap: () => nav.go('help')),
           if (u != null)

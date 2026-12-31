@@ -119,7 +119,26 @@ function limit(string $name, int $max, int $minutes, string $say = 'That’s a l
     if (tally($name, $minutes) > $max) fail($say, 429);
 }
 function clear_limit(string $name): void { q('DELETE FROM limits WHERE k=?', [hash('sha256', $name)]); }
-function ip(): string { return $_SERVER['REMOTE_ADDR'] ?? ''; }
+/** Who is really asking. Behind Cloudflare everyone comes from a few of its addresses, and it says who they are. Only its own word counts. */
+function ip(): string {
+    $from = $_SERVER['REMOTE_ADDR'] ?? ''; $says = $_SERVER['HTTP_CF_CONNECTING_IP'] ?? '';
+    if (!filter_var($says, FILTER_VALIDATE_IP)) return $from;
+    foreach (json(setting('cloud')) as $r) if (in_range($from, (string) $r)) return $says;
+    return $from;
+}
+function in_range(string $ip, string $range): bool {
+    [$net, $bits] = explode('/', $range) + [1 => '']; $a = @inet_pton($ip); $b = @inet_pton($net);
+    if ($a === false || $b === false || strlen($a) !== strlen($b) || !ctype_digit($bits) || (int) $bits < 8 || (int) $bits > strlen($a) * 8) return false;
+    $whole = intdiv((int) $bits, 8); $rest = (int) $bits % 8;
+    return substr($a, 0, $whole) === substr($b, 0, $whole) && (!$rest || (ord($a[$whole]) ^ ord($b[$whole])) >> (8 - $rest) === 0);
+}
+/** Once a day, asks Cloudflare which addresses are its own. */
+function check_cloud(): void {
+    if (!($at = config('cloud_at', 'https://api.cloudflare.com/client/v4/ips')) || !once_in('cloud', 24 * 60)) return;
+    $c = curl_init($at); curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_FOLLOWLOCATION => false]);
+    $r = json((string) curl_exec($c))['result'] ?? []; $all = array_values(array_filter([...(array) ($r['ipv4_cidrs'] ?? []), ...(array) ($r['ipv6_cidrs'] ?? [])], fn ($x) => is_string($x) && preg_match('~^[0-9a-f.:]+/\d+$~', $x)));
+    if (count($all) > 5) set_setting('cloud', json_encode($all, JSON_UNESCAPED_SLASHES));
+}
 
 // ——— Doing something only once
 

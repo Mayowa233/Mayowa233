@@ -85,6 +85,29 @@ void main() {
     expect(await again(), true, reason: 'closing it isn’t Later');
   });
 
+  for (final (side, member, page) in [(Side.market, false, 'account'), (Side.market, true, 'account'), (Side.food, true, 'faccount'), (Side.shop, true, 'desk'), (Side.ride, true, 'rider')]) {
+    testWidgets('after Later it stays on their account, ${side.name}${member ? '' : ', not logged in'}', (t) async {
+      final r = await Robot.start(t, side: side, member: member, server: Server()..app = _app);
+      r.store
+        ..build = 27
+        ..changed();
+      await _wait(r);
+      await r.tap('Later');
+      await _wait(r);
+      r.nav.tab(page);
+      await _wait(r);
+      r.answers['web'] = true;
+      await r.tap(_title);
+      await _wait(r);
+      expect(r.asked.where((a) => a.$1 == 'web').single.$2, _url);
+      r.store
+        ..build = 28
+        ..changed();
+      await _wait(r);
+      expect(r.shows(_title), false);
+    });
+  }
+
   testWidgets('it waits while they’re busy', (t) async {
     final r = await Robot.start(t, server: Server()..app = _app);
     await r.go('product', ['14']);

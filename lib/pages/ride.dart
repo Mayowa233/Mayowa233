@@ -9,6 +9,7 @@ import '../logic/phone.dart';
 import '../logic/server.dart';
 import '../logic/store.dart';
 import '../logic/text.dart';
+import '../logic/version.dart';
 import '../nav.dart';
 import '../theme.dart';
 import '../tour.dart' show Spot;
@@ -20,6 +21,7 @@ import '../widgets/fields.dart';
 import '../widgets/icons.dart';
 import '../widgets/match.dart';
 import '../widgets/video.dart';
+import 'version.dart' show getUpdate;
 import 'buying.dart' show Steps;
 import 'desk.dart' show WhySheet;
 import 'orders.dart' show Face;
@@ -707,6 +709,7 @@ class RiderPage extends StatelessWidget {
         ]),
         Group([
           RowLink('Go shopping', icon: 'bag', onTap: () => nav.cross(Side.market)),
+          if (store.behind) RowLink('New update available', icon: 'phone', count: 1, onTap: () => getUpdate(context)),
           RowLink('Settings', icon: 'gear', onTap: () => nav.go('settings')),
           RowLink('Get help', icon: 'ask', count: store.unreadHelp, onTap: nav.askUs),
           RowLink('Log out', icon: 'out', arrow: false, onTap: nav.logOut),

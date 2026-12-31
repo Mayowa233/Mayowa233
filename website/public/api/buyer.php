@@ -33,9 +33,9 @@ const APP_AT = 'https://github.com/Mayowa233/Mayowa233/releases/latest';
 function app_out(): ?array {
     $a = json(setting('app')); return empty($a['build']) ? null : ['build' => (int) $a['build'], 'least' => (int) ($a['least'] ?? 0), 'url' => (string) $a['url']];
 }
-/** Once an hour, looks for a newer app where they're published. */
+/** Every few minutes, looks for a newer app where they're published, so people hear about it soon after it's out. */
 function newer_app(): void {
-    if (!($at = config('app_at', APP_AT)) || !once_in('app', 60)) return;
+    if (!($at = config('app_at', APP_AT)) || !once_in('app', 5)) return;
     $c = curl_init($at); curl_setopt_array($c, [CURLOPT_NOBODY => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_FOLLOWLOCATION => false]);
     curl_exec($c); $to = (string) curl_getinfo($c, CURLINFO_REDIRECT_URL);
     if (preg_match('~^(https://\S+)/tag/build-(\d+)$~', $to, $m) && (int) $m[2] > (int) (json(setting('app'))['build'] ?? 0)) set_setting('app', json_encode(['build' => (int) $m[2], 'url' => "$m[1]/download/build-$m[2]/malete-marketplace.apk"] + json(setting('app'))));
@@ -210,7 +210,8 @@ function buyer_routes(): array {
         'GET front' => function () {
             $all = front(); $tag = '"' . md5(json_encode($all)) . '"';
             header("ETag: $tag");
-            if (($_SERVER['HTTP_IF_NONE_MATCH'] ?? '') === $tag) { http_response_code(304); exit; }
+            // Whoever packs it smaller on the way puts W/ in front.
+            if (preg_replace('~^W/~', '', $_SERVER['HTTP_IF_NONE_MATCH'] ?? '') === $tag) { http_response_code(304); exit; }
             return $all;
         },
         'GET reviews' => function () {

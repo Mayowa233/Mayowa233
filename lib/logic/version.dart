@@ -10,8 +10,11 @@ import 'store.dart';
 extension VersionLogic on Store {
   int get _new => newest?.n('build') ?? 0;
 
+  /// There's a newer one. It stays in their account until they have it.
+  bool get behind => build > 0 && _new > build;
+
   /// There's a newer one, and it's time to say so: once each time the app is opened, and a day after "Later".
-  bool get canUpdate => build > 0 && _new > build && !toldOfNew && now().millisecondsSinceEpoch >= later;
+  bool get canUpdate => behind && !toldOfNew && now().millisecondsSinceEpoch >= later;
 
   /// So old that the server can't work with it any more.
   bool get tooOld => build > 0 && build < (newest?.n('least') ?? 0);
