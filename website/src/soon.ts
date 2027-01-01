@@ -43,7 +43,14 @@ try { const had = localStorage.getItem(KEY); if (had) thank(had); } catch { /* P
 const to = new URLSearchParams(location.search).get('to');
 if (to && /^\/[\w/-]+(\?side=\w+)?$/.test(to)) {
   $('#app').hidden = false; $<HTMLAnchorElement>('#open').href = `malete:/${to === '/login' ? '/' : to}`;
-  if (!/Android/i.test(navigator.userAgent)) { $('#open').remove(); $('#app b').textContent = 'Open Malete on your phone'; }
+  // A shop's pages work in the browser too, and an iPhone has only those.
+  const web = $<HTMLAnchorElement>('#web');
+  if (!to.startsWith('/drive')) { web.href = `/vendors?to=${encodeURIComponent(to)}`; web.hidden = false; }
+  if (!/Android/i.test(navigator.userAgent)) {
+    $('#open').remove();
+    if (web.hidden) $('#app b').textContent = 'Open Malete on your phone';
+    else { web.className = 'btn'; web.textContent = 'Continue'; $('#app b').textContent = 'Go to your shop'; }
+  }
 }
 // On a slow network the button can be pressed before this file is here.
 const early = new URLSearchParams(location.search).get('email');

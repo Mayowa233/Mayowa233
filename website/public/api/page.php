@@ -1,19 +1,41 @@
 <?php
-/** Gives out the website's pages. Until launch day there's only the coming soon page, and the few that people and app stores always need. */
+/**
+ * Gives out the website's pages. Until launch day there's only the coming soon page, and the few that people and app stores always need.
+ * Vendors without the app get a link of their own, /vendors. It opens the shop pages in that browser, and nothing on the website leads to it.
+ */
 declare(strict_types=1);
 define('MALETE', 1);
 ini_set('display_errors', '0');
 require __DIR__ . '/lib.php';
 require __DIR__ . '/early.php';
 
+/** Remembers a browser that came in with the vendors' link. */
+const VENDOR = 'malete_vendor';
+/** The pages of a shop and of a biker that an address in our emails can lead to, or nothing. */
+function led(string $to): string { return preg_match('~^/(today|orders|items|messages|shop|points|verify|sales|settings|login|help|drive)(/[\w-]+){0,2}(\?side=(market|food))?$~D', $to) ? $to : ''; }
+
 $path = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+$side = preg_match('/(?:^|&)side=(market|food)(?:&|$)/', $_SERVER['QUERY_STRING'] ?? '', $m) ? "?side=$m[1]" : '';
+if (preg_match('~^/vendors?/?$~i', $path)) {
+    // WhatsApp and the others look at a link before people do, and show this with it.
+    if (preg_match('~^WhatsApp/|facebookexternalhit|TelegramBot|Twitterbot~i', $_SERVER['HTTP_USER_AGENT'] ?? '')) {
+        header('Content-Type: text/html; charset=utf-8'); header('X-Robots-Tag: noindex'); $at = rtrim(config('site', 'https://maletemarketplace.tech'), '/');
+        exit("<!doctype html><html lang=\"en\"><head><title>Open your shop on Malete</title><meta property=\"og:title\" content=\"Open your shop on Malete\"><meta property=\"og:description\" content=\"Set up your shop or kitchen and add what you sell.\"><meta property=\"og:site_name\" content=\"Malete Marketplace\"><meta property=\"og:url\" content=\"$at/vendors\"><meta property=\"og:image\" content=\"$at/icon-512.png?2\"></head><body></body></html>");
+    }
+    session_cookie('1', time() + 365 * 86400, VENDOR);
+    header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
+    $to = led(is_string($_GET['to'] ?? null) ? $_GET['to'] : '');
+    // Points are only in the app, so news about them leads to the shop.
+    if (str_starts_with($to, '/points')) $to = '/today';
+    header('Location: ' . ($to && !str_starts_with($to, '/drive') ? $to : "/signup$side"), true, 302); exit;
+}
 $name = preg_match('~^/(privacy|terms|delete-account|drive)(\.html|/|$)~', $path, $m) ? $m[1] : (in_array($path, ['', '/', '/index.html', '/soon.html', '/api/page.php'], true) ? 'index' : 'seller');
 // The app shows a few of these pages itself, and they work there the whole time.
-$open = from_app() || is_open();
-header('Cache-Control: private, no-cache'); header('Vary: User-Agent');
+$open = from_app() || is_open() || ($name === 'seller' && isset($_COOKIE[VENDOR]));
+header('Cache-Control: private, no-cache'); header('Vary: User-Agent, Cookie');
 if (!$open && ($name === 'seller' || $name === 'drive')) {
     // Our emails to people who have the app already lead to these, so the first page offers to open them there.
-    $to = preg_match('~^/(today|orders|items|messages|shop|points|verify|sales|settings|login|help|drive)(/[\w-]+){0,2}$~', $path) ? $path . (preg_match('/^side=(market|food)$/', $_SERVER['QUERY_STRING'] ?? '') ? "?$_SERVER[QUERY_STRING]" : '') : '';
+    $to = led($path . (preg_match('/^side=(market|food)$/', $_SERVER['QUERY_STRING'] ?? '') ? "?$_SERVER[QUERY_STRING]" : ''));
     header('Location: /' . ($to ? '?to=' . rawurlencode($to) : ''), true, 302); exit;
 }
 if (!$open && $name === 'index') $name = 'soon';

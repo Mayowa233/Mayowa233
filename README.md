@@ -144,7 +144,8 @@ TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
 
 Until a manager presses Launch in the admin pages, `soon.html` is the only page people can open, and it takes their
 email. `public/api/page.php` gives out the pages. `/terms`, `/privacy`, `/delete-account`, the admin pages, and the pages the
-app opens itself always work. `public/api/early.php` keeps the list, sends a short welcome, and sends the launch email once
+app opens itself always work. Vendors without the app (an iPhone, or a phone that refuses it) get `/vendors`: it opens the
+shop pages in that browser for a year, and nothing on the website leads to it. `public/api/early.php` keeps the list, sends a short welcome, and sends the launch email once
 Google Play has the app. Emails go out slowly, inside the mail plan's limit for a day, and each has a link that stops them.
 `website/tests/soon.test.cjs` goes through all of it.
 
