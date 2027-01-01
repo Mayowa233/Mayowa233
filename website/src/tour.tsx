@@ -27,7 +27,7 @@ const shop = (food: boolean, some: boolean): Step[] => [
   { at: '/items', on: ['main .head .btn', 'main .empty .btn'], title: food ? 'Your menu' : 'Your items', text: some ? 'Tap here to add more.' : food ? 'Put in what you cook.' : 'Put in what you sell.', end: some ? ['Done', '/today'] : [food ? 'Add dishes' : 'Add an item', '/items/new'] },
 ];
 const bike = (): Step[] => [
-  { at: '/drive', on: ['.facade .go'], title: 'Deliveries are in the app', text: 'Tap Start working there, and your phone rings when there’s one.' },
+  { at: '/drive', on: ['.facade .go'], title: 'Start here', text: 'Your phone rings when there’s a delivery.' },
   { at: '/drive', icon: 'lock', title: 'At the door', text: 'Let the buyer check it, then type in their code.' },
   { at: '/drive/me', on: [near('Bank')], title: 'Your bank account', text: 'We send your money here.', end: ['Done', '/drive'] },
 ];

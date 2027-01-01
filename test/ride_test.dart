@@ -55,6 +55,68 @@ void main() {
     r.has(['Today', '₦700', 'Fola Footwear to Room 4, Al-Amin Hostel', 'Coming']);
   });
 
+  testWidgets('choose how to be paid, ask for it, and see it sent', (t) async {
+    final s = Server()..makeBiker(every: null);
+    for (var i = 0; i < 3; i++) {
+      final o = s.sell(shop: 4, what: const [(21, '', 1)]);
+      s
+        ..accept(o)
+        ..take(o, other: false)
+        ..collect(o)
+        ..finish(o);
+      // One today, and two before today.
+      o.done = now - i * day;
+    }
+    final r = await Robot.start(t, server: s, side: Side.ride);
+    await r.open('earned');
+    r.has(['Coming', '₦2,100', 'How often do you want your pay?', 'Today', 'This week', 'This month']);
+    await r.tap('Request payout');
+    expect(s.asked, isNot(contains('driver/payout')), reason: 'the button is closed until they choose');
+    await r.tap('Daily');
+    r
+      ..has(['Get paid', 'Ready', '₦1,400', 'Request payout'])
+      ..hasNot(['How often']);
+    await r.tap('Request payout');
+    expect(s.payouts.single['sum'], 1400);
+    expect(r.toast, 'You asked for ₦1,400');
+    r.has(['Your payout', 'Requested', '2 deliveries']);
+    final times = s.asked.where((a) => a == 'driver/payout').length;
+    await r.tap('Requested');
+    expect(s.asked.where((a) => a == 'driver/payout').length, times);
+
+    s.answerPayout(back: 'The bank says the account number is wrong.');
+    await r.open('earned');
+    await r.store.refresh();
+    await r.settle();
+    r.has(['We couldn’t send ₦1,400', 'The bank says the account number is wrong.', 'Ready', 'Not sent']);
+    await r.tap('Request payout');
+    s.answerPayout();
+    await r.store.refresh();
+    await r.settle();
+    r.has(['Coming', '₦700', 'Opens at midnight', 'Sent', 'Paid']);
+    await r.tap('Weekly');
+    r.has(['Opens on Monday']);
+    await r.tap('Monthly');
+    r.has(['Opens on ']);
+    expect(s.biker!['every'], 'month');
+  });
+
+  testWidgets('a paused biker still sees their money', (t) async {
+    final s = Server()..makeBiker(status: 'paused', note: 'Call us.');
+    final o = s.sell(shop: 4, what: const [(21, '', 1)]);
+    s
+      ..accept(o)
+      ..take(o, other: false)
+      ..collect(o)
+      ..finish(o);
+    o.done = now - day;
+    final r = await Robot.start(t, server: s, side: Side.ride);
+    await r.open('rides');
+    await r.tap('Your earnings');
+    expect(r.page, 'earned');
+    r.has(['Ready', '₦700']);
+  });
+
   testWidgets('food has no video to compare', (t) async {
     final (r, o) = await biker(t, shop: 4, what: const [(21, '', 2)]);
     await r.tap('Accept');

@@ -32,7 +32,10 @@ their own before their application is sent (`bikerTerms` in `website/src/words.t
 `Photo` in `website/src/ui.tsx`). Only faces and the food circles are cut to fit.
 
 **Bikers** sign in from the welcome screen too. Every biker on duty is rung for a pickup and the first to accept gets it. They
-compare the item with the seller's recording, collect it, and finish with the buyer's code.
+compare the item with the seller's recording, collect it, and finish with the buyer's code. They choose to be paid daily, weekly or
+monthly. When that day (midnight), week (Sunday night) or month (its last night) ends, **Request payout** opens for what they earned in
+it, on Nigerian time. Changing the choice never takes back what was ready. The team sees each request on the money page, and sends it or says why
+it couldn't, which puts the money back. `website/public/api/payouts.php` has the rules, and the website does everything for bikers that the app does.
 
 New orders, pickups and a biker at the door ring even when the phone is on silent.
 
@@ -133,6 +136,7 @@ TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
 | `public/api/page.php`, `public/api/early.php` | Which pages are open, the early access list, and launching |
 | `public/api/index.php` | Every address the server answers |
 | `public/api/account.php` | Accounts for buyers, sellers and bikers |
+| `public/api/payouts.php` | What bikers earned, when they can ask for it, and sending it |
 | `public/api/staff.php` | The team's accounts. They have their own table, cookie and login under `team/`, and nothing in a customer's account opens the admin pages |
 | `public/api/orders.php` | Orders and their money, from the shop to the buyer |
 | `public/api/buyer.php` | What the app needs for buyers: the shops, buying, the wallet, chats and reviews |
@@ -146,7 +150,7 @@ TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
 Until a manager presses Launch in the admin pages, `soon.html` is the only page people can open, and it takes their
 email. `public/api/page.php` gives out the pages. `/terms`, `/biker-terms`, `/privacy`, `/delete-account`, the admin pages, and the pages the
 app opens itself always work. Vendors without the app (an iPhone, or a phone that refuses it) get `/vendors`: it opens the
-shop pages in that browser for a year, and nothing on the website leads to it. `public/api/early.php` keeps the list, sends a short welcome, and sends the launch email once
+shop pages in that browser for a year, and nothing on the website leads to it. Bikers without the app get `/bikers` the same way. `public/api/early.php` keeps the list, sends a short welcome, and sends the launch email once
 Google Play has the app. Emails go out slowly, inside the mail plan's limit for a day, and each has a link that stops them.
 `website/tests/soon.test.cjs` goes through all of it.
 

@@ -1,5 +1,5 @@
 <?php
-/** The managers' side of the team pages: the sums, the people, emails to many people at once, and what bikers are owed. */
+/** The managers' side of the team pages: the sums, the people, and emails to many people at once. */
 declare(strict_types=1);
 defined('MALETE') or exit;
 
@@ -8,7 +8,7 @@ const ADMIN = '/vis-ghf1';
 
 // ——— The sums
 
-/** Whether a biker made the trip, so they have to be paid for it. Said once more in SQL, in driver_dues(). */
+/** Whether a biker made the trip, so they have to be paid for it. Said once more in SQL, as TRIP. */
 function trip_made(array $o): bool { return $o['way'] === 'delivery' && $o['driver_id'] && ((int) $o['stage'] === 3 || ($o['back'] !== '' && $o['cancelled'] !== '')); }
 /** Every naira in some orders: what buyers paid, and where it goes. What we keep is always our fee and the delivery fees, less what bikers get. */
 function sums(array $orders): array {
@@ -86,16 +86,6 @@ function days_asked(): int { $d = (int) ($_GET['days'] ?? 30); return in_array($
 
 /** Who shares what we keep, and how much of it. */
 function shares(): array { return json(setting('shares')); }
-
-/** Trips that bikers haven't been paid for. */
-function driver_dues(int $driver = 0): array {
-    $out = [];
-    foreach (rows("SELECT id,driver_id,pay FROM orders WHERE test=0 AND paid=1 AND way='delivery' AND pay>0 AND driver_paid=0 AND driver_id IS NOT NULL AND (stage=3 OR (back<>'' AND cancelled<>''))" . ($driver ? " AND driver_id=$driver" : '') . ' ORDER BY id') as $o) {
-        $out[(int) $o['driver_id']]['sum'] = ($out[(int) $o['driver_id']]['sum'] ?? 0) + (int) $o['pay'];
-        $out[(int) $o['driver_id']]['orders'][] = (int) $o['id'];
-    }
-    return $out;
-}
 
 // ——— People
 
@@ -208,17 +198,6 @@ function admin_routes(): array {
             email($u['email'], $block ? 'Your account is paused' : 'Your account is open again', $block ? "You can’t log in to Malete Marketplace for now.\n\n$note\n\nReply to this email to sort it out." : "You can log in to Malete Marketplace again.\n\nLog in | /login");
             did(($block ? 'Paused the account of ' : 'Reopened the account of ') . $u['name']);
             return person_out($id);
-        },
-        'POST team/driver-paid' => function () {
-            manager(); $id = number('driver');
-            $d = driver_dues($id)[$id] ?? fail('This driver has already been paid.', 409);
-            if ($d['sum'] !== number_big('sum')) fail('The amount has changed. Look at it again.', 409);
-            q('UPDATE orders SET driver_paid=? WHERE driver_paid=0 AND id IN (' . implode(',', $d['orders']) . ')', [now()]);
-            $u = one('SELECT u.id,u.name,u.email FROM drivers d JOIN users u ON u.id=d.user_id WHERE d.id=?', [$id]);
-            email($u['email'], 'We sent you ' . naira($d['sum']), 'We sent ' . naira($d['sum']) . ' to your bank account for ' . count($d['orders']) . (count($d['orders']) === 1 ? ' delivery' : ' deliveries') . ".\n\nSee your deliveries | /drive/done");
-            alert((int) $u['id'], 'We sent you ' . naira($d['sum']), 'It’s for your deliveries.', '/drive/done', 'money');
-            did('Paid ' . naira($d['sum']) . " to biker $u[name]");
-            return team_state();
         },
         'POST team/shares' => function () {
             manager(); $out = []; $all = 0;

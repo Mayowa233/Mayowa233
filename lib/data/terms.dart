@@ -145,6 +145,7 @@ const bikerTerms = <Section>[
       'You see what a delivery pays before you accept it. That amount doesn’t change afterwards.',
       'It’s yours when the buyer has given you their code. If a buyer turns the item away or can’t be reached, you’re paid once it’s back with the shop.',
       'There’s no pay for an item you didn’t collect.',
+      'Choose to be paid daily, weekly or monthly. When that day, week or month ends, you can request what you earned in it.',
       'We send your pay to the bank account in your details. Check the number, because we can’t always get a wrong transfer back.',
       'The buyer has already paid us. Don’t ask them or the shop for money.',
       'You look after your own taxes on what you earn.',

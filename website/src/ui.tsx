@@ -51,6 +51,10 @@ export function ShopFront({ name, side = 'market', photo, open = true, badge, ch
   );
 }
 
+/** How well a shop's video matches the listing. */
+export const Score = ({ o }: { o: { score: number | null; checking?: boolean; look: string[] } }) => (o.checking ? <p class="aside"><Ic name="clock" size={20} />Checking the video</p> : o.score === null ? null
+  : <div class={`scored ${o.score >= 75 ? 'good' : o.score >= 50 ? 'fair' : 'low'}`}><b>{o.score}%</b><div><span>{o.score >= 75 ? 'It matches the listing' : o.score >= 50 ? 'It partly matches the listing' : 'It may be the wrong item'}</span>{o.look.map((t) => <small key={t}>{t}</small>)}</div></div>);
+
 export const Empty = ({ title, icon = 'bag', children, action }: { title: string; icon?: IconName; children: ComponentChildren; action?: ComponentChildren }) => (
   <div class="empty"><span class="blob"><Ic name={icon} size={34} /></span><h2>{title}</h2><p>{children}</p>{action}</div>
 );

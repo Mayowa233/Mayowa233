@@ -19,7 +19,7 @@ class Sale {
   final int at = now;
   final String code = '4821';
   bool paid = false, waitOk = false, here = false, test = false;
-  int payment = 0, stage = 0, accepted = 0, answerBy = 0, waitDay = 0, recordBy = 0, packed = 0;
+  int payout = 0, payment = 0, stage = 0, accepted = 0, answerBy = 0, waitDay = 0, recordBy = 0, packed = 0;
   int taken = 0, collected = 0, done = 0, settled = 0, refunded = 0, stars = 0;
   String cancelled = '', back = '', problem = '', report = '', video = '';
   bool biker = false, checking = false;
@@ -289,7 +289,8 @@ class Server extends Api {
     earn('item', 10);
   }
   void makeSecond({int id = 4}) => second = shops.firstWhere((s) => s['id'] == id);
-  void makeBiker({String status = 'approved', bool duty = true, String note = ''}) => biker = {
+  void makeBiker({String status = 'approved', bool duty = true, String note = '', String? every = 'day'}) => biker = {
+        'every': ?every,
         'status': status, 'note': note, 'duty': duty, 'byEmail': false, 'vehicle': 'Motorcycle', 'plate': 'KWL 214 QA', //
         'area': 'Malete', 'face': null, 'bank': {'bank': 'GTBank', 'number': '0123456789', 'name': 'AISHA BELLO'},
       };
@@ -493,10 +494,69 @@ class Server extends Api {
         'past': [
           for (final o in orders)
             if (o.biker && !o.other && o.stage == 3)
-              {'id': o.ref, 'shop': o.shop['name'], 'place': o.place, 'at': o.done, 'back': false, 'pay': 700, 'paid': o.settled > 0, 'test': o.test},
+              {
+                'id': o.ref, 'shop': o.shop['name'], 'place': o.place, 'at': o.done, 'back': false, 'pay': 700, 'test': o.test, //
+                'paid': o.settled > 0, 'asked': o.settled == 0 && o.payout > 0, 'ready': _ready(o),
+              },
         ],
+        'money': const ['approved', 'paused'].contains(d['status']) ? _earnings() : null,
       },
     };
+  }
+
+  /// What a biker asked for, newest first.
+  final payouts = <Map<String, Object?>>[];
+
+  /// When the day, week or month began, and when the next one does.
+  (int, int) _period(String every) {
+    final d = clock.now(), y = d.year, m = d.month;
+    final (a, b) = switch (every) {
+      'week' => (DateTime(y, m, d.day - d.weekday + 1), DateTime(y, m, d.day - d.weekday + 8)),
+      'month' => (DateTime(y, m), DateTime(y, m + 1)),
+      _ => (DateTime(y, m, d.day), DateTime(y, m, d.day + 1)),
+    };
+    return (a.millisecondsSinceEpoch, b.millisecondsSinceEpoch);
+  }
+
+  List<Sale> get _trips => [for (final o in orders) if (o.biker && !o.other && o.stage == 3 && !o.test) o];
+  bool _ready(Sale o) {
+    final every = '${biker!['every'] ?? ''}', from = biker!['from'] as int? ?? 0;
+    return every != '' && o.settled == 0 && o.payout == 0 && o.done < math.max(_period(every).$1, from);
+  }
+
+  Map<String, Object?> _earnings() {
+    final every = '${biker!['every'] ?? ''}', free = _trips.where((o) => o.settled == 0 && o.payout == 0), ready = free.where(_ready).length;
+    int since(String e) => _trips.where((o) => o.done >= _period(e).$1).length * 700;
+    return {
+      'every': every, 'opens': every == '' ? 0 : _period(every).$2, 'ready': ready * 700, 'readyCount': ready, 'coming': (free.length - ready) * 700, //
+      'today': since('day'), 'week': since('week'), 'month': since('month'), 'earned': _trips.length * 700, 'payouts': payouts,
+    };
+  }
+
+  void askPayout() {
+    final ready = _trips.where(_ready).toList();
+    if (payouts.any((p) => p['status'] == 'waiting')) return;
+    if (ready.isEmpty) fail('There’s nothing to request yet.', status: 409);
+    if (biker!['bank'] == null) fail('Add your bank account first.', status: 409);
+    payouts.insert(0, {'id': payouts.length + 1, 'sum': ready.length * 700, 'count': ready.length, 'status': 'waiting', 'note': '', 'at': now, 'done': 0});
+    for (final o in ready) {
+      o.payout = payouts.length;
+    }
+  }
+
+  /// The team sent what a biker asked for, or couldn't.
+  void answerPayout({String back = ''}) {
+    final p = payouts.first
+      ..['status'] = back == '' ? 'sent' : 'back'
+      ..['note'] = back
+      ..['done'] = now;
+    for (final o in orders.where((o) => o.payout == p['id'])) {
+      if (back == '') {
+        o.settled = now;
+      } else {
+        o.payout = 0;
+      }
+    }
   }
 
   // ---- answering ----
@@ -845,6 +905,18 @@ class Server extends Api {
   Map<String, Object?> _biker(String at, J b) {
     if (at == 'driver/duty') {
       biker!['duty'] = b.b('on');
+      return _bikerState();
+    }
+    if (at == 'driver/every') {
+      if (!const ['day', 'week', 'month'].contains(b.s('every'))) fail('Choose daily, weekly or monthly.');
+      // What was ready stays ready.
+      biker!
+        ..['from'] = biker!['every'] == null ? 0 : math.max(_period('${biker!['every']}').$1, biker!['from'] as int? ?? 0)
+        ..['every'] = b.s('every');
+      return _bikerState();
+    }
+    if (at == 'driver/payout') {
+      askPayout();
       return _bikerState();
     }
     final o = by(b.s('id'));

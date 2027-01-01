@@ -30,7 +30,7 @@ const apply = async (p, name, email, number) => {
   await p.getByLabel('Where will you be working?').fill('Malete town and the campus');
   await paper(p, 'Your face', 'polo-w'); await pill(p, 'National ID \\(NIN\\)'); await paper(p, 'Your ID', 'wine');
   await p.getByLabel('Their full name').fill('Sola Bello');
-  await p.getByLabel('Their phone number').fill('08030000099');
+  await p.getByLabel('Their phone number').fill('08030000099'); await pill(p, 'Weekly');
 };
 
 test('drivers apply, and the team approves them', async () => {
@@ -71,13 +71,12 @@ test('drivers apply, and the team approves them', async () => {
   }
   await s.mailTo('ada@example.com', 'You can start delivering');
   await p.reload();
-  await p.getByRole('heading', { name: 'Ready when you are, Ada' }).waitFor();
-  await p.getByRole('link', { name: 'Find deliveries' }).waitFor();
+  await p.getByRole('heading', { name: 'You’re off work' }).waitFor();
   await tidy(p);
   await shot(p, 'drive-ready'); await wide(p, 'drive-ready');
   // The app and the website are the same account.
   ada = person(s.site); const c = (await p.context().cookies()).find((x) => x.name === 'malete'); ada.cookie = `${c.name}=${c.value}`;
-  assert.equal((await ada.post('driver/duty', { on: true })).status, 200);
+  await button(p, 'Start working').click(); await p.getByRole('heading', { name: 'You’re working' }).waitFor(); assert.equal((await ada.get('driver/state')).state.driver.duty, true);
 });
 
 const record = async (id) => assert.equal((await u.post('seller/order/film', { id, video: (await u.video(mp4())).url })).status, 200);
@@ -135,7 +134,7 @@ test('a test order goes from the shop, through a biker, to the buyer', async () 
   await ada.post('driver/take', { id }); await p.reload();
   await p.getByRole('heading', { name: 'Ada is coming to collect it' }).waitFor();
   await tidy(p); await shot(p, 'order-driver');
-  await driver.reload(); await driver.getByRole('heading', { name: 'You have a delivery' }).waitFor();
+  await driver.reload(); await driver.getByRole('heading', { name: 'You have this one' }).waitFor();
   // The first one doesn't match, so the seller records it again and Ada takes it.
   await ada.post('driver/mismatch', { id }); await p.reload();
   await p.locator('.fix', { hasText: 'doesn’t match your video' }).waitFor();
@@ -214,12 +213,12 @@ test('a buyer refuses one at the door, another reports a problem, and the team s
   await shot(p, 'sales');
   await t.goto(`${s.site}/vis-ghf1/money`);
   await t.getByText('to Fola Gadgets').waitFor();
-  await t.getByText('to Ada Musa').waitFor();
+  await t.getByText('₦1,200, Ada Musa').waitFor(); await t.getByText('3 deliveries, paid weekly').waitFor();
   await tidy(t);
   await shot(t, 'team-money');
   s.sql(`UPDATE drivers SET bank='{"bank":"Some Bank","number":"0123456789","name":"Ada Musa"}' WHERE id=1`); await t.reload();
   await t.getByText('In people’s wallets').waitFor();
-  for (let i = 0; i < 2; i += 1) { await button(t, 'I’ve sent it').first().click(); await button(t, 'Yes, I’ve sent it').click(); await t.locator('.sheet').waitFor({ state: 'detached' }); }
+  for (const name of ['I’ve sent it', 'Pay now']) { await button(t, name).first().click(); await button(t, 'Yes, I’ve sent it').click(); await t.locator('.sheet').waitFor({ state: 'detached' }); }
   await t.getByText('Nothing to send').waitFor();
   await p.goto(`${s.site}/orders`);
   await p.getByRole('tab', { name: 'Finished' }).click();

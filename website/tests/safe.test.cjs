@@ -66,7 +66,7 @@ test('every address asks who you are first', async () => {
   }
   assert.deepEqual(wrong, []); assert.equal(all(), before);
   // A helper on the team doesn't see the money or anyone's account.
-  const boss_only = ['GET team/sums', 'GET team/people', 'GET team/person', 'GET team/mail', 'GET team/orders.csv', 'POST team/person', 'POST team/erase', 'POST team/paid', 'POST team/payment', 'POST team/cashout', 'POST team/pay-bank', 'POST team/pay', 'POST team/google', 'POST team/refunded', 'POST team/invite', 'POST team/remove', 'POST team/role', 'POST team/shares', 'POST team/mail', 'POST team/mail-day', 'POST team/driver-paid', 'POST team/points', 'POST team/points-rules', 'POST team/app'];
+  const boss_only = ['GET team/sums', 'GET team/people', 'GET team/person', 'GET team/mail', 'GET team/orders.csv', 'POST team/person', 'POST team/erase', 'POST team/paid', 'POST team/payment', 'POST team/cashout', 'POST team/payout', 'POST team/pay-bank', 'POST team/pay', 'POST team/google', 'POST team/refunded', 'POST team/invite', 'POST team/remove', 'POST team/role', 'POST team/shares', 'POST team/mail', 'POST team/mail-day', 'POST team/driver-paid', 'POST team/points', 'POST team/points-rules', 'POST team/app'];
   for (const r of boss_only) { const [method, at] = r.split(' '), a = await helper.call(method, `api/${at}`, method === 'POST' ? '{"id":1,"user":1}' : undefined); assert.equal(a.status, 403, `${r} for a helper`); }
   const st = (await helper.get('team/state')).state; for (const k of ['money', 'team', 'log', 'payBank', 'shares', 'slips']) assert.equal(st[k], undefined, k);
 });
@@ -193,7 +193,7 @@ test('a biker’s account can be deleted, once they’ve been paid', async () =>
   // They can change their mind.
   assert.equal((await musa.post('me/keep')).who.closing, 0); await musa.post('me/delete', { password: pw });
   await sweep(); assert.equal((await musa.get('me')).who.user.name, 'Musa Bello', 'not before the money is sent');
-  const d = (await boss.get('team/state')).state.money.drivers[0]; assert.equal(d.sum, 700); assert.equal((await boss.post('team/driver-paid', { driver: d.id, sum: 700 })).status, 200); await sweep();
+  const m = (await boss.get('team/state')).state.money, d = m.payouts[0]; assert.deepEqual([m.payouts.length, m.drivers.length, d.sum, d.bank.number], [1, 0, 700, '3333333333']); assert.equal((await boss.post('team/payout', { id: d.id, do: 'sent' })).status, 200); await sweep();
   assert.equal((await musa.get('me')).who, null); assert.deepEqual(traces(['musa@example.com', 'Musa Bello', '08030000040', 'MUS 123', 'Sola Backer']).filter((t) => t !== 'drivers: Sola Backer'), []); assert.ok(!onDisk().some((x) => files.some((f) => x.includes(f))), 'their papers are gone');
   assert.ok(!(await boss.get('team/state')).state.drivers.some((x) => x.name === 'Deleted account'));
 });

@@ -41,6 +41,11 @@ export const bikerTerms: [IconName, string][] = [
 ];
 /** Bikers have terms of their own. */
 export const termsAt = () => (/^\/drive(\/|$)/.test(location.pathname) ? '/biker-terms' : '/terms');
+/** How often a biker gets their pay. */
+export const payOften: [string, string][] = [['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly']];
+export const often = (every: string) => payOften.find(([k]) => k === every)?.[1] ?? '';
+/** When the next day, week or month starts, and with it the button. */
+export const opensAt = (every: string, at: number) => (every === 'day' ? 'Opens at midnight' : every === 'week' ? 'Opens on Monday' : `Opens on ${new Date(at + 36e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}`);
 const DAY = 864e5;
 export function when(at: number): string {
   const d = new Date(at), now = new Date(), mins = Math.round((now.getTime() - at) / 6e4);

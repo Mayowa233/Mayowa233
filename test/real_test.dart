@@ -43,7 +43,8 @@ void main() {
   final at = Platform.environment['REAL'];
   if (at == null) return test('only with the website running', () {}, skip: true);
   final real = J.of(jsonDecode(File(at).readAsStringSync())), pw = real.s('pw'), site = real.s('site'), matching = real.b('matching');
-  final boss = HttpApi(at: site)..pass = Uri.decodeComponent(real.s('boss'));
+  // The team has a cookie of its own.
+  final boss = HttpApi(at: site)..pass = '-; malete_team=${real.s('boss')}';
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
   final stores = <Store>[];
@@ -223,6 +224,47 @@ void main() {
     await ada.handToBuyer(ada.jobBy(o.id)!, mine(o.id).code);
     await zee.pull();
     expect(mine(o.id).done, isTrue);
+  });
+
+  test('a biker chooses daily, asks for their pay after midnight, and the team sends it', () async {
+    await boss.post('team/pay', {'pay': 700});
+    final o = await buy('Smoky jollof rice', food: true);
+    await bisi.pull();
+    await bisi.acceptSale(bisi.saleBy(o.id)!);
+    await ada.pull();
+    await ada.takeJob(ada.ride!.free.firstWhere((j) => j.id == o.id));
+    await ada.collect(ada.jobBy(o.id)!);
+    await zee.pull();
+    await ada.handToBuyer(ada.jobBy(o.id)!, mine(o.id).code);
+    await ada.payEvery(PayEvery.month);
+    expect(ada.ride!.money!.opens, 'Opens on 1${nb}January');
+    await ada.payEvery(PayEvery.day);
+    var m = ada.ride!.money!;
+    expect((m.every, m.opens, m.ready, m.coming, m.today, ada.earnedToday), (PayEvery.day, 'Opens at midnight', 0, 700, 700, 700));
+    await expectLater(ada.askPayout(), throwsA(isA<Problem>().having((p) => p.status, 'status', 409)));
+    // The website's clock moves to the next day, and back afterwards.
+    void clock(String at) => File('${real.s('dir')}/clock.txt').writeAsStringSync(at);
+    clock('2026-12-24T00:00');
+    await Future<void>.delayed(const Duration(seconds: 2));
+    await ada.pull();
+    m = ada.ride!.money!;
+    expect((m.ready, m.coming, m.today, m.asked), (700, 0, 0, 0));
+    expect(ada.ride!.past.firstWhere((p) => p.id == o.id).state, 'Ready');
+    await expectLater(ada.askPayout(), throwsA(isA<Problem>().having((p) => p.message, 'message', 'Add your bank account first.')));
+    await ada.send('account', {'name': 'Ada Rider', 'phone': '08030000040', 'bank': 'GTBank', 'number': '0123456789', 'holder': 'Ada Rider', 'for': 'driver'});
+    await ada.pull();
+    await ada.askPayout();
+    m = ada.ride!.money!;
+    expect((m.ready, m.asked, m.payouts.single.state), (0, 700, 'Requested'));
+    final asked = (await boss.get('team/state')).j('state').j('money').l('payouts').single;
+    expect((asked.n('sum'), asked.j('bank').s('number')), (700, '0123456789'));
+    await boss.post('team/payout', {'id': asked.n('id'), 'do': 'sent'});
+    await ada.pull();
+    m = ada.ride!.money!;
+    expect((m.asked, m.payouts.single.state, ada.ride!.past.firstWhere((p) => p.id == o.id).state), (0, 'Sent', 'Paid'));
+    clock('2026-12-23T12:00');
+    await boss.post('team/pay', {'pay': 0});
+    await Future<void>.delayed(const Duration(seconds: 2));
   });
 
   test('the kitchen takes it there itself, and keeps the delivery fee', () async {

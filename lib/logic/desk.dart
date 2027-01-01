@@ -160,10 +160,10 @@ extension RideLogic on Store {
     for (final p in _done)
       if (!p.at.isBefore(midnight(now()))) p,
   ];
-  int get earnedToday => doneToday.fold(0, (n, p) => n + p.pay);
+  int get earnedToday => ride?.money?.today ?? 0;
 
-  /// Not sent to the biker's bank yet.
-  int get owedToBiker => _done.where((p) => !p.paid).fold(0, (n, p) => n + p.pay);
+  Future<void> payEvery(PayEvery e) => send('driver/every', {'every': e.name});
+  Future<void> askPayout() => send('driver/payout');
 
   Future<void> goOnDuty(bool on) => send('driver/duty', {'on': on});
   Future<void> takeJob(Job j) => send('driver/take', {'id': j.id});

@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import { useBusy } from '../api';
 import { go } from '../router';
 import { Badge, Empty, Head, ShopFront, Thumb } from '../ui';
-import { count, first, lower, naira, small, toast, when, withFee } from '../words';
+import { count, first, lower, naira, often, small, toast, when, withFee } from '../words';
 import { act, boss, Call, Chip, Facts, Filter, Find, HOME, Noticed, now, shortly, Shots, sideName, Table, useLoad, Why, type DriverRow, type LiveItem, type Queue, type Rated, type ShopRow } from './parts';
 import { GivePoints, Rating } from './points';
 
@@ -138,7 +138,7 @@ export function Drivers() {
   const { drivers } = now(), groups: [string, DriverRow[]][] = [['To check', drivers.filter((d) => d.status === 'waiting')], ['Delivering', drivers.filter((d) => d.status === 'approved')], ['Everyone else', drivers.filter((d) => !['waiting', 'approved'].includes(d.status))]];
   return (
     <><Head title="Bikers" /><div class="page board">
-      {!drivers.length ? <Empty title="No bikers yet" icon="truck">Share {location.host}/drive with people who want to deliver. Their applications show up here.</Empty> : groups.filter(([, l]) => l.length).map(([t, l]) => <section class="group" key={t}><h2>{t}</h2><Table name={t} first="Driver" rows={l} id={(d) => d.id} href={(d) => `${HOME}/drivers/${d.id}`} main={(d) => ({ pic: <img class="face" src={small(d.face)} alt="" />, title: d.name, phone: `${d.vehicle}, ${d.done} done` })}
+      {!drivers.length ? <Empty title="No bikers yet" icon="truck">Share {location.host}/bikers with people who want to deliver. Their applications show up here.</Empty> : groups.filter(([, l]) => l.length).map(([t, l]) => <section class="group" key={t}><h2>{t}</h2><Table name={t} first="Biker" rows={l} id={(d) => d.id} href={(d) => `${HOME}/drivers/${d.id}`} main={(d) => ({ pic: <img class="face" src={small(d.face)} alt="" />, title: d.name, phone: `${d.vehicle}, ${d.done} done` })}
         cols={[{ head: 'Phone', tight: true, cell: (d) => d.phone }, { head: 'Delivers with', cell: (d) => d.vehicle }, { head: 'Works in', cell: (d) => d.area }, { head: 'Deliveries', num: true, cell: (d) => d.done }, { head: 'Now', cell: (d) => <Chip tone={d.status === 'waiting' ? 'look' : d.status !== 'approved' ? 'calm' : d.duty ? 'good' : 'calm'}>{d.status === 'waiting' ? 'Check papers' : d.status === 'approved' ? (d.duty ? 'Working now' : 'Not working') : driverSays[d.status]}</Chip>, end: true }]} /></section>)}
     </div></>
   );
@@ -147,6 +147,8 @@ export function Drivers() {
 export function DriverPage({ id }: { id: string }) {
   const d = now().drivers.find((x) => String(x.id) === id), [ask, setAsk] = useState<'' | 'fix' | 'decline' | 'pause'>(''), [busy, run] = useBusy();
   if (!d) return <><Head title="Biker" back={`${HOME}/drivers`} /><div class="page"><Empty title="We can’t find that biker">They may have been removed.</Empty></div></>;
+  // Only managers see the money.
+  const owed = [...(now().money?.payouts ?? []).filter((p) => p.driver === d.id), ...(now().money?.drivers ?? []).filter((p) => p.id === d.id)].reduce((n, p) => n + p.sum, 0);
   const send = (what: string, say: string, note = '') => act('driver', { id: d.id, do: what, note }).then(() => toast(say));
   return (
     <><Head title={d.name} back={`${HOME}/drivers`} /><div class="page review">
@@ -155,7 +157,7 @@ export function DriverPage({ id }: { id: string }) {
         {d.status === 'waiting' ? <><h2>Check that</h2><ul class="must"><li>Their face matches their ID</li><li>The name on the ID is {d.name}</li>{d.plate && <li>The plate says {d.plate}</li>}{d.files.Licence && <li>The licence hasn’t expired</li>}<li>{d.backer} knows them. Call <Call phone={d.backerPhone} /></li></ul>
           <button class="btn" disabled={busy} onClick={() => run(() => send('approve', `${first(d.name)} can start delivering`))}>Approve {first(d.name)}</button><div class="both"><button class="btn soft" onClick={() => setAsk('fix')}>Ask for a fix</button><button class="btn soft redder" onClick={() => setAsk('decline')}>Decline</button></div></>
           : <><h2>{driverSays[d.status]}</h2>{d.note && <p>{d.note}</p>}</>}
-        <Facts rows={[['Phone', <Call phone={d.phone} />], ['Email', d.email], ['Delivers with', d.vehicle], ['Plate', d.plate], ['Works in', d.area], ['Speaks for them', <>{d.backer}, <Call phone={d.backerPhone} /></>], ['Deliveries done', d.done > 0 && d.done], ['Applied', when(d.sent)]]} />
+        <Facts rows={[['Phone', <Call phone={d.phone} />], ['Email', d.email], ['Delivers with', d.vehicle], ['Plate', d.plate], ['Works in', d.area], ['Speaks for them', <>{d.backer}, <Call phone={d.backerPhone} /></>], ['Deliveries done', d.done > 0 && d.done], ['Paid', often(d.every)], ['Still to pay', owed > 0 && naira(owed)], ['Applied', when(d.sent)]]} />
         {d.status === 'approved' && <button class="link red" onClick={() => setAsk('pause')}>Pause this biker</button>}
         {d.status === 'paused' && <button class="btn soft" disabled={busy} onClick={() => run(() => send('resume', 'They can deliver again'))}>Let them deliver again</button>}
       </aside>

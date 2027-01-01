@@ -49,7 +49,7 @@ function erase(int $id): void {
         foreach (rows("SELECT * FROM payments WHERE user_id=? AND status='waiting'", [$id]) as $p) payment_off($p, 'You didn’t pay for it.');
         q("UPDATE users SET name='Deleted account', email=CONCAT('deleted-',id,'@deleted.invalid'), phone=NULL, google=NULL, pass='', email_ok=0, news=0, blocked=1, places=NULL, closing=0, gone=? WHERE id=?", [now(), $id]);
         q("UPDATE orders SET buyer='Deleted account', buyer_phone='', place='', note='' WHERE buyer_id=?", [$id]);
-        q("UPDATE payments SET sender='' WHERE user_id=?", [$id]); q("UPDATE cashouts SET bank='{}', note='' WHERE user_id=?", [$id]); q("UPDATE reviews SET name='Someone' WHERE user_id=?", [$id]);
+        q("UPDATE payments SET sender='' WHERE user_id=?", [$id]); q("UPDATE cashouts SET bank='{}', note='' WHERE user_id=?", [$id]); q("UPDATE payouts p JOIN drivers d ON d.id=p.driver_id SET p.bank='{}', p.note='' WHERE d.user_id=?", [$id]); q("UPDATE reviews SET name='Someone' WHERE user_id=?", [$id]);
         foreach ([0, ...$shops] as $shop) { q('DELETE w FROM messages w JOIN chats c ON c.id=w.chat_id WHERE c.buyer_id=? OR c.shop_id=?', [$id, $shop]); q('DELETE FROM chats WHERE buyer_id=? OR shop_id=?', [$id, $shop]); }
         foreach ($shops as $shop) {
             q("UPDATE shops SET name='Closed shop', photo='', area='', about='', bank=NULL, badge=0, badge_note='', badge_info=NULL, open=0, blocked=1 WHERE id=?", [$shop]);
@@ -73,7 +73,7 @@ function close_account(int $id): bool {
     if (!owed_to($id)) { erase($id); return true; }
     if (bank_missing($id)) fail('Add your bank account first, so we can send you ' . naira(owed_to($id)) . '.', 409);
     update('users', $id, ['closing' => now()]);
-    q('UPDATE shops SET blocked=? WHERE user_id=? AND blocked=0', [LEAVING, $id]); q('UPDATE drivers SET on_duty=0 WHERE user_id=?', [$id]);
+    q('UPDATE shops SET blocked=? WHERE user_id=? AND blocked=0', [LEAVING, $id]); q('UPDATE drivers SET on_duty=0 WHERE user_id=?', [$id]); last_payout($id);
     return false;
 }
 /** Those who were waiting for their money and have it now. */

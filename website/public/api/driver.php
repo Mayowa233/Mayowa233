@@ -6,16 +6,17 @@ const VEHICLES = ['Motorbike', 'Tricycle', 'Car', 'Van', 'Bicycle'];
 
 function driver_state(): array {
     $m = me(); $d = one('SELECT * FROM drivers WHERE user_id=?', [$m['id']]);
-    $out = ['user' => who((int) $m['id'])['user'], 'help' => help_unread((int) $m['id']), 'driver' => null, 'free' => [], 'mine' => [], 'past' => [], 'pay' => (int) setting('driver_pay', '0')];
+    $out = ['user' => who((int) $m['id'])['user'], 'help' => help_unread((int) $m['id']), 'driver' => null, 'free' => [], 'mine' => [], 'past' => [], 'money' => null, 'pay' => (int) setting('driver_pay', '0')];
     if (!$d) return ['state' => $out];
     $p = json($d['papers']);
     $out['driver'] = ['status' => $d['status'], 'note' => $d['note'], 'duty' => (bool) $d['on_duty'], 'byEmail' => (bool) $d['by_email'], 'vehicle' => $d['vehicle'], 'plate' => $d['plate'], 'area' => $d['area'], 'idKind' => $d['id_kind'], 'backer' => $d['backer'], 'backerPhone' => phone_text($d['backer_phone']),
         'face' => photo_url($p['face'] ?? ''), 'paper' => private_url($p['paper'] ?? ''), 'licence' => private_url($p['licence'] ?? ''), 'ride' => private_url($p['ride'] ?? ''), 'bank' => $d['bank'] ? json($d['bank']) : null];
-    if ($d['status'] !== 'approved') return ['state' => $out];
+    if (!in_array($d['status'], ['approved', 'paused'], true)) return ['state' => $out];
+    $works = $d['status'] === 'approved'; $cut = pay_cut($d); $out['money'] = biker_money($d);
     $sql = 'SELECT o.*, s.name shop, s.side, s.area, u.phone shop_phone FROM orders o JOIN shops s ON s.id=o.shop_id JOIN users u ON u.id=s.user_id WHERE ';
-    if ($d['on_duty']) $out['free'] = array_map(fn ($o) => job_out($o, false), rows("$sql o.way='delivery' AND o.by_seller=0 AND o.stage=1 AND o.driver_id IS NULL AND o.cancelled='' ORDER BY o.packed LIMIT 50"));
-    $out['mine'] = array_map(fn ($o) => job_out($o, true), rows("$sql o.driver_id=? AND o.stage IN (1,2) AND o.cancelled='' ORDER BY o.taken", [$d['id']]));
-    $out['past'] = array_map(fn ($o) => ['id' => order_ref($o), 'shop' => $o['shop'], 'place' => $o['place'], 'at' => (int) ($o['done'] ?: $o['collected']), 'back' => $o['back'] !== '', 'pay' => (int) $o['pay'], 'paid' => (bool) $o['driver_paid'], 'test' => (bool) $o['test']], rows("$sql o.driver_id=? AND (o.stage=3 OR (o.back<>'' AND o.cancelled<>'')) ORDER BY o.id DESC LIMIT 200", [$d['id']]));
+    if ($works && $d['on_duty']) $out['free'] = array_map(fn ($o) => job_out($o, false), rows("$sql o.way='delivery' AND o.by_seller=0 AND o.stage=1 AND o.driver_id IS NULL AND o.cancelled='' ORDER BY o.packed LIMIT 50"));
+    if ($works) $out['mine'] = array_map(fn ($o) => job_out($o, true), rows("$sql o.driver_id=? AND o.stage IN (1,2) AND o.cancelled='' ORDER BY o.taken", [$d['id']]));
+    $out['past'] = array_map(fn ($o) => ['id' => order_ref($o), 'shop' => $o['shop'], 'place' => $o['place'], 'at' => (int) ($o['trip'] ?: $o['collected']), 'back' => $o['back'] !== '', 'pay' => (int) $o['pay'], 'paid' => (bool) $o['driver_paid'], 'asked' => $o['payout'] && !$o['driver_paid'], 'ready' => !$o['payout'] && !$o['driver_paid'] && $o['trip'] < $cut, 'test' => (bool) $o['test']], rows("$sql o.driver_id=? AND (o.stage=3 OR (o.back<>'' AND o.cancelled<>'')) ORDER BY o.trip DESC, o.id DESC LIMIT 200", [$d['id']]));
     return ['state' => $out];
 }
 /** A biker sees the video and its score before they accept. The buyer's name, number and code stay hidden until then. */
@@ -38,16 +39,17 @@ function driver_routes(): array {
             staying(); $m = me(); $old = one('SELECT * FROM drivers WHERE user_id=?', [$m['id']]);
             if ($old && $old['status'] !== 'fix') fail('We already have your application.');
             $v = pick('vehicle', VEHICLES); $motor = $v !== '' && $v !== 'Bicycle';
-            $d = ['vehicle' => $v, 'plate' => $motor ? mb_strtoupper(text('plate', 12)) : '', 'area' => text('area', 120), 'id_kind' => pick('idKind', IDS), 'backer' => text('backer', 80), 'backer_phone' => phone(text('backerPhone', 30))];
+            $d = ['vehicle' => $v, 'plate' => $motor ? mb_strtoupper(text('plate', 12)) : '', 'area' => text('area', 120), 'id_kind' => pick('idKind', IDS), 'backer' => text('backer', 80), 'backer_phone' => phone(text('backerPhone', 30)), 'pay_every' => pick('every', array_keys(EVERY))];
             $p = ['face' => own_files([text('face')], 'photo', 1)[0] ?? ''];
             foreach (['paper', 'licence', 'ride'] as $k) $p[$k] = own_files([text($k)], 'private', 1)[0] ?? '';
-            check(['vehicle' => !$v ? 'Choose what you’ll deliver with' : false, 'plate' => $motor && strlen($d['plate']) < 5 ? 'Enter the plate number' : false, 'area' => mb_strlen($d['area']) < 3 ? 'Tell us where you’ll be working' : false,
+            check(['vehicle' => !$v ? 'Choose what you’ll deliver with' : false, 'plate' => $motor && strlen($d['plate']) < 5 ? 'Enter the plate number' : false, 'area' => mb_strlen($d['area']) < 3 ? 'Tell us where you’ll be working' : false, 'every' => isset(input()['every']) && !$d['pay_every'] ? 'Choose daily, weekly or monthly' : false,
                 'face' => !$p['face'] ? 'Add a clear photo of your face' : false, 'idKind' => !$d['id_kind'] ? 'Choose the ID you’re sending' : false, 'paper' => !$p['paper'] ? 'Add a photo of your ID' : false,
                 'licence' => $motor && !$p['licence'] ? 'Add a photo of your licence' : false, 'ride' => !$p['ride'] ? 'Add a photo of what you’ll ride or drive' : false,
                 'backer' => mb_strlen($d['backer']) < 2 ? 'Enter their full name' : false, 'backerPhone' => !$d['backer_phone'] ? 'Enter an 11-digit number' : ($d['backer_phone'] === $m['phone'] ? 'This has to be someone else’s number' : false)]);
             // They read the short version of the biker's terms and said yes to it.
             if (yes('agree')) q('UPDATE users SET terms=?, terms_at=? WHERE id=?', [TERMS, now(), $m['id']]); elseif ($old) agreed(); else check(['agree' => 'Agree to the terms to apply']);
             need_phone();
+            if (!$d['pay_every']) unset($d['pay_every']);
             $row = $d + ['papers' => json_encode($p), 'status' => 'waiting', 'note' => '', 'sent' => now()];
             if ($old) update('drivers', (int) $old['id'], $row); else insert('drivers', $row + ['user_id' => $m['id'], 'created' => now()]);
             tell_team("$m[name] applied to deliver.");

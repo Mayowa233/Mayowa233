@@ -29,7 +29,7 @@ const Tile = ({ label, value, is, was, than, good, children }: { label: string; 
 
 /** Everything someone on the team has to do something about. */
 export function waiting(): [string, string, IconName, number][] {
-  const { items, shops, drivers, orders, money } = now(), send = money ? money.pay.length + money.refund.length + money.drivers.length + money.cashouts.length : 0;
+  const { items, shops, drivers, orders, money } = now(), send = money ? money.pay.length + money.refund.length + money.payouts.length + money.cashouts.length : 0;
   return ([
     [`${HOME}/money`, 'transfers to confirm', 'bank', money ? money.pays.filter((p) => p.status === 'said').length : 0],
     [`${HOME}/orders?show=look`, 'orders to look at', 'bag', orders.filter((o) => (o.problem || o.report || doubt(o)) && !o.cancelled).length],

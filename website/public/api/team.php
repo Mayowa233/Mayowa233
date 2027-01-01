@@ -17,7 +17,7 @@ function team_state(): array {
     }
     $drivers = array_map(function ($d) {
         $p = json($d['papers']);
-        return ['id' => (int) $d['id'], 'status' => $d['status'], 'note' => $d['note'], 'duty' => (bool) $d['on_duty'], 'vehicle' => $d['vehicle'], 'plate' => $d['plate'], 'area' => $d['area'], 'idKind' => $d['id_kind'], 'backer' => $d['backer'], 'backerPhone' => phone_text($d['backer_phone']), 'sent' => (int) $d['sent'], 'done' => (int) $d['done'],
+        return ['id' => (int) $d['id'], 'status' => $d['status'], 'note' => $d['note'], 'duty' => (bool) $d['on_duty'], 'vehicle' => $d['vehicle'], 'plate' => $d['plate'], 'area' => $d['area'], 'every' => $d['pay_every'], 'idKind' => $d['id_kind'], 'backer' => $d['backer'], 'backerPhone' => phone_text($d['backer_phone']), 'sent' => (int) $d['sent'], 'done' => (int) $d['done'],
             'face' => photo_url($p['face']), 'files' => array_filter(['ID' => private_url($p['paper']), 'Licence' => private_url($p['licence']), $d['vehicle'] => private_url($p['ride'])])] + person($d);
     }, rows('SELECT d.*, u.name, u.email, u.phone, (SELECT COUNT(*) FROM orders o WHERE o.driver_id=d.id AND o.stage=3 AND o.test=0) done FROM drivers d JOIN users u ON u.id=d.user_id WHERE u.gone=0 ORDER BY d.sent LIMIT 1000'));
     return ['state' => [
@@ -51,15 +51,10 @@ function money(): array {
         $pay[] = ['id' => $id, 'shop' => $s['name'], 'phone' => phone_text($s['phone']), 'bank' => $s['bank'] ? json($s['bank']) : null, 'sum' => $d['sum'] - $d['less'], 'less' => $d['less'], 'count' => $d['sold']];
     }
     $held = rows("SELECT bits,way,by_seller,fee FROM orders WHERE test=0 AND stage=3 AND cancelled='' AND settled=0 AND (report<>'' OR done>=?)", [now() - HOLD]);
-    $drivers = [];
-    foreach (driver_dues() as $id => $d) {
-        $r = one('SELECT u.name, u.phone, d.bank FROM drivers d JOIN users u ON u.id=d.user_id WHERE d.id=?', [$id]);
-        if ($r) $drivers[] = ['id' => $id, 'name' => $r['name'], 'phone' => phone_text($r['phone']), 'bank' => $r['bank'] ? json($r['bank']) : null, 'sum' => $d['sum'], 'count' => count($d['orders'])];
-    }
     $pays = array_map(fn ($p) => payment_out($p) + ['name' => $p['name'], 'phone' => phone_text($p['phone']), 'saidAt' => (int) $p['said'], 'what' => implode('; ', array_map(fn ($o) => shop_name($o) . ': ' . order_what($o), orders_of($p)))],
         rows("SELECT p.*, u.name, u.phone FROM payments p JOIN users u ON u.id=p.user_id WHERE p.sum>0 AND (p.status IN ('waiting','said') OR (p.status='never' AND p.done>?)) ORDER BY p.status='said' DESC, p.id DESC LIMIT 200", [now() - 3 * DAY_MS]));
     $cash = array_map(fn ($c) => ['id' => (int) $c['id'], 'name' => $c['name'], 'phone' => phone_text($c['phone']), 'sum' => (int) $c['sum'], 'bank' => json($c['bank']), 'at' => (int) $c['created']], rows("SELECT c.*, u.name, u.phone FROM cashouts c JOIN users u ON u.id=c.user_id WHERE c.status='waiting' ORDER BY c.id"));
-    return ['pays' => $pays, 'cashouts' => $cash, 'wallets' => (int) val('SELECT COALESCE(SUM(sum),0) FROM wallet'), 'pay' => array_values(array_filter($pay, fn ($p) => $p['sum'] > 0)), 'drivers' => $drivers,
+    return ['pays' => $pays, 'cashouts' => $cash, 'wallets' => (int) val('SELECT COALESCE(SUM(sum),0) FROM wallet'), 'pay' => array_values(array_filter($pay, fn ($p) => $p['sum'] > 0)), 'payouts' => payouts_waiting(), 'drivers' => payouts_later(),
         'refund' => array_map(fn ($o) => ['id' => order_ref($o), 'buyer' => $o['buyer'], 'phone' => phone_text($o['buyer_phone']), 'why' => $o['cancelled'] ?: 'For delivery. It was too big for a bike.', 'sum' => $o['cancelled'] ? refund_of($o) : (int) $o['fee']], rows('SELECT * FROM orders WHERE ' . OWED_BACK . ' ORDER BY id')),
         'held' => array_sum(array_map('shop_gets', $held)), 'heldCount' => count($held)];
 }

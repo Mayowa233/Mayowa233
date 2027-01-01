@@ -208,7 +208,7 @@ function driver_card(?int $id): ?array {
     return $d ? ['name' => $d['name'], 'phone' => phone_text($d['phone']), 'vehicle' => $d['vehicle'], 'plate' => $d['plate'], 'face' => photo_url(json($d['papers'])['face'] ?? '')] : null;
 }
 function finish_order(int $id): void {
-    update('orders', $id, ['stage' => 3, 'done' => now(), 'problem' => '']); $o = one('SELECT * FROM orders WHERE id=?', [$id]);
+    update('orders', $id, ['stage' => 3, 'done' => now(), 'trip' => shop_time() * 1000, 'problem' => '']); $o = one('SELECT * FROM orders WHERE id=?', [$id]);
     earn_for($o, 'done');
     tell_buyer($o, side_of($o) === 'food' ? 'Enjoy your food' : 'You have your order', 'If something is wrong with ' . order_ref($o) . ', tell us within 1 day. The shop is paid after that.');
 }
@@ -222,7 +222,7 @@ function film_again(array $o, string $problem): void {
 /** Ends an order, puts back what it had taken from the shop, and gives the buyer their money. False if it had already moved on. */
 function cancel_order(array $o, string $why, bool $restock = true, string $only = '', bool $byBuyer = false): bool {
     $done = together(function () use ($o, $why, $restock, $only) {
-        if (!q("UPDATE orders SET cancelled=?, problem='' WHERE id=? AND cancelled='' AND stage<3$only", [$why, $o['id']])->rowCount()) return false;
+        if (!q("UPDATE orders SET cancelled=?, trip=IF(back<>'',?,trip), problem='' WHERE id=? AND cancelled='' AND stage<3$only", [$why, shop_time() * 1000, $o['id']])->rowCount()) return false;
         if ($restock && !$o['test']) foreach (json($o['bits']) as $l) {
             if (!$i = one('SELECT id,stock FROM items WHERE id=? FOR UPDATE', [$l['item']])) continue;
             $stock = json($i['stock']);
@@ -321,6 +321,7 @@ function sweep(): void {
     q('DELETE FROM answers WHERE created<?', [now() - 3600000]);
     q('DELETE FROM slips WHERE last<?', [now() - 30 * DAY_MS]);
     closings();
+    payouts_open();
     old_videos();
     q('DELETE FROM mail_sent WHERE created<?', [now() - 2 * DAY_MS]);
     q('DELETE FROM bells WHERE created<?', [now() - 30 * DAY_MS]);

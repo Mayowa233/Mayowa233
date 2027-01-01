@@ -97,6 +97,12 @@ function changes(): array {
         'ALTER TABLE notices ADD staff TINYINT NOT NULL DEFAULT 0',
         // One account can have a shop in the Marketplace and a kitchen in Food.
         'ALTER TABLE shops DROP INDEX user_id, ADD UNIQUE KEY mine (user_id, side)',
+        // How often a biker wants their pay, what they could ask for before they chose again, and when we last told them it's ready.
+        "ALTER TABLE drivers ADD pay_every VARCHAR(5) NOT NULL DEFAULT '', ADD pay_from BIGINT NOT NULL DEFAULT 0, ADD pay_told BIGINT NOT NULL DEFAULT 0",
+        // When the biker's trip ended, at the buyer's door or back at the shop, and the payout it's in.
+        'ALTER TABLE orders ADD trip BIGINT NOT NULL DEFAULT 0, ADD payout INT UNSIGNED NOT NULL DEFAULT 0, ADD KEY (payout)',
+        "UPDATE orders SET trip=IF(done>0,done,collected) WHERE stage=3 OR (back<>'' AND cancelled<>'')",
+        "CREATE TABLE IF NOT EXISTS payouts ($id, driver_id INT UNSIGNED NOT NULL, sum INT UNSIGNED NOT NULL, n INT UNSIGNED NOT NULL, bank TEXT NOT NULL, status VARCHAR(8) NOT NULL, note VARCHAR(400) NOT NULL DEFAULT '', created BIGINT NOT NULL, done BIGINT NOT NULL DEFAULT 0, KEY (status), KEY (driver_id))$end",
     ];
 }
 

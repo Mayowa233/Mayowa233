@@ -328,6 +328,7 @@ class _Hold extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
             if (r.status == 'fix' || r.status.isEmpty)
               Btn(r.status == 'fix' ? 'Fix it' : 'Apply', onTap: () => nav.openSite('/drive/apply', title: 'Apply to deliver')),
+            if ((r.money?.earned ?? 0) > 0) Btn('Your earnings', onTap: () => nav.tab('earned')),
             if (r.status != 'waiting')
               Btn('Get help', style: BtnStyle.soft, onTap: () => nav.askUs('Biker account')),
           ]),
@@ -607,41 +608,129 @@ class _ProblemSheetState extends PageState<ProblemSheet> with Fields {
       );
 }
 
-/// What the biker made, and what's still to be paid.
-class EarnedPage extends StatelessWidget {
+/// What they earned, and asking for it.
+class EarnedPage extends StatefulWidget {
   const EarnedPage({super.key});
+  @override
+  State<EarnedPage> createState() => _EarnedPageState();
+}
+
+class _EarnedPageState extends PageState<EarnedPage> {
+  bool _busy = false, _all = false;
+
+  Future<void> _do(Future<void> Function() job, [String? done]) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    await nav.attempt(job, done: done);
+    if (mounted) setState(() => _busy = false);
+  }
+
+  /// The money that matters most right now, and the button.
+  Widget _purse(Earnings m, bool bank) {
+    final (name, sum) = m.asked > 0 ? ('Your payout', m.asked) : m.ready > 0 ? ('Ready', m.ready) : ('Coming', m.coming);
+    final button = m.asked > 0
+        ? const Btn('Requested', onTap: null)
+        : m.ready > 0 && !bank
+        ? Btn('Add your bank account', style: BtnStyle.white, onTap: () => nav.openSite('/drive/me', title: 'My details'))
+        : m.ready > 0
+        ? Btn('Request payout', style: BtnStyle.white, busy: _busy, onTap: () => _do(store.askPayout, 'You asked for ${naira(m.ready)}'))
+        : Btn(m.opens, onTap: null);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
+      decoration: BoxDecoration(color: C.door, borderRadius: rounded(24)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(name, style: ts(16, w: 500, c: C.on)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(naira(sum), style: ts(44, w: 750, c: C.on, ls: -1.6, lh: 1.15)),
+        ),
+        const SizedBox(height: 16),
+        button,
+        if (m.asked > 0 && m.ready > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text('${naira(m.ready)} more is ready', style: ts(15, c: C.on)),
+          ),
+      ]),
+    );
+  }
+
+  Widget _part(String name, int n) => Expanded(
+    child: Box(
+      pad: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      radius: 16,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        FittedBox(fit: BoxFit.scaleDown, child: small(name)),
+        FittedBox(fit: BoxFit.scaleDown, child: tx(naira(n), 18, 700, null, -.5, 1.3)),
+      ]),
+    ),
+  );
+
+  Widget _row(String title, String under, Widget right) => Container(
+    margin: const EdgeInsets.symmetric(horizontal: 20),
+    padding: const EdgeInsets.symmetric(vertical: 13),
+    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.skin.line))),
+    child: Row(spacing: 12, children: [
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [tx(title, 16, 600, null, 0, 1.3), small(under)]),
+      ),
+      right,
+    ]),
+  );
 
   @override
   Widget build(BuildContext context) {
-    final store = context.store, r = store.ride;
+    final r = store.ride, m = r?.money;
     if (r == null) return const Fetching('Earnings', tab: true);
-    final real = r.past.where((p) => !p.test), week = store.now().subtract(const Duration(days: 7));
-    final last = real.where((p) => p.at.isAfter(week));
-    int sum(Iterable<PastJob> l) => l.fold(0, (n, p) => n + p.pay);
-    Widget part(String name, int n) => Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(name, style: ts(14.5, c: const Color(0xFFF6D9CC), lh: 1.4)),
-            FittedBox(fit: BoxFit.scaleDown, child: Text(naira(n), style: ts(20, w: 700, c: C.on, ls: -.5, lh: 1.25))),
-          ]),
-        );
+    final list = m?.payouts ?? const <Payout>[], last = list.firstOrNull;
     return Pg(
       top: const TabBarTitle('Earnings'),
       body: Scroll(fresh: true, [
-        Container(
-          margin: const EdgeInsets.fromLTRB(20, 6, 20, 0),
-          padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
-          decoration: BoxDecoration(color: C.door, borderRadius: rounded(24)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Today', style: ts(16, w: 500, c: C.on)),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(naira(store.earnedToday), style: ts(44, w: 750, c: C.on, ls: -1.6, lh: 1.15)),
+        if (m != null) ...[
+          _purse(m, r.biker.maybe('bank') != null),
+          if (last?.status == 'back')
+            Tip(
+              icon: 'bank',
+              margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                tx('We couldn’t send ${naira(last!.sum)}', 16, 650),
+                if (last.note.isNotEmpty) Text(last.note, style: tipStyle),
+              ]),
             ),
-            const SizedBox(height: 14),
-            Row(spacing: 12, children: [part('Last 7 days', sum(last)), part('Coming to you', store.owedToBiker)]),
-          ]),
-        ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: Row(spacing: 8, children: [_part('Today', m.today), _part('This week', m.week), _part('This month', m.month)]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 10),
+            child: tx(m.every == null ? 'How often do you want your pay?' : 'Get paid', 16, 600),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(spacing: 8, children: [
+              for (final e in PayEvery.values)
+                Flexible(
+                  child: Pill(e.label, on: m.every == e, onTap: () {
+                    if (m.every != e) _do(() => store.payEvery(e));
+                  }),
+                ),
+            ]),
+          ),
+          if (list.isNotEmpty) const Hd('Payouts', top: 26),
+          for (final p in _all ? list : list.take(3))
+            _row(
+              naira(p.sum),
+              '${plural(p.count, 'delivery', 'deliveries')}, ${store.when(p.at)}',
+              small(p.state, c: switch (p.status) { 'sent' => C.green, 'back' => C.danger, _ => C.mute }),
+            ),
+          if (list.length > 3 && !_all)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+              child: Align(alignment: Alignment.centerLeft, child: Lk('See all ${list.length}', onTap: () => setState(() => _all = true))),
+            ),
+        ],
         const Hd('Your deliveries', top: 26),
         if (r.past.isEmpty)
           Padding(
@@ -649,23 +738,15 @@ class EarnedPage extends StatelessWidget {
             child: tx('Nothing yet. Deliveries you finish show here.', 16, 400, C.mute),
           ),
         for (final p in r.past)
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 20),
-            padding: const EdgeInsets.symmetric(vertical: 13),
-            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.skin.line))),
-            child: Row(spacing: 12, children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  tx('${p.shop} to ${p.place}', 16, 600, null, 0, 1.3),
-                  small('${cap(store.when(p.at))}${p.test ? ', test' : p.back ? ', taken back' : ''}'),
-                ]),
-              ),
-              if (p.pay > 0 && !p.test)
-                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  tx(naira(p.pay), 16.5, 700),
-                  small(p.paid ? 'Paid' : 'Coming', c: p.paid ? C.green : C.mute),
-                ]),
-            ]),
+          _row(
+            '${p.shop} to ${p.place}',
+            '${cap(store.when(p.at))}${p.test ? ', test' : p.back ? ', taken back' : ''}',
+            p.pay == 0 || p.test
+                ? const SizedBox()
+                : Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    tx(naira(p.pay), 16.5, 700),
+                    small(p.state, c: p.paid ? C.green : C.mute),
+                  ]),
           ),
         const SizedBox(height: 24),
       ]),

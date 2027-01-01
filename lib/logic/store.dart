@@ -148,10 +148,14 @@ class Ride {
     : biker = json.j('driver'),
       free = [for (final o in json.l('free')) Job.of(o)],
       mine = [for (final o in json.l('mine')) Job.of(o)],
-      past = [for (final o in json.l('past')) PastJob.of(o)];
+      past = [for (final o in json.l('past')) PastJob.of(o)],
+      money = json.maybe('money') == null ? null : Earnings.of(json.j('money'));
   final J json, biker;
   final List<Job> free, mine;
   final List<PastJob> past;
+
+  /// Null until they're approved.
+  final Earnings? money;
 
   /// waiting, fix, approved, declined or paused. Empty if they never applied.
   String get status => biker.s('status');

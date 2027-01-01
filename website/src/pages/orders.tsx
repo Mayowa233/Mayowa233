@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { go } from '../router';
 import { useBusy } from '../api';
 import { accept, bringIt, buyerPaid, cancelOrder, chatFor, count, dayOf, earns, first, foodReady, gotBack, handOver, haveItIn, isFood, isOpen, lower, naira, now, orderSays, sendBiker, setOff, small, stages, toast, total, until, untaken, when, type Order } from '../store';
-import { Draw, Empty, Field, Head, Ic, InApp, Photo, Sheet, Thumb } from '../ui';
+import { Draw, Empty, Field, Head, Ic, InApp, Photo, Score, Sheet, Thumb } from '../ui';
 
 const tone = (o: Order) => (o.cancelled ? 'field' : o.stage === 3 ? 'sage' : o.stage === 0 ? 'sand' : o.way === 'delivery' ? 'peach' : 'sky');
 
@@ -36,8 +36,6 @@ export function Orders() {
 }
 
 /** How well the video matches the listing. */
-export const Score = ({ o }: { o: { score: number | null; checking?: boolean; look: string[] } }) => (o.checking ? <p class="aside"><Ic name="clock" size={20} />Checking the video</p> : o.score === null ? null
-  : <div class={`scored ${o.score >= 75 ? 'good' : o.score >= 50 ? 'fair' : 'low'}`}><b>{o.score}%</b><div><span>{o.score >= 75 ? 'It matches the listing' : o.score >= 50 ? 'It partly matches the listing' : 'It may be the wrong item'}</span>{o.look.map((t) => <small key={t}>{t}</small>)}</div></div>);
 
 /** A biker is called, or the seller takes it to the buyer. */
 function Yes({ o, label, off }: { o: Order; label: string; off?: boolean }) {

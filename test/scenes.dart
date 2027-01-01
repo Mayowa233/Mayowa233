@@ -746,6 +746,30 @@ final scenes = <Scene>[
         ..ready(c)
         ..take(c, other: false);
     }),
+  for (final (name, set) in <(String, void Function(Server))>[
+    ('nothing chosen', (s) => s.makeBiker(every: null)),
+    ('weekly, coming', (s) => s.makeBiker(every: 'week')),
+    ('no bank account', (s) => s.biker!['bank'] = null),
+    ('asked', (s) => s.askPayout()),
+    ('not sent', (s) => s
+      ..askPayout()
+      ..answerPayout(back: 'The name on the account is different.')),
+  ])
+    Scene('biker earnings, $name', (r) => r.open('earned'), side: Side.ride, before: (s) {
+      s.makeBiker();
+      for (var i = 0; i < 3; i++) {
+        final o = s.sell(shop: i.isEven ? 1 : 4, what: i.isEven ? const [(11, '41', 1)] : const [(21, '', 1)]);
+        s
+          ..accept(o)
+          ..ready(o)
+          ..take(o, other: false)
+          ..collect(o)
+          ..finish(o);
+        o.done = now - i * day;
+      }
+      set(s);
+    }),
+  Scene('biker paused, earnings', (r) => r.open('earned'), side: Side.ride, before: (s) => s.makeBiker(status: 'paused')),
   Scene('biker off work, rides', (r) => r.open('rides'), side: Side.ride, before: (s) => s.makeBiker(duty: false)),
   for (final (status, note) in const [('waiting', ''), ('fix', 'The photo of your ID isn’t clear.'), ('declined', 'We have enough bikers in Malete now.'), ('paused', 'Call us about MM-20031.')])
     Scene('biker $status, rides', (r) => r.open('rides'), side: Side.ride, before: (s) => s.makeBiker(status: status, note: note)),

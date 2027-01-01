@@ -46,7 +46,7 @@ const pages: Page[] = [
   { at: 'reviews', label: 'Reviews', icon: 'heart' },
   { at: 'points', label: 'Points', icon: 'star' },
   { at: 'drivers', label: 'Bikers', icon: 'truck', dot: () => now().drivers.filter((d) => d.status === 'waiting').length },
-  { at: 'money', label: 'Money', icon: 'bank', money: true, dot: () => { const m = now().money; return m.pays.filter((p) => p.status === 'said').length + m.cashouts.length + m.pay.length + m.refund.length + m.drivers.length; } },
+  { at: 'money', label: 'Money', icon: 'bank', money: true, dot: () => { const m = now().money; return m.pays.filter((p) => p.status === 'said').length + m.cashouts.length + m.pay.length + m.refund.length + m.payouts.length; } },
   { at: 'emails', label: 'Emails', icon: 'mail', money: true },
   { at: 'team', label: 'Team', icon: 'shield', money: true },
   { at: 'settings', label: 'Settings', icon: 'gear', },

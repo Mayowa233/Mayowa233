@@ -525,11 +525,76 @@ class PastJob {
       pay = j.n('pay'),
       back = j.b('back'),
       paid = j.b('paid'),
+      asked = j.b('asked'),
+      ready = j.b('ready'),
       test = j.b('test');
   final String id, shop, place;
   final DateTime at;
   final int pay;
   final bool back, paid, test;
+
+  /// They asked for this money, or they can.
+  final bool asked, ready;
+  String get state => paid ? 'Paid' : asked ? 'Requested' : ready ? 'Ready' : 'Coming';
+}
+
+/// How often a biker is paid.
+enum PayEvery {
+  day('Daily'),
+  week('Weekly'),
+  month('Monthly');
+
+  const PayEvery(this.label);
+  final String label;
+}
+
+/// What a biker earned, and when they can ask for it. The server works it all out.
+class Earnings {
+  Earnings.of(this.json)
+    : every = PayEvery.values.where((e) => e.name == json.s('every')).firstOrNull,
+      payouts = [for (final p in json.l('payouts')) Payout.of(p)];
+  final J json;
+
+  /// Null until they choose.
+  final PayEvery? every;
+
+  /// Newest first.
+  final List<Payout> payouts;
+  int get ready => json.n('ready');
+  int get coming => json.n('coming');
+  int get today => json.n('today');
+  int get week => json.n('week');
+  int get month => json.n('month');
+  int get earned => json.n('earned');
+
+  /// What they asked for that we haven't sent yet.
+  int get asked => payouts.where((p) => p.status == 'waiting').fold(0, (n, p) => n + p.sum);
+
+  /// When the button opens: a day ends at midnight, a week on Sunday night, and a month on its last night.
+  String get opens {
+    final at = json.t('opens');
+    return switch (every) {
+      PayEvery.week => 'Opens on Monday',
+      // The server's days are Nigerian days, whatever the phone is set to.
+      PayEvery.month when at != null => 'Opens on ${dayMonth(at.toUtc().add(const Duration(hours: 1)))}',
+      PayEvery.day => 'Opens at midnight',
+      _ => 'Request payout',
+    };
+  }
+}
+
+/// Money a biker asked for: waiting, sent, or back if we couldn't send it.
+class Payout {
+  Payout.of(J j)
+    : sum = j.n('sum'),
+      count = j.n('count'),
+      status = j.s('status'),
+      note = j.s('note'),
+      at = j.t('done') ?? j.t('at')!;
+  final int sum, count;
+  final String status, note;
+  final DateTime at;
+  String get state => switch (status) { 'sent' => 'Sent', 'back' => 'Not sent', _ => 'Requested' };
 }
 
 /// How much pepper goes in.

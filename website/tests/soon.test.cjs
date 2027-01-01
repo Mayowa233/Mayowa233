@@ -40,7 +40,7 @@ test('until launch day there is one page, and the few that are always needed', a
   assert.equal((await look('/orders/MM-1?side=x&to=//bad.example')).headers.get('location'), '/?to=%2Forders%2FMM-1');
   const p = await open(), a = p.getByRole('link', { name: 'Open Malete' });
   await p.goto(`${s.site}/orders/MM-20001?side=food`); await p.getByText('Go to your shop').waitFor(); assert.equal(await a.count(), 0); assert.equal(await p.getByRole('link', { name: 'Continue' }).getAttribute('href'), '/vendors?to=%2Forders%2FMM-20001%3Fside%3Dfood'); await shot(p, 'soon-to-computer', false);
-  await p.goto(`${s.site}/drive/done`); await p.getByText('Open Malete on your phone').waitFor(); assert.equal(await p.locator('#web').isVisible(), false);
+  await p.goto(`${s.site}/drive/done`); await p.getByText('Go to your deliveries').waitFor(); assert.equal(await p.getByRole('link', { name: 'Continue' }).getAttribute('href'), '/bikers?to=%2Fdrive%2Fdone');
   const c = await p.context().browser().newContext({ userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/140 Mobile', viewport: { width: 360, height: 700 } }), q = await c.newPage();
   await q.goto(`${s.site}/items/5?side=food`); assert.equal(await a.count(), 0); await q.getByRole('link', { name: 'Open Malete' }).waitFor(); assert.equal(await q.getByRole('link', { name: 'Open Malete' }).getAttribute('href'), 'malete://items/5?side=food'); await tidy(q); await shot(q, 'soon-to', false);
   await q.goto(`${s.site}/?to=javascript:alert(1)`); assert.equal(await q.locator('#app').isVisible(), false); await q.goto(s.site); assert.equal(await q.locator('#app').isVisible(), false); await c.close();
