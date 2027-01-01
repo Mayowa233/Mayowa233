@@ -30,6 +30,17 @@ export const sellerTerms = (food: boolean): [IconName, string][] => [
   ['bank', 'We pay you 1 day after the buyer gets it.'],
   ['lock', 'Only take payment through the app.'],
 ];
+/** What a biker has to know before applying. The app has the same ones in lib/data/terms.dart. */
+export const bikerTerms: [IconName, string][] = [
+  ['cash', 'You see the pay before you accept.'],
+  ['eye', 'Match it with the shop’s video first.'],
+  ['lock', 'Code only after the buyer checks it.'],
+  ['shop', 'Turned away? Take it back to the shop.'],
+  ['bag', 'Careless with it? You may have to pay.'],
+  ['shield', 'Keep numbers and addresses private.'],
+];
+/** Bikers have terms of their own. */
+export const termsAt = () => (/^\/drive(\/|$)/.test(location.pathname) ? '/biker-terms' : '/terms');
 const DAY = 864e5;
 export function when(at: number): string {
   const d = new Date(at), now = new Date(), mins = Math.round((now.getTime() - at) / 6e4);

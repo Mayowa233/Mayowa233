@@ -47,7 +47,7 @@ test('with items, and a kitchen on the same account', async () => {
   assert.equal((await shop(seller, 'food')).status, 200);
   assert.ok((await walk(seller, ['/items?side=market', '/items?side=food', '/settings', '/shop?side=food'])).size > 14);
 });
-test('someone who wants to deliver', async () => { await walk(await sign('Musa Ade', 'musa@example.com', '08030000062'), ['/drive', '/drive/apply', '/drive/me']); });
+test('someone who wants to deliver', async () => { await walk(await sign('Musa Ade', 'musa@example.com', '08030000062'), ['/drive', '/drive/apply', '/drive/me', '/biker-terms']); });
 
 test('the vendors’ link, on an iPhone: from nothing to a shop with an item, and back the next day', async () => {
   const c = await b.newContext({ userAgent: iPhone, viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' }); await toured(c);
@@ -86,5 +86,5 @@ test('the vendors’ link opens a shop’s pages and nothing else', async () => 
   assert.equal((await look('/signup', has)).status, 200); assert.equal((await look('/orders/MM-1', has)).status, 200); assert.equal((await look('/signup')).status, 302);
   assert.match(await (await look('/', has)).text(), /Coming soon/, 'the front page stays closed'); assert.equal(await to('/drive', has), '/?to=%2Fdrive');
   for (const agent of ['WhatsApp/2.24.20 A', 'facebookexternalhit/1.1']) { const r = await fetch(`${s.site}/vendors`, { redirect: 'manual', headers: { 'User-Agent': agent } }); assert.equal(r.status, 200); assert.match(await r.text(), /og:title" content="Open your shop on Malete"/); assert.equal(r.headers.get('set-cookie'), null); }
-  for (const at of ['/', '/privacy', '/terms', '/delete-account']) assert.doesNotMatch(await (await look(at)).text(), /vendors/, `${at} gives the link away`);
+  for (const at of ['/', '/privacy', '/terms', '/biker-terms', '/delete-account']) assert.doesNotMatch(await (await look(at)).text(), /vendors/, `${at} gives the link away`);
 });

@@ -38,15 +38,24 @@ test('drivers apply, and the team approves them', async () => {
   const p = driver;
   await p.goto(`${s.site}/drive/join`);
   await shot(p, 'drive-join');
+  // The links on the way in lead to the terms for bikers.
+  for (const a of await p.getByRole('link', { name: 'terms', exact: true }).all()) assert.equal(await a.getAttribute('href'), '/biker-terms');
   await apply(p, 'Ada Musa', 'ada@example.com', '08030000040');
   await tidy(p);
   await shot(p, 'drive-apply');
   await button(p, 'Send my application').click();
+  // What matters most in the terms, before they say yes.
+  await p.getByRole('heading', { name: 'Delivering for Malete' }).waitFor(); assert.equal(await p.locator('.short li').count(), 6);
+  await tidy(p); await shot(p, 'drive-agree', false); await wide(p, 'drive-agree');
+  assert.equal(await p.getByRole('link', { name: 'Read the full terms' }).getAttribute('href'), '/biker-terms');
+  await button(p, 'I agree').click();
   await p.getByRole('heading', { name: 'We’re checking your application' }).waitFor();
   await tidy(p);
   await shot(p, 'drive-wait');
   await apply(second, 'Bayo Ali', 'bayo@example.com', '08030000050');
-  await button(second, 'Send my application').click();
+  await button(second, 'Send my application').click(); await button(second, 'Close').click();
+  await second.getByRole('heading', { name: 'Tell us how you’ll deliver' }).waitFor();
+  await button(second, 'Send my application').click(); await button(second, 'I agree').click();
   await second.getByRole('heading', { name: 'We’re checking your application' }).waitFor();
   const t = team;
   await t.reload();

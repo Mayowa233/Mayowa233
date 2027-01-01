@@ -44,7 +44,7 @@ test('until launch day there is one page, and the few that are always needed', a
   const c = await p.context().browser().newContext({ userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/140 Mobile', viewport: { width: 360, height: 700 } }), q = await c.newPage();
   await q.goto(`${s.site}/items/5?side=food`); assert.equal(await a.count(), 0); await q.getByRole('link', { name: 'Open Malete' }).waitFor(); assert.equal(await q.getByRole('link', { name: 'Open Malete' }).getAttribute('href'), 'malete://items/5?side=food'); await tidy(q); await shot(q, 'soon-to', false);
   await q.goto(`${s.site}/?to=javascript:alert(1)`); assert.equal(await q.locator('#app').isVisible(), false); await q.goto(s.site); assert.equal(await q.locator('#app').isVisible(), false); await c.close();
-  for (const [at, words] of [['/privacy', 'What we keep about you'], ['/terms', 'What we all agree to'], ['/delete-account', 'Delete your Malete Marketplace account'], ['/privacy.html', 'What we keep']]) {
+  for (const [at, words] of [['/privacy', 'What we keep about you'], ['/terms', 'What we all agree to'], ['/biker-terms', 'Terms for bikers'], ['/biker-terms.html', 'Terms for bikers'], ['/delete-account', 'Delete your Malete Marketplace account'], ['/privacy.html', 'What we keep']]) {
     const r = await look(at), t = await r.text(); assert.equal(r.status, 200, at); assert.match(t, new RegExp(words));
     assert.doesNotMatch(t, /href="\/(login|signup|drive)"/, `${at} leads to a closed page`); assert.doesNotMatch(t, />Sell</, at); assert.match(t, /class="brand" href="\/"/);
   }

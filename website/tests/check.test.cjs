@@ -41,7 +41,7 @@ test('nobody sells or delivers before agreeing to the terms', async () => {
   s.sql("UPDATE users SET terms=0 WHERE email IN ('fola@example.com','ada@example.com')");
   assert.equal((await seller.get('me')).who.agreed, false);
   assert.equal((await seller.post('seller/item', await draft())).status, 409);
-  assert.equal((await driver.post('driver/apply', {})).status, 409);
+  assert.equal((await driver.post('driver/apply', {})).status, 422);
   for (const p of [seller, driver]) assert.equal((await p.post('agree')).who.agreed, true);
   assert.equal((await driver.post('driver/apply', {})).status, 422);
 });
@@ -136,7 +136,7 @@ test('a buyer pays 12% more and ₦1,200 for delivery, and the seller gets their
 
 test('a video is scored, the seller accepts, and the biker and the team see the score', async () => {
   const f = async (k) => (await driver.photo(k)).url;
-  await driver.post('driver/apply', { vehicle: 'Motorbike', plate: 'abc 123', area: 'Malete', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: await f('photo'), paper: await f('private'), licence: await f('private'), ride: await f('private') });
+  await driver.post('driver/apply', { agree: true, vehicle: 'Motorbike', plate: 'abc 123', area: 'Malete', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: await f('photo'), paper: await f('private'), licence: await f('private'), ride: await f('private') });
   await boss.post('team/driver', { id: (await state(boss)).drivers[0].id, do: 'approve' });
   await driver.post('driver/duty', { on: true });
   const { id } = await order(items.bag);

@@ -15,7 +15,7 @@ RewriteRule ^(api|media|private)(/|$) /api/index.php [L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^vis-ghf1(/[^.]*)?$ /vis-ghf1.html [L]
 # Every other page. Until launch day most of them lead to the coming soon page, and api/page.php knows which.
-RewriteRule ^((index|soon|seller|drive|privacy|terms|delete-account)\.html)?$ /api/page.php [L]
+RewriteRule ^((index|soon|seller|drive|privacy|terms|biker-terms|delete-account)\.html)?$ /api/page.php [L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^[^.]*$ /api/page.php [L]
 

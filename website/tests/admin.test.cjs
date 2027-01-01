@@ -94,7 +94,7 @@ test('sellers choose their shop’s picture, or have ours back', async () => {
 
 test('every naira is accounted for', async () => {
   const f = async (k) => (await ada.photo(k, png(300, 300))).url;
-  await ada.post('driver/apply', { vehicle: 'Motorbike', plate: 'abc 123', area: 'Malete', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: await f('photo'), paper: await f('private'), licence: await f('private'), ride: await f('private') });
+  await ada.post('driver/apply', { agree: true, vehicle: 'Motorbike', plate: 'abc 123', area: 'Malete', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: await f('photo'), paper: await f('private'), licence: await f('private'), ride: await f('private') });
   await boss.post('team/driver', { id: 1, do: 'approve' });
   order({ buyer_id: 4 });                                                                             // 11,200 + 1,200. Seller 10,000, driver 400: we keep 2,000.
   order({ shop_id: 2, item: rice, name: 'Jollof rice', price: 2800, gets: 2500, buyer_id: 4 });       // 2,800 + 1,200. Seller 2,500, driver 400: we keep 1,100.

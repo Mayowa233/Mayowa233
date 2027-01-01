@@ -25,7 +25,8 @@ Buyers order from the open shops now, and can ask to be reminded when the others
 (1 to 7), record a marketplace item before it leaves, and chat. *Manage business* opens the website, already logged in.
 One account can have a shop in the Marketplace and a kitchen in Food, and turn between them in the app and on the website.
 Pages and alerts say which one they're about with `?side=market` or `?side=food`. Opening a shop shows the terms in six short
-lines first, and when the terms change (`TERMS` in `website/public/api/lib.php`) everyone who sells is asked again.
+lines first, and when the terms change (`TERMS` in `website/public/api/lib.php`) everyone who sells is asked again. Bikers see six lines of
+their own before their application is sent (`bikerTerms` in `website/src/words.ts`), and the whole of it is at `/biker-terms`.
 
 **Photos** are always shown whole, in front of a soft copy that fills the space around them (`Whole` in `lib/widgets/pic.dart`,
 `Photo` in `website/src/ui.tsx`). Only faces and the food circles are cut to fit.
@@ -127,7 +128,7 @@ TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
 | `src/drive.tsx` | The drivers' pages |
 | `src/admin.tsx`, `src/admin` | The admin pages: sales and sums, orders, items, shops, customers, drivers, payments, reviews, points and boosts, emails, the team and settings. Managers see everything. Helpers only see orders, items, shops, reviews, points and drivers |
 | `src/art.ts`, `src/picture.tsx` | The picture a shop starts with, and changing it |
-| `terms.html`, `privacy.html` | What everyone agrees to. `lib/data/terms.dart` has the buyers' short version, so change both. When a change matters, raise `TERMS` in `lib.php` and everyone is asked to agree again |
+| `terms.html`, `biker-terms.html`, `privacy.html` | What everyone agrees to. `lib/data/terms.dart` has the buyers' short version and the same biker terms, so change both. When a change matters, raise `TERMS` in `lib.php` and everyone is asked to agree again |
 | `soon.html`, `src/soon.ts` | The coming soon page |
 | `public/api/page.php`, `public/api/early.php` | Which pages are open, the early access list, and launching |
 | `public/api/index.php` | Every address the server answers |
@@ -143,7 +144,7 @@ TypeScript. The server is plain PHP with MySQL, in `website/public/api`.
 ### Before launch day
 
 Until a manager presses Launch in the admin pages, `soon.html` is the only page people can open, and it takes their
-email. `public/api/page.php` gives out the pages. `/terms`, `/privacy`, `/delete-account`, the admin pages, and the pages the
+email. `public/api/page.php` gives out the pages. `/terms`, `/biker-terms`, `/privacy`, `/delete-account`, the admin pages, and the pages the
 app opens itself always work. Vendors without the app (an iPhone, or a phone that refuses it) get `/vendors`: it opens the
 shop pages in that browser for a year, and nothing on the website leads to it. `public/api/early.php` keeps the list, sends a short welcome, and sends the launch email once
 Google Play has the app. Emails go out slowly, inside the mail plan's limit for a day, and each has a link that stops them.

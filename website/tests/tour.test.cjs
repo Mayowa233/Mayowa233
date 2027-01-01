@@ -11,7 +11,7 @@ after(stop);
 
 const sizes = { small: { width: 320, height: 568 }, phone: { width: 390, height: 844 }, sideways: { width: 740, height: 360 }, computer: { width: 1280, height: 800 } };
 const someone = (name) => { n += 1; return sign(name, `t${n}@example.com`, `080300001${String(n).padStart(2, '0')}`); };
-const papers = async (p) => ({ vehicle: 'Motorbike', plate: 'abc 123 xy', area: 'Malete and the campus', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: (await p.photo()).url, paper: (await p.photo('private')).url, licence: (await p.photo('private')).url, ride: (await p.photo('private')).url });
+const papers = async (p) => ({ agree: true, vehicle: 'Motorbike', plate: 'abc 123 xy', area: 'Malete and the campus', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: (await p.photo()).url, paper: (await p.photo('private')).url, licence: (await p.photo('private')).url, ride: (await p.photo('private')).url });
 const words = async (p) => { await p.locator('.guide.on .bubble h2').waitFor(); return p.locator('.bubble h2').innerText(); };
 const press = (p, name) => p.locator('.bubble').getByRole('button', { name, exact: true }).click();
 /** Where everything is, once it has stopped moving. */

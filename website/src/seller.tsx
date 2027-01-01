@@ -19,7 +19,7 @@ import { isFood, isSide, live, now, toStart, toast, turnTo, unread, useShared, t
 import { Badge, Empty, Head, Ic, Waiting } from './ui';
 
 const tabs: [string, string, IconName][] = [['/today', 'Today', 'home'], ['/orders', 'Orders', 'bag'], ['/items', 'Items', 'tag'], ['/messages', 'Messages', 'msg'], ['/sales', 'Sales', 'sales'], ['/shop', 'My shop', 'shop']];
-setInside((p) => p !== '/' && !/^\/(vis-ghf1|drive|privacy|terms|delete-account|media|private|api)(\/|$)/.test(p));
+setInside((p) => p !== '/' && !/^\/(vis-ghf1|drive|privacy|terms|biker-terms|delete-account|media|private|api)(\/|$)/.test(p));
 /** A seller with one shop can open another on the side they aren't on yet. */
 const more = () => { const side = new URLSearchParams(location.search).get('side'); return !!live.who && isSide(side) && !live.who.shops.includes(side); };
 setFits((p) => (live.value ? !/^\/(signup|login)$/.test(p) : live.who ? p === '/signup' : /^\/(signup|login)$/.test(p)));

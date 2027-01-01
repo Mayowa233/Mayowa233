@@ -11,8 +11,8 @@ import { HelpChat } from './help';
 import { Tour, TourLink } from './tour';
 import type { IconName } from './icons';
 import { go, setFits, setInside, usePath } from './router';
-import { Draw, Empty, Field, Head, Ic, InApp, Paper, Pick, Switch, toFirstError, Waiting } from './ui';
-import { count, first, lower, naira, phoneOk, phoneText, phoneWrong, small, toast, useShared, when } from './words';
+import { Draw, Empty, Field, Head, Ic, InApp, Paper, Pick, Sheet, Switch, toFirstError, Waiting } from './ui';
+import { bikerTerms, count, first, lower, naira, phoneOk, phoneText, phoneWrong, small, toast, useShared, when } from './words';
 
 interface Me { status: 'waiting' | 'fix' | 'approved' | 'declined' | 'paused'; note: string; duty: boolean; byEmail: boolean; vehicle: string; plate: string; area: string; idKind: string; backer: string; backerPhone: string; face: string; paper: string; licence: string; ride: string; bank: { bank: string; number: string; name: string } | null }
 interface State { user: User; /** Answers from the Malete team they haven't read. */ help: number; driver: Me | null; mine: { id: string }[]; past: { id: string; shop: string; place: string; at: number; pay: number; test: boolean; back: boolean }[]; pay: number }
@@ -41,16 +41,19 @@ const Landing = () => (
         <ul>{([['phone', 'An Android phone with internet'], ['truck', 'A motorbike, tricycle, car, van or bicycle'], ['cardi', 'Your ID, and a rider’s or driver’s licence unless you ride a bicycle'], ['me', 'Someone who can speak for you, and their phone number']] as [IconName, string][]).map(([i, t]) => <li key={t}><span class="blob"><Ic name={i} /></span>{t}</li>)}</ul>
         <p class="lead">We check every application before anyone starts. Your papers are only seen by the Malete team.</p><a class="btn" href="/drive/join">Apply to deliver</a></section>
     </main>
-    <footer class="base"><a href="/">Sell on Malete</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></footer>
+    <footer class="base"><a href="/">Sell on Malete</a><a href="/biker-terms">Terms</a><a href="/privacy">Privacy</a></footer>
   </>
 );
 
 async function welcome(w: Who) { live.who = w; await live.pull(); go('/drive', { replace: true, force: true }); }
 
+/** What matters most in the terms, short enough to be read. */
+const ShortTerms = () => <ul class="short">{bikerTerms.map(([icon, t]) => <li key={t}><Ic name={icon} size={22} />{t}</li>)}</ul>;
+
 const vehicles = ['Motorbike', 'Tricycle', 'Car', 'Van', 'Bicycle'], ids = ['National ID (NIN)', 'Voter’s card', 'Driver’s licence', 'International passport'];
 function Apply({ old }: { old: Me | null }) {
   const [d, setD] = useState(() => kept('bike', { vehicle: old?.vehicle ?? '', plate: old?.plate ?? '', area: old?.area ?? '', idKind: old?.idKind ?? '', backer: old?.backer ?? '', backerPhone: old?.backerPhone ?? '', face: old?.face ?? '', paper: old?.paper ?? '', licence: old?.licence ?? '', ride: old?.ride ?? '', phone: '' })), noPhone = !live.who!.user.phone;
-  const [bad, setBad] = useState<Bad>({}), show = (b: Bad) => { setBad(b); toFirstError(); }, [busy, run] = useBusy(show);
+  const [bad, setBad] = useState<Bad>({}), show = (b: Bad) => { setBad(b); toFirstError(); }, [busy, run] = useBusy(show), [reading, setReading] = useState(false);
   const set = (k: keyof typeof d) => (v: string) => { setD((o) => { const n = { ...o, [k]: v }; keep('bike', n); return n; }); setBad(({ [k]: _, ...r }) => r); };
   const motor = d.vehicle !== 'Bicycle', it = d.vehicle ? lower(d.vehicle) : 'vehicle';
   const send = (e: Event) => {
@@ -61,7 +64,7 @@ function Apply({ old }: { old: Me | null }) {
       backer: d.backer.trim().length < 2 && 'Enter their full name', backerPhone: !phoneOk(d.backerPhone) && 'Enter an 11-digit number',
     }).filter(([, v]) => v)) as Bad;
     if (Object.keys(b).length) return show(b);
-    run(async () => { await act('apply', d); keep('bike', null); scrollTo(0, 0); });
+    setReading(true);
   };
   return (
     <form class="form apply" noValidate onSubmit={send}>
@@ -83,6 +86,15 @@ function Apply({ old }: { old: Me | null }) {
       <Field label="Their phone number" type="tel" value={d.backerPhone} onInput={(e) => set('backerPhone')(e.currentTarget.value)} onBlur={() => phoneOk(d.backerPhone) && set('backerPhone')(phoneText(d.backerPhone))} error={bad.backerPhone} />
       <button class="btn" disabled={busy}>{busy ? 'Sending…' : 'Send my application'}</button>
       <p class="other">Only the Malete team sees your papers. <a href="/privacy">How we keep them</a></p>
+      {reading && (
+        <Sheet title="Delivering for Malete" onClose={() => setReading(false)}>
+          <ShortTerms />
+          <div class="agreeing">
+            <button type="button" class="btn" disabled={busy} onClick={() => run(async () => { await act('apply', { ...d, agree: true }); keep('bike', null); scrollTo(0, 0); }).then((ok) => { if (!ok) setReading(false); })}>{busy ? 'Sending…' : 'I agree'}</button>
+            <a class="btn soft" href="/biker-terms" target="_blank" rel="noopener">Read the full terms</a>
+          </div>
+        </Sheet>
+      )}
     </form>
   );
 }
@@ -152,7 +164,7 @@ function Details() {
       <TourLink to="/drive" />
       <a class="row boxed" href="/drive/help"><span class="blob"><Ic name="ask" /></span><span><b>Get help</b><small>{now().help ? 'You have an answer' : 'Write to the Malete team'}</small></span><Ic name="right" size={20} /></a>
       <NewPassword />
-      <p class="legal"><a href="/terms" target="_blank" rel="noopener">Terms</a><a href="/privacy" target="_blank" rel="noopener">Privacy</a></p>
+      <p class="legal"><a href="/biker-terms" target="_blank" rel="noopener">Terms</a><a href="/privacy" target="_blank" rel="noopener">Privacy</a></p>
       <button class="link red" onClick={leaveNow}><Ic name="out" size={20} />Log out</button>
       <DeleteLink />
     </div></>
@@ -173,9 +185,7 @@ function App() {
   const at = !who ? (coding ? 1 : 0) : me && me.status !== 'fix' ? 3 : 2, steps = ['You', 'Your email', 'Your papers', 'We check'];
   if (!who || !value) return <AppFrame>{path === '/drive/join' ? <Enter scene={<Road />} steps={steps} at={at}><Join title="Apply to deliver" login="/drive/login" onStep={setCoding} onWho={welcome} /></Enter>
     : path === '/drive/login' ? <Enter scene={<Road />}><LogIn title="Log in to deliver" onWho={welcome}><p class="other">New here? <a href="/drive/join">Apply to deliver</a></p></LogIn></Enter> : <Landing />}</AppFrame>;
-  if (!who.agreed) return <AppFrame><Enter scene={<Road />}><Agree onYes={() => live.post('agree')} onOut={leaveNow} points={[
-    'Compare each item with the seller’s video before you take it. If it’s different, leave it at the shop.', 'Let the buyer check it, then ask for their code. Never ask for the code first.', 'If they don’t want it, take it back to the shop.',
-    'You see what a delivery pays before you accept it.', 'Look after each item until you hand it over, and tell us straight away if something goes wrong.', 'Keep people’s addresses and numbers private.']} /></Enter></AppFrame>;
+  if (!who.agreed) return <AppFrame><Enter scene={<Road />}><Agree title="Delivering for Malete" onYes={() => live.post('agree')} onOut={leaveNow}><ShortTerms /></Agree></Enter></AppFrame>;
   if (me && me.status !== 'approved' && path === '/drive/help') return <AppFrame title="Malete bikers" path={path}><main><HelpChat back="/drive" onRead={() => live.pull()} /></main></AppFrame>;
   if (!me || me.status !== 'approved') return <AppFrame><Enter scene={<Road />} steps={me && me.status !== 'waiting' && me.status !== 'fix' ? undefined : steps} at={at}>{!me || me.status === 'fix' ? <Apply key={me ? 'fix' : 'new'} old={me ?? null} /> : <Hold me={me} />}</Enter></AppFrame>;
   const [, , sub] = path.split('/');

@@ -26,7 +26,7 @@ const key = (n) => `try-${n}-`.padEnd(32, 'x');
 /** Everything in the database that belongs to someone, to see that nothing changed. */
 const tables = ['shops', 'items', 'orders', 'chats', 'messages', 'payments', 'wallet', 'cashouts', 'drivers', 'reviews', 'saves', 'helps', 'files', 'points', 'boosts'];
 const all = () => JSON.stringify(tables.map((t) => s.sql(`SELECT * FROM ${t} ORDER BY 1`)));
-const papers = async (p, plate) => ({ vehicle: 'Motorbike', plate, area: 'Malete and the campus', idKind: 'National ID (NIN)', backer: 'Sola Backer', backerPhone: '08030000099', face: (await p.photo()).url, paper: (await p.photo('private')).url, licence: (await p.photo('private')).url, ride: (await p.photo('private')).url });
+const papers = async (p, plate) => ({ agree: true, vehicle: 'Motorbike', plate, area: 'Malete and the campus', idKind: 'National ID (NIN)', backer: 'Sola Backer', backerPhone: '08030000099', face: (await p.photo()).url, paper: (await p.photo('private')).url, licence: (await p.photo('private')).url, ride: (await p.photo('private')).url });
 
 before(async () => {
   pages = http.createServer((q, r) => { if (q.url === '/ips') return r.end(JSON.stringify({ success: true, result: { ipv4_cidrs: ['10.1.0.0/16', '10.2.0.0/16', '10.3.0.0/20', '127.0.0.0/9'], ipv6_cidrs: ['fd00:1::/32', 'fd00:2::/29'] } })); r.writeHead(302, { Location: 'https://github.com/someone/app/releases/tag/build-31' }); r.end(); }); await new Promise((r) => pages.listen(8211, r));

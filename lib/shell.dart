@@ -94,6 +94,7 @@ Widget pageFor(Entry e, {required bool isTab}) {
     'password' => const PasswordPage(),
     'delacc' => const DeleteAccountPage(),
     'terms' => const WordsPage('What we all agree to', terms, 'terms'),
+    'biker-terms' => const WordsPage('Terms for bikers', bikerTerms, 'biker-terms'),
     'privacy' => const WordsPage('What we keep about you', privacy, 'privacy'),
     'help' => const HelpPage(),
     'support' => SupportPage(a),

@@ -46,7 +46,7 @@ before(async () => {
   await seller.post('seller/shop', { agree: true, name: 'Fola Wears', kind: 'Bags', area: 'Near the school gate' });
   await kitchen.post('seller/shop', { agree: true, name: 'Mama Bisi', side: 'food', kind: 'Rice', area: 'Oke-Odo' });
   const pic = async (k) => (await rider.photo(k)).url;
-  await rider.post('driver/apply', { vehicle: 'Motorbike', plate: 'abc 123', area: 'Malete', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: await pic('photo'), paper: await pic('private'), licence: await pic('private'), ride: await pic('private') });
+  await rider.post('driver/apply', { agree: true, vehicle: 'Motorbike', plate: 'abc 123', area: 'Malete', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: await pic('photo'), paper: await pic('private'), licence: await pic('private'), ride: await pic('private') });
   await boss.post('team/driver', { id: 1, do: 'approve' }); await boss.post('team/pay', { pay: 500 }); await rider.post('driver/duty', { on: true });
 });
 after(() => { s?.stop(); match?.stop(); });

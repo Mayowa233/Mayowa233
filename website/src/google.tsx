@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { googleId, post, useBusy, type Who } from './api';
 import { Google } from './ui';
-import { toast } from './words';
+import { termsAt, toast } from './words';
 
 type Any = any;
 /** Which way our phone app opens this page: 0 in a browser. Google won't open inside other apps, so from 2 on the phone itself asks. */
@@ -52,7 +52,7 @@ export function Ways({ onWho, started, children }: { onWho: (w: Who) => unknown;
         {phoneApp ? <button type="button" class="btn withg" disabled={asking || busy} onClick={() => { setAsking(true); location.href = `malete://google?client=${encodeURIComponent(googleId)}`; }}><Google />Continue with Google</button>
           : <>{is === 'wait' && <span class="btn withg" aria-hidden="true"><Google />Continue with Google</span>}<div ref={button} class="gsi" /></>}
       </div>
-      <p class="fine">By continuing you agree to the <a href="/terms" target="_blank" rel="noopener">terms</a> and <a href="/privacy" target="_blank" rel="noopener">privacy page</a>.</p>
+      <p class="fine">By continuing you agree to the <a href={termsAt()} target="_blank" rel="noopener">terms</a> and <a href="/privacy" target="_blank" rel="noopener">privacy page</a>.</p>
       {email ? <><p class="or"><span>or</span></p><div ref={form}>{children}</div></> : <button type="button" class="btn soft" disabled={busy} onClick={() => setEmail(true)}>Use email</button>}
     </>
   );

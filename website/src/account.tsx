@@ -6,7 +6,7 @@ import { door, mailOn, post, useBusy, type Bad, type Problem, type Who } from '.
 import { phoneApp, Ways } from './google';
 import { useStep } from './router';
 import { Empty, Field, Ic, Password, Tick, toFirstError } from './ui';
-import { emailOk, phoneOk, phoneText, phoneWrong, toast } from './words';
+import { emailOk, phoneOk, phoneText, phoneWrong, termsAt, toast } from './words';
 
 /** Our phone app has an arrow of its own above the page. */
 export const Up = () => (
@@ -94,7 +94,7 @@ export function Join({ title, lead, login, onStep, onWho, at = 'signup', extra =
       <Field label="Email" type="email" autocomplete="email" value={f.email} onInput={(e) => set('email')(e.currentTarget.value)} error={bad.email} hint={!team && mailOn ? 'We’ll email you a code to check it’s yours.' : undefined} />
       <Field label="Phone number" type="tel" autocomplete="tel" value={f.phone} onInput={(e) => set('phone')(e.currentTarget.value)} onBlur={() => phoneOk(f.phone) && set('phone')(phoneText(f.phone))} error={bad.phone} />
       <Password label="Choose a password" auto="new-password" value={f.password} onInput={set('password', 'pw')} error={bad.pw} hint="At least 8 characters. A few words together are easy to remember." />
-      {!team && <Tick on={agree} onChange={(v) => { setAgree(v); clear('agree'); }} error={bad.agree} label={<>I agree to the <a href="/terms" target="_blank" rel="noopener">terms</a> and have read the <a href="/privacy" target="_blank" rel="noopener">privacy page</a></>} />}
+      {!team && <Tick on={agree} onChange={(v) => { setAgree(v); clear('agree'); }} error={bad.agree} label={<>I agree to the <a href={termsAt()} target="_blank" rel="noopener">terms</a> and have read the <a href="/privacy" target="_blank" rel="noopener">privacy page</a></>} />}
       <button class="btn" disabled={busy}>{busy ? 'One moment…' : 'Continue'}</button>
     </form>
   );
@@ -128,14 +128,14 @@ export function LogIn({ title, onWho, google = true, children }: { title: string
   return <div class="form"><h1>{title}</h1>{google ? <Ways onWho={onWho} started={!!login}>{form}</Ways> : form}{children}</div>;
 }
 
-/** For people who joined before the terms. The points are the ones that cause arguments when nobody knows them. */
-export function Agree({ title = 'How it works', points = [], children, onYes, onOut }: { title?: string; points?: string[]; children?: ComponentChildren; onYes: () => Promise<unknown>; onOut: () => void }) {
+/** For people who joined before the terms. What's inside is the part that causes arguments when nobody knows it. */
+export function Agree({ title, children, onYes, onOut }: { title: string; children: ComponentChildren; onYes: () => Promise<unknown>; onOut: () => void }) {
   const [on, setOn] = useState(false), [bad, setBad] = useState(''), [busy, run] = useBusy();
   return (
     <form class="form agree" noValidate onSubmit={(e) => { e.preventDefault(); if (!on) return setBad('Tick this box to carry on'); run(onYes); }}>
       <h1>{title}</h1>
-      {children ?? <ul class="must">{points.map((p) => <li key={p}>{p}</li>)}</ul>}
-      <Tick on={on} onChange={(v) => { setOn(v); setBad(''); }} error={bad} label={<>I agree to the <a href="/terms" target="_blank" rel="noopener">terms</a> and have read the <a href="/privacy" target="_blank" rel="noopener">privacy page</a></>} />
+      {children}
+      <Tick on={on} onChange={(v) => { setOn(v); setBad(''); }} error={bad} label={<>I agree to the <a href={termsAt()} target="_blank" rel="noopener">terms</a> and have read the <a href="/privacy" target="_blank" rel="noopener">privacy page</a></>} />
       <button class="btn" disabled={busy}>Carry on</button>
       <p class="other"><button type="button" class="link" onClick={onOut}>Log out</button></p>
     </form>

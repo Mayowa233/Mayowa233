@@ -262,6 +262,7 @@ final scenes = <Scene>[
     ('shop', ['1']),
     ('shop', ['3']),
     ('terms', []),
+    ('biker-terms', []),
     ('privacy', []),
     ('settings', []),
     ('help', []),

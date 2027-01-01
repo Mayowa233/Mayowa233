@@ -82,7 +82,7 @@ const _withoutTabs = {
 const _once = {...authPages, 'details', 'payment', 'transfer', 'record', 'delacc'};
 
 /// Can be read half way through joining.
-const wordPages = {'terms', 'privacy'};
+const wordPages = {'terms', 'biker-terms', 'privacy'};
 
 /// One open page. Pages under it stay alive, so Back returns to the same spot.
 class Entry {

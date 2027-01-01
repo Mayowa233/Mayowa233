@@ -29,7 +29,7 @@ if (preg_match('~^/vendors?/?$~i', $path)) {
     if (str_starts_with($to, '/points')) $to = '/today';
     header('Location: ' . ($to && !str_starts_with($to, '/drive') ? $to : "/signup$side"), true, 302); exit;
 }
-$name = preg_match('~^/(privacy|terms|delete-account|drive)(\.html|/|$)~', $path, $m) ? $m[1] : (in_array($path, ['', '/', '/index.html', '/soon.html', '/api/page.php'], true) ? 'index' : 'seller');
+$name = preg_match('~^/(privacy|terms|biker-terms|delete-account|drive)(\.html|/|$)~', $path, $m) ? $m[1] : (in_array($path, ['', '/', '/index.html', '/soon.html', '/api/page.php'], true) ? 'index' : 'seller');
 // The app shows a few of these pages itself, and they work there the whole time.
 $open = from_app() || is_open() || ($name === 'seller' && isset($_COOKIE[VENDOR]));
 header('Cache-Control: private, no-cache'); header('Vary: User-Agent, Cookie');

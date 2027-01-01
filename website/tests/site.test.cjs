@@ -14,12 +14,12 @@ test('the front page starts a shop, and every address opens', async () => {
   await tidy(p);
   await shot(p, 'home');
   assert.deepEqual(await p.locator('footer a').allTextContents(), ['Open a shop', 'Log in', 'Deliver for us', 'Terms', 'Privacy']);
-  for (const [at, h1] of [['/terms', 'What we all agree to'], ['/privacy', 'What we keep about you, and why'], ['/drive', 'Deliver for shops in Malete'], ['/vis-ghf1', 'Malete admin'], ['/team', 'Log in to your shop'], ['/signup', 'What are you opening?'], ['/signup?side=food', 'Open a kitchen in Food'], ['/today', 'Log in to your shop']]) {
+  for (const [at, h1] of [['/terms', 'What we all agree to'], ['/biker-terms', 'Terms for bikers'], ['/privacy', 'What we keep about you, and why'], ['/drive', 'Deliver for shops in Malete'], ['/vis-ghf1', 'Malete admin'], ['/team', 'Log in to your shop'], ['/signup', 'What are you opening?'], ['/signup?side=food', 'Open a kitchen in Food'], ['/today', 'Log in to your shop']]) {
     await p.goto(s.site + at);
     await p.getByRole('heading', { level: 1, name: h1 }).waitFor();
     await tidy(p);
     await shot(p, `first${at.replace('/', '-')}`);
-    if (['/drive', '/terms', '/signup'].includes(at)) await wide(p, `first${at.replace('/', '-')}`);
+    if (['/drive', '/terms', '/biker-terms', '/signup'].includes(at)) await wide(p, `first${at.replace('/', '-')}`);
   }
   await p.goto(s.site);
   await p.getByRole('radio', { name: /^Food/ }).check();

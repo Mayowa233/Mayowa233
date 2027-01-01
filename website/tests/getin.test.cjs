@@ -87,7 +87,7 @@ test('someone applies to deliver with Google, and gives their number there', asy
   await paper(p, 'Your face', 'slip-y3'); await pill(p, 'National ID \\(NIN\\)'); await paper(p, 'Your ID', 'slip-y3');
   await p.getByLabel('Their full name').fill('Musa Garba'); await p.getByLabel('Their phone number').fill('08030000051');
   await button(p, 'Send my application').click(); await p.getByText('Enter an 11-digit number').waitFor(); await tidy(p); await shot(p, 'google-biker');
-  await p.getByLabel('Your phone number').fill('08030000052'); await button(p, 'Send my application').click();
+  await p.getByLabel('Your phone number').fill('08030000052'); await button(p, 'Send my application').click(); await button(p, 'I agree').click();
   await h1(p, 'We’re checking your application');
   assert.deepEqual(s.sql("SELECT phone FROM users WHERE email='sani@example.com'"), [{ phone: '08030000052' }]);
   await p.context().close();

@@ -1,5 +1,5 @@
-/// What buyers agree to, and what we keep about them. The full pages, with the
-/// parts for shops and bikers, are on the website. Change both together.
+/// What buyers and bikers agree to, and what we keep about people. The full pages,
+/// with the part for shops, are on the website. Change both together.
 library;
 
 typedef Section = ({String title, List<String> points});
@@ -104,6 +104,100 @@ const terms = <Section>[
       'We’re responsible for the money we hold and for doing our part with care. We’re not responsible for things we couldn’t control. For any order, the most we pay is what you paid for it, unless the law says it has to be more.',
       'Your rights under the Federal Competition and Consumer Protection Act stay as they are.',
       'If we change something that matters, we tell you at least 14 days before and ask you to agree again. The law of the Federal Republic of Nigeria applies.',
+    ],
+  ),
+];
+
+/// The same as biker-terms.html on the website, and the short version is in src/words.ts there.
+const bikerTerms = <Section>[
+  (
+    title: 'The short version',
+    points: [
+      'You see the pay before you accept.',
+      'Match it with the shop’s video first.',
+      'Code only after the buyer checks it.',
+      'Turned away? Take it back to the shop.',
+      'Careless with it? You may have to pay.',
+      'Keep numbers and addresses private.',
+    ],
+  ),
+  (
+    title: 'Joining',
+    points: [
+      'You need to be 18 or older.',
+      'Send your own photo, ID and papers, and give us someone who knows you and has agreed to speak for you. False papers end your application or your account.',
+      'You can take deliveries once we’ve approved you.',
+      'Only you can use your account. Don’t send someone else in your place, and tell us before you change your vehicle or plate number.',
+    ],
+  ),
+  (
+    title: 'Working for yourself',
+    points: [
+      'You work for yourself and choose when to work. You’re not our employee.',
+      'You don’t have to accept a delivery. Once you have, go for it straight away. If you can’t, give it up before you collect it, so another biker can go.',
+      'You can have up to 3 deliveries at the same time.',
+      'Keep your licence, papers and insurance up to date, and follow the road laws. Never ride after drinking, and never use your phone while you’re moving.',
+    ],
+  ),
+  (
+    title: 'Your pay',
+    points: [
+      'You see what a delivery pays before you accept it. That amount doesn’t change afterwards.',
+      'It’s yours when the buyer has given you their code. If a buyer turns the item away or can’t be reached, you’re paid once it’s back with the shop.',
+      'There’s no pay for an item you didn’t collect.',
+      'We send your pay to the bank account in your details. Check the number, because we can’t always get a wrong transfer back.',
+      'The buyer has already paid us. Don’t ask them or the shop for money.',
+      'You look after your own taxes on what you earn.',
+    ],
+  ),
+  (
+    title: 'At the shop',
+    points: [
+      'Compare a Marketplace item with the shop’s video before you take it. If it’s different or damaged, leave it at the shop and tell us.',
+      'For food, check that the pack is closed, and never open it.',
+      'If an item is too big to carry safely, leave it and tell us.',
+      'Once you say it matches, you’re responsible for it until the buyer gives you their code or you hand it back to the shop.',
+    ],
+  ),
+  (
+    title: 'At the buyer’s door',
+    points: [
+      'Let the buyer check the item first, then ask for their code. Never ask for it before they have the item.',
+      'If they don’t want it, take it back to the shop.',
+      'If you can’t reach them, wait 15 minutes, then tell us. We’ll tell you to take it back.',
+      'Be polite, even when they aren’t. If you don’t feel safe, leave and tell us.',
+    ],
+  ),
+  (
+    title: 'If something is lost, stolen or damaged',
+    points: [
+      'Tell us straight away, and keep any photos or police report.',
+      'If it happened because you were careless or dishonest, you may have to pay for it. We look at what everyone says before we decide, and tell you why.',
+      'If you have an accident, get help first. The delivery can wait.',
+    ],
+  ),
+  (
+    title: 'Other people’s information',
+    points: [
+      'Use names, numbers and addresses only for that delivery. Don’t save them, share them or contact anyone afterwards.',
+      'The shop and the buyer see your name, photo, number, vehicle and plate. Only the Malete team sees your ID and papers.',
+    ],
+  ),
+  (
+    title: 'Pausing and leaving',
+    points: [
+      'You can stop at any time. Finish or hand back what you’re carrying first.',
+      'We can pause or close an account that breaks these terms or puts people at risk. We tell you why, unless the law stops us.',
+      'Either way, you still get what you’re owed, less anything you owe us for an item.',
+    ],
+  ),
+  (
+    title: 'If you disagree with us',
+    points: [
+      'Write to us, or email info@maletemarketplace.tech. We decide within 5 working days of hearing from everyone, and tell you why. That doesn’t stop you from going to court.',
+      'If we change something that matters, we email you at least 14 days before and ask you to agree again. Deliveries you’ve already accepted keep the terms they were made under.',
+      'The general terms count for you too. Where the two differ on deliveries, this page counts.',
+      'The law of the Federal Republic of Nigeria applies.',
     ],
   ),
 ];

@@ -46,6 +46,16 @@ Widget _ask(String question, String link, VoidCallback onTap) => Padding(
       ),
     );
 
+/// Where someone who wants to deliver reads what they'd agree to.
+class _BikerTerms extends StatelessWidget {
+  const _BikerTerms();
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 20),
+        child: Center(child: Lk('Terms for bikers', size: 16, onTap: () => context.nav.go('biker-terms'))),
+      );
+}
+
 /// What the log in pages share. [role] is shop, ride, or empty for someone who's buying.
 mixin _GettingIn<T extends StatefulWidget> on Fields<T> {
   String get role;
@@ -227,6 +237,7 @@ class _LogInPageState extends PageState<LogInPage> with Fields, _GettingIn {
             Btn(role.isEmpty ? 'Log in' : 'Sign in', busy: busy, onTap: submit),
           ]),
           _ask('Don’t have an account?', 'Sign up', _signUp),
+          if (role == 'ride') const _BikerTerms(),
         ],
       );
 }
@@ -418,6 +429,7 @@ class ApplyPage extends StatelessWidget {
           await context.store.logOut();
           if (here()) nav.swap('login', [role]);
         }),
+        if (!shop) const _BikerTerms(),
       ],
     );
   }

@@ -56,7 +56,7 @@ before(async () => {
   [shop, food] = ['Fola Wears', 'Mama Bisi'].map((n) => f.shops.find((x) => x.name === n).id);
   ada = await join('Ada Rider', 'ada@example.com', '08030000040');
   const pic = async (k) => (await ada.photo(k, png(300, 300))).url;
-  await ada.post('driver/apply', { vehicle: 'Motorbike', plate: 'abc 123', area: 'Malete', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: await pic('photo'), paper: await pic('private'), licence: await pic('private'), ride: await pic('private') });
+  await ada.post('driver/apply', { agree: true, vehicle: 'Motorbike', plate: 'abc 123', area: 'Malete', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: await pic('photo'), paper: await pic('private'), licence: await pic('private'), ride: await pic('private') });
   await boss.post('team/driver', { id: 1, do: 'approve' }); await boss.post('team/pay', { pay: 500 });
   // These three have the app too.
   s.sql('UPDATE sessions SET app=1');

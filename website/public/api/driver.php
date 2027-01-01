@@ -35,7 +35,7 @@ function driver_routes(): array {
     return [
         'GET driver/state' => fn () => driver_state(),
         'POST driver/apply' => function () {
-            agreed(); $m = me(); $old = one('SELECT * FROM drivers WHERE user_id=?', [$m['id']]);
+            staying(); $m = me(); $old = one('SELECT * FROM drivers WHERE user_id=?', [$m['id']]);
             if ($old && $old['status'] !== 'fix') fail('We already have your application.');
             $v = pick('vehicle', VEHICLES); $motor = $v !== '' && $v !== 'Bicycle';
             $d = ['vehicle' => $v, 'plate' => $motor ? mb_strtoupper(text('plate', 12)) : '', 'area' => text('area', 120), 'id_kind' => pick('idKind', IDS), 'backer' => text('backer', 80), 'backer_phone' => phone(text('backerPhone', 30))];
@@ -45,6 +45,8 @@ function driver_routes(): array {
                 'face' => !$p['face'] ? 'Add a clear photo of your face' : false, 'idKind' => !$d['id_kind'] ? 'Choose the ID you’re sending' : false, 'paper' => !$p['paper'] ? 'Add a photo of your ID' : false,
                 'licence' => $motor && !$p['licence'] ? 'Add a photo of your licence' : false, 'ride' => !$p['ride'] ? 'Add a photo of what you’ll ride or drive' : false,
                 'backer' => mb_strlen($d['backer']) < 2 ? 'Enter their full name' : false, 'backerPhone' => !$d['backer_phone'] ? 'Enter an 11-digit number' : ($d['backer_phone'] === $m['phone'] ? 'This has to be someone else’s number' : false)]);
+            // They read the short version of the biker's terms and said yes to it.
+            if (yes('agree')) q('UPDATE users SET terms=?, terms_at=? WHERE id=?', [TERMS, now(), $m['id']]); elseif ($old) agreed(); else check(['agree' => 'Agree to the terms to apply']);
             need_phone();
             $row = $d + ['papers' => json_encode($p), 'status' => 'waiting', 'note' => '', 'sent' => now()];
             if ($old) update('drivers', (int) $old['id'], $row); else insert('drivers', $row + ['user_id' => $m['id'], 'created' => now()]);

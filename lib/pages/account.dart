@@ -622,7 +622,7 @@ class SettingsPage extends StatelessWidget {
         ]),
         Group([
           RowLink('Take the tour', icon: 'pin', sub: 'See where everything is', onTap: nav.takeTour),
-          RowLink('Terms', icon: 'doc', onTap: () => nav.go('terms')),
+          RowLink('Terms', icon: 'doc', onTap: () => nav.go(store.side == Side.ride ? 'biker-terms' : 'terms')),
           RowLink('Privacy policy', icon: 'shield', onTap: () => nav.go('privacy')),
         ]),
         if (member)
@@ -1120,6 +1120,9 @@ class WordsPage extends StatelessWidget {
                 ]),
               ),
           ],
+          // Each leads to the other, so a biker finds theirs from anywhere.
+          if (at == 'terms') RowLink('Terms for bikers', icon: 'bike', onTap: () => context.nav.go('biker-terms')),
+          if (at == 'biker-terms') RowLink('General terms', icon: 'doc', onTap: () => context.nav.go('terms')),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 26),
             child: Btn('Read the full page', style: BtnStyle.soft, onTap: () => context.nav.openSite('/$at', title: title)),

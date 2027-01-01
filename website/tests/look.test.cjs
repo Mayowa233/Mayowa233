@@ -14,7 +14,7 @@ before(async () => {
   await t.post('team/join', { key: 'first-key', name: 'Team Lead', email: 'team@example.com', phone: '08030000020', password: 'plenty good words' });
   await u.post('seller/shop', { agree: true, name: 'Fola Home', kind: 'Home', area: 'Beside the school gate' });
   const f = async (k) => (await d.photo(k, png(300, 300))).url;
-  await d.post('driver/apply', { vehicle: 'Motorbike', plate: 'abc 123', area: 'Malete', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: await f('photo'), paper: await f('private'), licence: await f('private'), ride: await f('private') });
+  await d.post('driver/apply', { agree: true, vehicle: 'Motorbike', plate: 'abc 123', area: 'Malete', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: await f('photo'), paper: await f('private'), licence: await f('private'), ride: await f('private') });
   await t.post('team/driver', { id: (await t.get('team/state')).state.drivers[0].id, do: 'approve' });
   await d.post('driver/duty', { on: true });
   [seller, team, driver] = [await as(u), await as(t), await as(d)];

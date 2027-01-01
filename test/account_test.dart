@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:malete_marketplace/data/help.dart';
 import 'package:malete_marketplace/data/terms.dart' as words;
@@ -201,9 +203,39 @@ void main() {
     expect(r.value('name'), 'Aisha Bello');
   });
 
+  buyer('a biker finds their terms before joining, and from the general ones', (r) async {
+    await r.go('login', ['ride']);
+    await r.tap('Terms for bikers');
+    expect(r.page, 'biker-terms');
+    r.has(['Terms for bikers', 'You see the pay before you accept.', 'Your pay', 'If something is lost, stolen or damaged']);
+    await r.back();
+    expect(r.page, 'login');
+    await r.open('account', 'terms');
+    await r.tap('Terms for bikers');
+    expect(r.page, 'biker-terms');
+    await r.tap('General terms');
+    r.has(['What we all agree to']);
+  });
+
+  test('the biker terms say the same as the page on the website', () {
+    String plain(String s) => s.replaceAll(RegExp(r'<[^>]+>'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final page = plain(File('website/biker-terms.html').readAsStringSync());
+    // The first part is the short version, which the website shows while they apply.
+    final short = File('website/src/words.ts').readAsStringSync();
+    for (final p in words.bikerTerms.first.points) {
+      expect(short, contains(p));
+    }
+    for (final s in words.bikerTerms.skip(1)) {
+      expect(page, contains(s.title));
+      for (final p in s.points) {
+        expect(page, contains(p));
+      }
+    }
+  });
+
   test('prices written in the terms and in help are the real ones', () {
     final all = [
-      for (final s in [...words.terms, ...words.privacy]) ...s.points,
+      for (final s in [...words.terms, ...words.bikerTerms, ...words.privacy]) ...s.points,
       for (final t in helpTopics)
         for (final i in t.items) ...i.answer,
     ];

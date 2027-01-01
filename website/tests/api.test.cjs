@@ -26,7 +26,7 @@ const find = async (id, p = seller) => (await p.get(p === boss ? 'team/state' : 
 /** Runs the once-a-minute check now. */
 const sweep = async () => { s.sql("DELETE FROM limits WHERE until<=" + (Date.now() + 61000)); await person(s.site).get('me'); };
 const files = (p, url) => p.call('GET', url.slice(1)).then((x) => x.status);
-const papers = async (p) => ({ vehicle: 'Motorbike', plate: 'abc 123 xy', area: 'Malete and the campus', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: (await p.photo()).url, paper: (await p.photo('private')).url, licence: (await p.photo('private')).url, ride: (await p.photo('private')).url });
+const papers = async (p) => ({ agree: true, vehicle: 'Motorbike', plate: 'abc 123 xy', area: 'Malete and the campus', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: (await p.photo()).url, paper: (await p.photo('private')).url, licence: (await p.photo('private')).url, ride: (await p.photo('private')).url });
 
 test('an answer that was cut halfway is said again, to the same person only', async () => {
   const p = person(s.site), once = { 'X-Once': 'a1'.repeat(16) }, say = (who, at, body) => who.call('POST', `api/${at}`, JSON.stringify(body), { 'Content-Type': 'application/json', ...once }).then(async (r) => ({ status: r.status, ...(await r.json()) }));
@@ -183,6 +183,9 @@ test('drivers send their papers, and only approved ones see deliveries', async (
   assert.equal((await ada.get('driver/state')).state.driver, null);
   const none = await ada.post('driver/apply', { vehicle: 'Motorbike' });
   assert.deepEqual(Object.keys(none.fields), ['plate', 'area', 'face', 'idKind', 'paper', 'licence', 'ride', 'backer', 'backerPhone']);
+  // Everything filled in, but no yes to the biker's terms.
+  const quiet = await ada.post('driver/apply', { ...await papers(ada), agree: undefined });
+  assert.equal(quiet.status, 422); assert.deepEqual(Object.keys(quiet.fields), ['agree']); assert.equal((await ada.get('driver/state')).state.driver, null);
   for (const p of [ada, bayo]) assert.equal((await p.post('driver/apply', await papers(p))).state.driver.status, 'waiting');
   assert.equal((await ada.post('driver/duty', { on: true })).status, 403);
   const d = (await boss.get('team/state')).state.drivers;

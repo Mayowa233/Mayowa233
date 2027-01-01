@@ -23,7 +23,7 @@ exports.world = async (port) => {
   const bad = await add('redtee', 'Red tee', 4000); await boss.post('team/item', { id: bad.id, sent: bad.sent, do: 'fix', note: 'The photos are too dark. Take them outside in the daytime.' });
   await add('navy', 'Navy blue canvas shoes', 12000);
   const f = async (who, k) => (await who.photo(k, png(300, 300))).url;
-  const apply = async (who) => who.post('driver/apply', { vehicle: 'Motorbike', plate: 'abc 123', area: 'Malete', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: await f(who, 'photo'), paper: await f(who, 'private'), licence: await f(who, 'private'), ride: await f(who, 'private') });
+  const apply = async (who) => who.post('driver/apply', { agree: true, vehicle: 'Motorbike', plate: 'abc 123', area: 'Malete', idKind: 'National ID (NIN)', backer: 'Sola Ade', backerPhone: '08030000099', face: await f(who, 'photo'), paper: await f(who, 'private'), licence: await f(who, 'private'), ride: await f(who, 'private') });
   await apply(driver);
   await boss.post('team/driver', { id: (await boss.get('team/state')).state.drivers[0].id, do: 'approve' });
   await driver.post('driver/duty', { on: true });
@@ -44,7 +44,7 @@ exports.world = async (port) => {
   await seller.post('help/send', { text: 'How long does it take before a new item shows up?' }); const help = (await boss.get('team/help')).asks[0].id; await boss.post('team/help', { id: help, text: 'Usually the same day.' });
   if (process.env.SEE) console.log(JSON.stringify({ orders: st.orders.map((o) => [o.id, o.ref, o.stage, o.way]), chats: chats.map((c) => c.id) }));
   pages.push(
-    [null, ['/', '/terms', '/privacy', '/signup', '/login', '/drive', '/drive/join', '/drive/login', '/vis-ghf1', '/signup?side=food']],
+    [null, ['/', '/terms', '/biker-terms', '/privacy', '/signup', '/login', '/drive', '/drive/join', '/drive/login', '/vis-ghf1', '/signup?side=food']],
     [seller, ['/today', '/orders', ...['done', 'free', 'pickup', 'large', 'new'].map((k) => `/orders/${orders[k].ref ?? orders[k].id}`), '/items', '/items/new', `/items/${items[0].id}`, `/items/${bad.id}`, '/messages', ...chats.slice(0, 1).map((c) => `/messages/${c.id}`), '/sales', '/shop', '/verify', '/settings', '/help', '/delete-account', '/nowhere']],
     [cook, ['/today', '/items', '/items/new', '/shop', '/orders', `/orders/${meal.id}`, '/messages', '/sales', '/settings']],
     [fresh, ['/signup?side=market', '/drive/apply']],
