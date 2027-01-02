@@ -7,17 +7,26 @@ const steps = [
   ['You get the funds and repay', 'You repay on the dates you agreed. If something changes, call us before the date.'],
 ];
 
-const uses = [
-  ['Stock for the shop', 'Buy in bulk while the price is good, and keep the shelves full when demand is high.', 'shopkeeper', 'A shopkeeper in a fully stocked Nigerian grocery store'],
-  ['Tools and equipment', 'A better machine can pay for itself. Spread the cost while it earns.', 'sewing', 'A tailor working at an industrial sewing machine'],
-  ['Goods for the market', 'Cover a fresh supply run today and repay from what you sell.', 'vendor', 'A smiling trader selling fresh produce'],
-  ['Personal needs', 'School fees, rent, a family matter that cannot wait until payday.', 'woman-laptop', 'A woman smiling at her desk'],
+// Amounts and terms: confirm with the client whenever they change.
+export const products = [
+  { id: 'business', name: 'Business loan', amount: '₦200,000 to ₦10 million', time: '3 to 12 months', pay: 'Monthly', img: 'shopkeeper', alt: 'A shopkeeper in a fully stocked Nigerian grocery store', tall: true, pos: '50% 40%',
+    short: 'Buy stock in bulk, take on a bigger order or open a second shop.', text: 'Working capital for shops, distributors, service providers and small manufacturers that want to buy in bulk, take a larger contract or open another outlet.', who: 'Businesses running for six months or more' },
+  { id: 'trader', name: 'Market trader loan', amount: '₦50,000 to ₦1.5 million', time: '3 to 6 months', pay: 'Daily or weekly', img: 'vendor', alt: 'A smiling trader selling fresh produce', tall: true, pos: '50% 30%',
+    short: 'Restock before the busy season and repay in small amounts as you sell.', text: 'Quick money to restock, repaid in small daily or weekly amounts that follow your sales.', who: 'Traders with a fixed shop or stall' },
+  { id: 'salary', name: 'Salary advance', amount: '₦50,000 to ₦3 million', time: '1 to 12 months', pay: 'Monthly, on payday', img: 'woman-laptop', alt: 'A woman smiling at her desk', tall: true, pos: '60% 30%',
+    short: 'Rent, school fees or a hospital bill that cannot wait for payday.', text: 'For rent, school fees, medical bills and family needs that come before the end of the month. Repayments are timed to your salary date.', who: 'Confirmed staff paid into a Nigerian bank account' },
+  { id: 'equipment', name: 'Equipment finance', amount: '₦300,000 to ₦10 million', time: '6 to 18 months', pay: 'Monthly', img: 'sewing', alt: 'A tailor working at an industrial sewing machine', tall: true, pos: '50% 50%',
+    short: 'Get the machine now and pay for it from what it earns.', text: 'Sewing machines, freezers, grinders, generators, POS terminals, delivery tricycles. Put the machine to work and pay for it from what it brings in.', who: 'Artisans, food processors, logistics and other small firms' },
+  { id: 'farm', name: 'Farm and agro loan', amount: '₦100,000 to ₦5 million', time: '6 to 12 months', pay: 'By season, or monthly', img: 'farmer', alt: 'A farmer smiling at the edge of his field', tall: true, pos: '50% 30%',
+    short: 'Seed, feed, labour and storage, repaid around the harvest.', text: 'Seed, fertiliser, feed, labour, storage and small-scale processing, with repayment set around planting and harvest.', who: 'Crop, poultry and fish farmers, aggregators and processors' },
+  { id: 'group', name: 'Group loan', amount: '₦30,000 to ₦500,000 each', time: '4 to 6 months', pay: 'Weekly', img: 'women-group', alt: 'Six women standing together', pos: '45% 50%',
+    short: 'No collateral. Members of the group stand for one another.', text: 'Members of a cooperative, market association or women’s group each get a loan, and stand for one another in place of collateral.', who: 'Groups of 5 to 30 people who each run a business' },
 ];
 
 export const calc = () => `<form class="calc" data-calc onsubmit="return false">
 <div class="calc-in">
-<label class="rng"><span>How much would you borrow?</span><output data-o="amount">₦500,000</output><input type="range" name="amount" min="50000" max="5000000" step="50000" value="500000"></label>
-<label class="rng"><span>Over how many months?</span><output data-o="months">6 months</output><input type="range" name="months" min="1" max="24" step="1" value="6"></label>
+<label class="rng"><span>How much would you borrow?</span><output data-o="amount">₦500,000</output><input type="range" name="amount" min="50000" max="10000000" step="50000" value="500000"></label>
+<label class="rng"><span>Over how many months?</span><output data-o="months">6 months</output><input type="range" name="months" min="1" max="18" step="1" value="6"></label>
 <label class="rng"><span>Monthly interest rate</span><output data-o="rate">5%</output><input type="range" name="rate" min="0" max="15" step="0.25" value="5"></label>
 <fieldset><legend>How is the interest worked out?</legend>
 <label><input type="radio" name="kind" value="reducing" checked><span>On what you still owe</span></label><label><input type="radio" name="kind" value="flat"><span>On the full amount (flat)</span></label></fieldset>
@@ -41,9 +50,9 @@ const home = {
 <a class="two-p" href="/business-support/">${pic('planning', 'Two women going over plans at a table', { sizes: '(min-width:800px) 60vw, 100vw' })}<div><h2>Company support</h2><p>Strategic management help for owners: a clear plan, tidy numbers and someone to think with.</p><span class="go">See how we help</span></div></a>
 </section>
 
-<section class="uses"><div class="wrap uses-in"><div><h2>What would you do with it?</h2>
-<div class="uses-l" role="tablist" aria-label="Ways to use a loan">${uses.map((u, i) => `<button role="tab" id="ut${i}" aria-controls="up${i}" aria-selected="${!i}"${i ? ' tabindex="-1"' : ''}><b>${u[0]}</b></button>`).join('')}</div></div>
-<div class="uses-v">${uses.map((u, i) => `<div class="uses-p${i ? '' : ' on'}" role="tabpanel" id="up${i}" aria-labelledby="ut${i}">${pic(u[2], u[3], { sizes: '(min-width:900px) 40vw, 100vw', ...tall, pos: '50% 35%' })}<p>${u[1]}</p></div>`).join('')}</div></div></section>
+<section class="uses"><div class="wrap uses-in"><div><h2>Which one sounds like you?</h2>
+<div class="uses-l" role="tablist" aria-label="Our loans">${products.map((u, i) => `<button role="tab" id="ut${i}" aria-controls="up${i}" aria-selected="${!i}"${i ? ' tabindex="-1"' : ''}><b>${u.name}</b></button>`).join('')}</div></div>
+<div class="uses-v">${products.map((u, i) => `<div class="uses-p${i ? '' : ' on'}" role="tabpanel" id="up${i}" aria-labelledby="ut${i}">${pic(u.img, u.alt, { sizes: '(min-width:900px) 40vw, 100vw', ...(u.tall ? tall : {}), pos: u.pos })}<div><p class="amt">${u.amount}</p><p>${u.short}</p><a class="more" href="/loans/#${u.id}">Read more</a></div></div>`).join('')}</div></div></section>
 
 <section class="climb" aria-labelledby="climb-h"><div class="climb-pin"><div class="wrap climb-in">
 <div class="climb-t"><h2 id="climb-h">Four steps, and you always know which one you are on.</h2><a class="more" href="/how-it-works/">How it works in full</a></div>
@@ -56,17 +65,26 @@ const home = {
 <section class="folk"><div class="wrap"><div class="sec-h"><h2>The people behind the decision</h2><p>You are dealing with named people, and you can meet them in Dalemo Estate.</p></div>${teamRow()}</div></section>`,
 };
 
-const need = ['A valid ID, such as your NIN slip, driver’s licence, voter’s card or passport', 'Proof of where you live, such as a recent utility bill', 'Recent bank statements', 'Proof of income, or sales records if you run a business', 'For a registered company, your CAC documents'];
+const docs = [
+  ['Valid ID', 'NIN, voter’s card, driver’s licence or passport', 'Everyone'],
+  ['BVN', 'Given to your loan officer, never in a message', 'Everyone'],
+  ['Passport photograph', 'A recent one', 'Everyone'],
+  ['Utility bill', 'Not older than three months', 'Everyone. Optional for groups'],
+  ['Bank statement', 'The last six months', 'Everyone except groups'],
+  ['Proof of business', 'CAC certificate, shop receipt or association card', 'Business, trader, equipment and farm loans'],
+  ['Employment letter or staff ID', 'With your last three payslips', 'Salary advance'],
+  ['Association letter', 'From your cooperative or market group', 'Group loans'],
+  ['Guarantor', 'We tell you early if one is needed', 'Larger loans'],
+];
+const docTable = () => `<div class="tbl" tabindex="0" role="region" aria-label="Documents for each loan"><table><thead><tr><th scope="col">Document</th><th scope="col">Details</th><th scope="col">Who needs it</th></tr></thead><tbody>${docs.map(([x, y, z]) => `<tr><th scope="row">${x}</th><td>${y}</td><td>${z}</td></tr>`).join('')}</tbody></table></div>`;
+const fit = ['You live in Nigeria and are between 18 and 65', 'You have a BVN and an active bank account', 'You have run a business for about six months, or have a confirmed job with a regular salary', 'We can verify your home and business address', 'You have no serious unpaid loan with another lender'];
 
 const loans = {
-  path: '/loans/', title: 'Loans for people and businesses',
-  desc: 'Personal and business loans from Regom Finance in Lagos. See what you can borrow for, what to have ready and what your written offer will show.',
-  body: phead('Borrow for a reason, repay on a plan.', 'We start with what the money is for and what you can comfortably pay back. The amount comes after that.', rise(pic('trader', 'A trader at her market stall', { lazy: false, sizes: '(min-width:900px) 45vw, 100vw', pos: '70% 50%' })))
-  + `<section class="pair"><div class="wrap">
-<article id="personal">${rise(pic('desk', 'A woman smiling at her desk', { sizes: '(min-width:900px) 45vw, 100vw' }))}<div><h2>Personal loans</h2><p>For salary earners and self-employed people who need to cover something now and pay it back over time.</p><ul class="ticks"><li>School fees and training</li><li>Rent and home repairs</li><li>Medical and family needs</li><li>A planned purchase</li></ul><a class="btn" href="/apply/?for=personal">Apply for a personal loan</a></div></article>
-<article id="business">${rise(pic('shopkeeper', 'A shopkeeper behind his counter', { sizes: '(min-width:900px) 45vw, 100vw', ...tall, pos: '50% 40%' }))}<div><h2>Business loans</h2><p>For traders, artisans, shops and registered companies that can put the money to work.</p><ul class="ticks"><li>Stock and bulk buying</li><li>Tools, machines and equipment</li><li>Cash to run the business between sales</li><li>A new shop, branch or order</li></ul><a class="btn" href="/apply/?for=business">Apply for a business loan</a></div></article>
-</div></section>
-<section class="ready"><div class="wrap ready-in"><div><h2>What to have ready</h2><p>We will tell you exactly which ones apply to you when we call. Having these to hand makes it quicker.</p></div><ul class="lines">${need.map((n) => `<li>${n}</li>`).join('')}</ul></div></section>
+  path: '/loans/', title: 'Loans for businesses, traders, farmers and salary earners',
+  desc: 'Six loans from Regom Finance in Lagos, from ₦30,000 to ₦10 million. See amounts, repayment periods, who qualifies and what to bring.',
+  body: phead('Six loans, built around how you earn.', 'You may be paid daily, monthly or at harvest. Start with the one that matches, and we will help if you are unsure.', rise(pic('trader', 'A trader at her market stall', { lazy: false, sizes: '(min-width:900px) 45vw, 100vw', pos: '70% 50%' })))
+  + `<section class="prods"><div class="wrap">${products.map((u) => `<article id="${u.id}">${rise(pic(u.img, u.alt, { sizes: '(min-width:900px) 26vw, 100vw', ...(u.tall ? tall : {}), pos: u.pos }))}<div><h2>${u.name}</h2><p>${u.text}</p><p class="get">${u.who}</p></div><div><dl><div><dt>Amount</dt><dd>${u.amount}</dd></div><div><dt>Time to repay</dt><dd>${u.time}</dd></div><div><dt>You repay</dt><dd>${u.pay}</dd></div></dl><a class="btn" href="/apply/?for=${u.id}">Apply</a></div></article>`).join('')}<p class="foot-note">Your amount, period and cost depend on our assessment. Your written offer shows the exact figures.</p></div></section>
+<section class="ready"><div class="wrap ready-in"><div><h2>Who can apply</h2><p>If you miss one of these, call us before you rule yourself out.</p></div><ul class="lines">${fit.map((n) => `<li>${n}</li>`).join('')}</ul></div></section>
 <section class="offer"><div class="wrap offer-in"><div><h2>What your offer will show</h2><p>Read it slowly. Take it home if you want to. Nothing starts until you sign.</p><a class="more" href="/responsible-borrowing/">Borrowing safely</a></div>
 <dl class="sheet"><div><dt>Amount</dt><dd>What you will actually receive</dd></div><div><dt>Interest</dt><dd>The rate and how it is worked out</dd></div><div><dt>Fees</dt><dd>Every charge, named, with its amount</dd></div><div><dt>Dates</dt><dd>When each repayment is due</dd></div><div><dt>Total</dt><dd>Everything you will have repaid at the end</dd></div><div><dt>Late payment</dt><dd>What happens and what it costs</dd></div></dl></div></section>`,
 };
@@ -89,11 +107,12 @@ const how = {
   desc: 'The four steps of a Regom Finance loan, from your first message to your last repayment.',
   body: phead('From first message to last repayment.', 'Four steps. At each one you can ask questions, take your time or stop.', rise(pic('paperwork', 'A document being handed across a desk', { lazy: false, sizes: '(min-width:900px) 45vw, 100vw' })))
   + `<section class="walk"><div class="wrap"><ol>${[
-    [steps[0][0], ['Use the application form, call, or visit the office. We ask for the amount, the purpose, and a name and phone number.', 'Do not send your BVN, PIN, card details or any one-time code in a message. We do not need them to start a conversation.'], 'You need: two minutes'],
-    [steps[1][0], ['We call you. We ask about your income or sales, your other debts and when money usually comes in, then tell you which documents to bring.', 'If the amount looks too heavy for you, we will say so and suggest a smaller one.'], 'You need: ID, proof of address, bank statements'],
+    [steps[0][0], ['Use the application form, call, or visit the office. We ask for the amount, the purpose, and a name and phone number.', 'Do not send your BVN, PIN, card details or any one-time code in a message. Your loan officer will ask for your BVN later, in person or on a call you can verify.'], 'You need: two minutes'],
+    [steps[1][0], ['We call you. We ask about your income or sales, your other debts and when money usually comes in, then tell you which documents to bring. For a business loan, we may visit your shop.', 'If the amount looks too heavy for you, we will say so and suggest a smaller one.'], 'You need: your documents, listed below'],
     [steps[2][0], ['If we can lend, you get a written offer with the amount, interest, every fee, each repayment date and the total you will repay.', 'Compare it with the calculator. Show it to someone you trust. If you do not like it, you can walk away.'], 'You need: time to read it'],
-    [steps[3][0], ['Once you have signed, the funds go to you as set out in your offer, and repayments follow the dates in it.', 'If you can see that a repayment will be late, call before the date. There is more we can do early than late.'], 'You need: to keep our number'],
-  ].map(([h, ps, n]) => `<li><h2>${h}</h2><div>${ps.map((p) => `<p>${p}</p>`).join('')}<p class="get">${n}</p></div></li>`).join('')}</ol></div></section>`,
+    [steps[3][0], ['Once you have signed, the money goes to your bank account. You repay by direct debit, or by transfer to the company account named in your offer. Never pay into a personal account.', 'If you can see that a repayment will be late, call before the date. There is more we can do early than late.'], 'You need: to keep our number'],
+  ].map(([h, ps, n]) => `<li><h2>${h}</h2><div>${ps.map((p) => `<p>${p}</p>`).join('')}<p class="get">${n}</p></div></li>`).join('')}</ol></div></section>
+<section class="ready"><div class="wrap"><div class="sec-h"><h2>What to bring</h2><p>Your loan officer confirms the exact list for your loan.</p></div>${docTable()}</div></section>`,
 };
 
 const calculator = {
@@ -120,20 +139,23 @@ const people = {
 
 const qa = [
   ['Applying', [
-    ['Who can apply?', 'Adults with a way to repay: salary earners, self-employed people, traders and registered companies. If you are not sure you fit, call and ask.'],
+    ['Who can apply?', 'Anyone living in Nigeria aged 18 to 65 with a BVN, an active bank account and a regular income, from a business or a confirmed job. The <a href="/loans/">loans page</a> has the full list.'],
     ['How do I apply?', 'Fill in the <a href="/apply/">application form</a>, call either of our numbers, or visit the office. The form sends your details to us on WhatsApp.'],
+    ['How long does a decision take?', 'Usually 24 to 72 hours after we have all your documents. Larger loans that need a visit can take longer.'],
+    ['Do I need collateral?', 'Not always. Group loans and many salary advances need none. For larger business and equipment loans we may ask for a guarantor, the equipment itself or other security.'],
     ['Does sending the form commit me to a loan?', 'No. It only starts a conversation. Nothing is agreed until you have read and signed a written offer.'],
-    ['What documents will I need?', 'Usually a valid ID, proof of address, recent bank statements and proof of income or sales. Registered companies should also have their CAC documents. We confirm the list when we speak.']]],
+    ['What documents will I need?', 'Usually a valid ID, your BVN, a passport photograph, a recent utility bill, six months of bank statements and proof of your business or job. See <a href="/how-it-works/">what to bring</a>.']]],
   ['Cost and repayment', [
-    ['How much can I borrow?', 'It depends on your income or sales, your other debts and what the money is for. We work that out with you.'],
+    ['How much can I borrow?', 'From ₦30,000 per person in a group loan, or ₦50,000 on your own, up to ₦10 million for business and equipment loans. Your amount depends on your income, your business and what you already owe.'],
     ['What is the interest rate?', 'Your rate is set out in your written offer, with every fee and the total you will repay. You can try different rates in the <a href="/calculator/">calculator</a> to see what they mean each month.'],
-    ['Can I repay early?', 'Ask us before you sign, and check that your offer says what happens to the interest if you do.'],
+    ['Can I repay early?', 'Yes. Ask your loan officer how it affects the interest, and check what your offer says about it.'],
     ['What if I cannot pay on time?', 'Call us before the date. The earlier we know, the more options there are. Your offer says what a late payment costs.']]],
   ['Company support', [
     ['Do you only help companies that borrow?', 'No. You can work with us on planning, budgets, records or management decisions without taking a loan.'],
     ['What size of business do you work with?', 'From one-person businesses to registered companies with staff. Tell us what you are dealing with and we will say if we can help.']]],
   ['Staying safe', [
     ['How do I know it is really Regom Finance?', `Our numbers are ${site.phones.map((p) => `<a href="tel:${p.tel}">${p.show}</a>`).join(' and ')}. If someone else contacts you in our name, call one of these to check.`],
+    ['Will you ask me to pay before I get the loan?', 'No. Any fee is written in your offer. If someone asks you to pay first, or to send money to a personal account, do not pay, and call us.'],
     ['What should I never send?', 'Your ATM PIN, full card details, internet banking password or any one-time code (OTP). No lender needs them to give you a loan.']]],
 ];
 const faqs = {
@@ -145,7 +167,7 @@ const contact = {
   path: '/contact/', title: 'Contact', desc: 'Call Regom Finance on 0916 468 5169 or 0901 998 8801, or visit us at Plot 12, Ademakun Street, Dalemo Estate, Lagos.', close: false,
   body: `<section class="cont"><div class="wrap"><h1>Call, message or come in.</h1><div class="cont-n">${site.phones.map((p) => `<a href="tel:${p.tel}">${p.show}</a>`).join('')}</div>
 <div class="cont-g"><div><h2>Message</h2><p>Write to us on WhatsApp and say what it is about.</p><a class="btn" href="${waLink('Hello Regom Finance, ')}" rel="noopener">Open WhatsApp</a></div>
-<div><h2>Visit</h2><address>${site.address.join('<br>')}</address><a class="more" href="${map}" rel="noopener">Get directions</a></div>
+<div><h2>Visit</h2><address>${site.address.join('<br>')}</address><p>${site.hours}</p><a class="more" href="${map}" rel="noopener">Get directions</a></div>
 <div><h2>Apply</h2><p>Ready to ask for a loan? The form takes about two minutes.</p><a class="more" href="/apply/">Start an application</a></div></div></div></section>
 <section class="band band-sky">${pic('lagoon', 'The Lagos lagoon with a boat passing the waterfront', { dim: [1600, 1190] })}</section>`,
 };
@@ -156,8 +178,8 @@ const apply = {
 <div class="meter" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
 <p class="warn">Never send your BVN, PIN, card details or a one-time code in a message.</p></div>
 <form class="steps" data-apply novalidate>
-<fieldset class="on"><legend tabindex="-1">Who is the loan for?</legend><div class="pick"><label><input type="radio" name="for" value="Personal" required><span><b>Me</b>A personal loan</span></label><label><input type="radio" name="for" value="Business"><span><b>My business</b>A business loan</span></label><label><input type="radio" name="for" value="Company support"><span><b>No loan yet</b>I want company support</span></label></div><p class="err" role="alert"></p><div class="acts"><button type="button" class="btn" data-next>Continue</button></div></fieldset>
-<fieldset><legend tabindex="-1">How much, and what for?</legend><div data-loan><label class="f">Amount in naira<span class="naira"><input name="amount" inputmode="numeric" autocomplete="off" placeholder="250,000"></span></label><label class="f">How long to repay<select name="time"><option>Not sure yet</option><option>1 to 3 months</option><option>4 to 6 months</option><option>7 to 12 months</option><option>More than a year</option></select></label></div><label class="f">What is it for?<textarea name="purpose" rows="3" required></textarea></label><p class="err" role="alert"></p><div class="acts"><button type="button" class="btn" data-next>Continue</button><button type="button" class="more" data-back>Back</button></div></fieldset>
+<fieldset class="on"><legend tabindex="-1">Which loan do you want?</legend><div class="pick">${products.map((u, i) => `<label><input type="radio" name="for" value="${u.name}" data-id="${u.id}" data-range="${u.amount}"${i ? '' : ' required'}><span><b>${u.name}</b>${u.amount}</span></label>`).join('')}<label><input type="radio" name="for" value="Company support" data-id="support"><span><b>Company support</b>No loan for now</span></label></div><p class="err" role="alert"></p><div class="acts"><button type="button" class="btn" data-next>Continue</button></div></fieldset>
+<fieldset><legend tabindex="-1">How much, and what for?</legend><div data-loan><label class="f">Amount in naira<span class="naira"><input name="amount" inputmode="numeric" autocomplete="off" placeholder="250,000"></span><small data-range></small></label><label class="f">How long to repay<select name="time"><option>Not sure yet</option><option>1 to 3 months</option><option>4 to 6 months</option><option>7 to 12 months</option><option>13 to 18 months</option></select></label></div><label class="f">What is it for?<textarea name="purpose" rows="3" required></textarea></label><p class="err" role="alert"></p><div class="acts"><button type="button" class="btn" data-next>Continue</button><button type="button" class="more" data-back>Back</button></div></fieldset>
 <fieldset><legend tabindex="-1">How do we reach you?</legend><label class="f">Full name<input name="name" autocomplete="name" required></label><label class="f">Phone number<input name="phone" type="tel" inputmode="tel" autocomplete="tel" required></label><label class="f">Area you live or trade in<input name="area" autocomplete="address-level2"></label><p class="err" role="alert"></p><div class="acts"><button type="submit" class="btn">Continue on WhatsApp</button><button type="button" class="more" data-back>Back</button></div><p class="note">This website does not keep your answers. See our <a href="/privacy/">privacy page</a>.</p></fieldset>
 <div class="done" tabindex="-1" hidden><h2>Press send in WhatsApp.</h2><p>Your message is ready there. If WhatsApp did not open, <a data-wa href="#" rel="noopener">open it here</a> or call ${site.phones.map((p) => `<a href="tel:${p.tel}">${p.show}</a>`).join(' or ')}.</p></div>
 <noscript><p>This form needs JavaScript. Please call <a href="tel:${site.phones[0].tel}">${site.phones[0].show}</a>.</p></noscript>

@@ -3,7 +3,8 @@ export const site = {
   name: 'Regom Finance', url: 'https://regomfinance.com.ng',
   tagline: 'Your financial partner for a better tomorrow',
   phones: [{ show: '0916 468 5169', tel: '+2349164685169' }, { show: '0901 998 8801', tel: '+2349019988801' }],
-  wa: '2349164685169',
+  wa: '2349019988801', // the number known to be on WhatsApp
+  hours: 'Monday to Saturday, 8am to 6pm',
   address: ['Plot 12, Ademakun Street', 'Fadugba-Akanni Close, Dalemo Estate', 'Lagos'],
 };
 export const map = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Ademakun Street, Dalemo Estate, Lagos');
@@ -102,13 +103,13 @@ ${pic('lagos-bridge', '', { cls: 'close-bg', dim: [1600, 1200] })}
 
 const footer = () => `<footer class="foot"><div class="wrap foot-in">
 <div class="foot-logo"><img src="/assets/img/logo-full.webp" width="900" height="647" alt="Regom Finance. Your financial partner for a better tomorrow. Trust, support, growth, prosperity." loading="lazy"></div>
-<div><h2>Talk to us</h2><p>${site.phones.map((p) => `<a class="num" href="tel:${p.tel}">${p.show}</a>`).join('')}</p><address>${site.address.join('<br>')}</address></div>
+<div><h2>Talk to us</h2><p>${site.phones.map((p) => `<a class="num" href="tel:${p.tel}">${p.show}</a>`).join('')}</p><address>${site.address.join('<br>')}</address><p class="hrs">${site.hours}</p></div>
 <nav aria-label="Services"><h2>Services</h2><a href="/loans/">Loans</a><a href="/business-support/">Business support</a><a href="/calculator/">Repayment calculator</a><a href="/apply/">Apply</a></nav>
 <nav aria-label="Company"><h2>Company</h2><a href="/about/">About</a><a href="/team/">Our people</a><a href="/how-it-works/">How it works</a><a href="/faqs/">Questions</a><a href="/contact/">Contact</a></nav>
 </div><div class="wrap legal"><p>&copy; ${new Date().getFullYear()} Regom Finance</p><nav aria-label="Legal"><a href="/responsible-borrowing/">Responsible borrowing</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav></div></footer>`;
 
 export function layout({ path, title, desc, body, close = true, home = false, noindex = false, v }) {
-  const ld = { '@context': 'https://schema.org', '@type': 'FinancialService', name: site.name, url: site.url, slogan: site.tagline, image: site.url + '/og.jpg', logo: site.url + '/assets/img/logo-full.webp', telephone: site.phones.map((p) => p.tel), address: { '@type': 'PostalAddress', streetAddress: 'Plot 12, Ademakun Street, Fadugba-Akanni Close, Dalemo Estate', addressLocality: 'Lagos', addressCountry: 'NG' } };
+  const ld = { '@context': 'https://schema.org', '@type': 'FinancialService', name: site.name, url: site.url, slogan: site.tagline, image: site.url + '/og.jpg', logo: site.url + '/assets/img/logo-full.webp', telephone: site.phones.map((p) => p.tel), openingHours: 'Mo-Sa 08:00-18:00', address: { '@type': 'PostalAddress', streetAddress: 'Plot 12, Ademakun Street, Fadugba-Akanni Close, Dalemo Estate', addressLocality: 'Lagos', addressCountry: 'NG' } };
   const full = home ? title : `${title} | Regom Finance`;
   return `<!doctype html>
 <html lang="en-NG"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

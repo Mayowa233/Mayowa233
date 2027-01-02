@@ -51,7 +51,7 @@
   const app = $('[data-apply]');
   if (app) {
     const sets = $$('fieldset', app); const meter = $$('.meter i'); let at = 0;
-    const go = (n) => { at = n; sets.forEach((s, i) => s.classList.toggle('on', i === n)); meter.forEach((m, i) => m.classList.toggle('on', i <= n)); $('[data-loan]').hidden = app.for.value === 'Company support'; $('legend', sets[n]).focus({ preventScroll: true }); if (app.getBoundingClientRect().top < 0) app.scrollIntoView(); };
+    const go = (n) => { at = n; sets.forEach((s, i) => s.classList.toggle('on', i === n)); meter.forEach((m, i) => m.classList.toggle('on', i <= n)); $('[data-loan]').hidden = app.for.value === 'Company support'; { const r = $('[name=for]:checked', app); $('small[data-range]', app).textContent = r && r.dataset.range ? `${r.value}: ${r.dataset.range}` : ''; } $('legend', sets[n]).focus({ preventScroll: true }); if (app.getBoundingClientRect().top < 0) app.scrollIntoView(); };
     const digits = () => app.amount.value.replace(/\D/g, '');
     const fail = (i, msg, el) => { $('.err', sets[i]).textContent = msg; $$('[aria-invalid]', app).forEach((e) => e.removeAttribute('aria-invalid')); if (el) { el.setAttribute('aria-invalid', 'true'); el.focus(); } return !msg; };
     const ok = (i) => {
@@ -61,8 +61,7 @@
       if (!/^(\+?234|0)?[789]\d{9}$/.test(app.phone.value.replace(/[\s()-]/g, ''))) return fail(2, 'Enter a Nigerian mobile number, for example 0803 123 4567.', app.phone);
       return fail(2, '');
     };
-    const want = { personal: 'Personal', business: 'Business', support: 'Company support' }[new URLSearchParams(location.search).get('for')];
-    if (want) $(`[name=for][value="${want}"]`, app).checked = true;
+    const want = new URLSearchParams(location.search).get('for'); const box = $$('[name=for]', app).find((r) => r.dataset.id === want); if (box) box.checked = true;
     app.amount.addEventListener('input', () => { const d = digits().slice(0, 12); app.amount.value = d ? (+d).toLocaleString('en-NG') : ''; });
     $$('[data-next]', app).forEach((b, i) => b.addEventListener('click', () => ok(i) && go(i + 1)));
     $$('[data-back]', app).forEach((b) => b.addEventListener('click', () => go(at - 1)));
@@ -70,8 +69,8 @@
     app.addEventListener('submit', (e) => {
       e.preventDefault(); if (at < 2) { if (ok(at)) go(at + 1); return; } if (!ok(2)) return;
       const loan = app.for.value !== 'Company support';
-      const text = ['Hello Regom Finance,', loan ? `I would like to ask about a ${app.for.value.toLowerCase()} loan.` : 'I would like company support.', '', `Name: ${app.elements.name.value.trim()}`, `Phone: ${app.phone.value.trim()}`, app.area.value.trim() && `Area: ${app.area.value.trim()}`, loan && `Amount: ₦${app.amount.value}`, loan && `Time to repay: ${app.time.value}`, `What it is for: ${app.purpose.value.trim()}`].filter((x, i) => x || i === 2).join('\n');
-      const url = 'https://wa.me/2349164685169?text=' + encodeURIComponent(text);
+      const text = ['Hello Regom Finance,', loan ? `I would like to apply for: ${app.for.value}.` : 'I would like company support.', '', `Name: ${app.elements.name.value.trim()}`, `Phone: ${app.phone.value.trim()}`, app.area.value.trim() && `Area: ${app.area.value.trim()}`, loan && `Amount: ₦${app.amount.value}`, loan && `Time to repay: ${app.time.value}`, `What it is for: ${app.purpose.value.trim()}`].filter((x, i) => x || i === 2).join('\n');
+      const url = 'https://wa.me/2349019988801?text=' + encodeURIComponent(text);
       sets.forEach((s) => s.classList.remove('on')); const d = $('.done', app); d.hidden = false; $('[data-wa]', d).href = url; d.focus();
       window.open(url, '_blank', 'noopener');
     });
