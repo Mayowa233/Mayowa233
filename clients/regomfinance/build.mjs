@@ -9,7 +9,7 @@ const root = dirname(fileURLToPath(import.meta.url)); const out = join(root, 'di
 rmSync(out, { recursive: true, force: true });
 cpSync(join(root, 'src/static'), out, { recursive: true });
 cpSync(join(root, 'src/assets'), join(out, 'assets'), { recursive: true });
-const v = createHash('sha1').update(readFileSync(join(out, 'assets/css/site.css'))).update(readFileSync(join(out, 'assets/js/site.js'))).digest('hex').slice(0, 8);
+const v = createHash('sha1').update(readFileSync(join(out, 'assets/css/site.css'))).update(readFileSync(join(out, 'assets/js/site.js'))).update(readFileSync(join(out, 'assets/js/ribbon.js'))).digest('hex').slice(0, 8);
 for (const p of pages) {
   const f = join(out, p.path.endsWith('/') ? p.path + 'index.html' : p.path);
   mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, layout({ ...p, v }));

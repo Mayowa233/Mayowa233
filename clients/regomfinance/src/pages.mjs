@@ -1,4 +1,4 @@
-import { site, team, pic, tall, rise, teamRow, heroArt, arc, phead, icon, map, waLink } from './site.mjs';
+import { site, team, pic, tall, title, btn, media, face, people, phead, icon, map, waLink } from './site.mjs';
 
 const steps = [
   ['Tell us what you need', 'Send the amount, what it is for and a number we can reach you on.'],
@@ -9,60 +9,81 @@ const steps = [
 
 // Amounts and terms: confirm with the client whenever they change.
 export const products = [
-  { id: 'business', name: 'Business loan', amount: '₦200,000 to ₦10 million', time: '3 to 12 months', pay: 'Monthly', img: 'shopkeeper', alt: 'A shopkeeper in a fully stocked Nigerian grocery store', tall: true, pos: '50% 40%',
+  { id: 'business', min: 200000, max: 10000000, start: 1500000, m: [3, 12, 6], every: 'month', earn: ['monthly'], name: 'Business loan', amount: '₦200,000 to ₦10 million', time: '3 to 12 months', pay: 'Monthly', img: 'shopkeeper', alt: 'A shopkeeper in a fully stocked Nigerian grocery store', tall: true, pos: '50% 40%',
     short: 'Buy stock in bulk, take on a bigger order or open a second shop.', text: 'Working capital for shops, distributors, service providers and small manufacturers that want to buy in bulk, take a larger contract or open another outlet.', who: 'Businesses running for six months or more' },
-  { id: 'trader', name: 'Market trader loan', amount: '₦50,000 to ₦1.5 million', time: '3 to 6 months', pay: 'Daily or weekly', img: 'vendor', alt: 'A smiling trader selling fresh produce', tall: true, pos: '50% 30%',
+  { id: 'trader', min: 50000, max: 1500000, start: 300000, m: [3, 6, 4], every: 'week', earn: ['daily', 'weekly'], name: 'Market trader loan', amount: '₦50,000 to ₦1.5 million', time: '3 to 6 months', pay: 'Daily or weekly', img: 'vendor', alt: 'A smiling trader selling fresh produce', tall: true, pos: '50% 30%',
     short: 'Restock before the busy season and repay in small amounts as you sell.', text: 'Quick money to restock, repaid in small daily or weekly amounts that follow your sales.', who: 'Traders with a fixed shop or stall' },
-  { id: 'salary', name: 'Salary advance', amount: '₦50,000 to ₦3 million', time: '1 to 12 months', pay: 'Monthly, on payday', img: 'woman-laptop', alt: 'A woman smiling at her desk', tall: true, pos: '60% 30%',
+  { id: 'salary', min: 50000, max: 3000000, start: 250000, m: [1, 12, 5], every: 'month', earn: ['monthly'], name: 'Salary advance', amount: '₦50,000 to ₦3 million', time: '1 to 12 months', pay: 'Monthly, on payday', img: 'woman-laptop', alt: 'A woman smiling at her desk', tall: true, pos: '60% 30%',
     short: 'Rent, school fees or a hospital bill that cannot wait for payday.', text: 'For rent, school fees, medical bills and family needs that come before the end of the month. Repayments are timed to your salary date.', who: 'Confirmed staff paid into a Nigerian bank account' },
-  { id: 'equipment', name: 'Equipment finance', amount: '₦300,000 to ₦10 million', time: '6 to 18 months', pay: 'Monthly', img: 'sewing', alt: 'A tailor working at an industrial sewing machine', tall: true, pos: '50% 50%',
+  { id: 'equipment', min: 300000, max: 10000000, start: 2000000, m: [6, 18, 12], every: 'month', earn: ['monthly'], name: 'Equipment finance', amount: '₦300,000 to ₦10 million', time: '6 to 18 months', pay: 'Monthly', img: 'sewing', alt: 'A tailor working at an industrial sewing machine', tall: true, pos: '50% 50%',
     short: 'Get the machine now and pay for it from what it earns.', text: 'Sewing machines, freezers, grinders, generators, POS terminals, delivery tricycles. Put the machine to work and pay for it from what it brings in.', who: 'Artisans, food processors, logistics and other small firms' },
-  { id: 'farm', name: 'Farm and agro loan', amount: '₦100,000 to ₦5 million', time: '6 to 12 months', pay: 'By season, or monthly', img: 'farmer', alt: 'A farmer smiling at the edge of his field', tall: true, pos: '50% 30%',
+  { id: 'farm', min: 100000, max: 5000000, start: 800000, m: [6, 12, 8], every: 'month', earn: ['season', 'monthly'], name: 'Farm and agro loan', amount: '₦100,000 to ₦5 million', time: '6 to 12 months', pay: 'By season, or monthly', img: 'farmer', alt: 'A farmer smiling at the edge of his field', tall: true, pos: '50% 30%',
     short: 'Seed, feed, labour and storage, repaid around the harvest.', text: 'Seed, fertiliser, feed, labour, storage and small-scale processing, with repayment set around planting and harvest.', who: 'Crop, poultry and fish farmers, aggregators and processors' },
-  { id: 'group', name: 'Group loan', amount: '₦30,000 to ₦500,000 each', time: '4 to 6 months', pay: 'Weekly', img: 'women-group', alt: 'Six women standing together', pos: '45% 50%',
+  { id: 'group', min: 30000, max: 500000, start: 100000, m: [4, 6, 5], every: 'week', earn: ['weekly'], name: 'Group loan', amount: '₦30,000 to ₦500,000 each', time: '4 to 6 months', pay: 'Weekly', img: 'women-group', alt: 'Six women standing together', pos: '42% 40%',
     short: 'No collateral. Members of the group stand for one another.', text: 'Members of a cooperative, market association or women’s group each get a loan, and stand for one another in place of collateral.', who: 'Groups of 5 to 30 people who each run a business' },
 ];
 
-export const calc = () => `<form class="calc" data-calc onsubmit="return false">
-<div class="calc-in">
-<label class="rng"><span>How much would you borrow?</span><output data-o="amount">₦500,000</output><input type="range" name="amount" min="50000" max="10000000" step="50000" value="500000"></label>
-<label class="rng"><span>Over how many months?</span><output data-o="months">6 months</output><input type="range" name="months" min="1" max="18" step="1" value="6"></label>
-<label class="rng"><span>Monthly interest rate</span><output data-o="rate">5%</output><input type="range" name="rate" min="0" max="15" step="0.25" value="5"></label>
-<fieldset><legend>How is the interest worked out?</legend>
-<label><input type="radio" name="kind" value="reducing" checked><span>On what you still owe</span></label><label><input type="radio" name="kind" value="flat"><span>On the full amount (flat)</span></label></fieldset>
-</div>
-<div class="calc-out" aria-live="polite"><p>You would repay each month</p><strong data-o="monthly">₦98,509</strong>
-<div class="split" aria-hidden="true"><i data-bar="principal"></i><i data-bar="interest"></i></div>
+const json = (o) => JSON.stringify(o).replace(/"/g, '&quot;');
+const rows = (l) => `<ul class="rows">${l.map((x) => `<li class="rv">${x}</li>`).join('')}</ul>`;
+const seg = (name, items, label) => `<div class="seg" role="radiogroup" aria-label="${label}"><i aria-hidden="true"></i>${items.map(([v, t], i) => `<label><input type="radio" name="${name}" value="${v}"${i ? '' : ' checked'}><span>${t}</span></label>`).join('')}</div>`;
+
+const loanCard = () => `<div class="lc" data-lc="${json(products.map(({ id, name, min, max, start, m, every }) => ({ id, name, min, max, start, m, every })))}">
+<div class="lc-pic">${products.map((u, i) => pic(u.img, '', { cls: i ? '' : 'on', lazy: !!i, sizes: '420px', ...(u.tall ? tall : {}), pos: u.pos })).join('')}
+<div class="lc-tabs" aria-label="Choose a loan" role="group">${products.map((u, i) => `<button type="button" aria-pressed="${!i}" aria-label="${u.name}"><i></i></button>`).join('')}</div><p class="lc-name">${products[0].name}</p></div>
+<div class="lc-b"><label><span>You borrow</span><output data-k="amt">₦1,500,000</output><input type="range" min="0" max="100" value="13" aria-label="Loan amount"></label>
+<div class="lc-r"><div><span>You repay about</span><strong><b data-k="pay">₦295,526</b> <small data-k="every">a month</small></strong></div><a class="round" href="/apply/?for=business" aria-label="Apply for this loan">${icon.go}</a></div>
+<p class="fine"><span data-k="m">6 months</span>, example at 5% a month. Your offer shows your real rate.</p></div></div>`;
+
+const earn = [['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['season', 'By season']];
+const rhythm = () => `<div class="rh" data-rh><div class="rh-l">${seg('earn', earn, 'How often you earn')}
+<div class="rh-say" aria-live="polite">${[['daily', 'You sell every day, so you repay a little every trading day.'], ['weekly', 'You count your money at the end of the week, so you repay once a week.'], ['monthly', 'Your salary or your customers pay monthly, so you repay monthly.'], ['season', 'Your money comes at harvest, so most of the repayment waits for it.']].map(([k, t], i) => `<div data-for="${k}"${i ? ' hidden' : ''}><p>${t}</p><div class="chips">${products.filter((u) => u.earn.includes(k)).map((u) => `<a href="/loans/#${u.id}">${u.name}${icon.go}</a>`).join('')}</div></div>`).join('')}</div></div>
+<div class="cal" aria-hidden="true">${Array.from({ length: 7 * 24 }, () => '<i></i>').join('')}</div></div>`;
+
+const loanTile = (u, c) => `<a class="tile ${c} rv" href="/loans/#${u.id}">${pic(u.img, u.alt, { sizes: '(min-width:900px) 50vw, 100vw', ...(u.tall ? tall : {}), pos: u.pos })}<span class="round">${icon.go}</span><div><h3>${u.name}</h3><p>${u.amount}</p></div></a>`;
+
+const screens = [
+  `<div class="sc chat"><p class="me">Hello Regom Finance, I would like to apply for a market trader loan.</p><p class="me">₦300,000 to restock before December. I can repay weekly for 4 months.</p><p class="you">Thank you, Ada. When is a good time to call you today?</p><p class="me">After 2pm please.</p></div>`,
+  `<div class="sc list"><h4>Your documents</h4>${['Valid ID', 'Utility bill', 'Bank statement', 'Proof of business'].map((t, i) => `<p style="--i:${i}"><i>${icon.tick}</i>${t}</p>`).join('')}<p class="all">All four received</p></div>`,
+  `<div class="sc off"><h4>Your offer</h4><strong>₦300,000</strong><dl><div><dt>Interest</dt><dd>₦38,414</dd></div><div><dt>Other fees</dt><dd>₦0</dd></div><div><dt>Time</dt><dd>4 months</dd></div><div><dt>Total to repay</dt><dd>₦338,414</dd></div></dl><span class="sign">Sign your offer</span></div>`,
+  `<div class="sc paid"><i class="ok">${icon.tick}</i><h4>Paid to your bank</h4><strong>₦300,000</strong><div class="prog"><span>Week 5 of 17</span><b><i></i></b></div></div>`,
+];
+const journey = (h) => `<section class="jr"><div class="wrap jr-in"><div class="jr-l">${title(h)}<ol>${steps.map(([t, p], i) => `<li${i ? '' : ' class="on"'}><h3>${t}</h3><p>${p}</p><div class="inl" aria-hidden="true">${screens[i]}</div></li>`).join('')}</ol><p class="fine">The screens show a made-up example.</p></div>
+<div class="jr-r" aria-hidden="true"><div class="ph1"><div class="ph1-in">${screens.map((x, i) => `<div class="pg${i ? '' : ' on'}">${x}</div>`).join('')}</div></div></div></div></section>`;
+
+export const calc = () => `<form class="calc" data-calc onsubmit="return false"><div class="calc-in">
+<label class="rng"><span>You borrow</span><output data-o="amount">₦500,000</output><input type="range" name="amount" min="50000" max="10000000" step="50000" value="500000"></label>
+<label class="rng"><span>You repay over</span><output data-o="months">6 months</output><input type="range" name="months" min="1" max="18" step="1" value="6"></label>
+<label class="rng"><span>Interest each month</span><output data-o="rate">5%</output><input type="range" name="rate" min="0" max="15" step="0.25" value="5"></label>
+<div class="kind"><span>Interest is charged on</span>${seg('kind', [['reducing', 'What you still owe'], ['flat', 'The full amount']], 'How interest is charged')}</div></div>
+<div class="calc-out" aria-live="polite"><p>Each month you repay</p><strong data-o="monthly">₦98,509</strong><div class="split" aria-hidden="true"><i data-bar="principal"></i><i data-bar="interest"></i></div>
 <dl><div><dt>You borrow</dt><dd data-o="p">₦500,000</dd></div><div><dt>Interest</dt><dd data-o="i">₦91,052</dd></div><div><dt>Total to repay</dt><dd data-o="t">₦591,052</dd></div></dl>
-<p class="note">The 5% is only an example to start from. It is not our price. Your written offer shows your real rate and any fees.</p></div></form>`;
+<p class="fine">5% is only an example to start from, not our price. Your written offer shows your real rate and any fees.</p></div></form>`;
+
+const areas = [
+  ['A plan you can follow', 'Decide where the business is going this year, what it will take and who does what.', 'A short written plan'],
+  ['Cash flow and budgets', 'See what comes in, what goes out and when, so a good month is not followed by an empty account.', 'A budget you can update yourself'],
+  ['Records and accounts', 'Put sales, expenses and debts in order with help from our accountant.', 'Books another person can read'],
+  ['Getting ready for funding', 'Work out how much you need, what it will return and whether a loan is the right way to pay for it.', 'A clear yes or no on borrowing'],
+  ['Management decisions', 'Pricing, hiring, suppliers, a second branch. Talk it through with people outside the business.', 'A decision, and the reasons for it'],
+];
 
 const home = {
-  path: '/', home: true, title: 'Regom Finance | Loans and business support in Lagos',
-  desc: 'Regom Finance gives loans to people and businesses in Lagos, and helps companies plan, manage money and grow. Call 0916 468 5169.',
-  body: `<section class="hero"><div class="wrap hero-in"><div class="hero-t">
-<h1>Loans for people on the way up.</h1>
-<p>Regom Finance lends to individuals and businesses, and works beside companies that want to be better run.</p>
-<div class="acts"><a class="btn" href="/apply/">Apply for a loan</a><a class="btn btn-line" href="tel:${site.phones[0].tel}">${icon.phone}${site.phones[0].show}</a></div>
-</div><div class="hero-a">${heroArt()}</div></div></section>
+  path: '/', home: true, silk: true, title: 'Regom Finance | Loans and business support in Lagos',
+  desc: 'Loans for businesses, traders, farmers and salary earners in Lagos, and hands-on management support for companies. Call 0916 468 5169.',
+  body: `<section class="hero"><canvas class="silk" data-silk="0" aria-hidden="true"></canvas><div class="wrap hero-in"><div class="hero-t">${title('A loan that fits how you earn.', 'h1')}
+<p class="lead rv">Regom Finance lends to traders, businesses, farmers and salary earners in Lagos, and helps companies run better.</p>
+<div class="acts rv">${btn('/apply/', 'Apply for a loan')}${btn('/loans/', 'See the loans', 'soft')}</div></div>${loanCard()}</div></section>
 
-<section class="two" aria-label="What we do">
-<a class="two-p" href="/loans/">${pic('tailor-workshop', 'A tailor laughing beside his sewing machine', { sizes: '(min-width:800px) 60vw, 100vw', ...tall })}<div><h2>Loans</h2><p>Money for your household or your business, with the full cost in writing before you sign.</p><span class="go">See our loans</span></div></a>
-<a class="two-p" href="/business-support/">${pic('planning', 'Two women going over plans at a table', { sizes: '(min-width:800px) 60vw, 100vw' })}<div><h2>Company support</h2><p>Strategic management help for owners: a clear plan, tidy numbers and someone to think with.</p><span class="go">See how we help</span></div></a>
-</section>
+<section class="sec"><div class="wrap"><div class="sh">${title('Repay the way you get paid.')}<p class="rv">Choose how money reaches you. The calendar shows when it would go out.</p></div>${rhythm()}</div></section>
 
-<section class="uses"><div class="wrap uses-in"><div><h2>Which one sounds like you?</h2>
-<div class="uses-l" role="tablist" aria-label="Our loans">${products.map((u, i) => `<button role="tab" id="ut${i}" aria-controls="up${i}" aria-selected="${!i}"${i ? ' tabindex="-1"' : ''}><b>${u.name}</b></button>`).join('')}</div></div>
-<div class="uses-v">${products.map((u, i) => `<div class="uses-p${i ? '' : ' on'}" role="tabpanel" id="up${i}" aria-labelledby="ut${i}">${pic(u.img, u.alt, { sizes: '(min-width:900px) 40vw, 100vw', ...(u.tall ? tall : {}), pos: u.pos })}<div><p class="amt">${u.amount}</p><p>${u.short}</p><a class="more" href="/loans/#${u.id}">Read more</a></div></div>`).join('')}</div></div></section>
+<section class="sec"><div class="wrap"><div class="sh">${title('Six loans to choose from.')}<a class="tl rv" href="/loans/">Compare them${icon.go}</a></div>
+<div class="tiles">${products.map((u, i) => loanTile(u, 'k' + i)).join('')}</div></div></section>
 
-<section class="climb" aria-labelledby="climb-h"><div class="climb-pin"><div class="wrap climb-in">
-<div class="climb-t"><h2 id="climb-h">Four steps, and you always know which one you are on.</h2><a class="more" href="/how-it-works/">How it works in full</a></div>
-<ol>${steps.map(([h, p]) => `<li><div><h3>${h}</h3><p>${p}</p></div></li>`).join('')}</ol>
-<svg class="climb-line" aria-hidden="true"><defs><linearGradient id="cg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#d97601"/><stop offset=".5" stop-color="#ffd21f"/><stop offset="1" stop-color="#ffb800"/></linearGradient></defs><path fill="none" stroke="#f5a800" stroke-width="12"/><g><path d="M-16 -32L42 0L-16 32L-6 0Z" fill="#f5a800"/></g></svg>
-</div></div></section>
+${journey('From a message to money in your account.')}
 
-<section class="est"><div class="wrap"><div class="sec-h"><h2>Know the number before you ask.</h2><p>Move the sliders to see what a loan could cost each month.</p></div>${calc()}</div></section>
+<section class="sup"><div class="sup-in"><div class="sup-t">${title('We also help companies run better.')}<p class="rv">Strategic management support for owners who want a plan, tidy numbers and someone to think with. You do not need a loan to use it.</p><div class="rv">${btn('/business-support/', 'See business support', 'white')}</div></div><div class="sup-p">${pic('planning', 'Two women going over plans at a table', { sizes: '(min-width:900px) 55vw, 100vw' })}</div></div></section>
 
-<section class="folk"><div class="wrap"><div class="sec-h"><h2>The people behind the decision</h2><p>You are dealing with named people, and you can meet them in Dalemo Estate.</p></div>${teamRow()}</div></section>`,
+<section class="sec"><div class="wrap"><div class="sh">${title('The people you will deal with.')}<a class="tl rv" href="/team/">Our people${icon.go}</a></div>${people()}</div></section>`,
 };
 
 const docs = [
@@ -76,65 +97,60 @@ const docs = [
   ['Association letter', 'From your cooperative or market group', 'Group loans'],
   ['Guarantor', 'We tell you early if one is needed', 'Larger loans'],
 ];
-const docTable = () => `<div class="tbl" tabindex="0" role="region" aria-label="Documents for each loan"><table><thead><tr><th scope="col">Document</th><th scope="col">Details</th><th scope="col">Who needs it</th></tr></thead><tbody>${docs.map(([x, y, z]) => `<tr><th scope="row">${x}</th><td>${y}</td><td>${z}</td></tr>`).join('')}</tbody></table></div>`;
+const docTable = () => `<div class="tbl"><table><thead><tr><th scope="col">Document</th><th scope="col">Details</th><th scope="col">Who needs it</th></tr></thead><tbody>${docs.map(([x, y, z]) => `<tr><th scope="row">${x}</th><td>${y}</td><td>${z}</td></tr>`).join('')}</tbody></table></div>`;
 const fit = ['You live in Nigeria and are between 18 and 65', 'You have a BVN and an active bank account', 'You have run a business for about six months, or have a confirmed job with a regular salary', 'We can verify your home and business address', 'You have no serious unpaid loan with another lender'];
 
 const loans = {
   path: '/loans/', title: 'Loans for businesses, traders, farmers and salary earners',
   desc: 'Six loans from Regom Finance in Lagos, from ₦30,000 to ₦10 million. See amounts, repayment periods, who qualifies and what to bring.',
-  body: phead('Six loans, built around how you earn.', 'You may be paid daily, monthly or at harvest. Start with the one that matches, and we will help if you are unsure.', rise(pic('trader', 'A trader at her market stall', { lazy: false, sizes: '(min-width:900px) 45vw, 100vw', pos: '70% 50%' })))
-  + `<section class="prods"><div class="wrap">${products.map((u) => `<article id="${u.id}">${rise(pic(u.img, u.alt, { sizes: '(min-width:900px) 26vw, 100vw', ...(u.tall ? tall : {}), pos: u.pos }))}<div><h2>${u.name}</h2><p>${u.text}</p><p class="get">${u.who}</p></div><div><dl><div><dt>Amount</dt><dd>${u.amount}</dd></div><div><dt>Time to repay</dt><dd>${u.time}</dd></div><div><dt>You repay</dt><dd>${u.pay}</dd></div></dl><a class="btn" href="/apply/?for=${u.id}">Apply</a></div></article>`).join('')}<p class="foot-note">Your amount, period and cost depend on our assessment. Your written offer shows the exact figures.</p></div></section>
-<section class="ready"><div class="wrap ready-in"><div><h2>Who can apply</h2><p>If you miss one of these, call us before you rule yourself out.</p></div><ul class="lines">${fit.map((n) => `<li>${n}</li>`).join('')}</ul></div></section>
-<section class="offer"><div class="wrap offer-in"><div><h2>What your offer will show</h2><p>Read it slowly. Take it home if you want to. Nothing starts until you sign.</p><a class="more" href="/responsible-borrowing/">Borrowing safely</a></div>
-<dl class="sheet"><div><dt>Amount</dt><dd>What you will actually receive</dd></div><div><dt>Interest</dt><dd>The rate and how it is worked out</dd></div><div><dt>Fees</dt><dd>Every charge, named, with its amount</dd></div><div><dt>Dates</dt><dd>When each repayment is due</dd></div><div><dt>Total</dt><dd>Everything you will have repaid at the end</dd></div><div><dt>Late payment</dt><dd>What happens and what it costs</dd></div></dl></div></section>`,
+  body: phead('Six loans, built around how you earn.', 'You may be paid daily, monthly or at harvest. Start with the one that matches. If you are unsure, we will help you choose.')
+  + `<section class="wrap ll" data-filter>${seg('show', [['all', 'All'], ...earn], 'Show loans by how you earn')}
+<div class="ll-g">${products.map((u) => `<article id="${u.id}" data-earn="${u.earn.join(' ')}"><div class="ll-p">${pic(u.img, u.alt, { sizes: '(min-width:900px) 30vw, 100vw', ...(u.tall ? tall : {}), pos: u.pos })}</div><div class="ll-t"><h2>${u.name}</h2><p>${u.text}</p><p class="who">${u.who}</p></div><div class="ll-f"><p class="big">${u.amount}</p><dl><div><dt>Time to repay</dt><dd>${u.time}</dd></div><div><dt>You repay</dt><dd>${u.pay}</dd></div></dl>${btn(`/apply/?for=${u.id}`, 'Apply')}</div></article>`).join('')}</div>
+<p class="fine">Your amount, period and cost depend on our assessment. Your written offer shows the exact figures.</p></section>
+<section class="sec"><div class="wrap two"><div>${title('Who can apply')}<p class="rv">Missing one of these? Call us before you rule yourself out.</p></div>${rows(fit)}</div></section>
+<section class="sec tight"><div class="wrap"><div class="panel two"><div>${title('What your offer will show')}<p class="rv">Read it slowly. Take it home if you want to. Nothing starts until you sign.</p><a class="tl rv" href="/responsible-borrowing/">Borrowing safely${icon.go}</a></div>
+<dl class="sheet">${[['Amount', 'What you will actually receive'], ['Interest', 'The rate and how it is worked out'], ['Fees', 'Every charge, named, with its amount'], ['Dates', 'When each repayment is due'], ['Total', 'Everything you will have repaid at the end'], ['Late payment', 'What happens and what it costs']].map(([a, b]) => `<div class="rv"><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div></div></section>`,
 };
 
 const support = {
   path: '/business-support/', title: 'Company support and strategic management',
   desc: 'Strategic management support for Lagos businesses: planning, cash flow, record keeping and getting ready for funding.',
-  body: phead('Run the company you set out to build.', 'We sit with owners and managers to set a direction, get the numbers straight and decide what to do next.', rise(pic('consulting', 'Two men discussing charts across a desk', { lazy: false, sizes: '(min-width:900px) 45vw, 100vw' })), 'dark')
-  + `<section class="help"><div class="wrap"><h2>Where we can help</h2>
-${[['A plan you can follow', 'Decide where the business is going this year, what it will take, and who is responsible for each part.', 'You leave with a short written plan'],
-   ['Cash flow and budgets', 'See what comes in, what goes out and when, so a good month is not followed by an empty account.', 'You leave with a budget you can update yourself'],
-   ['Records and accounts', 'Put sales, expenses and debts in order with help from our accountant.', 'You leave with books another person can read'],
-   ['Getting ready for funding', 'Work out how much you need, what it will return and whether a loan is the right way to pay for it.', 'You leave knowing if you should borrow'],
-   ['Management decisions', 'Pricing, hiring, suppliers, a second branch. Talk a big decision through with people outside the business.', 'You leave with a decision and the reasons for it']].map(([h, p, o]) => `<div class="help-r"><h3>${h}</h3><p>${p}</p><p class="get">${o}</p></div>`).join('')}</div></section>
-<section class="band">${pic('conversation', 'Two women talking over coffee', { pos: '50% 30%' })}<div class="band-t"><h2>You do not need a loan to work with us.</h2><p>Some companies come for money and find they need a plan first. Some only ever need the plan.</p><a class="btn" href="${waLink('Hello Regom Finance, I would like to talk about support for my business.')}" rel="noopener">Message us on WhatsApp</a></div></section>`,
+  body: phead('Run the company you set out to build.', 'We sit with owners and managers to set a direction, get the numbers straight and decide what to do next.', media(pic('consulting', 'Two men discussing charts across a desk', { lazy: false })))
+  + `<section class="sec"><div class="wrap"><div class="sh">${title('Where we can help')}</div><div class="acc">${areas.map(([h, p, o], i) => `<details name="areas"${i ? '' : ' open'}><summary><h3>${h}</h3><i>${icon.plus}</i></summary><div><p>${p}</p><p class="who">You leave with: ${o.toLowerCase()}</p></div></details>`).join('')}</div></div></section>
+<section class="sup"><div class="sup-in"><div class="sup-t">${title('You do not need a loan to work with us.')}<p class="rv">Some companies come for money and find they need a plan first. Some only ever need the plan.</p><div class="rv">${btn(waLink('Hello Regom Finance, I would like to talk about support for my business.'), 'Message us on WhatsApp', 'white', 'rel="noopener"')}</div></div><div class="sup-p">${pic('conversation', 'Two women talking over coffee', { pos: '50% 30%', sizes: '(min-width:900px) 55vw, 100vw' })}</div></div></section>`,
 };
 
 const how = {
-  path: '/how-it-works/', title: 'How a loan works',
-  desc: 'The four steps of a Regom Finance loan, from your first message to your last repayment.',
-  body: phead('From first message to last repayment.', 'Four steps. At each one you can ask questions, take your time or stop.', rise(pic('paperwork', 'A document being handed across a desk', { lazy: false, sizes: '(min-width:900px) 45vw, 100vw' })))
-  + `<section class="walk"><div class="wrap"><ol>${[
+  path: '/how-it-works/', title: 'How a loan works', desc: 'The four steps of a Regom Finance loan, from your first message to your last repayment.',
+  body: phead('Four steps, start to finish.', 'You can ask questions at each one, take your time, or stop.')
+  + journey('What happens, and when.')
+  + `<section class="sec"><div class="wrap"><div class="sh">${title('The detail')}</div><div class="acc">${[
     [steps[0][0], ['Use the application form, call, or visit the office. We ask for the amount, the purpose, and a name and phone number.', 'Do not send your BVN, PIN, card details or any one-time code in a message. Your loan officer will ask for your BVN later, in person or on a call you can verify.'], 'You need: two minutes'],
     [steps[1][0], ['We call you. We ask about your income or sales, your other debts and when money usually comes in, then tell you which documents to bring. For a business loan, we may visit your shop.', 'If the amount looks too heavy for you, we will say so and suggest a smaller one.'], 'You need: your documents, listed below'],
     [steps[2][0], ['If we can lend, you get a written offer with the amount, interest, every fee, each repayment date and the total you will repay.', 'Compare it with the calculator. Show it to someone you trust. If you do not like it, you can walk away.'], 'You need: time to read it'],
     [steps[3][0], ['Once you have signed, the money goes to your bank account. You repay by direct debit, or by transfer to the company account named in your offer. Never pay into a personal account.', 'If you can see that a repayment will be late, call before the date. There is more we can do early than late.'], 'You need: to keep our number'],
-  ].map(([h, ps, n]) => `<li><h2>${h}</h2><div>${ps.map((p) => `<p>${p}</p>`).join('')}<p class="get">${n}</p></div></li>`).join('')}</ol></div></section>
-<section class="ready"><div class="wrap"><div class="sec-h"><h2>What to bring</h2><p>Your loan officer confirms the exact list for your loan.</p></div>${docTable()}</div></section>`,
+    ].map(([h, ps, n], i) => `<details${i ? '' : ' open'}><summary><h3>${h}</h3><i>${icon.plus}</i></summary><div>${ps.map((p) => `<p>${p}</p>`).join('')}<p class="who">${n}</p></div></details>`).join('')}</div></div></section>
+<section class="sec tight"><div class="wrap"><div class="panel"><div class="sh">${title('What to bring')}<p class="rv">Your loan officer confirms the exact list for your loan.</p></div>${docTable()}</div></div></section>`,
 };
 
 const calculator = {
-  path: '/calculator/', title: 'Loan repayment calculator',
-  desc: 'Work out the monthly repayment and total cost of a loan before you apply.',
-  body: `<section class="calcpage"><div class="wrap"><div class="sec-h"><h1>What would it cost each month?</h1><p>Set the amount, the time and a rate. Use it to check any offer, from us or from anyone else.</p></div>${calc()}</div></section>
-<section class="ready"><div class="wrap ready-in"><div><h2>The two ways interest is charged</h2><p>The same rate can cost very different amounts, so always ask which one applies.</p></div><dl class="sheet"><div><dt>On what you still owe</dt><dd>Interest falls as you repay, because each month it is charged on a smaller balance.</dd></div><div><dt>Flat</dt><dd>Interest is charged on the full amount every month, even after you have repaid part of it. At the same rate, this costs more.</dd></div></dl></div></section>`,
+  path: '/calculator/', title: 'Loan repayment calculator', desc: 'Work out the monthly repayment and total cost of a loan before you apply.',
+  body: phead('What would it cost each month?', 'Set the amount, the time and a rate. Use it to check any offer, from us or from anyone else.', calc())
+  + `<section class="sec"><div class="wrap two"><div>${title('The same rate can cost very different amounts.')}<p class="rv">So always ask which way the interest is charged.</p></div><dl class="sheet"><div class="rv"><dt>On what you still owe</dt><dd>Interest falls as you repay, because each month it is charged on a smaller balance.</dd></div><div class="rv"><dt>On the full amount (flat)</dt><dd>Interest is charged on everything you borrowed, every month, even after you have repaid part of it. At the same rate, this costs more.</dd></div></dl></div></section>`,
 };
 
 const about = {
-  path: '/about/', title: 'About us',
-  desc: 'Regom Finance is a Lagos finance company offering loans and strategic management support to people and businesses.',
-  body: phead('A partner, before a lender.', 'Regom Finance is a Lagos company with two jobs: lending money, and helping companies manage what they have.', rise(pic('lagos-avenue', 'A tree-lined avenue running through Lagos', { lazy: false, sizes: '(min-width:900px) 45vw, 100vw', dim: [1600, 1200] })))
-  + `<section class="say"><div class="wrap"><p>Money alone rarely fixes a problem. A loan without a plan becomes a second problem. So we ask what you are trying to do first, and we stay reachable after the money has gone out.</p></div></section>
-<section class="four"><div class="wrap"><h2 class="sr">What we stand for</h2>${[['Trust', 'You see the whole cost in writing before you agree to it.'], ['Support', 'You have a number to call and a person who knows your file.'], ['Growth', 'We would rather lend the amount that helps you than the most you will accept.'], ['Prosperity', 'We have done our job when you need us less.']].map(([h, p]) => `<div class="four-r"><h3>${h}</h3><p>${p}</p></div>`).join('')}</div></section>
-<section class="folk"><div class="wrap"><div class="sec-h"><h2>Who runs Regom Finance</h2><a class="more" href="/team/">Meet our people</a></div>${teamRow()}</div></section>`,
+  path: '/about/', title: 'About us', desc: 'Regom Finance is a Lagos finance company offering loans and strategic management support to people and businesses.',
+  body: phead('Your financial partner for a better tomorrow.', 'Regom Finance is a Lagos company with two jobs: lending money, and helping companies manage what they have.', media(pic('lagos-bridge', 'Lagos at dusk, with the lagoon and bridge', { lazy: false, dim: [1600, 1200], pos: '50% 60%' })))
+  + `<section class="sec"><div class="wrap"><p class="say" data-say>Money alone rarely fixes a problem. A loan without a plan becomes a second problem. So we ask what you are trying to do first, and we stay reachable after the money has gone out.</p></div></section>
+<section class="wrap vals">${[['Trust', 'You see the whole cost in writing before you agree to it.', 'a'], ['Support', 'You have a number to call and a person who knows your file.', 'c'], ['Growth', 'We would rather lend the amount that helps you than the most you will accept.', 'b'], ['Prosperity', 'We have done our job when you need us less.', 'd']].map(([h, p, t]) => `<div class="rv t-${t}"><h2>${h}</h2><p>${p}</p></div>`).join('')}</section>
+<section class="sec"><div class="wrap"><div class="sh">${title('Who runs Regom Finance')}<a class="tl rv" href="/team/">Our people${icon.go}</a></div>${people()}</div></section>`,
 };
 
-const people = {
+const peoplePage = {
   path: '/team/', title: 'Our people', desc: 'Meet the directors, board member and accountant behind Regom Finance.',
-  body: `<section class="lead-p"><div class="wrap lead-in"><div class="lead-t"><h1>The people you will deal with.</h1><p class="lead">These are the names behind every decision at Regom Finance.</p>${arc()}</div>${rise(`<img src="/assets/img/${team[0].img}.webp" alt="${team[0].name}" width="800" height="1000" fetchpriority="high">`, 'portrait')}<div class="lead-n"><h2>${team[0].name}</h2><p>${team[0].role}</p></div></div></section>
-<section class="rest"><div class="wrap"><ul class="people three">${team.slice(1).map((p) => `<li>${rise(`<img src="/assets/img/${p.img}.webp" alt="${p.name}, ${p.role}" width="${p.w}" height="${p.h}" loading="lazy" style="object-position:${p.pos}">`, 'portrait')}<h2>${p.name}</h2><p>${p.role}</p></li>`).join('')}</ul></div></section>`,
+  body: phead('The people you will deal with.', 'The directors, board member and accountant who run Regom Finance.')
+  + `<section class="wrap boss"><div class="boss-p">${face(team[0], false)}</div><div class="boss-t"><h2>${team[0].name}</h2><p>${team[0].role}</p></div></section><section class="wrap rest">${people(team.slice(1), 'h2')}</section>`,
 };
 
 const qa = [
@@ -160,33 +176,30 @@ const qa = [
 ];
 const faqs = {
   path: '/faqs/', title: 'Questions people ask', desc: 'Answers about applying, costs, repayment, company support and staying safe when you borrow.',
-  body: `<section class="faq"><div class="wrap faq-in"><div class="faq-h"><h1>Questions people ask us.</h1><p class="lead">Not here? Call <a href="tel:${site.phones[0].tel}">${site.phones[0].show}</a>.</p>${arc()}</div><div>${qa.map(([g, l]) => `<h2>${g}</h2>${l.map(([q, a]) => `<details><summary>${q}</summary><div><p>${a}</p></div></details>`).join('')}`).join('')}</div></div></section>`,
+  body: phead('Questions people ask us.', `Not here? Call <a href="tel:${site.phones[0].tel}">${site.phones[0].show}</a>.`)
+  + `<section class="wrap faq">${qa.map(([g, l]) => `<div class="faq-g"><h2>${g}</h2><div class="acc">${l.map(([q, a]) => `<details><summary><h3>${q}</h3><i>${icon.plus}</i></summary><div><p>${a}</p></div></details>`).join('')}</div></div>`).join('')}</section>`,
 };
 
 const contact = {
   path: '/contact/', title: 'Contact', desc: 'Call Regom Finance on 0916 468 5169 or 0901 998 8801, or visit us at Plot 12, Ademakun Street, Dalemo Estate, Lagos.', close: false,
-  body: `<section class="cont"><div class="wrap"><h1>Call, message or come in.</h1><div class="cont-n">${site.phones.map((p) => `<a href="tel:${p.tel}">${p.show}</a>`).join('')}</div>
-<div class="cont-g"><div><h2>Message</h2><p>Write to us on WhatsApp and say what it is about.</p><a class="btn" href="${waLink('Hello Regom Finance, ')}" rel="noopener">Open WhatsApp</a></div>
-<div><h2>Visit</h2><address>${site.address.join('<br>')}</address><p>${site.hours}</p><a class="more" href="${map}" rel="noopener">Get directions</a></div>
-<div><h2>Apply</h2><p>Ready to ask for a loan? The form takes about two minutes.</p><a class="more" href="/apply/">Start an application</a></div></div></div></section>
-<section class="band band-sky">${pic('lagoon', 'The Lagos lagoon with a boat passing the waterfront', { dim: [1600, 1190] })}</section>`,
+  body: phead('Call, message or come in.', `We are open ${site.hours}.`)
+  + `<section class="wrap ct"><a class="ct-a rv" href="tel:${site.phones[0].tel}"><span>Call</span><b>${site.phones[0].show}</b><i class="round">${icon.go}</i></a><a class="ct-a rv" href="tel:${site.phones[1].tel}"><span>Call</span><b>${site.phones[1].show}</b><i class="round">${icon.go}</i></a>
+<a class="ct-a blue rv" href="${waLink('Hello Regom Finance, ')}" rel="noopener"><span>Message</span><b>WhatsApp us</b><i class="round">${icon.go}</i></a>
+<a class="ct-a wide rv" href="${map}" rel="noopener">${pic('lagoon', '', { dim: [1600, 1190], pos: '50% 40%' })}<span>Visit</span><b>${site.address.join('<br>')}</b><i class="round">${icon.go}</i></a></section>`,
 };
 
 const apply = {
   path: '/apply/', title: 'Apply for a loan', desc: 'Send Regom Finance the amount you need, what it is for and how to reach you. It takes about two minutes.', close: false,
-  body: `<section class="app"><div class="wrap app-in"><div class="app-t"><h1>Tell us what you need.</h1><p class="lead">Three short steps. At the end, WhatsApp opens with your answers written out, and you press send.</p>
-<div class="meter" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
-<p class="warn">Never send your BVN, PIN, card details or a one-time code in a message.</p></div>
-<form class="steps" data-apply novalidate>
-<fieldset class="on"><legend tabindex="-1">Which loan do you want?</legend><div class="pick">${products.map((u, i) => `<label><input type="radio" name="for" value="${u.name}" data-id="${u.id}" data-range="${u.amount}"${i ? '' : ' required'}><span><b>${u.name}</b>${u.amount}</span></label>`).join('')}<label><input type="radio" name="for" value="Company support" data-id="support"><span><b>Company support</b>No loan for now</span></label></div><p class="err" role="alert"></p><div class="acts"><button type="button" class="btn" data-next>Continue</button></div></fieldset>
-<fieldset><legend tabindex="-1">How much, and what for?</legend><div data-loan><label class="f">Amount in naira<span class="naira"><input name="amount" inputmode="numeric" autocomplete="off" placeholder="250,000"></span><small data-range></small></label><label class="f">How long to repay<select name="time"><option>Not sure yet</option><option>1 to 3 months</option><option>4 to 6 months</option><option>7 to 12 months</option><option>13 to 18 months</option></select></label></div><label class="f">What is it for?<textarea name="purpose" rows="3" required></textarea></label><p class="err" role="alert"></p><div class="acts"><button type="button" class="btn" data-next>Continue</button><button type="button" class="more" data-back>Back</button></div></fieldset>
-<fieldset><legend tabindex="-1">How do we reach you?</legend><label class="f">Full name<input name="name" autocomplete="name" required></label><label class="f">Phone number<input name="phone" type="tel" inputmode="tel" autocomplete="tel" required></label><label class="f">Area you live or trade in<input name="area" autocomplete="address-level2"></label><p class="err" role="alert"></p><div class="acts"><button type="submit" class="btn">Continue on WhatsApp</button><button type="button" class="more" data-back>Back</button></div><p class="note">This website does not keep your answers. See our <a href="/privacy/">privacy page</a>.</p></fieldset>
+  body: `<section class="app"><div class="wrap app-in"><div class="app-t">${title('Tell us what you need.', 'h1')}<p class="lead rv">Three short steps. At the end, WhatsApp opens with your answers written out, and you press send.</p><p class="warn rv">Never send your BVN, PIN, card details or a one-time code in a message.</p></div>
+<form class="steps" data-apply novalidate><div class="meter" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
+<fieldset class="on"><legend tabindex="-1">Which loan do you want?</legend><div class="pick">${products.map((u, i) => `<label><input type="radio" name="for" value="${u.name}" data-id="${u.id}" data-range="${u.amount}"${i ? '' : ' required'}><span><b>${u.name}</b>${u.amount}</span></label>`).join('')}<label class="w"><input type="radio" name="for" value="Company support" data-id="support"><span><b>Company support</b>No loan for now</span></label></div><p class="err" role="alert"></p><div class="acts"><button type="button" class="btn" data-next>Continue</button></div></fieldset>
+<fieldset><legend tabindex="-1">How much, and what for?</legend><div data-loan><label class="f">Amount in naira<span class="naira"><input name="amount" inputmode="numeric" autocomplete="off" placeholder="250,000"></span><small data-range></small></label><label class="f">How long to repay<select name="time"><option>Not sure yet</option><option>1 to 3 months</option><option>4 to 6 months</option><option>7 to 12 months</option><option>13 to 18 months</option></select></label></div><label class="f">What is it for?<textarea name="purpose" rows="3" required></textarea></label><p class="err" role="alert"></p><div class="acts"><button type="button" class="btn" data-next>Continue</button><button type="button" class="btn soft" data-back>Back</button></div></fieldset>
+<fieldset><legend tabindex="-1">How do we reach you?</legend><label class="f">Full name<input name="name" autocomplete="name" required></label><label class="f">Phone number<input name="phone" type="tel" inputmode="tel" autocomplete="tel" required></label><label class="f">Area you live or trade in (optional)<input name="area" autocomplete="address-level2"></label><p class="err" role="alert"></p><div class="acts"><button type="submit" class="btn">Continue on WhatsApp</button><button type="button" class="btn soft" data-back>Back</button></div><p class="fine">This website does not keep your answers. See our <a href="/privacy/">privacy page</a>.</p></fieldset>
 <div class="done" tabindex="-1" hidden><h2>Press send in WhatsApp.</h2><p>Your message is ready there. If WhatsApp did not open, <a data-wa href="#" rel="noopener">open it here</a> or call ${site.phones.map((p) => `<a href="tel:${p.tel}">${p.show}</a>`).join(' or ')}.</p></div>
-<noscript><p>This form needs JavaScript. Please call <a href="tel:${site.phones[0].tel}">${site.phones[0].show}</a>.</p></noscript>
-</form></div></section>`,
+<noscript><p>This form needs JavaScript. Please call <a href="tel:${site.phones[0].tel}">${site.phones[0].show}</a>.</p></noscript></form></div></section>`,
 };
 
-const doc = (path, title, desc, h1, intro, parts) => ({ path, title, desc, close: false, body: `<section class="doc"><div class="wrap doc-in"><h1>${h1}</h1><div><p class="lead">${intro}</p>${parts.map(([h, ...b]) => `<h2>${h}</h2>${b.map((x) => (Array.isArray(x) ? `<ul>${x.map((y) => `<li>${y}</li>`).join('')}</ul>` : `<p>${x}</p>`)).join('')}`).join('')}</div></div></section>` });
+const doc = (path, t, desc, h1, intro, parts) => ({ path, title: t, desc, close: false, body: phead(h1, intro) + `<section class="wrap doc">${parts.map(([h, ...b]) => `<div><h2>${h}</h2><div>${b.map((x) => (Array.isArray(x) ? `<ul>${x.map((y) => `<li>${y}</li>`).join('')}</ul>` : `<p>${x}</p>`)).join('')}</div></div>`).join('')}</section>` });
 const call = `Call <a href="tel:${site.phones[0].tel}">${site.phones[0].show}</a>`;
 
 const safe = doc('/responsible-borrowing/', 'Responsible borrowing', 'How to borrow safely, questions to ask any lender and what to do if you are struggling to repay.', 'Borrow safely.', 'A loan should leave you better off. These checks apply to any lender, including us.', [
@@ -211,6 +224,6 @@ const terms = doc('/terms/', 'Website terms', 'The terms for using the Regom Fin
   ['Law', 'These terms follow the laws of the Federal Republic of Nigeria.'],
   ['Questions', `${call} or visit us at ${site.address.join(', ')}.`],
 ]);
-const lost = { path: '/404.html', title: 'Page not found', desc: 'This page does not exist.', noindex: true, close: false, body: `<section class="lost"><div class="wrap"><h1>This page is not here.</h1><p class="lead">The address may be wrong, or the page has moved.</p><div class="acts"><a class="btn" href="/">Go to the home page</a><a class="more" href="/contact/">Contact us</a></div>${arc()}</div></section>` };
+const lost = { path: '/404.html', title: 'Page not found', desc: 'This page does not exist.', noindex: true, close: false, body: phead('This page is not here.', 'The address may be wrong, or the page has moved.', `<div class="acts">${btn('/', 'Go to the home page')}${btn('/contact/', 'Contact us', 'soft')}</div>`) };
 
-export const pages = [home, loans, support, how, calculator, about, people, faqs, contact, apply, safe, privacy, terms, lost];
+export const pages = [home, loans, support, how, calculator, about, peoplePage, faqs, contact, apply, safe, privacy, terms, lost];

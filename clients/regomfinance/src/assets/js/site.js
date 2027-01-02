@@ -1,49 +1,67 @@
 (() => {
   const $ = (s, r = document) => r.querySelector(s); const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; const mouse = matchMedia('(hover:hover) and (pointer:fine)').matches;
+  const money = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
+  const roll = (el) => { let now = null; let raf; return (to) => { cancelAnimationFrame(raf); const from = now ?? to; const t0 = performance.now(); const f = (t) => { const k = calm ? 1 : Math.min(1, Math.max(0, (t - t0) / 600)); now = from + (to - from) * (1 - (1 - k) ** 4); el.textContent = money(now); if (k < 1) raf = requestAnimationFrame(f); }; f(t0); }; };
+  const due = (P, n, r, flat) => (flat ? P / n + P * r : r ? (P * r) / (1 - (1 + r) ** -n) : P / n);
+  const fillBar = (i) => i.style.setProperty('--p', ((i.value - i.min) / (i.max - i.min)) * 100 + '%');
 
-  /* photos stand up when they come into view */
-  const seen = $$('.rise,.arc');
-  if (calm || !('IntersectionObserver' in window)) seen.forEach((e) => e.classList.add('in'));
-  else { const io = new IntersectionObserver((l) => l.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' }); seen.forEach((e) => io.observe(e)); }
+  /* smooth wheel scrolling */
+  let lenis; if (mouse && !calm && window.Lenis) { lenis = new Lenis({ lerp: 0.12, anchors: { offset: -96 } }); const f = (t) => { lenis.raf(t); requestAnimationFrame(f); }; requestAnimationFrame(f); }
 
-  /* menu */
+  /* reveal on arrival; anything already passed is shown too */
+  const rv = $$('.rv');
+  if (calm || !('IntersectionObserver' in window)) rv.forEach((e) => e.classList.add('in'));
+  else { const io = new IntersectionObserver((l) => l.forEach((e) => { if (e.isIntersecting || e.boundingClientRect.top < 0) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -7% 0px' }); rv.forEach((e) => io.observe(e)); }
+
+  /* silk ribbon */
+  $$('[data-silk]').forEach((c) => { const shape = +c.dataset.silk; const small = innerWidth < 940; const r = window.Ribbon && Ribbon(c, { shape, still: calm, t: shape ? 14 : 9, y: shape ? (small ? -1.02 : -0.98) : small ? 0.2 : -0.2 }); if (r) requestAnimationFrame(() => c.classList.add('on')); else c.remove(); });
+
+  /* header */
+  const top = $('.top'); const hs = () => top.classList.toggle('s', scrollY > 24); addEventListener('scroll', hs, { passive: true }); hs();
   const burger = $('.burger'); const menu = $('#menu');
-  const setMenu = (open) => {
-    burger.setAttribute('aria-expanded', open); document.body.style.overflow = open ? 'hidden' : '';
-    $$('main,footer,.close').forEach((e) => { e.inert = open; });
-    if (open) { menu.hidden = false; menu.offsetWidth; menu.classList.add('open'); } else { menu.classList.remove('open'); setTimeout(() => { if (!menu.classList.contains('open')) menu.hidden = true; }, calm ? 0 : 600); }
-  };
+  const setMenu = (o) => { burger.setAttribute('aria-expanded', o); document.body.style.overflow = o ? 'hidden' : ''; $$('main,footer,.close').forEach((e) => { e.inert = o; }); if (o) { menu.hidden = false; menu.offsetWidth; menu.classList.add('open'); } else { menu.classList.remove('open'); setTimeout(() => { if (!menu.classList.contains('open')) menu.hidden = true; }, calm ? 0 : 360); } };
   burger.addEventListener('click', () => setMenu(burger.getAttribute('aria-expanded') !== 'true'));
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.hidden) { setMenu(false); burger.focus(); } });
-  matchMedia('(min-width:1081px)').addEventListener('change', (e) => { if (e.matches && !menu.hidden) setMenu(false); });
+  matchMedia('(min-width:1061px)').addEventListener('change', (e) => { if (e.matches && !menu.hidden) setMenu(false); });
   addEventListener('pageshow', (e) => { if (e.persisted && !menu.hidden) setMenu(false); });
 
-  /* what would you do with it */
-  const tabs = $$('[role=tab]');
-  const pick = (t, focus) => tabs.forEach((x) => { const on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; document.getElementById(x.getAttribute('aria-controls')).classList.toggle('on', on); if (on && focus) x.focus(); });
-  tabs.forEach((t, i) => {
-    t.addEventListener('click', () => pick(t));
-    t.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && t.getAttribute('aria-selected') !== 'true') pick(t); });
-    t.addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); pick(tabs[(i + d + tabs.length) % tabs.length], true); } });
+  /* segmented controls: the white thumb slides to the choice */
+  $$('.seg').forEach((g) => { const put = () => { const l = $('input:checked', g).parentElement; g.style.setProperty('--x', l.offsetLeft + 'px'); g.style.setProperty('--w', l.offsetWidth + 'px'); }; g.addEventListener('change', put); new ResizeObserver(put).observe(g); document.fonts && document.fonts.ready.then(put); });
+
+  /* hero card */
+  $$('[data-lc]').forEach((c) => {
+    const P = JSON.parse(c.dataset.lc); const k = (n) => $(`[data-k=${n}]`, c); const range = $('input', c); const pay = roll(k('pay')); const tabs = $$('.lc-tabs button', c); const pics = $$('.lc-pic img', c); let at = 0; let timer;
+    const step = (v) => (v >= 1e6 ? 1e5 : v >= 2e5 ? 5e4 : 1e4);
+    const val = () => { const p = P[at]; const v = p.min * (p.max / p.min) ** (range.value / 100); const s = step(v); return Math.min(p.max, Math.max(p.min, Math.round(v / s) * s)); };
+    const show = () => { const p = P[at]; const a = val(); const m = due(a, p.m[2], 0.05); fillBar(range); k('amt').textContent = money(a); pay(p.every === 'week' ? (m * 12) / 52 : m); k('every').textContent = 'a ' + p.every; k('m').textContent = p.m[2] + ' months'; range.setAttribute('aria-valuetext', money(a)); };
+    const go = (i) => { at = i; const p = P[i]; range.value = (Math.log(p.start / p.min) / Math.log(p.max / p.min)) * 100; tabs.forEach((t, j) => t.setAttribute('aria-pressed', j === i)); pics.forEach((x, j) => x.classList.toggle('on', j === i)); $('.lc-name', c).textContent = p.name; $('.round', c).href = '/apply/?for=' + p.id; show(); };
+    const stop = () => { clearInterval(timer); timer = null; c.classList.remove('auto'); };
+    tabs.forEach((t, i) => t.addEventListener('click', () => { stop(); go(i); })); range.addEventListener('input', () => { stop(); show(); }); c.addEventListener('focusin', stop); c.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && stop());
+    go(0); if (!calm) { c.classList.add('auto'); timer = setInterval(() => document.hidden || go((at + 1) % P.length), 4600); }
   });
 
+  /* repayment calendar */
+  $$('[data-rh]').forEach((r) => {
+    const cells = $$('.cal i', r); const cols = () => getComputedStyle($('.cal', r)).gridTemplateColumns.split(' ').length;
+    const on = { daily: (d, w) => d !== 6, weekly: (d) => d === 4, monthly: (d, w) => d === 4 && w % 4 === 3, season: (d, w, n) => d === 4 && (w === n - 1 || w === n - 5 || w === n - 9) };
+    const set = () => { const v = $('input:checked', r).value; const n = cols(); cells.forEach((c, i) => { const w = Math.floor(i / 7); const d = i % 7; const hit = w < n && on[v](d, w, n); c.style.setProperty('--d', w * 22 + d * 14); c.classList.toggle('on', hit); c.classList.toggle('end', hit && v === 'season'); }); $$('.rh-say>div', r).forEach((e) => { e.hidden = e.dataset.for !== v; }); };
+    r.addEventListener('change', set); if (calm) set(); else new IntersectionObserver(([e], o) => { if (e.isIntersecting) { set(); o.disconnect(); } }, { threshold: 0.3 }).observe(r);
+  });
+
+  /* journey: the phone follows the step being read */
+  $$('.jr').forEach((j) => { const li = $$('ol>li', j); const pg = $$('.pg', j); const io = new IntersectionObserver((l) => l.forEach((e) => { if (e.isIntersecting) { const i = li.indexOf(e.target); li.forEach((x, n) => x.classList.toggle('on', n === i)); pg.forEach((x, n) => x.classList.toggle('on', n === i)); } }), { rootMargin: '-48% 0px -48% 0px' }); li.forEach((x) => io.observe(x)); });
+
+  /* loans filter */
+  $$('[data-filter]').forEach((f) => f.addEventListener('change', (e) => { const v = e.target.value; $$('article', f).forEach((a) => { const on = v === 'all' || a.dataset.earn.split(' ').includes(v); a.classList.toggle('off', !on); a.classList.remove('show'); if (on) { a.offsetWidth; a.classList.add('show'); } }); lenis && lenis.resize(); }));
+
+  /* a sentence that lights up as it is read */
+  $$('[data-say]').forEach((p) => { const words = p.textContent.split(' '); p.innerHTML = `<span class="sr" style="opacity:1">${p.textContent}</span>` + words.map((w) => `<span aria-hidden="true">${w}</span>`).join(' '); const sp = $$('[aria-hidden]', p); const f = () => { const r = p.getBoundingClientRect(); const k = calm ? 1 : (innerHeight * 0.86 - r.top) / (r.height + innerHeight * 0.28); sp.forEach((s, i) => s.classList.toggle('lit', i / sp.length < k)); }; addEventListener('scroll', f, { passive: true }); f(); });
+
   /* calculator */
-  const money = (n) => '₦' + Math.round(n).toLocaleString('en-NG');
   $$('[data-calc]').forEach((f) => {
-    const o = (k) => $(`[data-o=${k}]`, f); let shown = null; let raf;
-    const run = () => {
-      const P = +f.amount.value; const n = +f.months.value; const r = +f.rate.value / 100;
-      const m = f.kind.value === 'flat' ? P / n + P * r : r ? (P * r) / (1 - (1 + r) ** -n) : P / n;
-      const total = m * n;
-      o('amount').textContent = money(P); o('months').textContent = n + (n === 1 ? ' month' : ' months'); o('rate').textContent = +f.rate.value + '%';
-      o('p').textContent = money(P); o('i').textContent = money(total - P); o('t').textContent = money(total);
-      $('[data-bar=principal]', f).style.flexGrow = P; $('[data-bar=interest]', f).style.flexGrow = total - P;
-      $$('input[type=range]', f).forEach((i) => i.style.setProperty('--p', ((i.value - i.min) / (i.max - i.min)) * 100 + '%'));
-      cancelAnimationFrame(raf); const from = shown ?? m; const t0 = performance.now();
-      const tick = (t) => { const k = calm ? 1 : Math.min(1, Math.max(0, (t - t0) / 350)); shown = from + (m - from) * (1 - (1 - k) ** 3); o('monthly').textContent = money(shown); if (k < 1) raf = requestAnimationFrame(tick); };
-      tick(t0);
-    };
+    const o = (k) => $(`[data-o=${k}]`, f); const big = roll(o('monthly'));
+    const run = () => { const P = +f.amount.value; const n = +f.months.value; const m = due(P, n, +f.rate.value / 100, f.kind.value === 'flat'); const total = m * n; o('amount').textContent = money(P); o('months').textContent = n + (n === 1 ? ' month' : ' months'); o('rate').textContent = +f.rate.value + '%'; o('p').textContent = money(P); o('i').textContent = money(total - P); o('t').textContent = money(total); $('[data-bar=principal]', f).style.flexGrow = P; $('[data-bar=interest]', f).style.flexGrow = total - P; $$('input[type=range]', f).forEach(fillBar); big(m); };
     f.addEventListener('input', run); run();
   });
 
@@ -76,53 +94,4 @@
     });
   }
 
-  /* how it works: the gold line follows the reader */
-  const walk = $('.walk ol');
-  if (walk && !calm) { const f = () => { const r = walk.getBoundingClientRect(); walk.style.setProperty('--go', Math.max(0, Math.min(100, ((innerHeight * 0.62 - r.top) / r.height) * 100)) + '%'); }; addEventListener('scroll', f, { passive: true }); addEventListener('resize', f); f(); }
-
-  /* ---- home page scenes ---- */
-  const hero = $('.hero'); if (!hero) return;
-  let climbPath; let lastK = 0;
-  if (calm || !window.gsap) { hero.classList.add('play'); $$('.gold', hero).forEach((g) => g.remove()); drawClimb(1); addEventListener('resize', () => { climbPath = null; drawClimb(1); }); return; }
-  gsap.registerPlugin(ScrollTrigger);
-
-  const h1 = $('h1', hero); h1.setAttribute('aria-label', h1.textContent);
-  h1.innerHTML = h1.textContent.split(' ').map((w) => `<span class="w" aria-hidden="true"><span>${w}</span></span>`).join(' ');
-  const line = $('#draw-line'); const tip = $('#tip'); const len = line.getTotalLength(); line.style.strokeDasharray = `${len} ${len}`;
-  const ride = (k) => { const at = len * k; line.style.strokeDashoffset = len - at; const a = line.getPointAtLength(Math.max(0, at - 6)); const b = line.getPointAtLength(Math.min(len, at + 1)); const s = 0.35 + 0.65 * Math.min(1, k * 1.6); tip.setAttribute('transform', `translate(${b.x} ${b.y}) rotate(${(Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI}) scale(${s})`); tip.style.opacity = k > 0.005 ? 1 : 0; };
-  const st = { k: 0 }; ride(0); hero.classList.add('play');
-  gsap.timeline({ defaults: { ease: 'expo.out' } })
-    .from('.hero h1 .w>span', { yPercent: 112, duration: 1.1, stagger: 0.055 }, 0.1)
-    .from('.bar', { y: 900, duration: 1.5, stagger: 0.13 }, 0.1)
-    .to('.gold', { y: 960, duration: 1.3, ease: 'power3.inOut', stagger: 0.12 }, 0.75)
-    .to(st, { k: 1, duration: 2, ease: 'power2.inOut', onUpdate: () => ride(st.k) }, 0.7)
-    .from('.hero-t>p,.hero-t>.acts', { autoAlpha: 0, y: 22, duration: 1, stagger: 0.1 }, 0.55);
-  if (matchMedia('(min-width:861px)').matches) $$('.bar').forEach((b, i) => gsap.to(b.children, { y: -20 - i * 35, ease: 'none', scrollTrigger: { trigger: hero, start: 'top top+=76', end: 'bottom top', scrub: true } }));
-
-  const wide = matchMedia('(min-width:1000px) and (min-height:640px)');
-  let trig;
-  const setup = () => {
-    trig && trig.kill(); const bars = $$('.climb li>div'); gsap.set(bars, { clearProps: 'transform' });
-    if (!wide.matches) { trig = null; return; }
-    const tl = gsap.timeline({ scrollTrigger: { trigger: '.climb', start: 'top 55%', end: 'bottom bottom+=12%', scrub: 0.6 } });
-    bars.forEach((b, i) => tl.fromTo(b, { yPercent: 104 }, { yPercent: 0, duration: 1, ease: 'power2.out' }, i * 0.85));
-    const s = { k: 0 }; tl.to(s, { k: 1, duration: 3.5, ease: 'none', onUpdate: () => drawClimb(s.k) }, 0.25); trig = tl.scrollTrigger; drawClimb(s.k);
-  };
-  setup(); wide.addEventListener('change', setup);
-  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { climbPath = null; ScrollTrigger.refresh(); trig && drawClimb(lastK); }, 150); });
-  document.fonts && document.fonts.ready.then(() => ScrollTrigger.refresh());
-
-  function drawClimb(k) {
-    const svg = $('.climb-line'); if (!svg || getComputedStyle(svg).display === 'none') return; lastK = k;
-    const el = svg.querySelector(':scope>path'); const g = svg.querySelector(':scope>g');
-    if (!climbPath) {
-      const box = svg.getBoundingClientRect();
-      const tops = $$('.climb li').map((li) => { const r = li.getBoundingClientRect(); return { x: r.left - box.left, y: r.top - box.top, w: r.width }; });
-      const q = [[-60, tops[0].y + tops[0].w * 0.2 + 10], ...tops.map((t) => [t.x, t.y + t.w * 0.2 - 30])]; const e = tops[3]; q.push([e.x + e.w * 0.98, e.y - 46]);
-      let d = `M${q[0]}`; for (let i = 0; i < q.length - 1; i++) { const a = q[Math.max(0, i - 1)], b = q[i], c = q[i + 1], f = q[Math.min(q.length - 1, i + 2)]; d += `C${b[0] + (c[0] - a[0]) / 6} ${b[1] + (c[1] - a[1]) / 6} ${c[0] - (f[0] - b[0]) / 6} ${c[1] - (f[1] - b[1]) / 6} ${c[0]} ${c[1]}`; }
-      el.setAttribute('d', d); climbPath = el.getTotalLength(); el.style.strokeDasharray = `${climbPath} ${climbPath}`;
-    }
-    const at = climbPath * k; el.style.strokeDashoffset = climbPath - at; const a = el.getPointAtLength(Math.max(0, at - 4)); const b = el.getPointAtLength(at || 1);
-    g.setAttribute('transform', `translate(${b.x} ${b.y}) rotate(${(Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI})`);
-  }
 })();
