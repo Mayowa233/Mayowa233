@@ -238,6 +238,11 @@ function admin_routes(): array {
             return ['mail' => mail_state()];
         },
         'POST team/mail-day' => function () { manager(); $n = number('day'); check(['day' => $n < 20 ? 'Use at least 20' : false]); set_setting('mail_day', (string) min(100000, $n)); did("Set the emails in a day to $n"); return ['mail' => mail_state()]; },
+        // Everyone with an older app hears about the newest one. Nobody does until this.
+        'POST team/push' => function () {
+            manager(); $a = json(setting('app')); $n = (int) ($a['build'] ?? 0); if (!$n || $n <= (int) ($a['pushed'] ?? 0)) fail('There’s nothing newer to push.', 409);
+            set_setting('app', json_encode(['pushed' => $n, 'at' => now()] + $a)); did("Pushed the update to build $n"); return team_state();
+        },
         // An app older than this has to be changed for a newer one before it opens.
         'POST team/app' => function () {
             manager(); $n = number('least'); $a = json(setting('app')); check(['least' => $n > (int) ($a['build'] ?? 0) ? 'There’s no app that new yet' : false]);

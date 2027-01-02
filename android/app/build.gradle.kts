@@ -28,11 +28,10 @@ android {
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
-        versionCode = flutter.versionCode
+        // The same for every build, on purpose: Android refuses a file with a lower number than the app on the phone,
+        // and people install files they downloaded days ago. Which build it is, is BUILD. A store wants this to go up.
+        versionCode = 34
+        buildConfigField("int", "BUILD", "${flutter.versionCode}")
         versionName = flutter.versionName
         // For testing with a server on this computer: SITE=http://10.0.2.2:8000
         buildConfigField("String", "SITE", "\"${System.getenv("SITE") ?: "https://maletemarketplace.tech"}\"")

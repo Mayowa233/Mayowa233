@@ -74,6 +74,8 @@ jobs:
           mv build/app/outputs/flutter-apk/app-release.apk malete-marketplace.apk
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/apksigner" verify --verbose malete-marketplace.apk
+          # Any other number, and files people already have stop installing. See android/app/build.gradle.kts.
+          "$tools/aapt2" dump badging malete-marketplace.apk | grep "versionCode='34'"
           "$tools/aapt2" dump badging malete-marketplace.apk | grep -E "^(package|application-label:|minSdk|targetSdk|uses-permission|native-code)"
           ls -lh malete-marketplace.apk
 

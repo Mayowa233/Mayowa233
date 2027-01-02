@@ -89,6 +89,19 @@ test('ratings and boosts are on the shops, the items, the orders and the first p
   await p.setViewportSize({ width: 390, height: 844 });
 });
 
+test('an update is pushed with one button, and only then does the app hear of it', async () => {
+  const p = team, told = async () => (await t.get('front')).app, out = (n) => s.sql(`REPLACE INTO settings (k,v) VALUES ('app',JSON_MERGE_PATCH(COALESCE((SELECT v FROM settings x WHERE k='app'),'{}'),'{"build":${n},"url":"https://example.com/${n}.apk"}'))`), box = p.locator('section', { has: p.getByRole('heading', { name: 'App update' }) });
+  await p.goto(`${s.site}/vis-ghf1/settings`); await box.getByText('There’s no app yet.').waitFor(); assert.equal(await box.getByRole('button').count(), 0);
+  out(35); await p.reload(); await box.getByText('None yet').waitFor(); await tidy(p); await shot(p, 'push'); await wide(p, 'push'); assert.equal(await told(), null);
+  // Changing their mind pushes nothing.
+  await box.getByRole('button', { name: 'Push update' }).click(); await p.getByText('Push build 35?').waitFor(); await tidy(p); await shot(p, 'push-sure'); await p.keyboard.press('Escape'); await p.getByText('Push build 35?').waitFor({ state: 'detached' }); assert.equal(await told(), null);
+  await box.getByRole('button', { name: 'Push update' }).click(); await p.locator('dialog, [role=dialog]').getByRole('button', { name: 'Push update' }).click(); await p.getByText('Update pushed').waitFor();
+  assert.deepEqual(await told(), { build: 35, least: 0, url: 'https://example.com/35.apk' }); assert.equal(await box.getByRole('button', { name: 'Pushed' }).isDisabled(), true); await tidy(p); await shot(p, 'pushed');
+  // The next one waits for the button too.
+  out(36); await p.reload(); await box.getByText(/^Build 35, /).waitFor(); assert.equal(await box.getByRole('button', { name: 'Push update' }).isEnabled(), true); assert.equal((await told()).build, 35);
+  await p.goto(`${s.site}/vis-ghf1/team`); await p.getByText('Pushed the update to build 35').waitFor();
+});
+
 test('helpers can look, but not change points', async () => {
   const { link } = await t.post('team/invite', { email: 'help@example.com', helper: true }), helper = person(s.site);
   await helper.post('team/join', { key: link.split('key=')[1], name: 'Kemi Help', email: 'help@example.com', phone: '08030000021', password: 'plenty good words' }); const p = await as(helper);

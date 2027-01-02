@@ -29,11 +29,13 @@ function front(): array {
 
 /** Where the app is published. It sends people on to the newest build. */
 const APP_AT = 'https://github.com/Mayowa233/Mayowa233/releases/latest';
-/** The newest app, so people with an old one hear about it. A build older than "least" has to be changed first. */
+/** What phones hear about: the app a manager last pushed, never one that's only been published. The download is always the
+ * newest. A build older than "least" has to be changed first. */
 function app_out(): ?array {
-    $a = json(setting('app')); return empty($a['build']) ? null : ['build' => (int) $a['build'], 'least' => (int) ($a['least'] ?? 0), 'url' => (string) $a['url']];
+    $a = json(setting('app')) + ['build' => 0, 'pushed' => 0, 'least' => 0, 'url' => '']; $to = max((int) $a['pushed'], (int) $a['least']);
+    return $to && $a['url'] !== '' ? ['build' => $to, 'least' => (int) $a['least'], 'url' => (string) $a['url']] : null;
 }
-/** Every few minutes, looks for a newer app where they're published, so people hear about it soon after it's out. */
+/** Every few minutes, looks for a newer app where they're published, so it can be pushed from the admin. */
 function newer_app(): void {
     if (!($at = config('app_at', APP_AT)) || !once_in('app', 5)) return;
     $c = curl_init($at); curl_setopt_array($c, [CURLOPT_NOBODY => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6, CURLOPT_FOLLOWLOCATION => false]);

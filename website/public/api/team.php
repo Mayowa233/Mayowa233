@@ -32,7 +32,7 @@ function team_state(): array {
     ] + (!$boss ? [] : [
         'team' => array_map(fn ($u) => ['id' => (int) $u['id'], 'manager' => (int) $u['role'] === MANAGER] + person($u), rows('SELECT * FROM staff WHERE gone=0 ORDER BY id')),
         'log' => array_map(fn ($l) => ['who' => $l['name'], 'did' => $l['did'], 'at' => (int) $l['created']], rows('SELECT l.*, COALESCE(t.name,u.name) name FROM team_log l LEFT JOIN staff t ON t.id=l.staff LEFT JOIN users u ON u.id=l.user_id ORDER BY l.id DESC LIMIT 60')),
-        'app' => app_out(), 'slips' => array_map(fn ($x) => ['what' => $x['what'], 'spot' => $x['spot'], 'build' => (int) $x['build'], 'phone' => $x['phone'], 'n' => (int) $x['n'], 'last' => (int) $x['last']], rows('SELECT * FROM slips ORDER BY last DESC LIMIT 30')),
+        'app' => ($a = json(setting('app'))) && !empty($a['build']) ? ['build' => (int) $a['build'], 'pushed' => (int) ($a['pushed'] ?? 0), 'at' => (int) ($a['at'] ?? 0), 'least' => (int) ($a['least'] ?? 0), 'url' => (string) $a['url']] : null, 'slips' => array_map(fn ($x) => ['what' => $x['what'], 'spot' => $x['spot'], 'build' => (int) $x['build'], 'phone' => $x['phone'], 'n' => (int) $x['n'], 'last' => (int) $x['last']], rows('SELECT * FROM slips ORDER BY last DESC LIMIT 30')),
         'early' => ['open' => launched(), 'people' => (int) val('SELECT COUNT(*) FROM early')], 'pay' => (int) setting('driver_pay', '0'), 'payBank' => pay_bank(), 'google' => setting('google_client'), 'money' => money(), 'shares' => shares(),
     ])];
 }

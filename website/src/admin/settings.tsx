@@ -6,7 +6,7 @@ import { useBusy, type Bad } from '../api';
 import type { IconName } from '../icons';
 import { Field, Head, Ic, Pick, Sheet } from '../ui';
 import { count, lower, naira, toast, when } from '../words';
-import { act, boss, Chip, HOME, leave, live, now, Table, useLoad, type Mate } from './parts';
+import { act, boss, Certain, Chip, Facts, HOME, leave, live, now, Table, useLoad, type Mate, type Sure } from './parts';
 
 const whole = (t: string, most: number) => t.replace(/\D/g, '').replace(/^0+/, '').slice(0, most);
 const LogOut = () => <button class="link red" onClick={leave}><Ic name="out" size={20} />Log out</button>;
@@ -17,11 +17,11 @@ export function Settings() {
     <><Head title="Settings" /><div class="page board settings">
       {!mail && <div class="fix"><Ic name="msg" /><div><b>Email isn’t set up yet</b><p>Sellers and bikers can use the website, but nobody gets emails or sign-up codes until it is.</p></div></div>}
       <div class="halves">
-        <div class="pile">{boss() && <><Shares /><MailDay /></>}
+        <div class="pile">{boss() && <><TheApp /><Shares /><MailDay /></>}
           <section class="box"><Alerts title="Alerts on this phone" url={HOME}>Your phone tells you when an item, a shop or a biker needs checking.</Alerts>
             <h2>You</h2><p class="how">{me.name}, {live.who?.user.email}</p><LogOut /></section>
           <section class="box"><NewPassword /></section></div>
-        {boss() && <div class="pile"><PayBank /><Prices /><Google /><TheApp /></div>}
+        {boss() && <div class="pile"><PayBank /><Prices /><Google /><Slips /></div>}
       </div>
     </div></>
   );
@@ -68,16 +68,24 @@ function Google() {
         <button class="btn soft" disabled={busy || client === is}>Save</button></form></section>
   );
 }
-/** Which app people have, and what went wrong in it. */
+/** People hear about a new app only when it's pushed from here. */
 function TheApp() {
-  const { app, slips } = now(), [least, setLeast] = useState(app?.least ? String(app.least) : ''), [bad, setBad] = useState<Bad>({}), [busy, run] = useBusy(setBad);
+  const { app } = now(), [least, setLeast] = useState(app?.least ? String(app.least) : ''), [bad, setBad] = useState<Bad>({}), [busy, run] = useBusy(setBad), [sure, setSure] = useState<Sure | null>(null);
+  if (!app) return <section class="box"><h2>App update</h2><p class="how">There’s no app yet.</p></section>;
+  const fresh = app.build > app.pushed;
   return (
-    <section class="box"><h2>The phone app</h2><p class="how">{app ? <>The newest is build {app.build}. <a href={app.url}>Download it</a></> : 'We haven’t found a build yet.'}</p>
-      {app && <form noValidate onSubmit={(e) => { e.preventDefault(); run(async () => { await act('app', { least: Number(least) || 0 }); toast('Saved'); }); }}>
+    <section class="box"><h2>App update</h2>
+      <Facts rows={[['Newest', <>Build {app.build}, <a href={app.url}>download</a></>], ['Last pushed', app.pushed ? `Build ${app.pushed}, ${lower(when(app.at))}` : 'None yet']]} />
+      <button class="btn" disabled={!fresh} onClick={() => setSure({ title: `Push build ${app.build}?`, text: 'Everyone with an older app will be asked to update.', yes: 'Push update', done: 'Update pushed', send: () => act('push', {}) })}>{fresh ? 'Push update' : 'Pushed'}</button>
+      <form noValidate onSubmit={(e) => { e.preventDefault(); run(async () => { await act('app', { least: Number(least) || 0 }); toast('Saved'); }); }}>
         <Field label="Oldest build people can still use" optional inputMode="numeric" value={least} error={bad.least} onInput={(e) => { setLeast(whole(e.currentTarget.value, 5)); setBad({}); }} hint="Anyone with an older one has to update before it opens." />
-        <button class="btn soft" disabled={busy || Number(least || 0) === app.least}>Save</button></form>}
-      {slips.length > 0 && <><h3>Problems on people’s phones</h3><ul class="log">{slips.map((x, i) => <li key={i}>{x.what}<small>{x.phone || 'Unknown phone'}, build {x.build}, {count(x.n, 'time')}, {lower(when(x.last))}</small></li>)}</ul></>}</section>
+        <button class="btn soft" disabled={busy || Number(least || 0) === app.least}>Save</button></form>
+      {sure && <Certain ask={sure} onClose={() => setSure(null)} />}</section>
   );
+}
+function Slips() {
+  const { slips } = now();
+  return slips.length ? <section class="box"><h2>Problems on people’s phones</h2><ul class="log">{slips.map((x, i) => <li key={i}>{x.what}<small>{x.phone || 'Unknown phone'}, build {x.build}, {count(x.n, 'time')}, {lower(when(x.last))}</small></li>)}</ul></section> : null;
 }
 function Shares() {
   const saved = now().shares, start = () => (saved.length ? saved.map((s) => ({ name: s.name, part: String(s.part) })) : [{ name: '', part: '' }, { name: '', part: '' }]);

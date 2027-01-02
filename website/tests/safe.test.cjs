@@ -66,7 +66,7 @@ test('every address asks who you are first', async () => {
   }
   assert.deepEqual(wrong, []); assert.equal(all(), before);
   // A helper on the team doesn't see the money or anyone's account.
-  const boss_only = ['GET team/sums', 'GET team/people', 'GET team/person', 'GET team/mail', 'GET team/orders.csv', 'POST team/person', 'POST team/erase', 'POST team/paid', 'POST team/payment', 'POST team/cashout', 'POST team/payout', 'POST team/pay-bank', 'POST team/pay', 'POST team/google', 'POST team/refunded', 'POST team/invite', 'POST team/remove', 'POST team/role', 'POST team/shares', 'POST team/mail', 'POST team/mail-day', 'POST team/driver-paid', 'POST team/points', 'POST team/points-rules', 'POST team/app'];
+  const boss_only = ['GET team/sums', 'GET team/people', 'GET team/person', 'GET team/mail', 'GET team/orders.csv', 'POST team/person', 'POST team/erase', 'POST team/paid', 'POST team/payment', 'POST team/cashout', 'POST team/payout', 'POST team/pay-bank', 'POST team/pay', 'POST team/google', 'POST team/refunded', 'POST team/invite', 'POST team/remove', 'POST team/role', 'POST team/shares', 'POST team/mail', 'POST team/mail-day', 'POST team/driver-paid', 'POST team/points', 'POST team/points-rules', 'POST team/push', 'POST team/app'];
   for (const r of boss_only) { const [method, at] = r.split(' '), a = await helper.call(method, `api/${at}`, method === 'POST' ? '{"id":1,"user":1}' : undefined); assert.equal(a.status, 403, `${r} for a helper`); }
   const st = (await helper.get('team/state')).state; for (const k of ['money', 'team', 'log', 'payBank', 'shares', 'slips']) assert.equal(st[k], undefined, k);
 });
@@ -230,7 +230,18 @@ test('a phone that has the shops only hears that nothing changed, also when it w
 });
 
 test('the app hears about a newer one, and we hear when it stops working', async () => {
-  await sweep(); assert.deepEqual((await ada.get('front')).app, { build: 31, least: 0, url: 'https://github.com/someone/app/releases/download/build-31/malete-marketplace.apk' });
-  assert.equal((await boss.post('team/app', { least: 99 })).status, 422); await boss.post('team/app', { least: 30 }); assert.equal((await ada.get('front')).app.least, 30);
+  // It's out, and only the team knows. Everyone else hears when it's pushed, and the download is always the newest.
+  const at = (n) => `https://github.com/someone/app/releases/download/build-${n}/malete-marketplace.apk`, told = async () => (await ada.get('front')).app, ours = async () => (await boss.get('team/state')).state.app;
+  await sweep(); assert.equal(await told(), null); let a = await ours(); assert.deepEqual([a.build, a.pushed, a.at, a.url], [31, 0, 0, at(31)]);
+  assert.equal((await helper.post('team/push', {})).status, 403); assert.equal((await ada.post('team/push', {})).status, 401); assert.equal(await told(), null);
+  assert.equal((await boss.post('team/push', {})).status, 200); assert.deepEqual(await told(), { build: 31, least: 0, url: at(31) }); a = await ours(); assert.equal(a.pushed, 31); assert.ok(a.at > 0);
+  assert.equal((await boss.post('team/push', {})).status, 409);
+  // The next one comes out. Nobody with 31 hears of it, and whoever is older gets the newest.
+  s.sql(`UPDATE settings SET v=JSON_SET(v,'$.build',32,'$.url','${at(32)}') WHERE k='app'`); assert.deepEqual(await told(), { build: 31, least: 0, url: at(32) }); assert.equal((await ours()).build, 32);
+  await boss.post('team/push', {}); assert.equal((await told()).build, 32);
+  // Making old ones update tells them too, pushed or not.
+  s.sql(`UPDATE settings SET v=JSON_REMOVE(v,'$.pushed') WHERE k='app'`); assert.equal(await told(), null);
+  assert.equal((await boss.post('team/app', { least: 99 })).status, 422); await boss.post('team/app', { least: 30 }); assert.deepEqual(await told(), { build: 30, least: 30, url: at(32) });
+  await boss.post('team/app', { least: 0 }); assert.equal(await told(), null);
   for (let i = 0; i < 3; i += 1) await person(s.site).post('slip', { what: 'RangeError', spot: 'cart.dart 40', build: 30, phone: 'Android 11, TECNO KE5' }); const x = (await boss.get('team/state')).state.slips; assert.deepEqual([x.length, x[0].n, x[0].phone], [1, 3, 'Android 11, TECNO KE5']);
 });

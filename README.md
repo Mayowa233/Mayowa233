@@ -83,9 +83,14 @@ sent first. The rules are in `website/public/api/close.php`.
 Every push runs the tests, and pushes to the default branch put a new APK on the Releases page.
 [This link](../../releases/latest/download/malete-marketplace.apk) always downloads the newest one.
 
-The website looks for a new build once an hour, and then the app shows *New update available* the next time it's opened on a
-first page. "Later" waits a day (`lib/logic/version.dart`, `lib/pages/version.dart`). A manager can make very old builds update
-before they open, in the admin pages.
+Nobody hears about a new build until a manager presses **Push update** in the admin's settings. Then the app shows *New update
+available* the next time it's opened on a first page, with a link to the newest build. "Later" waits a day
+(`lib/logic/version.dart`, `lib/pages/version.dart`, `app_out()` in `buyer.php`). A manager can also make very old builds update
+before they open.
+
+Android refuses a file with a lower version code than the app on the phone, so every build has the same one and a file someone
+downloaded earlier still installs (`android/app/build.gradle.kts`). The build number is kept beside it, as `BuildConfig.BUILD`.
+An app store wants a version code that goes up.
 
 Android only installs an update that is signed with the same key as the app it replaces. Without a
 private key, each build is signed differently, and the old app has to be uninstalled first, which

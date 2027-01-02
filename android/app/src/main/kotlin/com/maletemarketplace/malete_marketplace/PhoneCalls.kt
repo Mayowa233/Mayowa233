@@ -92,10 +92,9 @@ class PhoneCalls(private val on: Activity, messenger: BinaryMessenger) : MethodC
             "web" -> result.success(start(Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String))))
             "about" -> {
                 val me = on.packageManager.getPackageInfo(on.packageName, 0)
-                @Suppress("DEPRECATION")
                 result.success(
                     mapOf(
-                        "build" to if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) me.longVersionCode.toInt() else me.versionCode,
+                        "build" to BuildConfig.BUILD,
                         "version" to (me.versionName ?: ""),
                         "phone" to "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
                     ),
