@@ -41,9 +41,18 @@ android {
         buildConfig = true
     }
 
+    // Squeezed in the file, which halves the download. It takes no more room once it's installed.
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+    }
+
     signingConfigs {
         if (key.isNotEmpty()) {
             create("release") {
+                // All of them, because some phones' own installers only know the old one.
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
                 storeFile = rootProject.file(key.getProperty("storeFile"))
                 storePassword = key.getProperty("password")
                 keyAlias = key.getProperty("alias")
