@@ -4,7 +4,7 @@ export const site = {
   tagline: 'Your financial partner for a better tomorrow',
   phones: [{ show: '0916 468 5169', tel: '+2349164685169' }, { show: '0901 998 8801', tel: '+2349019988801' }],
   wa: '2349019988801', // the number known to be on WhatsApp
-  hours: 'Monday to Saturday, 8am to 6pm',
+  hours: 'Monday to Saturday, 8am&nbsp;to&nbsp;6pm',
   address: ['Plot 12, Ademakun Street', 'Fadugba-Akanni Close, Dalemo Estate', 'Lagos'],
 };
 export const map = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Ademakun Street, Dalemo Estate, Lagos');
@@ -41,7 +41,7 @@ const header = (path) => `<a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="top-in">${brand}
 <nav class="links" aria-label="Main">${nav.map(([h, t]) => `<a href="${h}"${h === path ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
 ${btn('/apply/', 'Apply', 'sm')}
-<button class="burger" aria-expanded="false" aria-controls="menu" aria-label="Menu"><i></i><i></i></button></div></header>
+<button class="burger" aria-expanded="false" aria-controls="menu" aria-label="Menu"><i></i><i></i><i></i></button></div></header>
 <div class="menu" id="menu" hidden><nav aria-label="Menu">${[['/', 'Home'], ...nav, ['/team/', 'Our people'], ['/faqs/', 'Questions']].map(([h, t], i) => `<a style="--i:${i}" href="${h}"${h === path ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav><p>${site.phones.map((p) => `<a href="tel:${p.tel}">${p.show}</a>`).join('')}</p></div>`;
 
 const closing = () => `<section class="close"><canvas class="silk" data-silk="1" aria-hidden="true"></canvas><div class="wrap">${title('Tell us what you need the money to do.')}<p class="rv">It takes about two minutes. A person reads it and calls you back.</p><div class="acts rv">${btn('/apply/', 'Start an application')}${btn(`tel:${site.phones[0].tel}`, `Call ${site.phones[0].show}`, 'soft')}</div></div></section>`;

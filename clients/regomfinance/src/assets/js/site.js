@@ -38,6 +38,7 @@
     const go = (i) => { at = i; const p = P[i]; range.value = (Math.log(p.start / p.min) / Math.log(p.max / p.min)) * 100; tabs.forEach((t, j) => t.setAttribute('aria-pressed', j === i)); pics.forEach((x, j) => x.classList.toggle('on', j === i)); $('.lc-name', c).textContent = p.name; $('.round', c).href = '/apply/?for=' + p.id; show(); };
     const stop = () => { clearInterval(timer); timer = null; c.classList.remove('auto'); };
     tabs.forEach((t, i) => t.addEventListener('click', () => { stop(); go(i); })); range.addEventListener('input', () => { stop(); show(); }); c.addEventListener('focusin', stop); c.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && stop());
+    const box = $('.lc-pic', c); let x0 = 0; let y0 = 0; box.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true }); box.addEventListener('touchend', (e) => { const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(e.changedTouches[0].clientY - y0)) { stop(); go((at + (dx < 0 ? 1 : -1) + P.length) % P.length); } });
     go(0); if (!calm) { c.classList.add('auto'); timer = setInterval(() => document.hidden || go((at + 1) % P.length), 4600); }
   });
 
@@ -69,7 +70,7 @@
   const app = $('[data-apply]');
   if (app) {
     const sets = $$('fieldset', app); const meter = $$('.meter i'); let at = 0;
-    const go = (n) => { at = n; sets.forEach((s, i) => s.classList.toggle('on', i === n)); meter.forEach((m, i) => m.classList.toggle('on', i <= n)); $('[data-loan]').hidden = app.for.value === 'Company support'; { const r = $('[name=for]:checked', app); $('small[data-range]', app).textContent = r && r.dataset.range ? `${r.value}: ${r.dataset.range}` : ''; } $('legend', sets[n]).focus({ preventScroll: true }); if (app.getBoundingClientRect().top < 0) app.scrollIntoView(); };
+    const go = (n) => { at = n; sets.forEach((s, i) => s.classList.toggle('on', i === n)); meter.forEach((m, i) => m.classList.toggle('on', i <= n)); $('[data-loan]').hidden = app.for.value === 'Company support'; { const r = $('[name=for]:checked', app); $('small[data-range]', app).textContent = r && r.dataset.range ? `${r.value}: ${r.dataset.range}` : ''; } $('legend', sets[n]).focus({ preventScroll: true }); if (app.getBoundingClientRect().top < 72) app.scrollIntoView(); };
     const digits = () => app.amount.value.replace(/\D/g, '');
     const fail = (i, msg, el) => { $('.err', sets[i]).textContent = msg; $$('[aria-invalid]', app).forEach((e) => e.removeAttribute('aria-invalid')); if (el) { el.setAttribute('aria-invalid', 'true'); el.focus(); } return !msg; };
     const ok = (i) => {
